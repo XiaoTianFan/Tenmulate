@@ -438,10 +438,15 @@ strong or off-centre fisheye views may still be unsuitable.
    preserves pixel edges without smoothing. The dialog shows cross-only marks
    for endpoints and balls; the saved main-card overlay retains its circular
    ball markers. Two taps
-   or arrow keys and Enter also work. The full uncropped image respects mirroring,
-   and both endpoints of each segment use the same frame. Remove individual marks
-   with their × buttons, or reset them together. Court review spans the full source,
-   even outside the excerpt; ball review respects excerpt and contact/bounce order.
+   or arrow keys and Enter also work. The modal inherits the card's image crop,
+   mirroring and selected time excerpt, including in its thumbnail lane.
+   Marks stay in original-video coordinates and source time, so cropping does
+   not change their calibration or the speed estimate. Reset or expand the card's
+   crop/excerpt first if a needed court reference lies outside the current view.
+   Both endpoints of each segment use the same frame. Remove individual marks
+   with their × buttons, or reset them together. Ball review additionally respects
+   contact/bounce order. Earlier court marks outside the current excerpt remain
+   available for calibration; expand the excerpt to review their original frame.
 3. **Contact height is derived automatically** from the marked ball, the calibrated
    court/net and an assumed contact depth. Court mapping defaults to the near serving
    baseline, **0.5 m inside it with ±0.2 m depth uncertainty**. Adjust the depth or

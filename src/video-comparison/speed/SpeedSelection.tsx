@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject, type PointerEvent } from 'react';
-import { correctLens, distortLens } from './lens';
+import { markingToSource, markingToSurface } from './marking';
 import { SelectionMagnifier } from '../SelectionMagnifier';
 import { t } from '../../i18n/locale';
 import type { CropRect } from '../crop';
@@ -15,11 +15,6 @@ export const selectionName = (kind: Selection['kind']) =>
       : kind === 'bounce'
         ? 'First bounce ball position'
         : 'Flight correction ball position';
-export const toSource = (p: Point, crop: CropRect, mirrored: boolean): Point => ({
-  x: crop.x + (mirrored ? 1 - p.x : p.x) * crop.width,
-  y: crop.y + p.y * crop.height
-});
-
 export function SpeedSelection({
   selection,
   crop,
@@ -95,7 +90,7 @@ export function SpeedSelection({
       y: Math.max(0, Math.min(1, (event.clientY - r.top) / r.height))
     };
   };
-  const raw = (p: Point) => distortLens(toSource(p, crop, mirrored), lens, width, height);
+  const raw = (p: Point) => markingToSource(p, crop, mirrored, lens, width, height);
   const inside = (p: Point) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
   const commit = (a: Point, b?: Point) => {
     if (!ready || !inside(raw(a)) || (b && !inside(raw(b)))) return;
@@ -189,11 +184,10 @@ export function SpeedSelection({
                       (step / height) * (event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0)
                   )
                 );
-                const corrected = correctLens(source, lens, width, height);
-                const x = (corrected.x - crop.x) / crop.width;
+                const corrected = markingToSurface(source, crop, mirrored, lens, width, height);
                 return {
-                  x: Math.max(0, Math.min(1, mirrored ? 1 - x : x)),
-                  y: Math.max(0, Math.min(1, (corrected.y - crop.y) / crop.height))
+                  x: Math.max(0, Math.min(1, corrected.x)),
+                  y: Math.max(0, Math.min(1, corrected.y))
                 };
               });
             }

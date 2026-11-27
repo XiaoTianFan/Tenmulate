@@ -1,4 +1,6 @@
 import { clipFrameRange } from '../timeline';
+import type { CropRect } from '../crop';
+import { correctLens, distortLens } from './lens';
 import type { ComparisonClip } from '../types';
 import {
   COURT_LINES,
@@ -18,12 +20,26 @@ export type ServeMark = {
   lens?: number;
 };
 
-/** Court geometry may use any source frame; flight observations stay in the excerpt. */
+/** Display crop/mirror are reversible; calibration always uses original pixels.
+ * Lens correction uses the full image's optical centre, before cropping. */
+export function markingToSource(p: Point, crop: CropRect, mirrored: boolean, lens: number, width: number, height: number): Point {
+  return distortLens({
+    x: crop.x + (mirrored ? 1 - p.x : p.x) * crop.width,
+    y: crop.y + p.y * crop.height
+  }, lens, width, height);
+}
+
+export function markingToSurface(p: Point, crop: CropRect, mirrored: boolean, lens: number, width: number, height: number): Point {
+  const corrected = correctLens(p, lens, width, height);
+  const x = (corrected.x - crop.x) / crop.width;
+  return { x: mirrored ? 1 - x : x, y: (corrected.y - crop.y) / crop.height };
+}
+
+/** All marking respects the card excerpt; ball marks also respect flight order. */
 export function markingBounds(clip: ComparisonClip, setup: ServeSetup, kind: SpeedSelection['kind']) {
   if (!clip.index) return null;
-  if (kind in COURT_LINES) return { start: 0, end: clip.index.timestamps.length - 1 };
   const range = clipFrameRange({ ...clip, index: clip.index });
-  if (kind === 'contact') return range;
+  if (kind in COURT_LINES || kind === 'contact') return range;
   if (clip.contact === null || (kind === 'flight' && !setup.bounce)) return null;
   const start = Math.max(range.start, clip.contact + 1);
   const end = kind === 'flight' ? Math.min(range.end, setup.bounce!.frame - 1) : range.end;

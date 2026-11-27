@@ -591,8 +591,12 @@ The native fallback mounts inside the visible dialog so WebKit presents decoded
 pixels even when its review region is scrolled out of view. A separate short-lived
 reader prepares its thumbnail lane through the shared priority queue, without
 moving the review frame; both readers release media elements and URLs on disposal.
-The uncropped canvas respects mirror orientation while storing original normalized
-coordinates and screen precision. Its `ClipTimeline` reuses zoom/pan without trim
+The full-source canvas is displayed through the card's crop and mirror transform;
+native fallback frames are painted into that same canvas. Annotation and draft
+coordinates invert crop/mirror and lens correction while storing original normalized
+coordinates and screen precision. Lens correction stays centred on the full image.
+The magnifier samples the matching crop from that same canvas without a new bitmap.
+Its `ClipTimeline` inherits the crop and marking bounds, reusing zoom/pan without trim
 handles; review never drives linked playback. Background analysis and comparison
 playback pause during marking. Closing releases the decoder, restores document
 scrolling and returns focus; late tool loads cannot reopen the dialog.
@@ -622,8 +626,10 @@ selection also resets an active gesture when frame readiness or crop/mirror chan
 Drafts and
 lens edits are local until Save; frame/span/lens changes clear the active draft. Contact saves update the
 ball annotation and synchronization anchor together; invalid subsequent endpoints
-and flight checks are removed. Court bounds span the source, while ball bounds
-respect the excerpt and contact/bounce order. Short landscape layouts put controls
+and flight checks are removed. All marking bounds respect the card excerpt; ball
+bounds also respect contact/bounce order. Source frame IDs and timestamps are never
+rebased to the excerpt. Existing annotations outside the crop/excerpt remain intact.
+Short landscape layouts put controls
 beside the picture; other layouts place the timeline below it.
 The section's JSON export retains partial annotations, calibration, dimensions
 assumed from standard court geometry, assumptions and checks, plus the complete

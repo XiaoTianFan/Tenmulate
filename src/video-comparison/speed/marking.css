@@ -88,7 +88,9 @@
 .serve-marking-picture {
   position: relative;
   flex-shrink: 0;
+  overflow: hidden;
 }
+.serve-marking-source { position: absolute; isolation: isolate; }
 .serve-marking-picture canvas {
   width: 100%;
   height: 100%;
@@ -101,9 +103,6 @@
   height: 100%;
   object-fit: fill;
   pointer-events: none;
-}
-.serve-marking-picture.is-mirrored .video-decoder-surface {
-  transform: scaleX(-1);
 }
 .serve-marking-status {
   position: absolute;
@@ -329,8 +328,8 @@
   background: #030607;
 }
 
-.serve-marking-picture > canvas { position: relative; z-index: 1; }
-.serve-marking-picture > .video-decoder-surface { z-index: 0; }
+.serve-marking-source > canvas { position: relative; z-index: 1; }
+.serve-marking-source > .video-decoder-surface { z-index: 0; }
 .serve-marking-draft { z-index: 2; }
 
 .serve-marking-view { display: grid; grid-template-columns: minmax(0, 1fr) 58px; min-height: 0; min-width: 0; }

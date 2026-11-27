@@ -6,10 +6,11 @@ import { loadVideoTools } from './loadVideoTools';
 import type { ComparisonClip } from './types';
 import type { TimelineWindow } from './timelineView';
 
-export function ClipTimeline({ active = true, clip, frame, onFrame, onTrim, onView }: { active?: boolean; clip: ComparisonClip; frame: number; onFrame: (frame: number) => void; onTrim?: (trim?: TimelineWindow) => void; onView?: (view: TimelineWindow) => void }) {
+export function ClipTimeline({ active = true, clip, frame, onFrame, onTrim, onView, bounds }: { active?: boolean; clip: ComparisonClip; frame: number; onFrame: (frame: number) => void; onTrim?: (trim?: TimelineWindow) => void; onView?: (view: TimelineWindow) => void; bounds?: TimelineWindow }) {
   const last = (clip.index?.timestamps.length ?? 1) - 1;
+  const min = bounds?.start ?? 0, max = bounds?.end ?? last;
   const selection = clip.index ? clipFrameRange({ ...clip, index: clip.index }) : { start: 0, end: 0 };
-  const [view, setView] = useState<TimelineWindow>({ start: 0, end: last });
+  const [view, setView] = useState<TimelineWindow>({ start: min, end: max });
   useEffect(() => { onView?.(view); }, [view.start, view.end, onView]);
   const cropKey = JSON.stringify(clip.crop);
   const filmstripHost = useRef<HTMLSpanElement>(null);
@@ -28,7 +29,7 @@ export function ClipTimeline({ active = true, clip, frame, onFrame, onTrim, onVi
   }, [active, clip.file, clip.index, view.start, view.end, cropKey]);
   const images = detail?.start === view.start && detail.end === view.end && detail.cropKey === cropKey ? detail.images : null;
   return <>
-    <ReviewTimeline min={0} max={last} value={frame} step={1} selection={selection} disabled={!clip.index || !!clip.error}
+    <ReviewTimeline min={min} max={max} value={frame} step={1} selection={selection} disabled={!clip.index || !!clip.error}
       label={t('Scrub {name}', { name: clip.name })} startLabel={t('Excerpt start: {name}', { name: clip.name })} endLabel={t('Excerpt end: {name}', { name: clip.name })}
       valueText={n => t('Frame {frame}', { frame: Math.round(n) + 1 })} contact={clip.contact ?? undefined} onChange={onFrame} onRange={onTrim} onView={setView}>
       <div className="comparison-thumbnails" style={images ? undefined : { width: `${last / (view.end - view.start || last || 1) * 100}%`, marginLeft: `${-view.start / (view.end - view.start || last || 1) * 100}%` }}>

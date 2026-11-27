@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Crosshair, RotateCcw, SkipBack, SkipForward, X } from 'lucide-react';
 import { t } from '../../i18n/locale';
 import { ClipTimeline } from '../ClipTimeline';
-import { FULL_CROP } from '../crop';
+import { normalizeCrop } from '../crop';
 import { clamp, formatTime } from '../timeline';
 import type { ComparisonClip } from '../types';
 import { SpeedSelection, isCourtSelection, selectionName } from './SpeedSelection';
@@ -14,9 +14,9 @@ import {
   type ServeSetup,
   type SpeedSelection as Selection
 } from './types';
-import { markingBounds, type ServeMark } from './marking';
+import { markingBounds, markingToSurface, type ServeMark } from './marking';
 import { useMarkingPreview } from './useMarkingPreview';
-import { correctLens, MAX_LENS } from './lens';
+import { MAX_LENS } from './lens';
 import './marking.css';
 
 export function SpeedMarkingModal({
@@ -55,12 +55,13 @@ export function SpeedMarkingModal({
     const timer = window.setTimeout(() => setWaiting(true), 250);
     return () => window.clearTimeout(timer);
   }, [picture.ready, frame]);
-  const sourceAspect = picture.width && picture.height ? picture.width / picture.height : 16 / 9;
+  const crop = normalizeCrop(clip.crop);
+  const sourceAspect = (picture.width && picture.height ? picture.width / picture.height : 16 / 9) * crop.width / crop.height;
   const width = Math.min(size.width, size.height * sourceAspect),
     height = width / sourceAspect;
   const line = isCourtSelection(selection.kind),
     mirrored = !!clip.mirrored;
-  const reviewClip = { ...clip, crop: undefined, trim: bounds };
+  const reviewClip = { ...clip, trim: bounds };
   const canSave = picture.ready && draft?.frame === frame;
   useLayoutEffect(() => {
     const element = dialog.current!,
@@ -93,11 +94,8 @@ export function SpeedMarkingModal({
     setRevision((value) => value + 1);
   };
   const imagePoint = (p: { x: number; y: number }) => {
-    const corrected = correctLens(p, lens, picture.width, picture.height);
-    return {
-      x: (mirrored ? 1 - corrected.x : corrected.x) * 100,
-      y: corrected.y * 100
-    };
+    const visible = markingToSurface(p, crop, mirrored, lens, picture.width, picture.height);
+    return { x: visible.x * 100, y: visible.y * 100 };
   };
   const marked = draft?.frame === frame ? draft.points.map(imagePoint) : [];
   const instruction = line
@@ -151,11 +149,14 @@ export function SpeedMarkingModal({
       <div className="serve-marking-view">
         <div className="serve-marking-stage" ref={stage}>
           <div className={`serve-marking-picture${mirrored ? ' is-mirrored' : ''}`} style={{ width, height }}>
-            <canvas
-              ref={canvas}
-              aria-label={t('Measurement video preview')}
-              style={{ transform: mirrored ? 'scaleX(-1)' : undefined }}
-            />
+            <div className="serve-marking-source" style={{
+              width: `${100 / crop.width}%`, height: `${100 / crop.height}%`,
+              left: `${-crop.x / crop.width * 100}%`, top: `${-crop.y / crop.height * 100}%`,
+              transform: mirrored ? 'scaleX(-1)' : undefined,
+              transformOrigin: mirrored ? `${(crop.x + crop.width / 2) * 100}% 50%` : undefined
+            }}>
+              <canvas ref={canvas} aria-label={t('Measurement video preview')} />
+            </div>
             {marked.length && picture.ready ? (
               <svg
                 className="serve-marking-draft"
@@ -172,7 +173,7 @@ export function SpeedMarkingModal({
             <SpeedSelection
               key={revision}
               selection={selection}
-              crop={FULL_CROP}
+              crop={crop}
               mirrored={mirrored}
               width={picture.width}
               height={picture.height}
@@ -289,7 +290,7 @@ export function SpeedMarkingModal({
           </output>
         </div>
         <div className={mirrored ? 'is-mirrored' : undefined}>
-          <ClipTimeline clip={reviewClip} frame={frame} onFrame={seek} />
+          <ClipTimeline clip={reviewClip} frame={frame} onFrame={seek} bounds={bounds} />
         </div>
         <div className="serve-marking-seek-status" role={picture.error ? 'alert' : 'status'}>
           {picture.width > 0 && !picture.ready && (waiting || picture.error) ? t(picture.error || 'Seeking frame…') : ''}
