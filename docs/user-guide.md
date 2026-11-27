@@ -387,7 +387,10 @@ strong or off-centre fisheye views may still be unsuitable.
    find the first ground impact in the dialog and save its ball mark. Mark
    the ball, not its shadow. Hold to magnify contact, bounce and flight-correction
    positions and drag to fine-tune the crosshair. Releasing marks that exact point,
-   even after a tiny adjustment; the drag is not averaged into a region. There must
+   even after a tiny adjustment; the drag is not averaged into a region. Holding
+   still for five seconds also confirms the last position and dismisses the
+   magnifier. Lift before marking another point; moving or releasing after
+   automatic confirmation does not move the mark. There must
    be no earlier bounce or net touch. Optional
    **flight corrections** at intermediate frames fit upward/downward flight curvature,
    especially for kick serves. They preserve the court, contact, bounce and flight time.
@@ -430,7 +433,11 @@ strong or off-centre fisheye views may still be unsuitable.
    or B; the app infers the side. Add the other support when visible. Follow the
    physical post/strap even when it leans in the image. **Press, move and release**
    to fix the start; press, move and release again to fix the end. A third press
-   starts a new line. A floating 4× magnifier helps place either endpoint. Two taps
+   starts a new line. Holding either endpoint still for five seconds confirms it;
+   lift and press again to place the next endpoint. A floating 4× magnifier
+   preserves pixel edges without smoothing. The dialog shows cross-only marks
+   for endpoints and balls; the saved main-card overlay retains its circular
+   ball markers. Two taps
    or arrow keys and Enter also work. The full uncropped image respects mirroring,
    and both endpoints of each segment use the same frame. Remove individual marks
    with their × buttons, or reset them together. Court review spans the full source,

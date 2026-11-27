@@ -108,7 +108,7 @@ export function SpeedMarkingModal({
         : span === 'half'
           ? 'Set the centre mark first, then either singles sideline. The other court references identify the half automatically.'
           : 'Set one singles endpoint, then the other. Hold and move to refine each point; a third press starts a new line.'
-    : 'Hold to magnify and move the crosshair onto the ball centre. Release to set that exact point.';
+    : 'Hold to magnify and move the crosshair onto the ball centre.';
   return createPortal(
     <dialog
       ref={dialog}
@@ -165,7 +165,7 @@ export function SpeedMarkingModal({
               >
                 {line ? <line x1={marked[0].x} y1={marked[0].y} x2={marked[1].x} y2={marked[1].y} /> : null}
                 {marked.map((p, i) => (
-                  <ellipse key={i} cx={p.x} cy={p.y} rx={500 / width} ry={500 / height} />
+                  <path key={i} d={`M ${p.x - 500 / width} ${p.y} H ${p.x + 500 / width} M ${p.x} ${p.y - 500 / height} V ${p.y + 500 / height}`} />
                 ))}
               </svg>
             ) : null}
@@ -300,6 +300,7 @@ export function SpeedMarkingModal({
         <div id={hintId}>
           <p>{t(instruction)}</p>
           <small>
+            {t('Release to set, or hold still for 5 seconds. Lift before placing another point.')}{' '}
             {t(
               selection.kind === 'contact'
                 ? 'Saving also sets this clip’s contact frame.'

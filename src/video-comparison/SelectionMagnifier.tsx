@@ -53,6 +53,9 @@ export function SelectionMagnifier({
     if (!context || !rect?.width || !rect.height) return;
     const scale = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = canvas.height = Math.round(size * scale);
+    // Resizing resets the context. Preserve the displayed frame's pixel edges
+    // on every draw instead of blending neighbouring pixels while magnifying.
+    context.imageSmoothingEnabled = false;
     context.scale(scale, scale);
     context.fillStyle = '#020405';
     context.fillRect(0, 0, size, size);

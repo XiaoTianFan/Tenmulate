@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type RefObject, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject, type PointerEvent } from 'react';
 import { correctLens, distortLens } from './lens';
 import { SelectionMagnifier } from '../SelectionMagnifier';
 import { t } from '../../i18n/locale';
 import type { CropRect } from '../crop';
 import { COURT_LINES, isNetLine, type Point, type SpeedSelection as Selection } from './types';
+import { createSteadyHold } from './steadyHold';
 
 export const isCourtSelection = (kind: Selection['kind']) => kind in COURT_LINES;
 export const selectionName = (kind: Selection['kind']) =>
@@ -45,19 +46,48 @@ export function SpeedSelection({
   onStart: () => void;
 }) {
   const surface = useRef<HTMLDivElement>(null),
-    down = useRef<Point | null>(null);
+    down = useRef<Point | null>(null),
+    pointer = useRef<number | null>(null),
+    confirm = useRef<(point: Point) => void>(() => {});
+  const [dwell] = useState(() => createSteadyHold((point) => confirm.current(point)));
   const [holding, setHolding] = useState(false);
+  const [keyboardAim, setKeyboardAim] = useState(false);
   const [first, setFirst] = useState<Point | null>(null),
     [aim, setAim] = useState<Point>({ x: 0.5, y: 0.5 });
   const line = selection.kind in COURT_LINES;
   useEffect(() => {
     surface.current?.focus({ preventScroll: true });
   }, []);
-  useEffect(() => {
+  const cancelGesture = useCallback(() => {
+    dwell.cancel();
     down.current = null;
-    setFirst(null);
+    const id = pointer.current;
+    pointer.current = null;
+    if (id !== null && surface.current?.hasPointerCapture(id))
+      surface.current.releasePointerCapture(id);
     setHolding(false);
-  }, [frame, lens, ready]);
+  }, [dwell]);
+  useLayoutEffect(() => {
+    cancelGesture();
+    setFirst(null);
+    setKeyboardAim(false);
+    return () => {
+      dwell.cancel();
+      down.current = null;
+      pointer.current = null;
+    };
+  }, [frame, lens, ready, selection.kind, crop.x, crop.y, crop.width, crop.height, mirrored, width, height, cancelGesture, dwell]);
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) cancelGesture(); };
+    window.addEventListener('blur', cancelGesture);
+    window.addEventListener('resize', cancelGesture);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('blur', cancelGesture);
+      window.removeEventListener('resize', cancelGesture);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, [cancelGesture]);
   const point = (event: PointerEvent<HTMLDivElement>) => {
     const r = event.currentTarget.getBoundingClientRect();
     return {
@@ -100,6 +130,18 @@ export function SpeedSelection({
       onSelect([raw(a)], 0, frame, pixelFloor);
     }
   };
+  const finish = (p: Point) => {
+    if (!down.current) return;
+    dwell.cancel();
+    down.current = null;
+    setHolding(false);
+    setAim(p);
+    if (line) commit(first ?? p, first ? p : undefined);
+    else commit(p);
+    // Keep the pointer ID until release: subsequent moves/up from this same
+    // press must not change the confirmed point or become the next endpoint.
+  };
+  useLayoutEffect(() => { confirm.current = finish; });
   return (
     <>
       <div
@@ -114,15 +156,19 @@ export function SpeedSelection({
           tabIndex={0}
           aria-label={t('Mark serve measurement. Arrow keys aim; Enter selects.')}
           aria-disabled={!ready}
+          onContextMenu={(event) => event.preventDefault()}
           onKeyDown={(event) => {
-            if (!ready) return;
+            if (!ready || pointer.current !== null) return;
             if (event.key === 'Enter') {
               event.preventDefault();
               onStart();
               commit(first ?? aim, first ? aim : undefined);
+              setKeyboardAim(false);
             }
             if (event.key.startsWith('Arrow')) {
               event.preventDefault();
+              onStart();
+              setKeyboardAim(true);
               const step = event.shiftKey ? 10 : 1;
               setAim((a) => {
                 const source = raw(a);
@@ -153,44 +199,46 @@ export function SpeedSelection({
             }
           }}
           onPointerDown={(event) => {
-            if (!ready || event.button !== 0 || !event.isPrimary) return;
+            if (!ready || event.button !== 0 || !event.isPrimary || pointer.current !== null) return;
             event.preventDefault();
             onStart();
             event.currentTarget.setPointerCapture(event.pointerId);
+            pointer.current = event.pointerId;
             down.current = point(event);
             setHolding(true);
+            setKeyboardAim(false);
             setAim(down.current);
+            dwell.start({ x: event.clientX, y: event.clientY }, down.current);
           }}
           onPointerMove={(event) => {
-            if (!event.isPrimary) return;
+            if (pointer.current !== event.pointerId || !down.current) return;
             const end = point(event);
             setAim(end);
+            dwell.move({ x: event.clientX, y: event.clientY }, end);
           }}
-          onPointerCancel={() => {
-            down.current = null;
-            setHolding(false);
+          onPointerCancel={(event) => {
+            if (pointer.current === event.pointerId) cancelGesture();
+          }}
+          onLostPointerCapture={(event) => {
+            if (pointer.current === event.pointerId) cancelGesture();
           }}
           onPointerUp={(event) => {
-            if (!down.current || !event.isPrimary) return;
-            const b = point(event);
-            down.current = null;
-            setHolding(false);
-            setAim(b);
-            if (line) commit(first ?? b, first ? b : undefined);
-            else commit(b);
+            if (pointer.current !== event.pointerId) return;
+            finish(point(event));
+            cancelGesture();
           }}
         >
           <i
             className="motion-selection-aim"
             style={{
-              display: holding ? 'block' : undefined,
+              display: holding || keyboardAim ? 'block' : 'none',
               left: `${aim.x * 100}%`,
               top: `${aim.y * 100}%`
             }}
           >
             +
           </i>
-          {line && first ? (
+          {line && first && (holding || keyboardAim) ? (
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
               <line x1={first.x * 100} y1={first.y * 100} x2={aim.x * 100} y2={aim.y * 100} />
             </svg>

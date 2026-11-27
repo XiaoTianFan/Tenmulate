@@ -604,8 +604,18 @@ still supplies an uncertainty floor without changing the saved point. Pointer
 cancellation cannot commit a partial drag. A shared floating 4× canvas magnifier
 samples the displayed frame for all court/ball markings and motion-tracking start,
 end and correction selections.
-It respects the visible crop and mirror orientation, clamps the glass within the
-picture, and uses the existing canvas without allocating a decoder. The modal
+In the court/ball dialog, a five-second stationary press also confirms the last
+exact point. A two-CSS-pixel radius tolerates touch jitter; cumulative movement
+beyond it restarts the timer. Confirmation consumes the press, so movement and
+release cannot change the mark or place the next endpoint. Cancellation, lost
+capture, blur, hidden document, resize, frame/readiness or geometry changes, and
+unmount cancel the timer. Automatic confirmation leaves the draft local until Save.
+Pending and completed modal endpoints/balls use crosses only; main-card overlay
+markers are unchanged.
+The magnifier respects the visible crop and mirror orientation, clamps the glass within the
+picture, and uses the existing canvas without allocating a decoder. Canvas image
+smoothing is disabled after every resize, and CSS pixelated rendering preserves
+pixel boundaries when scaling the magnifier. The modal
 passes its lens-corrected canvas; the inverse transform saves original coordinates.
 Release, pointer cancellation or a frame change dismisses the glass; tracking
 selection also resets an active gesture when frame readiness or crop/mirror changes.
