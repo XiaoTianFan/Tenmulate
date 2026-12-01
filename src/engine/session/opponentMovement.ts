@@ -2,6 +2,7 @@ import library from '../../content/opponent-motion.json';
 import type { Vec3 } from '../../domain/vector';
 import type { MotionEvent, MotionId, MotionSample } from './opponentTimeline';
 import { solveLocomotion } from './locomotion';
+import { sampleShotStance } from './opponentStance';
 
 export const MAX_OPPONENT_SPEED = 7.2;
 export const MAX_TRAVEL_ACCELERATION = 12;
@@ -142,7 +143,7 @@ function rest(root:Vec3,yaw:number,hand:'left'|'right',stage:MovementStage,time=
 function arrivalRest(leg:TravelLeg,hand:'left'|'right'):MotionSample {
   const event=leg.arrival;
   return event?{...rest(leg.to,leg.toYaw,hand,'approach'),verticalCorrection:entryCorrection(event),
-    layers:[{clip:event.clip,time:event.entryTime!,weight:1}]}:rest(leg.to,leg.toYaw,hand,'ready');
+    layers:[{clip:event.clip,time:event.entryTime!,weight:1}],stance:sampleShotStance(event,event.entryTime!)}:rest(leg.to,leg.toYaw,hand,'ready');
 }
 
 /** A pure distance clock makes cadence follow travel speed and survives seeks.
@@ -156,7 +157,7 @@ export function sampleTravel(leg:TravelLeg,time:number,hand:'left'|'right'):Moti
     // reserved preparation instead of snapping from ready at the boundary.
     const event=leg.arrival;
     const localTime=event?Math.max(0,event.entryTime!-(leg.end-time)*event.rate):0;
-    return event?{...sample,verticalCorrection:entryCorrection(event,localTime)*progress,layers:[
+    return event?{...sample,verticalCorrection:entryCorrection(event,localTime)*progress,stance:sampleShotStance(event,localTime,progress),layers:[
       {clip:'ready',time:0,weight:1-progress},{clip:event.clip,time:localTime,weight:progress}]}:sample;
   }
   const u=clamp((time-leg.start)/duration),curve=travelCurve(u),progress=curve.progress,covered=d*progress;
@@ -276,6 +277,7 @@ export function sampleTravel(leg:TravelLeg,time:number,hand:'left'|'right'):Moti
   const layers:MotionSample['layers']=arrival?[...baseLayers.map(layer=>({...layer,weight:layer.weight*(1-preparedWeight)})),
     {clip:arrival.clip,time:preparationTime,weight:preparedWeight}]:baseLayers;
   return {root,yaw,hand,event:null,verticalCorrection:arrival?entryCorrection(arrival,preparationTime)*preparedWeight:0,toss:null,layers,
+    stance:sampleShotStance(arrival,preparationTime,preparedWeight),
     movement:{stage:leg.stage,speed,acceleration,distance:covered,phase,heading,
       gait:gait?.gait??'authored',stride,runWeight,cadenceHz:speed/stride,shortRun,sourcePhase},
     travelLean:travelTurn?Math.max(-.2,Math.min(.2,Math.atan2(acceleration,9.81)*.35+speed/MAX_OPPONENT_SPEED*.055))*blend*(1-crossWeight)*(1-preparedWeight):0,

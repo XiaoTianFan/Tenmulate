@@ -1,5 +1,6 @@
 import { resolveOpponentStroke } from './opponentStroke';
 import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
+import { resolveOpponentOpening } from './opponentOpening';
 import type { OpponentBall, DrillDefinitionV2, OpeningFeed, PlayerShotEventV2, ShotDefinitionV1 } from '../../content/types';
 import type { CompiledRepetition, CompiledSession, SessionSettings } from './compileSession';
 import type { Vec3 } from '../../domain/vector';
@@ -11,7 +12,7 @@ import { cameraTravelSeconds, DEFAULT_DRILL_CAMERA, type CameraTransition } from
 import { planTennisCamera, TENNIS_CAMERA, type TennisCameraExchange } from './tennisCamera';
 import { cameraPlayerPosition, type Reachability } from './playerCoverage';
 import { contactDistance, contactHeight, landsInZone, opponentContacts, playerContacts, playerFamilyContacts, playerContactAnchor, playerContactCamera, playerContactHeight, playerContactHeightCost, resolveCourtFlight, trimFlight } from './courtFlight';
-import { minimumMotionGap, motionClip, motionEvent, rotateMotionPoint, strokeForShot, withPreparedApproach } from './opponentTimeline';
+import { minimumMotionGap, motionEvent, withPreparedApproach } from './opponentTimeline';
 import { planRecovery } from './opponentMovement';
 import { normalizeRhythm, normalizeShotInterval } from './rhythm';
 import { solveShotInterval } from './shotTiming';
@@ -122,25 +123,23 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     setIndex = Math.floor(index / workBlock);
     const ball = sampleBall(feed.ball, 'opening', index), target = sampleZone(feed.landingZone, 'opening', index);
     const sourceHeight = Math.min(contactHeight(ball.family), opponentContactCeiling({ ...ball, stroke: ball.stroke === 'auto' ? 'forehand' : ball.stroke }));
-    let source = { ...feed.position, y: sourceHeight };
-    // The authored opening position is the opponent's body root.
-    for (let iteration = 0; iteration < 5; iteration++) {
-      const shot = shotDefinition(source, ball, target, 'Opening shot'), clip = motionClip(strokeForShot(shot, repetitions.length));
-      const yaw = Math.atan2(target.x - source.x, target.z - source.z), offset = rotateMotionPoint(clip.contactLocal!, yaw, ball.hand);
-      source = { x: feed.position.x + offset.x, y: sourceHeight, z: feed.position.z + offset.z };
-    }
+    const source = { ...feed.position, y: sourceHeight };
     // Serve reception owns its pace and viewpoint. Fit the illustrative player
     // response to that serve, never slow the serve to reach a player-shot phase.
     const serve = ball.family === 'serve';
-    const serveFlight = serve ? resolve(source, ball, feed.landingZone, target, ball.paceKmh, undefined, true) : undefined;
-    const serveContact = serveFlight && landsInZone(serveFlight) ? [...playerFamilyContacts(serveFlight, event)]
-      .sort((a, b) => contactDistance(a, event) - contactDistance(b, event)
-        || Math.abs(a.position.y - playerContactHeight(event)) - Math.abs(b.position.y - playerContactHeight(event)))[0] ?? null : null;
-    const fit: IncomingFit = serveFlight ? { trajectory: serveFlight, contact: serveContact, score: 0 }
-      : fitIncoming(source, ball, feed.landingZone, target, event);
+    const opening = resolveOpponentOpening(shotDefinition(source, ball, target, 'Opening shot'), feed.position,
+      repetitions.length, (shot): IncomingFit => {
+        if (!serve) return fitIncoming(shot.source, ball, feed.landingZone, target, event);
+        const trajectory = resolve(shot.source, ball, feed.landingZone, target, ball.paceKmh, undefined, true);
+        const contact = landsInZone(trajectory) ? [...playerFamilyContacts(trajectory, event)]
+          .sort((a, b) => contactDistance(a, event) - contactDistance(b, event)
+            || Math.abs(a.position.y - playerContactHeight(event)) - Math.abs(b.position.y - playerContactHeight(event)))[0] ?? null : null;
+        return { trajectory, contact, score: 0 };
+      });
+    const fit = opening.fit;
     const contactCamera = !serve && fit.contact ? playerContactCamera(event, fit.contact.position) : event.camera;
     if (index === 0 && !selection) initialCamera = contactCamera;
-    let rep = repetition(shotDefinition(source, ball, target, 'Opening shot'), fit.trajectory, Math.max(3, endTime + .5), event);
+    let rep = repetition(opening.shot, fit.trajectory, Math.max(3, endTime + .5), event);
     const previous = repetitions.at(-1), lead = motionEvent(rep).contactTime - motionEvent(rep).start;
     const restStart = endTime, restSeconds = index > 0 && index % workBlock === 0 ? Math.max(0, settings.restSeconds) : 0;
     const travel = index === 0 ? 0 : cameraTravelSeconds(lastCamera, contactCamera, movement / 100);
@@ -237,7 +236,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
 
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
-    return { solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-player-drills-v21', contentVersion: '2026.09.09',
+    return { solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-player-drills-v22', contentVersion: '2026.09.09',
       drill, settings: { ...settings, mode: 'drill', rhythmPercent: rhythm, movementPercent: movement, shotIntervalSeconds: interval, workBlockSize: workBlock },
       mode: 'drill', repetitions: [...repetitions], restPeriods: [...restPeriods], duration: Math.max(endTime, last ? planRecovery(motionEvent(last)).end + .15 : 3),
       motionTimingAdjusted, rhythmPercent: rhythm, cameraTimeline: { initial: initialCamera ?? DEFAULT_DRILL_CAMERA,
@@ -287,7 +286,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
       const time = playerTime + contact.time;
       const shot = shotDefinition(contact.position, replyBall, replyTarget, `${event.label} — opponent return`);
       const ceiling = resolveOpponentStroke({ ...previous, motionRate: 3, movementRate: 3 },
-        { ...previous, index: repetitions.length, shot, startTime: time, motionRate: 3, movementRate: 3,
+        { ...previous, trajectory: undefined, index: repetitions.length, shot, startTime: time, motionRate: 3, movementRate: 3,
           incomingContact: incomingContact(flight, contact, playerTime) }, replyBall.stroke);
       return groundedOpponentShot(ceiling.shot) && minimumMotionGap({ ...previous, motionRate: 3, movementRate: 3 }, ceiling) <= time - previous.startTime + 1e-8;
     });

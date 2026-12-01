@@ -40,7 +40,9 @@ describe('recovery-centered practice and independent clocks',()=>{
       expect(sampleOpponentTimeline(session.repetitions.map(motionEvent),session.duration)!.root).toEqual(a!.home);
     }
     const serve=compileSession(DRILLS[0]!,{...settings,practiceShotType:'serve',opponentHand});
-    for(const event of serve.repetitions.map(motionEvent))expect(event.root.x).toBeCloseTo(0,5);
+    // Compensated launch headings come from quantized physical solver choices.
+    // Keep the body within 0.1 mm without modifying the resolved ball contact.
+    for(const event of serve.repetitions.map(motionEvent))expect(Math.hypot(event.root.x,event.root.z-12.885)).toBeLessThan(1e-4);
   });
   it('keeps ball physics independent while fitting stroke and travel to a tight interval',()=>{
     const slow=compileSession(DRILLS[0]!,{...settings,rhythmPercent:70,movementPercent:50,shotIntervalSeconds:12});

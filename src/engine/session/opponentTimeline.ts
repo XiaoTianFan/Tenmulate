@@ -5,12 +5,14 @@ import library from '../../content/opponent-motion.json';
 import type { ShotDefinitionV1 } from '../../content/types';
 import type { Vec3 } from '../../domain/vector';
 import type { IncomingContact } from './bounceContact';
+import type { ResolvedTrajectory } from '../trajectory/physics';
+import { planShotStance, sampleShotStance } from './opponentStance';
 
 export const OPPONENT_MOTION = library;
 export type StrokeId = 'forehand' | 'backhand' | 'forehand-slice' | 'backhand-slice' | 'forehand-volley' | 'backhand-volley' | 'backhand-overhead' | 'serve' | 'serve-compact';
 export const isServeMotion = (clip: string): boolean => clip === 'serve' || clip === 'serve-compact';
 export type MotionId = keyof typeof library.clips;
-export type ClipMetadata = Readonly<{ duration: number; contact?: number; contactLocal?: readonly number[]; tossRelease?: number; tossLocal?: readonly number[]; recovery: number; loop: boolean; preparedEntry?: Readonly<{ time: number; blendSeconds: number }> }>;
+export type ClipMetadata = Readonly<{ duration: number; contact?: number; contactLocal?: readonly number[]; launchDirectionLocal?: readonly number[]; tossRelease?: number; tossLocal?: readonly number[]; recovery: number; loop: boolean; preparedEntry?: Readonly<{ time: number; blendSeconds: number }> }>;
 export const motionClip = (id: MotionId): ClipMetadata => library.clips[id];
 export const smoothStep = (value: number): number => { const x = Math.min(1, Math.max(0, value)); return x * x * (3 - 2 * x); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -23,8 +25,10 @@ export type MotionEvent = Readonly<{
   home?: Vec3; recoveryPolicy?: 'home' | 'auto' | 'recover' | 'direct';
   tossEnabled?: boolean;
   incomingContact?: IncomingContact;
+  stance?: Readonly<{ angle: number; kind: 'open' | 'semi-open' | 'closed' }>;
 }>;
 export type MotionRepetition = Readonly<{ index: number; startTime: number; shot: ShotDefinitionV1;
+  trajectory?: Pick<ResolvedTrajectory, 'launchVelocity'>;
   motionRate?: number; movementRate?: number; home?: Vec3; recoveryPolicy?: MotionEvent['recoveryPolicy']; preparedApproach?: boolean;
   incomingContact?: IncomingContact }>;
 
@@ -47,14 +51,21 @@ export const motionEvent = (repetition: MotionRepetition): MotionEvent => {
   // Uniform source-clock scaling preserves all phase ratios and contact anchors.
   // Compact remains its own clip; it receives no additional hidden multiplier.
   const rate = repetition.motionRate ?? 1;
-  const yaw = Math.atan2(shot.target.x - shot.source.x, shot.target.z - shot.source.z);
+  const velocity = repetition.trajectory?.launchVelocity;
+  const launch = velocity && Number.isFinite(velocity.x) && Number.isFinite(velocity.z) && Math.hypot(velocity.x, velocity.z) > 1e-6
+    ? velocity : { x: shot.target.x - shot.source.x, z: shot.target.z - shot.source.z };
+  // Each stroke's horizontal racket-face normal is calibrated at its authored
+  // contact. Mirror that axis with the rig, then aim it at the solved launch
+  // velocity (wind/spin can make that differ from the line to the landing).
+  const nominalHeading = Math.atan2(metadata.launchDirectionLocal?.[0] ?? 0, metadata.launchDirectionLocal?.[2] ?? 1);
+  const yaw = Math.atan2(launch.x, launch.z) - nominalHeading * (shot.opponentHand === 'left' ? -1 : 1);
   const local = rotateMotionPoint(metadata.contactLocal!, yaw, shot.opponentHand);
   const entryTime = repetition.preparedApproach ? metadata.preparedEntry?.time ?? 0 : 0;
   return { index, clip, entryTime, contactTime: startTime, start: startTime - (metadata.contact! - entryTime) / rate,
     end: startTime + (metadata.duration - metadata.contact!) / rate, rate, yaw, hand: shot.opponentHand,
     root: { x: shot.source.x - local.x, y: 0, z: shot.source.z - local.z }, source: shot.source,
     movementRate: repetition.movementRate, home: repetition.home, recoveryPolicy: repetition.recoveryPolicy, tossEnabled: shot.family === 'serve',
-    incomingContact: repetition.incomingContact };
+    incomingContact: repetition.incomingContact, stance: planShotStance(clip, shot.source, launch, shot.opponentHand, nominalHeading) };
 };
 
 /** Select an entry only when the planned incoming leg actually travels. */
@@ -79,6 +90,7 @@ export type MotionSample = Readonly<{
     gait?:'adjust'|'walk'|'jog'|'run'|'authored';stride?:number;runWeight?:number;cadenceHz?:number;shortRun?:number;sourcePhase?:number}>;
   footTargets?: Readonly<{ left: Vec3; right: Vec3 }>;
   footTargetWeight?: number;
+  stance?: Readonly<{ angle: number; weight: number }>;
   /** Local head counter-turn keeps the gaze toward play during lateral running. */
   lookYaw?: number;
   travelLean?: number;
@@ -105,7 +117,7 @@ export const sampleOpponentTimeline = (events: readonly MotionEvent[], time: num
       toss = { x: mix(start.x, event.source.x, alpha), y: start.y + initialY * t - .5 * 9.81 * t * t, z: mix(start.z, event.source.z, alpha) };
     }
     return { root: event.root, yaw: event.yaw, hand: event.hand, event, verticalCorrection,
-      layers: [{ clip: event.clip, time: localTime, weight: 1 }], toss };
+      layers: [{ clip: event.clip, time: localTime, weight: 1 }], stance: sampleShotStance(event, localTime), toss };
   }
   const next = events.find((candidate) => candidate.start > time), previous = [...events].reverse().find((candidate) => candidate.end < time);
   const anchor = next ?? previous!;

@@ -320,7 +320,7 @@ export class TennisScene {
     this.trajectory = trajectory;
     if (!this.session) this.elapsed = 0;
     const family = trajectory.intent.shotType ?? trajectory.intent.family;
-    this.previewEvent = motionEvent({ index: 0, startTime: 3, shot: {
+    this.previewEvent = motionEvent({ index: 0, startTime: 3, trajectory, shot: {
       ...SHOTS[0]!, ...trajectory.intent, family: family === 'serve' || family === 'overhead' || family === 'volley' || family === 'lob' ? family : 'groundstroke',
       opponentHand: trajectory.intent.opponentHand ?? 'right', paceKmh: trajectory.resolved.launchSpeedKmh,
     } });

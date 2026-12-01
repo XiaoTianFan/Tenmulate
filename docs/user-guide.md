@@ -30,6 +30,13 @@ for your illustrative return. Blue stays visible during playback; yellow hides.
 Top-down editing shows incoming trajectories; the illustrative Quick Practice
 return never shows its own trajectory line.
 
+Across Quick Practice, Drills and Editor, the opponent turns its preparation and
+racket contact toward the ball's launch direction. Groundstrokes, slices and
+volleys also vary foot placement between open, semi-open and closed stances;
+serves retain their own toss and jump. Read these as approximate directional cues
+alongside the racket and ball. In real tennis, several stances can produce either
+a down-the-line or cross-court shot.
+
 **Reset config**, above Save config, restores the current mode's defaults:
 camera, both zones, opponent, shot settings, timing, practice set and display/
 environment settings. It does not erase saved configs; select **Save config** to

@@ -134,6 +134,26 @@ after blending, world travel and IK. Runtime checks complement rendered review.
 Only the active opponent bundle is precached; detailed attribution belongs in
 [asset attribution](asset-attribution.md), not a duplicate asset-hash ledger.
 
+Each stroke records its horizontal racket-face normal at authored contact as
+`launchDirectionLocal`. `motionEvent` mirrors that axis with handedness and aligns
+it with the resolved flight's initial velocity, including wind/spin compensation.
+Unsolved planning candidates use the source-to-target bearing. The body root is
+derived from the same rotated contact anchor: linked rallies keep their incoming
+physical contact fixed. Opening feeds instead own an authored body position;
+`resolveOpponentOpening` reconciles contact and flight in at most four solves,
+retaining a matching source/trajectory pair on target retries. Both compilers and
+the standalone editor preview use this shared event geometry.
+
+Groundstroke, slice and volley support lines vary continuously between open,
+semi-open and closed positions using launch bearing and contact side. These are
+illustrative direction cues, not measured biomechanics or guarantees about real
+players' targets. Serves and overheads keep their authored support/jump mechanics.
+`sampleShotStance` uses source time through approach, impact and recovery; the rig
+steps into cached contact-foot anchors, holds them briefly around impact, then
+returns to the authored ready pose. Rigid leg IK leaves the pelvis, upper body,
+grips and racket contact unchanged. Absolute sampling preserves seeks and rhythm
+changes without accumulating orientation or foot offsets.
+
 Six authored venue environments provide quality/performance variants. Court
 geometry, ball state, targets and gameplay collision remain engine-owned.
 Ball highlight affects ball materials rather than adding scene blur.

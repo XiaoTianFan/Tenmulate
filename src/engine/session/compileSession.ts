@@ -1,5 +1,6 @@
 import { resolveOpponentStroke } from './opponentStroke';
 import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
+import { resolveOpponentOpening } from './opponentOpening';
 import { practiceReturnType, resolvePracticeReturn, type PracticeReturn } from './practiceReturn';
 import { planRecovery } from './opponentMovement';
 import { acceptsPlayerReturn, automaticReturnShots, defaultReturnShot, resolveReturnShot } from './returnShot';
@@ -14,7 +15,7 @@ import type { ResolvedTrajectory } from '../trajectory/physics';
 import { aimDirectionToCourtPoint, defaultSpinRateRpm, resolveTrajectory, type SpinKind } from '../trajectory/physics';
 import { normalizeLandingZone, resolveLandingZone, sampleLandingZone, sampleParameter, type LandingZone, type LandingZoneSize } from '../trajectory/landingZone';
 import { createSeededRandom } from '../random/seeded';
-import { minimumMotionGap, motionEvent, motionClip, rotateMotionPoint, strokeForShot, withPreparedApproach } from './opponentTimeline';
+import { minimumMotionGap, motionEvent, strokeForShot, withPreparedApproach } from './opponentTimeline';
 import type { MotionRepetition } from './opponentTimeline';
 import { motionRateForRhythm, normalizeRhythm, normalizeShotInterval, rhythmFromLegacyInterval } from './rhythm';
 import { solveShotInterval } from './shotTiming';
@@ -103,7 +104,7 @@ export type CompiledSession = Readonly<{
   /** Prepared off-thread so mounting a rally never performs a seam solve. */
   previewNext?: Readonly<{ last: CompiledRepetition; next: CompiledSession }>;
   solverVersion: 'ball-v12-opening-serve-pace';
-  plannerVersion: 'gameplay-opponent-footwork-v16' | 'gameplay-player-drills-v21';
+  plannerVersion: 'gameplay-opponent-footwork-v17' | 'gameplay-player-drills-v22';
   contentVersion: '2026.09.09';
   drill: DrillDefinition;
   settings: SessionSettings;
@@ -274,41 +275,39 @@ export const compileSession = (
         ? sourceEvent.netClearanceM
         : practiceProfile?.minimumNetClearanceM ?? sourceShot.netClearanceM,
     };
-    if (mode === 'quick-practice') {
-      const clipId = strokeForShot(shot,index), clip = motionClip(clipId);
-      // The selected point is the body recovery center, not the ball emitter.
-      const root = quickOrigin;
-      let yaw = Math.atan2(target.x-root.x,target.z-root.z);
-      for(let iteration=0;iteration<8;iteration++){
-        const offset=rotateMotionPoint(clip.contactLocal!,yaw,settings.opponentHand);
-        source={x:root.x+offset.x,y:clipId==='backhand-overhead'?offset.y:source.y,z:root.z+offset.z};
-        yaw=Math.atan2(target.x-source.x,target.z-source.z);
-      }
-      shot={...shot,source};
-    }
     // An opening/feed has no incoming flight to wait along. Start it at a
     // supported racket height before solving physics, including saved presets.
-    source = { ...source, y: Math.min(source.y, opponentContactCeiling({ ...shot, stroke: shot.stroke ?? 'forehand' })) };
+    const ceiling = opponentContactCeiling({ ...shot, stroke: shot.stroke ?? 'forehand' });
+    source = { ...source, y: mode === 'quick-practice' && strokeForShot(shot, index) === 'backhand-overhead'
+      ? ceiling : Math.min(source.y, ceiling) };
     shot = { ...shot, source };
     const nominalSpin = practiceType ? spinRateForPracticeShot(practiceType, selectedSpin, settings.spinRateRpm)
       : sourceEvent?.spinRateRpm ?? settings.spinRateRpm ?? defaultSpinRateRpm({ spin: selectedSpin, family });
     const spinRange = practiceType ? spinRateProfileForPracticeShot(practiceType, selectedSpin) : null;
     const spinRateRpm = sampleParameter(nominalSpin, variation, spinRange?.minRpm ?? 0, spinRange?.maxRpm ?? 6000, spinRandom);
-    let trajectory = resolveTrajectory({
-      ...shot, landingZone, launchSpeedKmh, trajectoryMode: sourceEvent?.trajectoryMode ?? settings.trajectoryMode ?? 'natural',
-      spinRateRpm,
-      minimumNetClearanceM: shot.netClearanceM, shotType: practiceType,
-      aimDirectionDeg: returnServePlacement ? undefined : aimDirectionToCourtPoint(source,target),
-      windVelocity: settings.windVelocity, bounceFactor: sourceEvent?.bounceFactor ?? settings.bounceFactor,
-    }, rally ? flight => acceptsPlayerReturn(flight, settings.rally!.shot) : undefined);
+    const resolveOpening = (candidate: ShotDefinitionV1) => {
+      const fit = (next: ShotDefinitionV1) => ({ trajectory: resolveTrajectory({
+        ...next, landingZone, launchSpeedKmh, trajectoryMode: sourceEvent?.trajectoryMode ?? settings.trajectoryMode ?? 'natural',
+        spinRateRpm,
+        minimumNetClearanceM: next.netClearanceM, shotType: practiceType,
+        aimDirectionDeg: returnServePlacement ? undefined : aimDirectionToCourtPoint(next.source, next.target),
+        windVelocity: settings.windVelocity, bounceFactor: sourceEvent?.bounceFactor ?? settings.bounceFactor,
+      }, rally ? flight => acceptsPlayerReturn(flight, settings.rally!.shot) : undefined) });
+      // The selected Quick Practice position is a body/recovery anchor. A new
+      // target changes its contact point, including when a feed is retried.
+      return mode === 'quick-practice' ? resolveOpponentOpening(candidate, quickOrigin, index, fit)
+        : { shot: candidate, fit: fit(candidate) };
+    };
+    const opening = resolveOpening(shot);
+    shot = opening.shot;
+    let trajectory = opening.fit.trajectory;
     if (rally && (!legalRallyFlight(trajectory) || !acceptsPlayerReturn(trajectory, settings.rally!.shot))) {
       // Validate the opening/feed before it is displayed. A random landing
       // sample is replaceable; the configured zone and camera are not.
       for (const alternative of rallyZoneTargets(landingZone, target)) {
-        const next = resolveTrajectory({ ...trajectory.intent, target: alternative,
-          aimDirectionDeg: aimDirectionToCourtPoint(source, alternative) }, flight => acceptsPlayerReturn(flight, settings.rally!.shot));
-        if (!legalRallyFlight(next) || !acceptsPlayerReturn(next, settings.rally!.shot)) continue;
-        shot = { ...shot, target: alternative }; trajectory = next; break;
+        const next = resolveOpening({ ...shot, target: alternative });
+        if (!legalRallyFlight(next.fit.trajectory) || !acceptsPlayerReturn(next.fit.trajectory, settings.rally!.shot)) continue;
+        shot = next.shot; trajectory = next.fit.trajectory; break;
       }
     }
     // Legacy destination views remain usable, but an unscripted shot holds the
@@ -345,7 +344,7 @@ export const compileSession = (
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
     return {
-      solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-opponent-footwork-v16', contentVersion: '2026.09.09',
+      solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-opponent-footwork-v17', contentVersion: '2026.09.09',
       drill, settings: { ...settings, rhythmPercent, shotIntervalSeconds: interval, movementPercent: movementRate * 100, mode },
       repetitions: [...repetitions], restPeriods: [...restPeriods],
       duration: last ? Math.max(planRecovery(motionEvent(last)).end + .15,
@@ -387,7 +386,10 @@ export const compileSession = (
       let returnConfiguration = previous.returnShot;
       // Reject unsupported heights and travel budgets cheaply before fitting
       // outgoing physics and checking the full shared rhythm solver.
-      const choose = (c: (typeof candidates)[number], a = schedulingPrevious, desired = draft) => resolveOpponentStroke(a, { ...desired,
+      const choose = (c: (typeof candidates)[number], a = schedulingPrevious, desired = draft, trajectory?: ResolvedTrajectory) => resolveOpponentStroke(a, { ...desired,
+        // A provisional intercept has a new source (and sometimes target).
+        // Its old opening flight cannot supply this return's launch direction.
+        trajectory,
         startTime: a.startTime + c.gap, shot: { ...desired.shot, source: c.source },
         incomingContact: incomingContact(c.rally.trajectory, c.contact, a.startTime + c.rally.contactTime) },
         mode === 'quick-practice' ? settings.practiceStroke === 'forehand' || settings.practiceStroke === 'backhand' ? settings.practiceStroke : 'auto' : draft.shot.stroke ?? 'auto');
@@ -415,7 +417,7 @@ export const compileSession = (
           if (!legalRallyFlight(trajectory) || !acceptsPlayerReturn(trajectory, returnConfiguration)) continue;
           // Check the real route/rate solver too, before making the intercept
           // immutable. Its chosen shot direction can alter the preparation.
-          const linked = withPreparedApproach(schedulingPrevious, { ...choose(c, schedulingPrevious, desired), trajectory });
+          const linked = withPreparedApproach(schedulingPrevious, { ...choose(c, schedulingPrevious, desired, trajectory), trajectory });
           if (solveShotInterval(schedulingPrevious, linked, c.gap).gap > c.gap + 1e-7) continue;
           outgoing.set(c, { trajectory, draft: desired }); return true;
         }
@@ -460,13 +462,13 @@ export const compileSession = (
       }
       if (position) {
         if (candidate && outgoing.has(candidate)) draft = outgoing.get(candidate)!.draft;
-        if (candidate) draft = choose(candidate);
         const shot = { ...draft.shot, source: position };
         const trajectory = candidate && outgoing.get(candidate)?.trajectory || resolveTrajectory({ ...draft.trajectory.intent, source: position,
           aimDirectionDeg: aimDirectionToCourtPoint(position, shot.target) }, rally ? flight => acceptsPlayerReturn(flight, settings.rally!.shot) : undefined);
         draft = withPreparedApproach(schedulingPrevious, addPracticeReturn({ ...draft, shot, trajectory, reachability: assessDrillReturn(trajectory),
           incomingContact: candidate ? incomingContact(candidate.rally.trajectory, candidate.contact, previous.startTime + candidate.rally.contactTime) : undefined,
           startTime: previous.startTime + (candidate?.gap ?? requestedGap) }));
+        if (candidate) draft = resolveOpponentStroke(schedulingPrevious, draft, strokeChoice);
       }
       if (candidate) {
         plannedReturn = finishReturn(candidate); contactGap = candidate.gap;
