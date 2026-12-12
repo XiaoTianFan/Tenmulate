@@ -106,12 +106,30 @@ With **Stroke side** set to **Automatic**, a ball near the body can leave time
 to move around it for a forehand. A fixed forehand or backhand in a drill keeps
 that choice through preparation and contact.
 
+### Reading the opponent
+
 [Watch the half-speed replay](images/crosscourt-recovery.mp4) or read these
 close-ups from left to right. The top row shows the forehand turn and contact,
 the middle row shows recovery and the split step, and the bottom row shows the
 backhand turn and contact. The close camera is for this illustration.
 
 ![Crosscourt Rhythm showing two strokes with recovery and a split step between them](images/crosscourt-footwork.jpg)
+
+[Compare eight strokes at half speed](images/stroke-sequence.mp4). Watch
+which foot takes the weight and how the racket moves through the ball. At
+0:24 the two serves play side by side, synchronized at contact.
+
+- A rising ball or a rushed return shortens the backswing. Topspin drives
+  finish higher than flat drives. On a two-handed backhand the guide hand
+  stays on the handle through the swing.
+- On a slice the racket travels forward and down. The guide hand leaves
+  early on the backhand slice. Volleys use a short punch with a steadier
+  racket face. [Compare drives, slices and volleys at contact](images/stroke-contacts.jpg).
+- In **Quick Practice**, choose **Return** and change **Serve rhythm**.
+  **Normal** uses a longer windup with the feet apart. **Compact** brings
+  the back foot forward during the toss. [Compare the two serves](images/serve-rhythms.jpg)
+  at the same time before contact. On both serves the front foot lands as
+  the trailing leg swings back. An overhead skips the toss.
 
 ## Video Comparison
 
