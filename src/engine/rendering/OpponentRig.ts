@@ -14,6 +14,7 @@ import {
   createOpponentOutlineMaterial,
   OPPONENT_PRESENTATION,
 } from './presentationMaterials';
+import { attachHeadDetails } from './opponentHead';
 import { rotateStanceSupport, stanceAngle, stanceFootStep, type StanceSupport } from './stanceTargets';
 
 export type OpponentLoadReport = Readonly<{
@@ -175,6 +176,7 @@ export class OpponentRig {
     });
     model.updateMatrixWorld(true);
     const body = model.getObjectByName('NeutralOpponentBody') ?? model;
+    if (url === OPPONENT_MOTION.url && body instanceof THREE.SkinnedMesh) attachHeadDetails(body);
     const sourceBounds = new THREE.Box3().setFromObject(body);
     const sourceHeight = sourceBounds.max.y - sourceBounds.min.y;
     if (!Number.isFinite(sourceHeight) || sourceHeight <= 0.01) {
@@ -192,16 +194,16 @@ export class OpponentRig {
       throw new Error(`Opponent rig is missing bones: ${boneReport.missing.map(({ bone }) => bone).join(', ')}`);
     }
 
-    // The animated fingers and crossed arms need a narrower hull than the static
-    // carrier; the old 4.5 cm shell obscured the grip and face during strokes.
-    this.outlineMaterial = createOpponentOutlineMaterial(scale, gltf.animations.length ? .0045 : undefined);
-    const outlinedMeshes: THREE.Mesh[] = [];
-    model.traverse((object) => {
-      if (object instanceof THREE.SkinnedMesh && object.visible) {
-        outlinedMeshes.push(object);
-      }
-    });
-    for (const mesh of outlinedMeshes) mesh.parent?.add(createOpponentOutlineClone(mesh, this.outlineMaterial));
+    // The kit shades its silhouette in the body pass, avoiding a second
+    // skinned draw. Unclothed legacy carriers retain the inverted hull.
+    if (url !== OPPONENT_MOTION.url) {
+      this.outlineMaterial = createOpponentOutlineMaterial(scale, gltf.animations.length ? .012 : undefined);
+      const outlinedMeshes: THREE.Mesh[] = [];
+      model.traverse(object => {
+        if (object instanceof THREE.SkinnedMesh && object.visible) outlinedMeshes.push(object);
+      });
+      for (const mesh of outlinedMeshes) mesh.parent?.add(createOpponentOutlineClone(mesh, this.outlineMaterial));
+    }
 
     this.model = model;
     this.mixer = new THREE.AnimationMixer(model);
