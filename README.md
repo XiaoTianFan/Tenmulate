@@ -6,6 +6,8 @@ A first-person tennis rehearsal tool for shadow-swing timing, reading incoming
 balls, and visualizing tactical shot sequences. Use a large display with enough
 clear space to move and swing safely.
 
+![An incoming forehand viewed from behind the grass baseline](docs/images/grass-return.jpg)
+
 ## What you can practice
 
 - **Quick Practice:** Rally, Return, Volley and Overhead describe the shot you
@@ -23,6 +25,17 @@ clear space to move and swing safely.
 Six court environments, venue-aware sound, adjustable views and ball highlight
 support the rehearsal. The interface and built-in content support English and
 Simplified Chinese; your own content stays in the language you wrote it.
+
+## Court views
+
+These frames show tablet **Auto** rendering. The closer camera angles show
+the racket at contact and the seam on the incoming ball.
+
+![Evening light and slide marks on the clay court](docs/images/clay-evening.jpg)
+
+![A serve at the worn grass baseline](docs/images/grass-serve.jpg)
+
+![The felt and seam of an incoming ball on hard court](docs/images/ball-detail.jpg)
 
 ## Saves and privacy
 
