@@ -38,7 +38,7 @@ export class AudienceSystem {
   private generation = 0;
   private controller: AbortController | null = null;
   private seats: SeatPlacement[] = [];
-  private material: THREE.MeshStandardMaterial | null = null;
+  private material: THREE.MeshLambertMaterial | null = null;
   private textures: THREE.Texture[] = [];
   private occupancy: AudienceOccupancy = 'empty';
   private time = { value: 0 };
@@ -105,30 +105,52 @@ export class AudienceSystem {
         texture.needsUpdate = true;
         return texture;
       });
-      const material = new THREE.MeshStandardMaterial({ map: this.textures[0], roughness: .94, side: THREE.DoubleSide });
+      // The artwork already includes skin and fabric shading. Diffuse lighting
+      // keeps the venue shadow pass without adding specular glints on flat cards.
+      const material = new THREE.MeshLambertMaterial({
+        map: this.textures[0], side: THREE.DoubleSide, alphaToCoverage: true,
+      });
       material.forceSinglePass = true;
       material.onBeforeCompile = shader => {
         shader.uniforms.audienceTime = this.time;
         shader.uniforms.audienceMotion = this.motion;
         shader.uniforms.audienceBack = { value: this.textures[1] };
-        shader.vertexShader = `attribute vec3 audienceStyle; varying vec3 vAudienceStyle; uniform float audienceTime; uniform float audienceMotion;\n${shader.vertexShader}`
+        shader.vertexShader = `attribute vec4 audienceStyle;
+          varying vec4 audienceUvs;
+          varying float audienceShade;
+          uniform float audienceTime;
+          uniform float audienceMotion;
+          ${shader.vertexShader}`
           .replace('#include <begin_vertex>', `#include <begin_vertex>
-            vAudienceStyle = audienceStyle;
+            vec2 tile = vec2(mod(audienceStyle.x,4.0),3.0-floor(audienceStyle.x/4.0));
+            vec2 cell = vec2((uv.x-.5)*.62, uv.y*.976+.012);
+            // The front and back atlases have distinct optical centres.
+            float front = .572 - tile.x*.060;
+            float back = .521 - tile.x*.032;
+            audienceUvs = (tile.xyxy + vec4(front+cell.x,cell.y,back-cell.x,cell.y))*.25;
+            audienceShade = audienceStyle.w * mix(.24, 1.04, uv.y);
             transformed.x += sin(audienceTime * 1.3 + audienceStyle.y) * .012 * audienceStyle.z * audienceMotion * smoothstep(-.5,.6,position.y);`);
-        shader.fragmentShader = `varying vec3 vAudienceStyle; uniform sampler2D audienceBack;\n${shader.fragmentShader}`
+        shader.fragmentShader = `varying vec4 audienceUvs;
+          varying float audienceShade;
+          uniform sampler2D audienceBack;
+          ${shader.fragmentShader}`
           .replace('#include <map_fragment>', `
-            vec2 localUV = vMapUv;
-            if (!gl_FrontFacing) localUV.x = 1.0-localUV.x;
-            vec2 tile = vec2(mod(vAudienceStyle.x,4.0),3.0-floor(vAudienceStyle.x/4.0));
-            vec2 atlasUV = (clamp(localUV,vec2(.012),vec2(.988)) + tile) / 4.0;
-            vec4 person = gl_FrontFacing ? texture2D(map,atlasUV) : texture2D(audienceBack,atlasUV);
-            // Generated artwork uses an explicit magenta key. GPU cutout keeps
-            // white clothing and avoids transparent sorting / full-quad overdraw.
-            if (min(person.r,person.b)-person.g > .12) discard;
-            diffuseColor *= person;
-          `);
+            vec3 person = gl_FrontFacing ? texture2D(map,audienceUvs.xy).rgb : texture2D(audienceBack,audienceUvs.zw).rgb;
+            // Recover coverage and subtract the magenta mixed into filtered
+            // pixels by mipmaps. The fallback discard also works without MSAA.
+            float spill = max(0., min(person.r,person.b)-person.g);
+            float alpha = 1. - smoothstep(.07,.61,spill);
+            if (alpha < .18) discard;
+            person.rb = max(vec2(0.),person.rb-vec2(spill));
+            person /= max(.48,1.-spill);
+            diffuseColor *= vec4(person * audienceShade, alpha);
+          `)
+          .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+            // A seated audience receives diffuse skylight from above as well
+            // as the court. Lift both sides of the billboard toward world up.
+            normal = normalize(normal + viewMatrix[1].xyz * .52);`);
       };
-      material.customProgramCacheKey = () => 'seated-audience-v1';
+      material.customProgramCacheKey = () => 'seated-audience-v2';
       this.material = material;
       this.rebuild();
     } catch (error) {
@@ -152,9 +174,10 @@ export class AudienceSystem {
     const rotation = new THREE.Quaternion();
     const position = new THREE.Vector3();
     const up = new THREE.Vector3(0,1,0);
+    const scale = new THREE.Vector3();
     for (const [key, indices] of chunks) {
-      const geometry = new THREE.PlaneGeometry(1.3,1.4);
-      const styles = new Float32Array(indices.length*3);
+      const geometry = new THREE.PlaneGeometry(1.3 * .62, 1.4);
+      const styles = new Float32Array(indices.length*4);
       const mesh = new THREE.InstancedMesh(geometry, this.material, indices.length);
       mesh.name = `spectator-chunk-${key}`;
       indices.forEach((id, i) => {
@@ -162,12 +185,15 @@ export class AudienceSystem {
         const h = seatHash(id);
         const size = .95 + (h % 11)*.01;
         position.set(p[0] + Math.sin(p[3])*.10,p[1]+.71*size,p[2]+Math.cos(p[3])*.10);
-        rotation.setFromAxisAngle(up,p[3]);
-        matrix.compose(position,rotation,new THREE.Vector3(size,size,size));
+        rotation.setFromAxisAngle(up, p[3] + ((h >>> 16) % 15 - 7) * .015);
+        matrix.compose(position, rotation, scale.setScalar(size));
         mesh.setMatrixAt(i,matrix);
-        styles.set([h%16,(h%628)/100,h%7===0?1:0],i*3);
+        // Use distinct hash bits for clothing value and sprite index.
+        // Shade the upper tiers under the canopy.
+        const shade = (1.05 + ((h >>> 8) % 31) * .014) * (1 - .21 * THREE.MathUtils.smoothstep(p[1], 5, 21));
+        styles.set([h%16,(h%628)/100,h%7===0?1:0,shade],i*4);
       });
-      geometry.setAttribute('audienceStyle',new THREE.InstancedBufferAttribute(styles,3));
+      geometry.setAttribute('audienceStyle',new THREE.InstancedBufferAttribute(styles,4));
       mesh.instanceMatrix.needsUpdate = true;
       mesh.receiveShadow = true;
       mesh.castShadow = false;

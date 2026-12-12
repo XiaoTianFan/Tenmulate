@@ -1,4 +1,5 @@
-import { dressSurface } from './courtDetail';
+import { dressSurface } from './playingSurface';
+import { dressStands } from './standMaterials';
 import * as THREE from 'three';
 import { COURT, type SurfaceId } from '../../domain/court';
 import type { SceneMaterialBundle } from './sceneMaterials';
@@ -217,7 +218,9 @@ export class VenueAssetManager {
       const manifest = selectVenueVariant(catalog, variant);
       const model = await fetch(manifest.url, { signal: controller.signal });
       if (!model.ok) throw new Error(`Arena model HTTP ${model.status}`);
-      const chunks: Uint8Array[] = [];
+      // The manifest length is validated and capped before allocating. Fill
+      // the destination incrementally so venue switches need no second copy.
+      const bytes = new Uint8Array(manifest.bytes);
       let loadedBytes = 0;
       const reader = model.body?.getReader();
       if (!reader) throw new Error('Arena response has no body');
@@ -226,13 +229,12 @@ export class VenueAssetManager {
         if (done) break;
         loadedBytes += value.byteLength;
         if (loadedBytes > manifest.bytes) { await reader.cancel(); throw new Error('Arena asset exceeds its declared size'); }
-        chunks.push(value);
-        if (generation === this.generation) this.update({ status: 'loading', loadedBytes, totalBytes: manifest.bytes });
+        bytes.set(value, loadedBytes - value.byteLength);
+        // Metrics sample this state directly. Reapplying the visible venue
+        // for every network chunk would invalidate the cached sun shadow.
+        if (generation === this.generation) this.state = { status: 'loading', loadedBytes, totalBytes: manifest.bytes };
       }
       if (loadedBytes !== manifest.bytes) throw new Error('Incomplete arena download');
-      const bytes = new Uint8Array(loadedBytes);
-      let offset = 0;
-      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
       const digest = await crypto.subtle.digest('SHA-256', bytes);
       const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
       if (hash !== manifest.sha256) throw new Error('Arena content hash mismatch');
@@ -251,6 +253,7 @@ export class VenueAssetManager {
       parsed.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
         object.receiveShadow = true;
+        dressStands(object, this.venueId);
         // A million seat triangles need not be redrawn into every shadow pass.
         object.castShadow = !(object instanceof THREE.InstancedMesh) && !/seat pedestals|net cords/i.test(object.name);
         if (object.userData.surfaceRole) object.castShadow = false;
@@ -302,6 +305,13 @@ export class VenueAssetManager {
       this.audienceManifest = catalog.audience;
       this.setRoofVisible(this.roofVisible);
       this.group.add(parsed);
+      // The arena has fixed court registration. Camera movement, fixture
+      // intensity and roof visibility leave every venue transform unchanged.
+      parsed.updateWorldMatrix(true, true);
+      parsed.traverse(object => {
+        object.matrixAutoUpdate = false;
+        object.matrixWorldAutoUpdate = false;
+      });
       this.group.visible = this.active;
       this.readyState = { status: 'ready', loadedBytes, totalBytes: manifest.bytes };
       this.update(this.readyState);

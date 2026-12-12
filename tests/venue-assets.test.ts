@@ -47,6 +47,28 @@ function serve(m = manifest, data = bytes) {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); parse.mockReset(); });
 
 describe('authored venue boundary', () => {
+  it('delivers streamed bytes in order without invalidating the scene per network chunk', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, 1));
+        controller.enqueue(bytes.slice(1));
+        controller.close();
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(manifest)).mockResolvedValueOnce(new Response(stream)));
+    const changed = vi.fn(), manager = new VenueAssetManager(changed);
+    const scene = registeredScene();
+    parse.mockResolvedValueOnce({ scene });
+    manager.setActive(true);
+    await vi.waitFor(() => expect(manager.state.status).toBe('ready'));
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(new Uint8Array(parse.mock.calls[0]![0])).toEqual(bytes);
+    const anchor = scene.getObjectByName('baseline_far')!;
+    expect(anchor.matrixAutoUpdate).toBe(false);
+    expect(anchor.matrixWorldAutoUpdate).toBe(false);
+    expect(anchor.getWorldPosition(new THREE.Vector3()).toArray()).toEqual(COURT_ASSET_ANCHORS.baseline_far);
+    manager.dispose();
+  });
   it.each(VENUE_IDS)('retains top-down cutaway across async loads and quality switches in %s', async id => {
     const catalog = { ...manifest, id, url: `/assets/venues/${id}/${id}.abcdef123456.glb`,
       performance: { ...manifest, id, url: `/assets/venues/${id}/${id}.performance.abcdef123456.glb` } };
