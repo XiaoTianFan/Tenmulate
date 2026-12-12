@@ -47,12 +47,29 @@ export class DynamicSkySystem {
   readonly sky = new Sky();
   private readonly environmentScene = new THREE.Scene();
   private readonly environmentSky = new Sky();
-  private readonly pmrem: THREE.PMREMGenerator;
+  private pmrem: THREE.PMREMGenerator;
   private environmentTarget: THREE.WebGLRenderTarget | null = null;
   private indoorEnvironment: THREE.WebGLRenderTarget | null = null;
   private changedAt = 0;
   private dirty = false;
   private size = 256;
+  private skyKey = '';
+
+  releaseTargets() {
+    this.pmrem.dispose();
+    this.environmentSky.geometry.dispose();
+    this.indoorEnvironment?.dispose();
+    this.indoorEnvironment = null;
+    this.environmentTarget?.dispose();
+    this.environmentTarget = null;
+    this.scene.environment = null;
+    this.dirty = true;
+  }
+
+  restore(renderer: THREE.WebGLRenderer) {
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    if (!this.sky.visible) this.applyRoom();
+  }
 
   setCompact(compact: boolean) {
     const size = compact ? 128 : 256;
@@ -115,6 +132,9 @@ export class DynamicSkySystem {
     }
 
     this.scene.background = null;
+    // Restore the outdoor cache immediately when leaving a hall. Wind and
+    // audience changes do not require a costly sky convolution.
+    this.scene.environment = this.environmentTarget?.texture ?? null;
     const elevation = state.elevation;
     const azimuth = configuration.lightDirection;
     const sunPosition = new THREE.Vector3().setFromSphericalCoords(
@@ -130,16 +150,23 @@ export class DynamicSkySystem {
     const warm = new THREE.Color(0xffa45c);
     const neutral = new THREE.Color(0xfff1d0);
     this.sun.color.copy(neutral).lerp(warm, state.golden * .8);
+    if (configuration.weather !== 'clear') this.sun.color.lerp(new THREE.Color(0xdce8fc), configuration.weatherIntensity);
     this.sun.intensity = state.sunIntensity;
     this.hemisphere.color.set(configuration.weather === 'clear' ? 0xcfe8ff : 0xaab9c2);
     this.hemisphere.groundColor.set(configuration.weather === 'rain' ? 0x27352d : 0x75786b);
     this.hemisphere.intensity = state.hemisphereIntensity;
-    this.scene.environmentIntensity = state.environmentIntensity;
+    this.scene.environmentIntensity = state.environmentIntensity * configuration.lightIntensity;
     const fogColor = new THREE.Color(configuration.weather === 'rain' ? 0x71808a : configuration.weather === 'overcast' ? 0xaab8bf : definition.background);
     const fogCompression = configuration.weather === 'clear' ? 1 : THREE.MathUtils.lerp(0.92, 0.55, configuration.weatherIntensity);
-    this.scene.fog = new THREE.Fog(fogColor, definition.fogNear * fogCompression, definition.fogFar * fogCompression);
-    this.dirty = true;
-    this.changedAt = performance.now();
+    // Aerial perspective begins behind the net. Avoid pale blue bleachers at night.
+    fogColor.lerp(new THREE.Color(0x122337), 1 - state.daylight);
+    this.scene.fog = new THREE.Fog(fogColor, definition.fogNear * .32 * fogCompression, definition.fogFar * 1.28 * fogCompression);
+    const key = [configuration.weather, configuration.weatherIntensity, elevation, azimuth].join('/');
+    if (this.skyKey !== key) {
+      this.skyKey = key;
+      this.dirty = true;
+      this.changedAt = performance.now();
+    }
   }
 
   update(now: number): void {
@@ -153,13 +180,9 @@ export class DynamicSkySystem {
   }
 
   dispose(): void {
-    this.scene.environment = null;
-    this.environmentTarget?.dispose();
-    this.pmrem.dispose();
-    this.indoorEnvironment?.dispose();
+    this.releaseTargets();
     this.sky.geometry.dispose();
     this.sky.material.dispose();
-    this.environmentSky.geometry.dispose();
     this.environmentSky.material.dispose();
   }
 }

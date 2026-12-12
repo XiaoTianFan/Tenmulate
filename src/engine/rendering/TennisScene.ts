@@ -1,11 +1,13 @@
-import { ContactShadows, courtRatio, feltMap, mobileAuto, orientBall } from './courtDetail';
+import { AdaptiveResolution, ContactShadows, courtRatio, mobileAuto } from './courtDetail';
+import { feltMap, finishBall, orientBall } from './tennisBall';
+import { releaseSurfaceUpload } from './playingSurface';
 import { PlayerCameraControl } from './PlayerCameraControl';
 import type { PreviewAudioFrame } from '../audio/previewCues';
 import * as THREE from 'three';
 import { capturePixelRatio } from '../capture/CourtCapture';
 import { cameraRotationRadians } from '../../domain/camera';
 import { COURT, type SurfaceId } from '../../domain/court';
-import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, isOutdoorVenue, windVelocityFromEnvironment, type EnvironmentConfiguration } from '../../domain/environment';
+import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, isOutdoorVenue, type EnvironmentConfiguration } from '../../domain/environment';
 import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
 import { aimDirectionToCourtPoint, sampleTrajectoryAt } from '../trajectory/physics';
 import { createCourt } from './buildCourt';
@@ -197,7 +199,9 @@ export class TennisScene {
   private adaptivePixelRatio = Math.min(window.devicePixelRatio, 1.75);
   private resizePending = true;
   private readonly rendererSize = new THREE.Vector2();
-  private slowMetricWindows = 0;
+  private readonly adaptation = new AdaptiveResolution();
+  private shadowLayout = '';
+  private contextLost = false;
   private environmentConfiguration = DEFAULT_ENVIRONMENT;
   private cameraConfiguration: CameraConfiguration = {
     eyeHeight: 1.7,
@@ -225,6 +229,8 @@ export class TennisScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.5;
     this.renderer.shadowMap.enabled = true;
+    this.canvas.addEventListener('webglcontextlost', this.releaseGpuResources);
+    this.canvas.addEventListener('webglcontextrestored', this.refreshGpuResources);
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.profiler = (options.profile ?? new URLSearchParams(window.location.search).get('profileRenderer') === '1')
       ? new RendererProfiler(this.renderer.getContext() as WebGL2RenderingContext) : null;
@@ -298,8 +304,8 @@ export class TennisScene {
       map: felt, bumpMap: felt, bumpScale: .0012, roughness: .93,
       metalness: 0,
     });
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(COURT.ballRadius * 1.34, 24, 16), this.ballMaterial);
-    this.finishBall(this.ball);
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(COURT.ballRadius * 1.34, 40, 28), this.ballMaterial);
+    finishBall(this.ball);
     this.ball.castShadow = true;
     this.balls.push(this.ball);
     this.scene.add(this.ball);
@@ -486,7 +492,8 @@ export class TennisScene {
       material.emissive.setHex(presentation.emissive).lerp(this.focusEmission, weight);
       material.emissiveIntensity = presentation.emissiveIntensity + weight * .55;
     }
-    this.canvas.dataset.ballFocusStrength = target.toFixed(4);
+    const strength = target.toFixed(4);
+    if (this.canvas.dataset.ballFocusStrength !== strength) this.canvas.dataset.ballFocusStrength = strength;
   }
 
   setPlaybackRate(rate: number): void {
@@ -524,12 +531,18 @@ export class TennisScene {
       this.environmentConfiguration.audience, arena?.renderedVariant ?? arena?.variant ?? 'quality');
     // Fabric casts one continuous shade, with a bounded diffuse-light allowance.
     // Reset on every asset/venue/cutaway transition; hard and fallback stay intact.
-    this.sun.shadow.needsUpdate = true;
+    const { venue, timeOfDay, lightDirection } = this.environmentConfiguration;
+    const layout = [venue, timeOfDay, lightDirection, ready, arena?.renderedVariant, this.reviewRoofVisible, this.courtOverview].join('/');
+    if (this.shadowLayout !== layout) {
+      this.shadowLayout = layout;
+      this.sun.shadow.needsUpdate = true;
+    }
+    this.shadows.setLighting(this.sun, resolveVenueLighting(this.environmentConfiguration).fixtureScale);
     this.sun.shadow.intensity = ready && arena ? arena.sunShadowIntensity : 1;
     this.sun.shadow.radius = this.sun.shadow.intensity < 1 ? 4 : 2;
     this.canvas.dataset.sunShadowIntensity = String(this.sun.shadow.intensity);
     arena?.applySurface(this.surface, this.materialBundle,
-      this.environmentConfiguration.weather === 'rain' ? this.environmentConfiguration.weatherIntensity : 0);
+      isOutdoorVenue(venue) && this.environmentConfiguration.weather === 'rain' ? this.environmentConfiguration.weatherIntensity : 0);
     // All venue bowls/roofs must participate, not just the playing rectangle.
     this.sun.shadow.camera.left = -60;
     this.sun.shadow.camera.right = 60;
@@ -592,13 +605,42 @@ export class TennisScene {
     this.renderer.toneMappingExposure = resolveVenueLighting(configuration).exposure;
     this.skySystem.apply(configuration, definition);
     this.weatherSystem.apply(configuration);
-    const wind = windVelocityFromEnvironment(configuration);
-    updateSceneMaterialEnvironment(this.materialBundle, this.elapsed, configuration.weather === 'rain' ? configuration.weatherIntensity * 0.86 : 0, wind.x, wind.z);
+    updateSceneMaterialEnvironment(this.materialBundle, isOutdoorVenue(configuration.venue) && configuration.weather === 'rain' ? configuration.weatherIntensity * 0.86 : 0);
     // Release deselected resources before activating the next venue.
     for (const [id, arena] of Object.entries(this.authoredArenas)) if (configuration.venue !== id) arena.setActive(false);
     this.authoredArenas[configuration.venue].setActive(true);
     this.syncArenaPresentation();
   }
+
+  private readonly releaseGpuResources = () => {
+    this.contextLost = true;
+    this.profiler?.reset();
+    // Detach Three's buffer/texture listeners while their original context
+    // is lost. Retain geometry arrays, image bitmaps and material ownership.
+    this.scene.traverse(object => {
+      if (object instanceof THREE.InstancedMesh) object.dispose();
+      if (object instanceof THREE.SkinnedMesh) object.skeleton.boneTexture?.dispose();
+      if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
+        object.geometry.dispose();
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+          for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
+        }
+      }
+    });
+    releaseSurfaceUpload();
+    this.audience.releaseTextureUploads();
+    this.sun.shadow.dispose();
+    this.sun.shadow.map = null;
+    this.skySystem.releaseTargets();
+  };
+
+  private readonly refreshGpuResources = () => {
+    this.contextLost = false;
+    this.sun.shadow.needsUpdate = true;
+    this.skySystem.restore(this.renderer);
+    this.adaptation.reset();
+    this.resize();
+  };
 
   private configureShadows() {
     // Cache architecture on mobile. Moving objects use the contact batch
@@ -606,6 +648,7 @@ export class TennisScene {
     const dynamic = this.qualityMode !== 'performance' && !this.autoPerformance;
     this.skySystem.setCompact(!dynamic);
     this.sun.shadow.autoUpdate = dynamic;
+    this.shadows.setLighting(this.sun, resolveVenueLighting(this.environmentConfiguration).fixtureScale);
     this.sun.shadow.needsUpdate = true;
     this.fallbackBallMachine?.traverse(object => { if (object instanceof THREE.Mesh) object.castShadow = dynamic; });
     this.opponent.group.traverse(object => {
@@ -619,7 +662,7 @@ export class TennisScene {
     this.autoPerformance = mode === 'auto' && mobileAuto(window.innerWidth, navigator.maxTouchPoints,
       window.matchMedia('(any-pointer: coarse)').matches);
     this.configureShadows();
-    this.slowMetricWindows = 0;
+    this.adaptation.reset();
     this.adaptivePixelRatio = mode === 'performance'
       ? Math.min(window.devicePixelRatio, 1)
       : mode === 'quality'
@@ -725,20 +768,10 @@ export class TennisScene {
     };
   }
 
-  private finishBall(ball: THREE.Mesh) {
-    const material = ball.material as THREE.MeshStandardMaterial;
-    material.customProgramCacheKey = () => 'felt-seam-v1';
-    material.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        float seam = smoothstep(.045, .19, sampledDiffuseColor.b - sampledDiffuseColor.r);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8,.82,.69), seam);`);
-    };
-  }
-
   private ensureBallCount(count: number): void {
     while (this.balls.length < count) {
       const ball = new THREE.Mesh(this.ball.geometry, this.ballMaterial.clone());
-      this.finishBall(ball);
+      finishBall(ball);
       ball.castShadow = this.sun.shadow.autoUpdate;
       ball.scale.copy(this.ball.scale);
       this.balls.push(ball);
@@ -774,6 +807,7 @@ export class TennisScene {
     this.profiler?.reset();
     if (this.active === active) return;
     this.active = active;
+    this.adaptation.reset();
     this.canvas.dataset.sceneActive = String(active);
     this.lastFrame = performance.now();
     this.metricStartedAt = this.lastFrame; this.metricFrames = 0;
@@ -786,6 +820,7 @@ export class TennisScene {
   }
 
   private readonly animate = (now: number): void => {
+    if (this.contextLost) return;
     this.resizeBeforeRender();
     this.profiler?.beginFrame(now, document.visibilityState === 'visible');
     const delta = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
@@ -795,14 +830,6 @@ export class TennisScene {
     if(this.session&&!this.session.previewLoop&&!this.session.planningIssues?.length&&!this.sessionClock&&this.loopTrajectory&&this.session.duration>0)this.elapsed%=this.session.duration;
     this.skySystem.update(now);
     this.weatherSystem.update(this.elapsed);
-    const wind = windVelocityFromEnvironment(this.environmentConfiguration);
-    updateSceneMaterialEnvironment(
-      this.materialBundle,
-      this.elapsed,
-      this.environmentConfiguration.weather === 'rain' ? this.environmentConfiguration.weatherIntensity * 0.86 : 0,
-      wind.x,
-      wind.z,
-    );
     this.profiler?.mark('environment');
     let opponentRoot: MotionSample['root'] | undefined;
     let practiceRepetition: CompiledRepetition | undefined;
@@ -926,7 +953,8 @@ export class TennisScene {
     this.landingZoneControl.update();
     this.returnLandingZoneControl.update();
     this.playerCameraControl.update();
-    this.canvas.dataset.playerCameraScreen = JSON.stringify(this.playerCameraControl.screenPoints());
+    const cameraScreen = JSON.stringify(this.playerCameraControl.screenPoints());
+    if (this.canvas.dataset.playerCameraScreen !== cameraScreen) this.canvas.dataset.playerCameraScreen = cameraScreen;
     this.opponentPositionControl.update();
     const cursor = this.playerCameraControl.cursor || this.opponentPositionControl.cursor || this.returnLandingZoneControl.cursor || this.landingZoneControl.cursor;
     if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
@@ -968,16 +996,20 @@ export class TennisScene {
       });
       const fps = (this.metricFrames * 1000) / metricElapsed;
       if (this.qualityMode === 'auto') {
-        this.slowMetricWindows = fps < 52 ? this.slowMetricWindows + 1 : Math.max(0, this.slowMetricWindows - 1);
-        if (this.slowMetricWindows >= 3 && !this.autoPerformance && this.activeAuthoredArena?.state.status === 'ready') {
+        const ceiling = courtRatio(this.rendererSize.x, this.rendererSize.y, Math.min(window.devicePixelRatio, 1.5), this.autoPerformance);
+        const actual = this.renderer.getPixelRatio();
+        const target = this.adaptation.sample(fps, actual, ceiling, !this.captureActive && metricElapsed < 1800
+          && document.visibilityState === 'visible' && this.activeAuthoredArena?.state.status === 'ready'
+          && this.audience.state.status !== 'loading');
+        if (target?.compact && !this.autoPerformance) {
           this.autoPerformance = true;
           this.configureShadows();
           for (const arena of Object.values(this.authoredArenas)) arena.setVariant('performance');
-        }
-        if (this.slowMetricWindows >= 3 && this.adaptivePixelRatio > 0.8) {
-          this.adaptivePixelRatio = Math.max(0.8, this.adaptivePixelRatio - 0.2);
           this.resize();
-          this.slowMetricWindows = 0;
+        }
+        if (target && actual !== target.ratio) {
+          this.adaptivePixelRatio = target.ratio;
+          this.resize();
         }
       }
       this.metricFrames = 0;
@@ -1032,6 +1064,7 @@ export class TennisScene {
     if (this.rendererSize.x === width && this.rendererSize.y === height && this.renderer.getPixelRatio() === pixelRatio) return;
     this.profiler?.reset();
     this.renderer.setDrawingBufferSize(width, height, pixelRatio);
+    this.rendererSize.set(width, height);
     this.camera.aspect = width / height;
     this.applyCamera();
   }
@@ -1039,6 +1072,8 @@ export class TennisScene {
   dispose(): void {
     this.profiler?.dispose();
     this.practicePreview?.dispose();
+    this.canvas.removeEventListener('webglcontextlost', this.releaseGpuResources);
+    this.canvas.removeEventListener('webglcontextrestored', this.refreshGpuResources);
     this.resizeObserver.disconnect();
     this.renderer.setAnimationLoop(null);
     for (const arena of Object.values(this.authoredArenas)) arena.dispose();

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
-import { ContactShadows, courtRatio, mobileAuto, orientBall } from '../src/engine/rendering/courtDetail';
+import { AdaptiveResolution, ContactShadows, courtRatio, mobileAuto, orientBall } from '../src/engine/rendering/courtDetail';
 import type { ResolvedTrajectory } from '../src/engine/trajectory/physics';
 
 it('bounds tablet fill cost and retains manual quality resolution', () => {
@@ -42,4 +42,38 @@ it('fades ball occlusion with height and clears the batch on hide', () => {
   batch.update(rig, [ball]);
   expect(batch.mesh.visible).toBe(false);
   expect(batch.mesh.count).toBe(0);
+});
+
+it('projects the mobile ball away from the sun and avoids doubling dynamic shadows', () => {
+  const batch = new ContactShadows(), rig = new THREE.Group(), ball = new THREE.Mesh();
+  rig.visible = false;
+  ball.position.set(0, 1, 0);
+  const sun = new THREE.DirectionalLight(0xffffff, 4);
+  sun.position.set(10, 10, -10);
+  sun.shadow.autoUpdate = false;
+  batch.setLighting(sun, 0);
+  batch.update(rig, [ball]);
+  expect(batch.mesh.count).toBe(2);
+  const matrix = new THREE.Matrix4();
+  batch.mesh.getMatrixAt(1, matrix);
+  expect(matrix.elements[12]).toBeCloseTo(-1);
+  expect(matrix.elements[14]).toBeCloseTo(1);
+  sun.shadow.autoUpdate = true;
+  batch.setLighting(sun, 0);
+  batch.update(rig, [ball]);
+  expect(batch.mesh.count).toBe(1);
+});
+
+it('adapts from actual tablet resolution and recovers only with sustained headroom', () => {
+  const adaptation = new AdaptiveResolution();
+  const slow = () => adaptation.sample(43, 1.12, 1.12, true);
+  expect(slow()).toBeNull();
+  expect(slow()).toBeNull();
+  expect(adaptation.sample(3, 1.12, 1.12, false)).toBeNull();
+  expect(slow()).toBeNull();
+  expect(slow()).toBeNull();
+  expect(slow()?.ratio).toBeCloseTo(.97);
+  const fast = () => adaptation.sample(60, .97, 1.12, true);
+  for (let i = 0; i < 11; i++) expect(fast()).toBeNull();
+  expect(fast()?.ratio).toBeCloseTo(1.045);
 });

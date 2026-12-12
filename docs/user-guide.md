@@ -537,9 +537,11 @@ changes. Camera-position and perspective presets can be saved separately.
 **Ball highlight** changes the approaching ball's appearance without blurring the
 court. Playback provides pause, seek, restart, variation and fullscreen controls.
 
-On touch tablets, **Auto** starts with lighter venue models and cached stadium
-shadows. **Quality** adds moving sun shadows and can cost more battery and frame
-time. The ball seam turns with shot spin. Its highlight remains adjustable.
+On touch tablets, start with **Auto**. It loads lighter venue models, keeps
+the shadows of moving players and balls, and adjusts resolution as the frame
+rate changes. **Performance** limits resolution for a steadier workload.
+**Quality** adds finer stadium details and more precise sun shadows, which can
+use more battery. The seam follows the ball's spin as it changes on the bounce.
 
 **Sound** is available while configuring and during playback. If prompted, select
 **Tap to enable sound**. Adjust contact, bounce, training cues, ambience and crowd

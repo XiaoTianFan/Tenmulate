@@ -60,6 +60,9 @@ export function createSurfaceAtlas() {
 
 let atlas: THREE.DataTexture | undefined;
 let users = 0;
+// Keep the CPU pixels and material owners across a WebGL context reset.
+export function releaseSurfaceUpload() { atlas?.dispose(); }
+
 function acquireAtlas(material: THREE.Material) {
   atlas ??= createSurfaceAtlas();
   users++;

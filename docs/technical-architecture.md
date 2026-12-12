@@ -156,18 +156,31 @@ changes without accumulating orientation or foot offsets.
 
 Six authored venue environments provide quality/performance variants. Court
 geometry, ball state, targets and gameplay collision remain engine-owned.
-Native surfaces sample mipmapped grain and wear in court coordinates. Ball
-orientation uses the launch spin vector and absolute flight age, including after
-seeks. This visual approximation keeps the launch rate through the bounce.
-The felt and seam share a texture. The active mannequin's practice kit follows
-its existing skin weights, and the rigid strings share one racket-local mesh.
+Native and alternative surfaces share one mipmapped atlas of grain, skid marks
+and wear in court coordinates. Hard, clay and grass shaders interpret that data
+differently. Rain changes the finish outdoors. Static venue transforms are
+frozen after loading. The crowd uses instanced, tightly cropped spectator cards.
+
+Ball orientation is sampled from absolute flight age. The renderer estimates
+incoming velocity from the last flight sample and impact speed, then applies
+the court impulse model at each bounce. The cached spin phases preserve seam
+orientation through contact and seeks. Felt, recessed seams and ink share one
+texture. The opponent's kit follows its existing skin weights, with silhouette
+shading in the body pass. The head details and racket strings each use a single
+rigid mesh attached to their respective animated parts.
 
 Auto starts with performance assets for narrow windows and coarse touch devices.
 That path and manual Performance cap the drawing buffer at 1.25 million pixels,
 prefilter lighting at 128 pixels per cube face, and cache the architectural sun
-shadow until lighting, geometry or roof visibility changes. A single instanced
-batch supplies local occlusion for moving feet and balls. Quality retains dynamic
-sun shadows and 256-pixel environment faces. Capture applies its own tighter cap.
+shadow until lighting, geometry or roof visibility changes. One instanced batch
+projects the posed limbs and ball onto the court, attenuates direct shadows
+under roofs and adds local occlusion at the feet and ball. Quality retains
+dynamic sun shadows and 256-pixel environment faces. Capture has its own cap.
+
+Auto lowers resolution after three consecutive one-second windows below 52 fps
+and recovers in smaller steps after twelve windows at 59 fps or higher. Venue
+loads, hidden tabs, long gaps and capture reset the counters. WebGL context
+restoration invalidates the cached shadows and prefiltered lighting.
 
 ## Sound and capture
 

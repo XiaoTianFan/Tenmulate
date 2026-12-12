@@ -48,6 +48,10 @@ export class AudienceSystem {
 
   constructor() { this.group.name = 'instanced-seated-audience'; }
 
+  releaseTextureUploads(): void {
+    for (const texture of this.textures) texture.dispose();
+  }
+
   apply(venue: VenueId, descriptor: AudienceManifest | undefined, occupancy: AudienceOccupancy, variant: VenueVariant): void {
     this.occupancy = occupancy;
     this.variant = variant;

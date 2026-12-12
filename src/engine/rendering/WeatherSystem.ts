@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { isOutdoorVenue, windVelocityFromEnvironment, type EnvironmentConfiguration } from '../../domain/environment';
 
+const DROP_COUNT = 1800;
+
 export class WeatherSystem {
   readonly rain: THREE.LineSegments;
   private readonly material: THREE.ShaderMaterial;
 
   constructor(scene: THREE.Scene) {
-    const count = 850;
+    const count = DROP_COUNT;
     const positions = new Float32Array(count * 2 * 3);
     const tips = new Float32Array(count * 2);
     let state = 0x51f15e;
@@ -20,9 +22,11 @@ export class WeatherSystem {
       const y = random() * 22;
       const z = (random() - 0.5) * 58;
       const offset = index * 6;
-      positions.set([x, y, z, x, y - (0.42 + random() * 0.65), z], offset);
+      // Wrap the anchor, then extend the streak. Wrapping its endpoints
+      // independently produced occasional 22-metre vertical lines.
+      positions.set([x, y, z, x, y, z], offset);
       tips[index * 2] = 0;
-      tips[index * 2 + 1] = 1;
+      tips[index * 2 + 1] = .012 + random() * .023;
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -44,11 +48,16 @@ export class WeatherSystem {
         varying float vRainAlpha;
         void main() {
           vec3 p = position;
-          p.y = mod(p.y - time * (11.0 + intensity * 12.0) + 22.0, 22.0);
+          float seed = fract(position.x * 17.67 + position.y * 4.74);
+          float speed = 6. + seed * 3. + intensity;
+          p.y = mod(p.y - time * speed, 22.0);
+          p.y += rainTip * speed;
           p.x = mod(p.x + time * wind.x * 0.55 + 27.0, 54.0) - 27.0;
           p.z = mod(p.z + time * wind.y * 0.55 + 29.0, 58.0) - 29.0;
-          p.xz -= wind * rainTip * 0.055;
-          vRainAlpha = mix(0.22, 0.68, intensity);
+          p.xz -= wind * rainTip * .55;
+          float distanceFade = 1. - smoothstep(14., 45., distance(cameraPosition, p));
+          vRainAlpha = (.10 + .31 * intensity) * (.5 + .5 * seed)
+            * distanceFade * (1. - rainTip * 22.);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }
       `,
@@ -63,6 +72,7 @@ export class WeatherSystem {
 
   apply(configuration: EnvironmentConfiguration): void {
     this.rain.visible = isOutdoorVenue(configuration.venue) && configuration.weather === 'rain' && configuration.weatherIntensity > 0;
+    this.rain.geometry.setDrawRange(0, 2 * Math.floor(DROP_COUNT * configuration.weatherIntensity));
     this.material.uniforms.intensity!.value = configuration.weatherIntensity;
     const wind = windVelocityFromEnvironment(configuration);
     (this.material.uniforms.wind!.value as THREE.Vector2).set(wind.x, wind.z);
