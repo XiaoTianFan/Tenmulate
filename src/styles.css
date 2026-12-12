@@ -21,6 +21,7 @@
 html, body, #root { width: 100%; min-width: 320px; min-height: 100%; margin: 0; }
 body { min-height: 100vh; overflow: hidden; }
 button, input, select { font: inherit; }
+select { color-scheme: dark; }
 button { color: inherit; }
 .language-control { max-width: 108px; min-width: 74px; padding: 7px 5px; color: var(--text); background: var(--bg); border: 1px solid var(--divider); border-radius: 5px; font-size: 12px; }
 html[lang="zh-CN"] { font-family: Inter, "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
