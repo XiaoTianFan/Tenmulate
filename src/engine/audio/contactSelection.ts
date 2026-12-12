@@ -15,7 +15,13 @@ export class ContactSelector {
     const index = candidates[Math.floor(random() * candidates.length)]!;
     this.recent.set(group, [...recent.slice(-1), index]);
     const intensity = Math.max(0, Math.min(1, ((cue.speedKmh ?? 90) - 30) / 170));
-    return { index, rate: .995 + random() * .01, gain: .38 + .62 * Math.sqrt(intensity),
-      cutoff: 4200 + 6800 * intensity, decay: .11 + .13 * intensity };
+    // A blocked volley has a short bright attack. A cushioned drop shot
+    // should be quieter and darker even at the same outgoing speed.
+    const drop = cue.family === 'drop-shot', volley = cue.family === 'volley';
+    const level = drop ? .72 : volley ? .92 : 1;
+    const tone = drop ? .68 : volley ? 1.15 : cue.spin === 'slice' ? 1.06 : 1;
+    const sustain = drop ? .54 : volley ? .68 : cue.family === 'overhead' ? .88 : 1;
+    return { index, rate: .995 + random() * .01, gain: (.38 + .62 * Math.sqrt(intensity)) * level,
+      cutoff: (4200 + 6800 * intensity) * tone, decay: (.11 + .13 * intensity) * sustain };
   }
 }

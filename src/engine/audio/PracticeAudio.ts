@@ -1,7 +1,7 @@
 import { ContactSelector } from './contactSelection';
 import type { SurfaceId } from '../../domain/court';
 import { DEFAULT_ENVIRONMENT, type EnvironmentConfiguration } from '../../domain/environment';
-import { audienceGain, cueVariation, environmentalLevels } from './acoustics';
+import { ACOUSTICS, BounceSelector, SURFACE_SOUND, audienceGain, cueVariation, environmentalLevels } from './acoustics';
 import { AudioPalette } from './AudioPalette';
 import { SoundscapeGraph } from './SoundscapeGraph';
 import type { SpatialCue } from './spatialCues';
@@ -28,6 +28,7 @@ export class AudioCueEngine {
   private loops = new Map<string, NonNullable<ReturnType<SoundscapeGraph['play']>>>();
   private cleanupTimer: ReturnType<typeof setTimeout> | null = null;
   private sequence = 0;
+  private readonly bounces = new BounceSelector();
   private readonly contacts = new ContactSelector();
   private generation = 0;
   private captureLeases = 0;
@@ -104,7 +105,7 @@ export class AudioCueEngine {
     this.audible = true;
     if (!this.context) { this.status = 'locked'; this.listeners.forEach(listener => listener()); return; }
     this.graph!.setMaster(!this.enabled, true); this.graph!.setVenue(this.environment.venue);
-    if (previous === 'idle') { this.contacts.reset(); this.dispatches = []; void this.prepare(); }
+    if (previous === 'idle') { this.contacts.reset(); this.bounces.reset(); this.dispatches = []; void this.prepare(); }
     if (playback === 'completed') {
       this.stopLoops();
       this.play('complete', this.levels.countdown);
@@ -130,14 +131,25 @@ export class AudioCueEngine {
       ['rain', this.levels.ambience > 0 ? environmental.rain * .15 : 0, () => palette.atmosphere('rain'), 'ambience'],
       ['murmur', crowd * .35, () => palette.get('murmur'), 'crowd'],
     ];
-    const desired = new Set(wants.filter(([, gain]) => gain > 0).map(([id, gain]) => `${id}:${gain}`));
+    const profile = ACOUSTICS[this.environment.venue];
+    const windPan = -.32 * Math.sin(this.environment.windDirection * Math.PI / 180);
+    const settings = (id: string) => {
+      if (id === 'wind') return { rate: .86 + environmental.wind * .25, pan: windPan };
+      if (id === 'rain') return { rate: 1.02 + environmental.rain * .08, pan: windPan * .45 };
+      return { rate: id === 'room' ? 1.05 - .16 * profile.decay : 1, pan: 0 };
+    };
+    const keyFor = (id: string, gain: number) => {
+      const { rate, pan } = settings(id);
+      return `${id}:${gain}:${rate}:${pan}`;
+    };
+    const desired = new Set(wants.filter(([, gain]) => gain > 0).map(([id, gain]) => keyFor(id, gain)));
     for (const [key, voice] of this.loops) if (!desired.has(key) || !voice.alive) { voice.stop(); this.loops.delete(key); }
     for (const [id, gain, buffer, bus] of wants) {
-      const key = `${id}:${gain}`;
+      const key = keyFor(id, gain);
       if (gain <= 0 || this.loops.has(key)) continue;
       const decoded = buffer();
       if (!decoded) continue;
-      const voice = graph.play(decoded, bus, { gain, loop: true });
+      const voice = graph.play(decoded, bus, { gain, loop: true, ...settings(id) });
       if (voice) this.loops.set(key, voice);
     }
   }
@@ -148,16 +160,20 @@ export class AudioCueEngine {
     else this.graph.play(this.palette.training(sound), 'training', { gain: volume * .22 });
   }
 
-  playCue(cue: SpatialCue, volume: number, seed: number, spatial = { gain: 1, pan: 0 }, clockTime = cue.time) {
+  playCue(cue: SpatialCue, volume: number, seed: number, spatial: { gain: number; pan: number; brightness?: number } = { gain: 1, pan: 0 }, clockTime = cue.time) {
     if (!this.graph || !this.palette || !this.enabled || !this.audible || volume <= 0 || this.context?.state !== 'running') return;
     if (cue.kind === 'footwork') { this.play('footwork', volume); return; }
     const variation = cueVariation(cue.id, seed);
     const speed = Math.max(.45, Math.min(1, (cue.speedKmh ?? 85) / 140));
     const contact = cue.kind === 'contact' ? this.contacts.select(cue, seed) : null;
     const source = contact ? this.palette.contactSource(contact.index) : undefined;
-    const buffer = cue.kind === 'contact' ? this.palette.contact(contact!.index) : this.palette.bounce(this.surface, variation.variant);
+    const buffer = cue.kind === 'contact' ? this.palette.contact(contact!.index) : this.palette.bounce(this.surface, this.bounces.select(variation));
+    const surface = SURFACE_SOUND[this.surface];
+    const brightness = spatial.brightness ?? 1;
+    const cutoff = (contact?.cutoff ?? surface.cutoff * (.65 + .65 * speed)) * brightness;
     this.graph.play(buffer, cue.kind, { gain: volume * .42 * (contact?.gain ?? speed) * variation.gain * spatial.gain,
-      rate: contact?.rate ?? variation.rate, cutoff: contact?.cutoff, decay: contact?.decay, pan: spatial.pan });
+      rate: contact?.rate ?? variation.rate * (.95 + .08 * speed), cutoff,
+      decay: contact?.decay ?? surface.decay * (3 + 3 * speed), pan: spatial.pan });
     this.dispatches.push({ id: cue.id, eventTime: cue.time, clockTime, latencyMs: (clockTime - cue.time) * 1000, ...(source ? { source } : {}) });
     if (this.dispatches.length > 512) this.dispatches.shift();
   }
@@ -167,7 +183,7 @@ export class AudioCueEngine {
   tick() { this.graph?.sweep(); }
   resetTimeline() {
     this.generation++; this.clearTimer(); this.dispatches = [];
-    this.graph?.silence(); this.loops.clear(); this.sequence = 0; this.contacts.reset();
+    this.graph?.silence(); this.loops.clear(); this.sequence = 0; this.contacts.reset(); this.bounces.reset();
     if (this.enabled && this.audible) this.graph?.setVenue(this.environment.venue, true);
     this.syncLoops();
   }

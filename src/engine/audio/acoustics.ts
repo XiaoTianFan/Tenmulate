@@ -54,3 +54,14 @@ export function cueVariation(id: string, seed: number) {
   const random = audioRandom(hash);
   return { variant: Math.floor(random() * 3), rate: .975 + random() * .05, gain: .93 + random() * .07 };
 }
+
+/** Keep the three surface takes distinct even when adjacent cue hashes collide. */
+export class BounceSelector {
+  private previous = -1;
+  reset() { this.previous = -1; }
+  select(variation: ReturnType<typeof cueVariation>) {
+    const { variant, rate } = variation;
+    this.previous = variant === this.previous ? (variant + (rate < 1 ? 1 : 2)) % 3 : variant;
+    return this.previous;
+  }
+}

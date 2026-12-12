@@ -138,7 +138,18 @@ export class AudioPalette {
   }
 
   atmosphere(kind: 'room' | 'wind' | 'rain') {
-    return this.pcm(`atmosphere-${kind}`, () => atmospherePcm(this.context.sampleRate, kind, 437));
+    const key = `atmosphere-${kind}`;
+    const existing = this.buffers.get(key);
+    if (existing) return existing;
+    // Two diffuse channels at the cost of one 48 kHz mono loop.
+    const rate = 24000;
+    const seed = { room: 437, wind: 1331, rain: 6503 }[kind];
+    const left = atmospherePcm(rate, kind, seed);
+    const right = atmospherePcm(rate, kind, seed + 721);
+    const buffer = this.context.createBuffer(2, left.length, rate);
+    buffer.getChannelData(0).set(left);
+    buffer.getChannelData(1).set(right);
+    return this.put(key, buffer);
   }
 
   training(kind: 'countdown' | 'footwork' | 'complete') {

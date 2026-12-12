@@ -67,14 +67,26 @@ export function seamlessPcm(samples: Float32Array, overlap: number): Float32Arra
 export function atmospherePcm(sampleRate: number, kind: 'room' | 'wind' | 'rain', seed: number) {
   const random = noiseRandom(seed);
   const samples = new Float32Array(sampleRate * 6);
-  let low = 0; let bass = 0;
+  let low = 0, bass = 0, splash = 0, gust = 0;
+  const phase = random() * Math.PI;
+  const dropDecay = Math.exp(-1 / (.006 * sampleRate));
   const cutoff = kind === 'room' ? .018 : kind === 'wind' ? .055 : .55;
   for (let i = 0; i < samples.length; i++) {
     const t = i / sampleRate;
     low += cutoff * (random() - low);
     bass += .003 * (low - bass);
-    const modulation = kind === 'wind' ? .6 + .2 * Math.sin(t * 1.17) + .13 * Math.sin(t * 2.83) : 1;
-    samples[i] = (low - bass) * modulation;
+    // Sparse close droplets over diffuse rainfall, slow turbulent gusts,
+    // and a low ventilation band beneath the enclosed room tone.
+    if (kind === 'rain') {
+      splash = random() > 1 - 96 / sampleRate ? 1 : splash * dropDecay;
+      samples[i] = (low - bass) * .55 + (random() - low) * splash * .34;
+    } else if (kind === 'wind') {
+      gust += .0008 * (low - gust);
+      samples[i] = (low - bass) * (.58 + .21 * Math.sin(t * 1.17 + phase)
+        + .13 * Math.sin(t * 2.83) + Math.min(.3, Math.abs(gust) * 10));
+    } else {
+      samples[i] = low - bass * .45 + bass * .28 * Math.sin(t * 2 + phase);
+    }
   }
   return normalizePcm(seamlessPcm(samples, Math.round(sampleRate * .4)), .32);
 }

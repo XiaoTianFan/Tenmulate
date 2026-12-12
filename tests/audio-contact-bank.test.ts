@@ -48,3 +48,13 @@ it('changes spectral brightness and decay with intensity while keeping pitch clo
  expect(soft.gain).toBeLessThan(hard.gain);expect(soft.cutoff).toBeLessThan(hard.cutoff);expect(soft.decay).toBeLessThan(hard.decay);
  for(const value of [soft,hard])expect(Math.abs(value.rate-1)).toBeLessThanOrEqual(.005);
 });
+
+it('distinguishes a blocked volley from a cushioned drop at equal speed', () => {
+  const selector = new ContactSelector();
+  const cue = { id: 'touch', time: 1, kind: 'contact' as const, speedKmh: 55 };
+  const volley = selector.select({ ...cue, family: 'volley' }, 9);
+  const drop = selector.select({ ...cue, family: 'drop-shot' }, 9);
+  expect(drop.cutoff).toBeLessThan(volley.cutoff);
+  expect(drop.gain).toBeLessThan(volley.gain);
+  expect(drop.decay).toBeLessThan(volley.decay);
+});

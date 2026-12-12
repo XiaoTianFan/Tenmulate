@@ -46,11 +46,14 @@ export class AudioCueCursor {
 }
 
 export function cueSpatialMix(position: Vec3 | undefined, camera: Readonly<{ lateral: number; behindBaseline: number; eyeHeight: number; yaw: number }>) {
-  if (!position) return { pan: 0, gain: 1 };
+  if (!position) return { pan: 0, gain: 1, brightness: 1 };
   const dx = position.x - camera.lateral, dz = position.z + COURT.halfLength + camera.behindBaseline;
   const distance = Math.hypot(dx, dz, position.y - camera.eyeHeight);
   // The camera convention faces +Z at zero yaw; right is negative local X.
   const yaw = camera.yaw * Math.PI / 180;
   const right = -dx * Math.cos(yaw) + dz * Math.sin(yaw);
-  return { pan: Math.max(-.85, Math.min(.85, right / Math.max(3, distance))), gain: Math.max(.38, 1 / (1 + distance * .035)) };
+  const forward = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  const rear = Math.max(0, -forward / Math.max(1, distance));
+  const brightness = (1 - .32 * rear) / (1 + .015 * Math.max(0, distance - 2));
+  return { brightness, pan: Math.max(-.85, Math.min(.85, right / Math.max(3, distance))), gain: Math.max(.38, 1 / (1 + distance * .035)) };
 }

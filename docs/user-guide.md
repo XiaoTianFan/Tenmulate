@@ -537,10 +537,16 @@ changes. Camera-position and perspective presets can be saved separately.
 **Ball highlight** changes the approaching ball's appearance without blurring the
 court. Playback provides pause, seek, restart, variation and fullscreen controls.
 
+On touch tablets, **Auto** starts with lighter venue models and cached stadium
+shadows. **Quality** adds moving sun shadows and can cost more battery and frame
+time. The ball seam turns with shot spin. Its highlight remains adjustable.
+
 **Sound** is available while configuring and during playback. If prompted, select
 **Tap to enable sound**. Adjust contact, bounce, training cues, ambience and crowd
 levels; **Crowd sound** and **Mute all sound** are independent controls. The mix
 follows you between setup and playback for this visit; reload restores defaults.
+Stereo playback places impacts relative to the camera. The court surface changes
+the bounce sound. Outdoor wind and rain follow the weather settings.
 Pause/backgrounding fades sound. Loading/failure status offers **Retry sound**;
 procedural fallback keeps cues available when recorded samples are unavailable.
 

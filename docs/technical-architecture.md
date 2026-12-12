@@ -156,7 +156,18 @@ changes without accumulating orientation or foot offsets.
 
 Six authored venue environments provide quality/performance variants. Court
 geometry, ball state, targets and gameplay collision remain engine-owned.
-Ball highlight affects ball materials rather than adding scene blur.
+Native surfaces sample mipmapped grain and wear in court coordinates. Ball
+orientation uses the launch spin vector and absolute flight age, including after
+seeks. This visual approximation keeps the launch rate through the bounce.
+The felt and seam share a texture. The active mannequin's practice kit follows
+its existing skin weights, and the rigid strings share one racket-local mesh.
+
+Auto starts with performance assets for narrow windows and coarse touch devices.
+That path and manual Performance cap the drawing buffer at 1.25 million pixels,
+prefilter lighting at 128 pixels per cube face, and cache the architectural sun
+shadow until lighting, geometry or roof visibility changes. A single instanced
+batch supplies local occlusion for moving feet and balls. Quality retains dynamic
+sun shadows and 256-pixel environment faces. Capture applies its own tighter cap.
 
 ## Sound and capture
 
@@ -167,8 +178,11 @@ avoidance. Volley/drop-shot and overhead mappings are authored approximations.
 Contact bytes load from a lazy application chunk; other palette assets use static
 media delivery. The procedural fallback is distinct from recorded playback.
 
-Venue responses shape reflections and ambience; they are not measured building
-acoustics. Category levels, crowd enable and master mute share one visit-scoped
+Bounces avoid adjacent repeated takes. Speed and surface shape their attack
+and tail. Contact envelopes distinguish blocked volleys and cushioned drops.
+Camera-relative distance and rear direction attenuate high frequencies without
+delaying events. Independent 24 kHz stereo room, wind and rain loops use different
+playback rates and seeds. Venue responses approximate reflections and ambience. Category levels, crowd enable and master mute share one visit-scoped
 mix across setup and playback. Pausing, hiding or leaving a preview releases/fades
 its sound without inventing impacts or changing ball timing.
 

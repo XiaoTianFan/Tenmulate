@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ACOUSTICS, audienceGain, environmentalLevels, cueVariation, SURFACE_SOUND } from '../src/engine/audio/acoustics';
+import { ACOUSTICS, BounceSelector, audienceGain, environmentalLevels, cueVariation, SURFACE_SOUND } from '../src/engine/audio/acoustics';
 import { atmospherePcm, bouncePcm, impulsePcm, normalizePcm } from '../src/engine/audio/synthesis';
 import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, VENUE_IDS } from '../src/domain/environment';
 
@@ -60,4 +60,31 @@ it('varies audio locally without unbounded pitch or global random state', () => 
     variants.add(variation.variant);
   }
   expect(variants.size).toBe(3);
+});
+
+it('avoids successive bounce takes and resets the sequence for replay', () => {
+  const selector = new BounceSelector();
+  const run = () => Array.from({ length: 40 }, (_, i) => selector.select(cueVariation(String(i), 91)));
+  const first = run();
+  expect(new Set(first).size).toBe(3);
+  expect(first.every((take, i) => i === 0 || take !== first[i - 1])).toBe(true);
+  selector.reset();
+  expect(run()).toEqual(first);
+});
+
+it('caches independent stereo ambience within the mono 48 kHz memory cost', async () => {
+  const { AudioPalette } = await import('../src/engine/audio/AudioPalette');
+  const palette = new AudioPalette({
+    createBuffer(numberOfChannels: number, length: number, sampleRate: number) {
+      const channels = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+      return { numberOfChannels, length, sampleRate, getChannelData: (i: number) => channels[i] };
+    },
+  } as unknown as BaseAudioContext);
+  for (const id of ['room', 'rain', 'wind'] as const) {
+    const loop = palette.atmosphere(id);
+    expect(loop).toBe(palette.atmosphere(id));
+    expect(loop.numberOfChannels).toBe(2);
+    expect(loop.getChannelData(0).slice(0, 64)).not.toEqual(loop.getChannelData(1).slice(0, 64));
+  }
+  expect(palette.decodedBytes).toBeLessThanOrEqual(3 * 48000 * 6 * 4);
 });

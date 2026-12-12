@@ -59,5 +59,7 @@ it('follows the camera axis and retains readable near/far impacts', () => {
   expect(cueSpatialMix({ x: 2, y: 1, z: -10 }, camera).pan).toBeLessThan(0);
   expect(cueSpatialMix({ x: -2, y: 1, z: -10 }, { ...camera, yaw: 180 }).pan).toBeLessThan(0);
   expect(far.gain).toBeLessThan(near.gain);
+  expect(far.brightness).toBeLessThan(near.brightness);
+  expect(cueSpatialMix({ x: -2, y: 1, z: 10 }, { ...camera, yaw: 180 }).brightness).toBeLessThan(far.brightness);
   expect(far.gain).toBeGreaterThanOrEqual(.38);
 });
