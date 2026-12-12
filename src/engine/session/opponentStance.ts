@@ -1,6 +1,7 @@
 import library from '../../content/opponent-motion.json';
 import type { MotionEvent, MotionSample, StrokeId } from './opponentTimeline';
 import type { Vec3 } from '../../domain/vector';
+import { movementRelease } from './opponentRecovery';
 
 const radians = Math.PI / 180;
 const ease = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
@@ -26,12 +27,24 @@ export function planShotStance(clip: StrokeId, source: Vec3, launch: Pick<Vec3, 
     kind: closure < 25 ? 'open' : closure < 50 ? 'semi-open' : 'closed' };
 }
 
+/** Use one height envelope from the first preparation frame to the
+ * last follow-through frame, including the ball's release during a serve. */
+export function contactOffset(event: MotionEvent, localTime: number): number {
+  const clip = library.clips[event.clip];
+  const height = clip.contactLocal[1] * library.scale + library.floorOffset;
+  return (event.source.y - height) * ease(localTime / clip.contact)
+    * ease((clip.duration - localTime) / (clip.duration - clip.contact));
+}
+
 /** Shared by the moving preparation and stroke sampler, so entry/exit and
  * arbitrary seeks produce the same planted stance without accumulated state. */
 export function sampleShotStance(event: MotionEvent | undefined, localTime: number, blend = 1): MotionSample['stance'] {
   if (!event?.stance) return undefined;
   const clip = library.clips[event.clip];
-  const plantedAt = Math.max(.01, clip.contact - .14), releaseAt = Math.min(clip.duration - .01, clip.contact + .16);
+  const plantedAt = event.incomingContact && event.entryTime ? event.entryTime : Math.max(.01, clip.contact - .14);
+  const release = movementRelease(event);
+  const support = release < event.end ? (release - event.contactTime) * event.rate : 0;
+  const releaseAt = Math.min(clip.duration - .01, clip.contact + Math.max(.16, support));
   const weight = ease(localTime / plantedAt) * ease((clip.duration - localTime) / (clip.duration - releaseAt));
   return { angle: event.stance.angle, weight: weight * Math.max(0, Math.min(1, blend)) };
 }

@@ -23,7 +23,13 @@ describe('court recovery and distance-driven footwork',()=>{
       const a=rep(hand==='right'?3.5:-3.5,0,hand),b=rep(nextX,1,hand);
       b.startTime=a.startTime+minimumMotionGap(a,b);
       const events=[motionEvent(a),motionEvent(b)],plan=planRecovery(events[0]!,events[1]!);
-      expect(plan.center.x).toBe(hand==='right'?.55:-.55);expect(plan.center.z).toBeGreaterThan(12);
+      // The wide strike was placed down the middle, so cover the middle.
+      expect(plan.center).toEqual(recoveryCenter(events[0]!));
+      expect(Math.abs(plan.center.x)).toBeLessThan(.15);
+      expect(plan.center.z).toBeGreaterThan(12);
+      const wide = (x:number) => recoveryCenter({ ...events[0]!, target:{x,z:-9} });
+      expect(wide(-3.5).x).toBeGreaterThan(plan.center.x+.65);
+      expect(wide(3.5).x).toBeLessThan(plan.center.x-.65);
       expect(plan.recover.crossover).toBe(true);
       const split=sampleOpponentTimeline(events,plan.splitStart+.3)!;
       expect(split.root).toEqual(plan.center);expect(split.layers[0]!.clip).toBe('split-step');

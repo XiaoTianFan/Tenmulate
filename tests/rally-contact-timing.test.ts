@@ -40,6 +40,11 @@ describe('contact-anchored opponent reception', () => {
         expect(contact.phase).toBe('descent');
         expect(contact.releaseTime).toBeCloseTo(previous.startTime + r.contactTime, 8);
         expect(contact.contactTime).toBeCloseTo(event.contactTime, 8);
+        const net = r.trajectory.events.find(e => e.type === 'net-crossing')!;
+        expect(contact.netTime).toBeCloseTo(contact.releaseTime + net.time, 8);
+        const turn = sampleOpponentTimeline(events, contact.netTime!)!;
+        expect(turn.upperBody?.clip).toBe(event.clip);
+        expect(turn.upperBody?.weight).toBeCloseTo(1, 5);
         expect(contact.contactTime - contact.apexTime!).toBeGreaterThan(.04);
         expect(contact.apexTime).toBeGreaterThan(contact.bounceTime!);
         // Check positions sent to the renderer, not just the velocity label.
@@ -94,6 +99,9 @@ describe('contact-anchored opponent reception', () => {
       for (const time of checkpoints) {
         const before = preview.frame(time - 1 / 120), at = preview.frame(time);
         const ball = before.flights[0]!, pose = sampleOpponentTimeline(at.events, time)!;
+        const incoming = pose.event!.incomingContact!;
+        expect(incoming.netTime).toBeCloseTo(incoming.releaseTime + ball.trajectory.events.find(e => e.type === 'net-crossing')!.time, 8);
+        expect(sampleOpponentTimeline(at.events, incoming.netTime!)!.upperBody?.clip).toBe(pose.event!.clip);
         rig.sampleMotion(pose);
         const source = pose.event!.source;
         expect(rig.getContactPosition()!.distanceTo(new THREE.Vector3(source.x, source.y, source.z))).toBeLessThan(.002);

@@ -1,42 +1,40 @@
 import type { StrokeChoice, StrokeSide } from '../../content/types';
 import { motionEvent, withPreparedApproach, type MotionRepetition } from './opponentTimeline';
-import { planRecovery } from './opponentMovement';
+import { horizontalDistance, planRecovery, receivingBase } from './opponentRecovery';
 import { groundedOpponentShot } from './opponentContact';
 
-const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-
-/** Resolve an immutable incoming contact into the cheapest feasible racket side.
- * Both compilers use the same rigid contact anchors and recovery planner. The
- * ball is never moved to satisfy a preferred side, and explicit drills keep it. */
+/** Choose from the position at which the opponent will read the reply. Using
+ * the last contact as the reference rewarded over-running an easy forehand to
+ * repeat a backhand (and vice versa) after recovering across the court. */
 export function opponentStrokeOptions<T extends MotionRepetition>(previous: MotionRepetition | null, draft: T,
   choice: StrokeChoice = 'auto'): readonly Readonly<{ repetition: T; score: number; feasible: boolean }>[] {
   const sides: readonly StrokeSide[] = choice === 'auto' && draft.shot.family !== 'serve'
     ? ['forehand', 'backhand'] : [choice === 'backhand' ? 'backhand' : 'forehand'];
-  const previousEvent = previous ? motionEvent(previous) : null;
+  const before = previous && motionEvent(previous);
+  const fastest = previous && motionEvent({ ...previous, motionRate: 3, movementRate: 3 });
+  const incoming = draft.incomingContact;
+  const base = before && incoming ? receivingBase(before, incoming.releaseTime).center : before?.root ?? draft.home;
+  const lateral = (draft.shot.source.x - (base?.x ?? 0)) * (draft.shot.opponentHand === 'left' ? -1 : 1);
   return sides.map(stroke => {
     const repetition = withPreparedApproach(previous, { ...draft, shot: { ...draft.shot, stroke } });
     const event = motionEvent(repetition);
-    const grounded = groundedOpponentShot(repetition.shot);
-    if (!previousEvent || !previous) {
-      const origin = draft.home ?? { x: 0, y: 0, z: event.root.z };
-      return { repetition, score: distance(origin, event.root), feasible: grounded };
-    }
-    // Check feasibility at the physical ceiling before comparing convenience.
-    const a = motionEvent({ ...previous, motionRate: 3, movementRate: 3 });
-    const b = motionEvent(withPreparedApproach({ ...previous, motionRate: 3, movementRate: 3 },
-      { ...repetition, motionRate: 3, movementRate: 3 }));
-    const fastest = planRecovery(a, b);
-    const deficit = Math.max(0, fastest.end - b.start);
-    const route = planRecovery(previousEvent, event);
-    const travel = distance(route.recover.from, route.recover.to)
-      + (route.approach ? distance(route.approach.from, route.approach.to) : 0);
-    const direct = distance(previousEvent.root, event.root);
-    // Small hysteresis avoids changing stroke over millimetres around the body.
-    // It never wins against a meaningfully shorter route or a feasible deadline.
-    const switchCost = previous.shot.stroke === stroke ? 0 : .12;
-    const score = travel + direct * .35 + Math.max(0, travel - direct) * .25
-      + route.requiredDuration * .15 + switchCost;
-    return { repetition, score: score + deficit * 1000, feasible: grounded && deficit < 1e-7 };
+    const origin = base ?? { x: 0, y: 0, z: event.root.z };
+    const travel = horizontalDistance(origin, event.root);
+    const b = motionEvent({ ...repetition, motionRate: 3, movementRate: 3 });
+    const route = fastest ? planRecovery(fastest, b) : undefined;
+    const deficit = route ? Math.max(0, route.end - b.start) : 0;
+    // A forehand run-around is useful on a body ball with time to spare.
+    // Crossing the entire contact lane, especially to hit a backhand, is
+    // expensive. Force neither side when a drill explicitly prescribes one.
+    const forehand = stroke === 'forehand';
+    const margin = incoming ? event.start - incoming.releaseTime : 0;
+    const timeToCircle = margin > 1.05 && travel < 1.6 && draft.shot.family === 'groundstroke';
+    const crossing = Math.max(0, (forehand ? -lateral : lateral) - (forehand && timeToCircle ? .28 : .08));
+    const preference = forehand && timeToCircle ? .85 * Math.min(1, (margin - 1.05) / .65) : 0;
+    const switchCost = previous?.shot.stroke && previous.shot.stroke !== stroke ? .06 : 0;
+    const anticipation = route?.reception === 'continue' ? .8 : 0;
+    const score = travel + 1.8 * crossing + switchCost + anticipation - preference + deficit * 1000;
+    return { repetition, score, feasible: groundedOpponentShot(repetition.shot) && deficit < 1e-7 };
   }).sort((a, b) => Number(b.feasible) - Number(a.feasible) || a.score - b.score);
 }
 

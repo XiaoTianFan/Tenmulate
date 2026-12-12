@@ -523,7 +523,7 @@ describe('local motion asset and shared contact clock', () => {
     expect(support.distanceTo(rig.getRacketSocket('right')!.getWorldPosition(new THREE.Vector3()))).toBeGreaterThan(.3);
     rig.dispose();
   });
-  it.each([[3.5,12.5,-3.5,12.5],[-3.5,12.5,3.5,12.5],[0,13,0,6.5],[0,6.5,0,13],[-3.5,13,3.5,6.5]])('runs a full route %j with large strides, travel-facing shoulders and stable seeks',async(ax,az,bx,bz)=>{
+  it.each([[3.5,12.5,-3.5,12.5],[-3.5,12.5,3.5,12.5],[0,13,0,6.5],[0,6.5,0,13],[-3.5,13,3.5,6.5]])('runs a full route %j with large strides, court-facing turns and stable seeks',async(ax,az,bx,bz)=>{
     const solved=solveShotInterval({...repetition('forehand',0,ax,az),movementRate:1.5},repetition('forehand',1,bx,bz),8);
     const events=[motionEvent(solved.previous),motionEvent({...solved.next,startTime:solved.previous.startTime+solved.gap})],rig=await loadRig();
     // Each recovery/approach leg has its own heading, rather than cutting directly across court.
@@ -533,13 +533,19 @@ describe('local motion asset and shared contact clock', () => {
       if(pose.layers.some(l=>l.clip==='run-forward'&&l.weight>.5))samples.push({time,pose});
     }
     expect(samples.length).toBeGreaterThan(25);
-    const middle=samples.filter(s=>Math.abs(Math.atan2(Math.sin(s.pose.yaw-s.pose.movement!.heading),Math.cos(s.pose.yaw-s.pose.movement!.heading)))<.1).sort((a,b)=>b.pose.movement!.speed-a.pose.movement!.speed)[0]!;
+    // A crossover opens the leading shoulder while retaining sight of
+    // the net. Only forward sprints should line up fully with the route.
+    const middle=samples.sort((a,b)=>b.pose.movement!.speed-a.pose.movement!.speed)[0]!;
     const heading=middle.pose.movement!.heading;
-    expect(Math.abs(Math.atan2(Math.sin(middle.pose.yaw-heading),Math.cos(middle.pose.yaw-heading)))).toBeLessThan(.12);
+    expect(samples.every(({pose})=>Math.cos(pose.yaw)<0)).toBe(true);
+    const lateral = Math.abs(Math.sin(heading)) > .8;
+    if(lateral)expect(Math.sin(middle.pose.yaw)*Math.sign(Math.sin(heading))).toBeGreaterThan(.4);
+    else expect(Math.cos(middle.pose.yaw-heading)).toBeGreaterThan(.99);
     rig.sampleMotion(middle.pose);
     const shoulder=rig.group.getObjectByName('upperarm_r')!.getWorldPosition(new THREE.Vector3()).sub(rig.group.getObjectByName('upperarm_l')!.getWorldPosition(new THREE.Vector3()));
     const facing=new THREE.Vector3(shoulder.z,0,-shoulder.x).normalize();
-    expect(facing.dot(new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)))).toBeGreaterThan(.96);
+    expect(facing.z).toBeLessThan(-.2);
+    expect(facing.dot(new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)))).toBeGreaterThan(lateral ? .25 : .96);
     expect(middle.pose.movement!.speed).toBeGreaterThan(1.8);
     expect(middle.pose.movement!.phase*middle.pose.movement!.stride!).toBeCloseTo(middle.pose.movement!.distance,6);
     const before=rig.group.getObjectByName('Head')!.matrixWorld.clone();

@@ -13,7 +13,7 @@ import { planTennisCamera, TENNIS_CAMERA, type TennisCameraExchange } from './te
 import { cameraPlayerPosition, type Reachability } from './playerCoverage';
 import { contactDistance, contactHeight, landsInZone, opponentContacts, playerContacts, playerFamilyContacts, playerContactAnchor, playerContactCamera, playerContactHeight, playerContactHeightCost, resolveCourtFlight, trimFlight } from './courtFlight';
 import { minimumMotionGap, motionEvent, withPreparedApproach } from './opponentTimeline';
-import { planRecovery } from './opponentMovement';
+import { movementRelease, planRecovery } from './opponentMovement';
 import { normalizeRhythm, normalizeShotInterval } from './rhythm';
 import { solveShotInterval } from './shotTiming';
 import { defaultReturnShot } from './returnShot';
@@ -149,7 +149,8 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     if (previous) {
       rep = withPreparedApproach(previous, { ...rep, startTime: time });
       const solved = solveShotInterval(previous, rep, time - previous.startTime);
-      repetitions[previous.index] = { ...solved.previous, recoveryPolicy: 'recover' };
+      const route = planRecovery(motionEvent(solved.previous), motionEvent(solved.next));
+      repetitions[previous.index] = { ...solved.previous, recoveryPolicy: route.kind === 'direct' ? 'direct' : 'recover' };
       time = previous.startTime + solved.gap; rep = solved.next;
     }
     if (restSeconds) restPeriods.push({ afterIndex: index - 1, startTime: restStart, endTime: restStart + restSeconds });
@@ -224,7 +225,10 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
         addFlight('player', 'player', index, playerTime, playerFlight, reply?.contact);
         if (reply) {
           const time = playerTime + reply.contact.time;
-          repetitions.push(resolveOpponentStroke(null, repetition(shotDefinition(reply.contact.position, replyBall, replyTarget, `${event.label} — opponent return`), reply.trajectory, time, event), replyBall.stroke));
+          repetitions.push(resolveOpponentStroke(null, {
+            ...repetition(shotDefinition(reply.contact.position, replyBall, replyTarget, `${event.label} — opponent return`), reply.trajectory, time, event),
+            incomingContact: incomingContact(playerFlight, reply.contact, playerTime),
+          }, replyBall.stroke));
           addFlight('opponent', 'response', index, time, reply.trajectory);
           shotPreview = { player: playerFlight, opponent: reply.trajectory };
         } else issues.push({ index, phase: landsInZone(playerFlight) ? 'response' : 'player', message: landsInZone(playerFlight)
@@ -236,7 +240,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
 
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
-    return { solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-player-drills-v22', contentVersion: '2026.09.09',
+    return { solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-player-drills-v23', contentVersion: '2026.09.09',
       drill, settings: { ...settings, mode: 'drill', rhythmPercent: rhythm, movementPercent: movement, shotIntervalSeconds: interval, workBlockSize: workBlock },
       mode: 'drill', repetitions: [...repetitions], restPeriods: [...restPeriods], duration: Math.max(endTime, last ? planRecovery(motionEvent(last)).end + .15 : 3),
       motionTimingAdjusted, rhythmPercent: rhythm, cameraTimeline: { initial: initialCamera ?? DEFAULT_DRILL_CAMERA,
@@ -251,7 +255,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     if (!onProgress || index - publishedIndex < 3 || index >= events.length - 1 || repetitions.length < 2 || issues.length) return;
     // Leave both the unfinished opponent recovery and the next camera exchange
     // beyond the playable boundary. Previously published motion stays immutable.
-    const playableUntil = Math.min(motionEvent(repetitions.at(-2)!).end, playerEvents.at(-1)!.startTime) - 1e-6;
+    const playableUntil = Math.min(movementRelease(motionEvent(repetitions.at(-2)!)), playerEvents.at(-1)!.startTime) - 1e-6;
     if (playableUntil > 0) { onProgress(snapshot(playableUntil)); publishedIndex = index; }
   };
   for (let index = 0; !selection && index < events.length; index++) {

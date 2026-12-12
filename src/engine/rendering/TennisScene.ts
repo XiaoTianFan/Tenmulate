@@ -21,7 +21,7 @@ import { AUTHORED_VENUES, isAuthoredVenue, VenueAssetManager, type AuthoredVenue
 import { resolveVenueLighting } from './venueLighting';
 import { AudienceSystem, type AudienceState } from './AudienceSystem';
 import type { CompiledSession } from '../session/compileSession';
-import { motionEvent, sampleOpponentTimeline, type MotionEvent, type MotionSample } from '../session/opponentTimeline';
+import { motionEvent, receivingFocus, sampleOpponentTimeline, type MotionEvent, type MotionSample } from '../session/opponentTimeline';
 import { sampleCameraTimeline } from '../session/cameraTimeline';
 import { overheadPracticeCamera } from '../session/practiceReturn';
 import { cameraExchangeAt, tennisCameraPhase } from '../session/tennisCamera';
@@ -877,9 +877,12 @@ export class TennisScene {
       const motion: MotionSample | null = placement ? { root: { x: placement.x, y: 0, z: placement.z }, yaw: Math.PI, hand: placement.hand,
         layers: [{ clip: 'ready', time: 0, weight: 1 }], event: null, verticalCorrection: 0, toss: null }
         : this.motionPreview ? this.motionPreview(motionTime) : sampleOpponentTimeline(events, motionTime);
+      // Share a single trajectory sample with the ball mesh, even in slow motion.
+      const lead = visibleFlights[0];
+      const incoming = lead && lead.trajectory.intent.source.z < 0 ? sampleTrajectoryAt(lead.trajectory, lead.time, false) : undefined;
       opponentRoot = motion?.root;
       if (motion) {
-        this.opponent.sampleMotion(motion);
+        this.opponent.sampleMotion(motion, receivingFocus(motion, motionTime, incoming));
         this.canvas.dataset.motionClip = motion.layers.find(layer => layer.weight > .5)?.clip ?? 'ready';
         this.canvas.dataset.motionTime = motion.layers[0]?.time.toFixed(4) ?? '0';
         this.canvas.dataset.opponentRoot = [motion.root.x, motion.root.z].map(v => v.toFixed(4)).join(',');
@@ -897,7 +900,7 @@ export class TennisScene {
         const toss = index === visibleFlights.length ? motion?.toss : null;
         ball.visible = !this.shotPreviewPending && (!!flight || !!toss);
         if (!ball.visible) continue;
-        const position = toss ?? sampleTrajectoryAt(flight!.trajectory, flight!.time, false);
+        const position = toss ?? (index === 0 ? incoming : undefined) ?? sampleTrajectoryAt(flight!.trajectory, flight!.time, false);
         ball.position.set(position.x, position.y, position.z);
         if (flight) orientBall(ball, flight.trajectory, flight.time);
         else ball.quaternion.identity();

@@ -7,16 +7,39 @@ export type BounceContactPreference = Readonly<{ phase: BounceContactPhase; time
  * It is built before trimming, so the original bounce apex remains available. */
 export type IncomingContact = Readonly<{
   releaseTime: number; contactTime: number; bounceTime?: number; apexTime?: number;
+  /** First time the incoming ball crosses the net, on the same clock as release. */
+  netTime?: number;
+  fromLob?: boolean;
   phase: BounceContactPhase;
 }>;
 
-export function incomingContact(flight: ResolvedTrajectory, contact: FlightSample, releaseTime: number): IncomingContact {
-  const bounce = flight.events.find(event => event.type === 'bounce');
+// A solve can test many intercepts on the same immutable flight. Retain
+// relative times only, so each candidate can still use its own release clock.
+type FlightTimes = Readonly<{ net?: number; bounce?: number; apex?: number; end: number }>;
+const timings = new WeakMap<ResolvedTrajectory, FlightTimes>();
+function flightTimes(flight: ResolvedTrajectory): FlightTimes {
+  const cached = timings.get(flight);
+  if (cached) return cached;
+  const net = flight.events.find(event => event.type === 'net-crossing')?.time;
+  const bounce = flight.events.find(event => event.type === 'bounce')?.time;
   const end = flight.events.find(event => event.type === 'second-bounce')?.time ?? Infinity;
-  const samples = flight.samples.filter(sample => sample.bounced && sample.time < end);
-  const apex = samples.length ? samples.reduce((a, b) => a.position.y > b.position.y ? a : b) : undefined;
+  let apex: FlightSample | undefined;
+  for (const sample of flight.samples) {
+    if (sample.time >= end) break;
+    if (sample.bounced && (!apex || sample.position.y > apex.position.y)) apex = sample;
+  }
+  const times = { net, bounce, apex: apex?.time, end };
+  timings.set(flight, times);
+  return times;
+}
+
+export function incomingContact(flight: ResolvedTrajectory, contact: FlightSample, releaseTime: number): IncomingContact {
+  const { net, bounce, apex } = flightTimes(flight);
   return { releaseTime, contactTime: releaseTime + contact.time, phase: bounceContactPhase(contact),
-    ...(bounce ? { bounceTime: releaseTime + bounce.time } : {}), ...(apex ? { apexTime: releaseTime + apex.time } : {}) };
+    ...(net !== undefined ? { netTime: releaseTime + net } : {}),
+    ...(flight.intent.family === 'lob' ? { fromLob: true } : {}),
+    ...(bounce !== undefined ? { bounceTime: releaseTime + bounce } : {}),
+    ...(apex !== undefined ? { apexTime: releaseTime + apex } : {}) };
 }
 
 export const normalizeContactTiming = (value: unknown): ContactTiming => value === 'rise' || value === 'apex' ? value : 'descent';
@@ -26,16 +49,13 @@ export const usesBounceContact = (family: ShotFamily): boolean => !['serve', 'vo
  * from the actual first bounce, before the second bounce; no flight is retimed. */
 export function bounceContactPreference(flight: ResolvedTrajectory, family: ShotFamily, timing: ContactTiming = 'descent'): BounceContactPreference | null {
   if (!usesBounceContact(family)) return null;
-  const bounce = flight.events.find(e => e.type === 'bounce');
-  const end = flight.events.find(e => e.type === 'second-bounce')?.time ?? Infinity;
-  const samples = flight.samples.filter(s => s.bounced && s.time < end);
-  if (!bounce || !samples.length) return null;
-  const apex = samples.reduce((a, b) => b.position.y > a.position.y ? b : a);
-  const rise = apex.time - bounce.time;
-  if (family === 'half-volley') return { phase: 'rise', time: bounce.time + Math.min(.1, rise * .25) };
-  return timing === 'rise' ? { phase: 'rise', time: bounce.time + rise * .65 }
-    : timing === 'apex' ? { phase: 'apex', time: apex.time }
-      : { phase: 'descent', time: apex.time + Math.min(.2, rise * .28) };
+  const { bounce, apex } = flightTimes(flight);
+  if (bounce === undefined || apex === undefined) return null;
+  const rise = apex - bounce;
+  if (family === 'half-volley') return { phase: 'rise', time: bounce + Math.min(.1, rise * .25) };
+  return timing === 'rise' ? { phase: 'rise', time: bounce + rise * .65 }
+    : timing === 'apex' ? { phase: 'apex', time: apex }
+      : { phase: 'descent', time: apex + Math.min(.2, rise * .28) };
 }
 /** Phase is a contact constraint; interval fitting cannot switch to an early
  * rebound to meet a short requested interval. Family-specific eligibility is
@@ -43,7 +63,7 @@ export function bounceContactPreference(flight: ResolvedTrajectory, family: Shot
 export function contactsForTiming(flight: ResolvedTrajectory, family: ShotFamily, contacts: readonly FlightSample[], timing: ContactTiming = 'descent'): FlightSample[] {
   if (!usesBounceContact(family)) return [...contacts];
   const phase = family === 'half-volley' ? 'rise' : timing;
-  const end = flight.events.find(event => event.type === 'second-bounce')?.time ?? Infinity;
+  const { end } = flightTimes(flight);
   return contacts.filter(sample => sample.time < end && bounceContactPhase(sample) === phase);
 }
 export const bounceContactCost = (sample: FlightSample, preference: BounceContactPreference | null): number =>

@@ -2,7 +2,7 @@ import { resolveOpponentStroke } from './opponentStroke';
 import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
 import { resolveOpponentOpening } from './opponentOpening';
 import { practiceReturnType, resolvePracticeReturn, type PracticeReturn } from './practiceReturn';
-import { planRecovery } from './opponentMovement';
+import { movementRelease, planRecovery } from './opponentMovement';
 import { acceptsPlayerReturn, automaticReturnShots, defaultReturnShot, resolveReturnShot } from './returnShot';
 import { normalizeShotSpin } from '../../domain/shotKinds';
 import type { ContactTiming, ReturnShotConfiguration } from '../../content/types';
@@ -104,7 +104,7 @@ export type CompiledSession = Readonly<{
   /** Prepared off-thread so mounting a rally never performs a seam solve. */
   previewNext?: Readonly<{ last: CompiledRepetition; next: CompiledSession }>;
   solverVersion: 'ball-v12-opening-serve-pace';
-  plannerVersion: 'gameplay-opponent-footwork-v17' | 'gameplay-player-drills-v22';
+  plannerVersion: 'gameplay-opponent-footwork-v18' | 'gameplay-player-drills-v23';
   contentVersion: '2026.09.09';
   drill: DrillDefinition;
   settings: SessionSettings;
@@ -344,7 +344,7 @@ export const compileSession = (
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
     return {
-      solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-opponent-footwork-v17', contentVersion: '2026.09.09',
+      solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-opponent-footwork-v18', contentVersion: '2026.09.09',
       drill, settings: { ...settings, rhythmPercent, shotIntervalSeconds: interval, movementPercent: movementRate * 100, mode },
       repetitions: [...repetitions], restPeriods: [...restPeriods],
       duration: last ? Math.max(planRecovery(motionEvent(last)).end + .15,
@@ -380,7 +380,14 @@ export const compileSession = (
     let contactGap = requestedGap;
     if ((mode === 'drill' || rally) && !rest && draft.shot.family !== 'serve') {
       const target = sampleLandingZone(previous.returnLandingZone, returnRandom);
-      const strokeChoice = mode === 'quick-practice' ? settings.practiceStroke === 'forehand' || settings.practiceStroke === 'backhand' ? settings.practiceStroke : 'auto' : draft.shot.stroke ?? 'auto';
+      // An unlabelled legacy feed has an inferred opening side. For the
+      // linked return decide again from its real intercept, preserving only
+      // stroke choices explicitly authored in the event or shot.
+      const authored = sourceEvents[draft.index % sourceEvents.length]!;
+      const template = SHOT_BY_ID.get(authored.shotId)!;
+      const strokeChoice = mode === 'quick-practice'
+        ? settings.practiceStroke === 'forehand' || settings.practiceStroke === 'backhand' ? settings.practiceStroke : 'auto'
+        : authored.stroke ?? template.stroke ?? (template.backhandStyle ? 'backhand' : 'auto');
       const contactCeiling = opponentContactCeiling({ ...draft.shot, stroke: strokeChoice });
       let candidates = returnPlanCandidates(previous.trajectory, draft.shot.family, previous.returnLandingZone, target, requestedGap, previous.returnShot, settings.rally?.opponentContactTiming, undefined, contactCeiling);
       let returnConfiguration = previous.returnShot;
@@ -392,7 +399,7 @@ export const compileSession = (
         trajectory,
         startTime: a.startTime + c.gap, shot: { ...desired.shot, source: c.source },
         incomingContact: incomingContact(c.rally.trajectory, c.contact, a.startTime + c.rally.contactTime) },
-        mode === 'quick-practice' ? settings.practiceStroke === 'forehand' || settings.practiceStroke === 'backhand' ? settings.practiceStroke : 'auto' : draft.shot.stroke ?? 'auto');
+        strokeChoice);
       const canMeet = (c: (typeof candidates)[number], desired = draft) => {
         const a = { ...schedulingPrevious, motionRate: 3, movementRate: 3 };
         const b = withPreparedApproach(a, { ...choose(c, a, desired), motionRate: 3, movementRate: 3 });
@@ -535,7 +542,7 @@ export const compileSession = (
     if (onProgress && (index - 1) % 3 === 0 && index < totalCount - 1) {
       // The guard repetition may still change rate when connected to its next
       // shot. Stop before recovery toward that guard can become visible.
-      onProgress(snapshot(motionEvent(repetitions[index - 1]!).end - 1e-6));
+      onProgress(snapshot(movementRelease(motionEvent(repetitions[index - 1]!)) - 1e-6));
     }
   }
   for (let index = 0; index < repetitions.length; index++) {

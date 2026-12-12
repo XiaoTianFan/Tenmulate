@@ -28,16 +28,17 @@ export type LocomotionPlan = Readonly<{
 /** Solve one distance clock for both the blended pose and its foot plants.
  * Selection is stable for the leg; changing speed/stride every frame would move
  * planted feet and cause gait flicker during braking or backwards seeks. */
-export function solveLocomotion(distance: number, duration: number, _lateral: number): LocomotionPlan {
-  const peakSpeed = duration > 0 ? distance / (.7 * duration) : 0;
-  const peakAcceleration = duration > 0 ? Math.PI * distance / (1.4 * .26 * duration * duration) : 0;
+export function solveLocomotion(distance: number, duration: number, _lateral: number,
+  peaks?: Pick<LocomotionPlan, 'peakSpeed' | 'peakAcceleration'>): LocomotionPlan {
+  const peakSpeed = peaks?.peakSpeed ?? (duration > 0 ? distance / (.7 * duration) : 0);
+  const peakAcceleration = peaks?.peakAcceleration ?? (duration > 0 ? Math.PI * distance / (1.4 * .26 * duration * duration) : 0);
   const walk = library.clips['walk-forward'], run = library.clips['run-forward'], adjust = library.clips['move-left'];
   const walkingRate = peakSpeed * walk.duration / walk.locomotion.cycleDistance;
   // Hard push-offs recruit athletic footwork earlier, including short moves.
   // Cadence demand prevents accelerating a walk indefinitely below a speed gate.
   const urgency = smooth(6, 9, peakAcceleration) * smooth(.8, 1.2, peakSpeed);
   const runWeight = Math.max(smooth(LOCOMOTION_LIMITS.jogStartMps, LOCOMOTION_LIMITS.jogFullMps, peakSpeed),
-    smooth(1.05, 1.5, walkingRate), urgency) * Math.max(smooth(.3, .65, distance), smooth(1.8, 2.6, peakSpeed))
+    smooth(1.1, 1.5, walkingRate), urgency) * Math.max(smooth(.3, .65, distance), smooth(1.8, 2.6, peakSpeed))
     * Math.max(smooth(.65, 1.5, distance), smooth(1.4, 2, peakSpeed), smooth(8, 9, peakAcceleration));
   // Nudge in all four directions, including diagonals and retreating. A small
   // forward/backward correction must not rotate into a walking loop.
@@ -70,6 +71,6 @@ export function solveLocomotion(distance: number, duration: number, _lateral: nu
   return {
     gait: runWeight >= .5 ? peakSpeed >= 2.8 || shortRun >= .5 ? 'run' : 'jog' : adjustWeight > walkWeight ? 'adjust' : 'walk',
     walk: walkWeight, run: runWeight, adjust: adjustWeight, stride, stance, lift,
-    shortRun, placement, headingWeight: walkWeight + runWeight, peakSpeed, peakAcceleration, peakCadenceHz: peakSpeed / stride,
+    shortRun, placement, headingWeight: walkWeight + runWeight, peakSpeed, peakAcceleration, peakCadenceHz: stride > 0 ? peakSpeed / stride : 0,
   };
 }
