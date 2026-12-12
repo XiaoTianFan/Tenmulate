@@ -1,26 +1,23 @@
 import * as THREE from 'three';
 import type { SurfaceId } from '../../domain/court';
+import { dressSurface } from './playingSurface';
 
 type ProceduralUniforms = Readonly<{
   colorA: { value: THREE.Color };
   colorB: { value: THREE.Color };
-  scale: { value: number };
   pattern: { value: number };
   wetness: { value: number };
-  time: { value: number };
-  wind: { value: THREE.Vector2 };
-  sway: { value: number };
 }>;
 
-export type ProceduralMaterial = THREE.MeshPhysicalMaterial & {
-  userData: { proceduralUniforms?: ProceduralUniforms } & Record<string, unknown>;
+export type ProceduralMaterial = THREE.MeshStandardMaterial & {
+  userData: { proceduralUniforms: ProceduralUniforms } & Record<string, unknown>;
 };
 
 export type SceneMaterialLibrary = Readonly<{
   court: ProceduralMaterial;
   runoff: ProceduralMaterial;
-  darkMetal: ProceduralMaterial;
-  darkWall: ProceduralMaterial;
+  darkMetal: THREE.MeshStandardMaterial;
+  darkWall: THREE.MeshStandardMaterial;
 }>;
 
 export type SceneMaterialBundle = Readonly<{
@@ -28,194 +25,47 @@ export type SceneMaterialBundle = Readonly<{
   textures: readonly THREE.Texture[];
 }>;
 
-type ProceduralOptions = Readonly<{
-  colorA: number;
-  colorB: number;
-  pattern: number;
-  scale?: number;
-  roughness?: number;
-  metalness?: number;
-  emissive?: number;
-  emissiveIntensity?: number;
-  transmission?: number;
-  opacity?: number;
-  transparent?: boolean;
-  sway?: number;
-  side?: THREE.Side;
-}>;
-
-const createProceduralMaterial = (options: ProceduralOptions): ProceduralMaterial => {
-  const uniforms: ProceduralUniforms = {
-    colorA: { value: new THREE.Color(options.colorA) },
-    colorB: { value: new THREE.Color(options.colorB) },
-    scale: { value: options.scale ?? 8 },
-    pattern: { value: options.pattern },
-    wetness: { value: 0 },
-    time: { value: 0 },
-    wind: { value: new THREE.Vector2() },
-    sway: { value: options.sway ?? 0 },
-  };
-  const material = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    roughness: options.roughness ?? 0.78,
-    metalness: options.metalness ?? 0,
-    emissive: options.emissive ?? 0x000000,
-    emissiveIntensity: options.emissiveIntensity ?? 0,
-    transmission: options.transmission ?? 0,
-    transparent: options.transparent ?? false,
-    opacity: options.opacity ?? 1,
-    side: options.side ?? THREE.FrontSide,
-  }) as ProceduralMaterial;
-  material.name = `procedural-pbr-${options.pattern}`;
-  material.userData.proceduralUniforms = uniforms;
-  material.customProgramCacheKey = () => 'tenmulate-procedural-pbr-v2';
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, {
-      uProcColorA: uniforms.colorA,
-      uProcColorB: uniforms.colorB,
-      uProcScale: uniforms.scale,
-      uProcPattern: uniforms.pattern,
-      uWetness: uniforms.wetness,
-      uProcTime: uniforms.time,
-      uWind: uniforms.wind,
-      uSway: uniforms.sway,
-    });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        uniform float uProcTime;
-        uniform vec2 uWind;
-        uniform float uSway;
-        varying vec3 vProcPosition;
-        varying vec2 vProcUv;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float procHeightMask = smoothstep(0.0, 2.2, position.y);
-        float procGust = sin(uProcTime * 1.7 + position.y * 2.4 + position.x * 0.7 + position.z * 0.4);
-        transformed.xz += uWind * procGust * uSway * procHeightMask * 0.018;
-        vProcPosition = position;
-        vProcUv = uv;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        uniform vec3 uProcColorA;
-        uniform vec3 uProcColorB;
-        uniform float uProcScale;
-        uniform float uProcPattern;
-        uniform float uWetness;
-        varying vec3 vProcPosition;
-        varying vec2 vProcUv;
-        float procHash(vec2 p) {
-          p = fract(p * vec2(123.34, 456.21));
-          p += dot(p, p + 45.32);
-          return fract(p.x * p.y);
-        }
-        float procNoise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(procHash(i), procHash(i + vec2(1.0, 0.0)), f.x), mix(procHash(i + vec2(0.0, 1.0)), procHash(i + vec2(1.0)), f.x), f.y);
-        }
-        float procFbm(vec2 p) {
-          float value = 0.0;
-          float amplitude = 0.52;
-          for (int i = 0; i < 4; i++) {
-            value += procNoise(p) * amplitude;
-            p = p * 2.03 + vec2(1.7, 2.4);
-            amplitude *= 0.5;
-          }
-          return value;
-        }`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        vec2 procUv = vProcUv * uProcScale;
-        float procGrain = procFbm(procUv * 1.35);
-        float procDetail = procNoise(procUv * 10.0);
-        float procMix = clamp(procGrain * 0.72 + procDetail * 0.18, 0.0, 1.0);
-        if (uProcPattern > 0.5 && uProcPattern < 1.5) {
-          procMix = clamp(procMix * 0.78 + abs(sin(procUv.y * 4.0 + procNoise(procUv) * 2.0)) * 0.18, 0.0, 1.0);
-        } else if (uProcPattern > 1.5 && uProcPattern < 2.5) {
-          float stripe = step(0.5, fract(procUv.x * 0.25));
-          procMix = mix(procMix * 0.72, 0.88, stripe * 0.52);
-        } else if (uProcPattern > 2.5 && uProcPattern < 3.5) {
-          vec2 cells = abs(fract(procUv * vec2(0.28, 0.2)) - 0.5);
-          float joint = smoothstep(0.47, 0.5, max(cells.x, cells.y));
-          procMix = mix(procMix * 0.78, 0.18, joint);
-        } else if (uProcPattern > 3.5 && uProcPattern < 4.5) {
-          procMix = 0.34 + procNoise(vec2(procUv.x * 5.0, procUv.y * 0.35)) * 0.34;
-        } else if (uProcPattern > 4.5 && uProcPattern < 5.5) {
-          procMix = procGrain * 0.55 + smoothstep(0.58, 0.9, procDetail) * 0.25;
-        } else if (uProcPattern > 5.5 && uProcPattern < 6.5) {
-          float grain = sin((procUv.y + procNoise(procUv * vec2(0.35, 2.0))) * 8.0) * 0.5 + 0.5;
-          procMix = grain * 0.72 + procGrain * 0.2;
-        } else if (uProcPattern > 6.5 && uProcPattern < 7.5) {
-          float seam = smoothstep(0.46, 0.5, abs(fract(procUv.x * 0.22) - 0.5));
-          procMix = mix(procMix * 0.7, 0.2, seam);
-        } else if (uProcPattern > 7.5 && uProcPattern < 8.5) {
-          procMix = clamp(procFbm(procUv * 0.52) * 0.9 + procDetail * 0.1, 0.0, 1.0);
-        } else if (uProcPattern > 8.5) {
-          float diagonal = smoothstep(0.42, 0.5, abs(fract((procUv.x + procUv.y) * 0.35) - 0.5));
-          procMix = mix(procMix * 0.45, 0.92, diagonal);
-        }
-        vec3 proceduralColor = mix(uProcColorA, uProcColorB, procMix);
-        proceduralColor *= 1.0 - uWetness * 0.12;
-        diffuseColor.rgb *= proceduralColor;`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.2, uWetness * 0.58);`);
+function overrideMaterial() {
+  const material = new THREE.MeshStandardMaterial() as ProceduralMaterial;
+  material.userData.proceduralUniforms = {
+    colorA: { value: new THREE.Color() }, colorB: { value: new THREE.Color() },
+    pattern: { value: 0 }, wetness: { value: 0 },
   };
   return material;
-};
+}
 
-const surfaceStyle = (surface: SurfaceId) => {
-  if (surface === 'clay') return { colorA: 0x9e492a, colorB: 0xcf7847, pattern: 1, scale: 9, roughness: 0.95 } as const;
-  if (surface === 'grass') return { colorA: 0x285b31, colorB: 0x65914b, pattern: 2, scale: 8, roughness: 0.96 } as const;
-  return { colorA: 0x225f91, colorB: 0x58a0c9, pattern: 0, scale: 10, roughness: 0.78 } as const;
-};
+const styles = {
+  hard: { court: [0x225f91, 0x5091bb], runoff: [0x2a5d47, 0x6c9563], pattern: 0, roughness: .81 },
+  clay: { court: [0x9e492a, 0xcf7847], runoff: [0x974527, 0xc26a3d], pattern: 1, roughness: .95 },
+  grass: { court: [0x285b31, 0x85a24a], runoff: [0x1f4c2b, 0x7b9946], pattern: 2, roughness: .96 },
+} as const;
 
-export const createSceneMaterialBundle = (surface: SurfaceId): SceneMaterialBundle => {
-  const court = createProceduralMaterial(surfaceStyle(surface));
-  const materials: SceneMaterialLibrary = {
-    court,
-    runoff: createProceduralMaterial({ colorA: 0x285943, colorB: 0x78a26b, pattern: 0, scale: 9, roughness: 0.92 }),
-    darkMetal: createProceduralMaterial({ colorA: 0x10171b, colorB: 0x35434a, pattern: 4, scale: 12, roughness: 0.38, metalness: 0.72 }),
-    darkWall: createProceduralMaterial({ colorA: 0x161d20, colorB: 0x384247, pattern: 3, scale: 6, roughness: 0.82 }),
+export function createSceneMaterialBundle(surface: SurfaceId): SceneMaterialBundle {
+  const materials = {
+    court: overrideMaterial(),
+    runoff: overrideMaterial(),
+    darkMetal: new THREE.MeshStandardMaterial({ color: 0x25343c, roughness: .38, metalness: .72 }),
+    darkWall: new THREE.MeshStandardMaterial({ color: 0x242d2e, roughness: .82 }),
   };
-  return { textures: [], materials };
-};
+  const bundle = { textures: [], materials };
+  applyCourtSurface(bundle, surface);
+  return bundle;
+}
 
-export const applyCourtSurface = (bundle: SceneMaterialBundle, surface: SurfaceId): void => {
-  const courtUniforms = bundle.materials.court.userData.proceduralUniforms;
-  const runoffUniforms = bundle.materials.runoff.userData.proceduralUniforms;
-  if (!courtUniforms || !runoffUniforms) return;
-  const style = surfaceStyle(surface);
-  courtUniforms.colorA.value.setHex(style.colorA);
-  courtUniforms.colorB.value.setHex(style.colorB);
-  courtUniforms.pattern.value = style.pattern;
-  courtUniforms.scale.value = style.scale;
-  bundle.materials.court.roughness = style.roughness;
-  const runoffStyle = surface === 'clay'
-    ? { a: 0x8f4127, b: 0xc26a3d, pattern: 1 }
-    : surface === 'grass'
-      ? { a: 0x1f4c2b, b: 0x557f43, pattern: 2 }
-      : { a: 0x2a5d47, b: 0x6c9563, pattern: 0 };
-  runoffUniforms.colorA.value.setHex(runoffStyle.a);
-  runoffUniforms.colorB.value.setHex(runoffStyle.b);
-  runoffUniforms.pattern.value = runoffStyle.pattern;
-};
-
-export const updateSceneMaterialEnvironment = (
-  bundle: SceneMaterialBundle,
-  elapsed: number,
-  wetness: number,
-  windX: number,
-  windZ: number,
-): void => {
-  const unique = new Set<ProceduralMaterial>();
-  for (const value of Object.values(bundle.materials)) {
-    if (Array.isArray(value)) for (const material of value) unique.add(material);
-    else if (value instanceof THREE.MeshPhysicalMaterial) unique.add(value as ProceduralMaterial);
-  }
-  for (const material of unique) {
+export function applyCourtSurface(bundle: SceneMaterialBundle, surface: SurfaceId) {
+  const style = styles[surface];
+  for (const role of ['court', 'runoff'] as const) {
+    const material = bundle.materials[role];
     const uniforms = material.userData.proceduralUniforms;
-    if (!uniforms) continue;
-    uniforms.time.value = elapsed;
-    uniforms.wetness.value = wetness;
-    uniforms.wind.value.set(windX, windZ);
+    uniforms.colorA.value.setHex(style[role][0]);
+    uniforms.colorB.value.setHex(style[role][1]);
+    uniforms.pattern.value = style.pattern;
+    material.roughness = style.roughness;
+    dressSurface(material, surface, uniforms);
   }
-};
+}
+
+export function updateSceneMaterialEnvironment(bundle: SceneMaterialBundle, wetness: number) {
+  bundle.materials.court.userData.proceduralUniforms.wetness.value = wetness;
+  bundle.materials.runoff.userData.proceduralUniforms.wetness.value = wetness;
+}

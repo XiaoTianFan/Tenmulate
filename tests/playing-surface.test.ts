@@ -1,0 +1,44 @@
+import { expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import { createSurfaceAtlas, dressSurface } from '../src/engine/rendering/playingSurface';
+import { applyCourtSurface, createSceneMaterialBundle } from '../src/engine/rendering/sceneMaterials';
+
+it('packs non-repeating baseline abrasion into a bounded mipmapped atlas', () => {
+  const atlas = createSurfaceAtlas();
+  const { data, width, height } = atlas.image;
+  const pixels = data as Uint8Array;
+  expect(pixels.length).toBeLessThan(1.25 * 1024 * 1024);
+  expect(atlas.generateMipmaps).toBe(true);
+  const traffic = (z: number) => {
+    let sum = 0;
+    for (let y = Math.floor((z + 15) * height / 32); y < (z + 17) * height / 32; y++) {
+      for (let x = 0; x < width; x++) sum += pixels[4 * (y * width + x) + 3];
+    }
+    return sum;
+  };
+  expect(traffic(12)).toBeGreaterThan(traffic(5));
+  expect(traffic(-12)).toBeGreaterThan(traffic(-5));
+  expect(traffic(-12)).not.toBe(traffic(12));
+  atlas.dispose();
+});
+
+it('shares one atlas across surface changes and releases it with the last material', () => {
+  const bundle = createSceneMaterialBundle('grass');
+  const native = new THREE.MeshStandardMaterial();
+  dressSurface(native, 'hard');
+  const atlasOf = (material: THREE.MeshStandardMaterial) => {
+    const shader = { vertexShader: '', fragmentShader: '', uniforms: {} as Record<string, THREE.IUniform> };
+    material.onBeforeCompile(shader as never, {} as never);
+    return shader.uniforms.courtAtlas.value as THREE.DataTexture;
+  };
+  const atlas = atlasOf(native), dispose = vi.spyOn(atlas, 'dispose');
+  const key = bundle.materials.court.customProgramCacheKey();
+  applyCourtSurface(bundle, 'clay');
+  expect(bundle.materials.court.customProgramCacheKey()).not.toBe(key);
+  expect(atlasOf(bundle.materials.court)).toBe(atlas);
+  expect(atlasOf(bundle.materials.runoff)).toBe(atlas);
+  for (const material of Object.values(bundle.materials)) material.dispose();
+  expect(dispose).not.toHaveBeenCalled();
+  native.dispose();
+  expect(dispose).toHaveBeenCalledOnce();
+});
