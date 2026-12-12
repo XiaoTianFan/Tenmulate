@@ -21,8 +21,12 @@ export function rotateStanceSupport(support: StanceSupport, angle: number): Stan
   };
 }
 
-/** The feet place in sequence, lifting during placement and remaining still at 1. */
-export function stanceFootStep(weight: number, leading: boolean): Readonly<{ progress: number; lift: number }> {
-  const progress = ease((weight - (leading ? 0 : .38)) / .62);
-  return { progress, lift: Math.sin(Math.PI * progress) * .065 };
+/** Load the outside shoe before stepping in with the opposite foot. A
+ * short lift on either end keeps the sole still while it is on the court. */
+export function stanceFootStep(weight: number, outside: boolean) {
+  const phase = clamp((weight - (outside ? 0 : .4)) / .6);
+  return {
+    progress: ease((phase - .09) / .82),
+    lift: .068 * Math.sin(Math.PI * phase) ** 2,
+  };
 }

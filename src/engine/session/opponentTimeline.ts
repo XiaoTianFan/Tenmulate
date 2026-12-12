@@ -1,7 +1,8 @@
 import { movementRelease, overheadEntry, planRecovery, sampleRecovery } from './opponentMovement';
 import type { MovementStage, RecoveryPlan } from './opponentMovement';
+import type { TravelLeg } from './opponentRecovery';
 import type { StepPattern, StepSupport } from './opponentFootwork';
-import { sampleTransition } from './opponentTransition';
+import { prepareOverhead, sampleTransition } from './opponentTransition';
 import { reachableDistance } from './courtTravel';
 export { MAX_OPPONENT_SPEED } from './opponentMovement';
 import library from '../../content/opponent-motion.json';
@@ -25,6 +26,7 @@ export type MotionEvent = Readonly<{
   rate: number; hand: 'left' | 'right'; yaw: number; root: Vec3; source: Vec3;
   /** Outgoing placement is available before the receiver commits to a reply. */
   target: Readonly<{ x: number; z: number }>;
+  spin?: ShotDefinitionV1['spin'];
   movementRate?: number;
   entryTime?: number;
   home?: Vec3; recoveryPolicy?: 'home' | 'auto' | 'recover' | 'direct';
@@ -71,7 +73,7 @@ export const motionEvent = (repetition: MotionRepetition): MotionEvent => {
     ? metadata.preparedEntry?.time ?? (shot.family === 'overhead' ? overheadEntry(clip) : 0)
     : 0;
   return { index, clip, entryTime, contactTime: startTime, start: startTime - (metadata.contact! - entryTime) / rate,
-    end: startTime + (metadata.duration - metadata.contact!) / rate, rate, yaw, hand: shot.opponentHand, target: shot.target,
+    end: startTime + (metadata.duration - metadata.contact!) / rate, rate, yaw, hand: shot.opponentHand, target: shot.target, spin: shot.spin,
     root: { x: shot.source.x - local.x, y: 0, z: shot.source.z - local.z }, source: shot.source,
     movementRate: repetition.movementRate, home: repetition.home, recoveryPolicy: repetition.recoveryPolicy, tossEnabled: shot.family === 'serve',
     incomingContact: repetition.incomingContact, stance: planShotStance(clip, shot.source, launch, shot.opponentHand, nominalHeading) };
@@ -95,12 +97,17 @@ export const minimumMotionGap = (previous: MotionRepetition, next: MotionRepetit
 };
 
 export type MotionLayers = readonly Readonly<{ clip: MotionId; time: number; weight: number }>[];
-export type BallFocus = Readonly<{ target: Vec3; weight: number }>;
+export type BallFocus = Readonly<{
+  target: Vec3; weight: number;
+  intercept?: Readonly<{ point: Vec3; amount: number }>;
+}>;
 export type MotionSample = Readonly<{
   root: Vec3; yaw: number; hand: 'left' | 'right';
   layers: MotionLayers;
   legLayers?: MotionLayers;
   steps?: StepSupport;
+  /** Last approach into this strike, including its direction and duration. */
+  approach?: Pick<TravelLeg, 'from' | 'to' | 'start' | 'end'>;
   upperBody?: Readonly<{ event: MotionEvent; clip: StrokeId; phase: 'prepare' | 'finish'; weight: number; time: number; support: number }>;
   event: MotionEvent | null; verticalCorrection: number;
   movement?: Readonly<{stage:MovementStage;speed:number;acceleration?:number;distance:number;phase:number;heading:number;
@@ -120,14 +127,26 @@ export type MotionSample = Readonly<{
  * released its support and the legs are recovering. */
 export function receivingFocus(sample: MotionSample, time: number, ball?: Vec3): BallFocus | undefined {
   const event = sample.event ?? sample.upperBody?.event;
-  if (!event?.incomingContact) return;
-  const age = time - event.contactTime;
-  if (age >= .26 || (age < -.035 && !ball)) return;
-  const fix = smoothStep((age + .21) / .175);
-  const target = !ball || fix >= 1 ? event.source : fix <= 0 ? ball : {
-    x: mix(ball.x, event.source.x, fix), y: mix(ball.y, event.source.y, fix), z: mix(ball.z, event.source.z, fix),
-  };
-  return { target, weight: (sample.upperBody?.weight ?? 1) * (1 - smoothStep((age - .04) / .22)) };
+  if (event?.tossEnabled) {
+    const release = motionClip(event.clip).tossRelease!;
+    const age = (time - event.contactTime) * event.rate;
+    const rise = sample.layers[0].time - release;
+    if (rise <= 0 || age >= .18) return;
+    return { target: sample.toss ?? event.source,
+      weight: smoothStep(rise / .19) * (1 - smoothStep((age - .016) / .164)) };
+  }
+  if (!event) return;
+  const live = !!event.incomingContact;
+  const age = (time - event.contactTime) * (live ? 1 : event.rate);
+  if (age >= .26) return;
+  const weight = (sample.upperBody?.weight ?? 1) * (1 - smoothStep((age - .03) / .23));
+  const amount = smoothStep((age + .312) / .27);
+  // A feed or a scrubbed preview may have no visible incoming flight.
+  // Ease into its known contact instead of snapping there on the last frame.
+  if (!live || !ball) return amount ? { target: event.source, weight: weight * amount } : undefined;
+  if (amount === 1) return { target: event.source, weight };
+  if (!amount) return { target: ball, weight };
+  return { target: ball, weight, intercept: { point: event.source, amount } };
 }
 
 // Plans live only as long as their immutable event pair. Repeated frames and
@@ -147,6 +166,11 @@ const openingBases = new WeakMap<MotionEvent, MotionEvent>();
 function previewStart(next: MotionEvent): MotionEvent {
   const existing = openingBases.get(next);
   if (existing) return existing;
+  if (!next.incomingContact) {
+    const base = { ...next, root: next.home!, yaw: Math.PI, end: 0, recoveryPolicy: 'direct' as const };
+    openingBases.set(next, base);
+    return base;
+  }
   const start = next.incomingContact!.releaseTime;
   const center = { x: 0, y: 0, z: Math.max(3, Math.min(13, next.root.z)) };
   const d = Math.hypot(next.root.x - center.x, next.root.z - center.z);
@@ -156,6 +180,12 @@ function previewStart(next: MotionEvent): MotionEvent {
   const opening = { ...next, root, home: root, yaw: Math.PI, end: 0, tossEnabled: false };
   openingBases.set(next, opening);
   return opening;
+}
+
+function approachTo(event: MotionEvent, previous?: MotionEvent) {
+  if (!event.entryTime || !(previous || event.incomingContact || event.home)) return;
+  const plan = transition(previous ?? previewStart(event), event);
+  return plan.approach ?? plan.recover;
 }
 
 export const sampleOpponentTimeline = (events: readonly MotionEvent[], time: number): MotionSample | null => {
@@ -172,22 +202,29 @@ export const sampleOpponentTimeline = (events: readonly MotionEvent[], time: num
     : previous && time <= movementRelease(previous) ? previous : undefined;
   if (event) {
     const clip = motionClip(event.clip), localTime = Math.max(0, Math.min(clip.duration, (event.entryTime ?? 0) + (time - event.start) * event.rate));
+    if (event.clip === 'serve' && event.tossEnabled === false && !event.entryTime && localTime < overheadEntry(event.clip)) {
+      return prepareOverhead(event, localTime);
+    }
     const verticalCorrection = contactOffset(event, localTime);
     let toss: Vec3 | null = null;
-    if (isServeMotion(event.clip) && event.tossEnabled !== false && clip.tossRelease !== undefined && localTime >= clip.tossRelease && localTime < clip.contact!) {
+    if (isServeMotion(event.clip) && event.tossEnabled !== false && clip.tossRelease !== undefined && localTime >= clip.tossRelease && time < event.contactTime) {
       const release = rotateMotionPoint(clip.tossLocal!, event.yaw, event.hand);
       const start = { x: event.root.x + release.x, y: release.y + contactOffset(event, clip.tossRelease), z: event.root.z + release.z };
-      const duration = (clip.contact! - clip.tossRelease) / event.rate, t = (localTime - clip.tossRelease) / event.rate;
+      // The toss belongs to the service motion. Changing rhythm plays back
+      // the same parabola, without changing gravity or outgoing ball pace.
+      const duration = clip.contact! - clip.tossRelease, t = localTime - clip.tossRelease;
       const alpha = t / duration;
       const initialY = (event.source.y - start.y + .5 * 9.81 * duration * duration) / duration;
       toss = { x: mix(start.x, event.source.x, alpha), y: start.y + initialY * t - .5 * 9.81 * t * t, z: mix(start.z, event.source.z, alpha) };
     }
-    return { root: event.root, yaw: event.yaw, hand: event.hand, event, verticalCorrection,
+    // The binary search changes sides at contact. Use the same approach
+    // before and after the strike, including on a direct seek to the finish.
+    const approach = approachTo(event, events[event === next ? lo - 1 : lo - 2]);
+    return { root: event.root, yaw: event.yaw, hand: event.hand, event, verticalCorrection, approach,
       layers: [{ clip: event.clip, time: localTime, weight: 1 }], stance: sampleShotStance(event, localTime), toss };
   }
   if (previous || next?.home || next?.incomingContact) {
-    const from = previous ?? (next.incomingContact ? previewStart(next)
-      : { ...next, root: next.home!, yaw: Math.PI, end: 0, recoveryPolicy: 'direct' as const });
+    const from = previous ?? previewStart(next);
     const plan = transition(from, next);
     const base = sampleRecovery(plan, time, next?.hand ?? previous.hand);
     return sampleTransition(base, plan, previous, next, time);

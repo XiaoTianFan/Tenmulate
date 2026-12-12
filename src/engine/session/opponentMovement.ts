@@ -1,9 +1,9 @@
 import library from '../../content/opponent-motion.json';
 import type { Vec3 } from '../../domain/vector';
 import type { MotionEvent, MotionId, MotionSample } from './opponentTimeline';
-import { ease, mix, point, yawMix, footwork, readyAnchor, readySupport, travelCurve } from './opponentFootwork';
+import { ease, mix, point, yawMix, footwork, pivotSupport, readyAnchor, readySupport, travelCurve } from './opponentFootwork';
 export { travelCurve } from './opponentFootwork';
-import { contactOffset, sampleShotStance } from './opponentStance';
+import { prepareStroke } from './opponentTransition';
 import { MAX_OPPONENT_SPEED, MAX_TRAVEL_ACCELERATION } from './courtTravel';
 import { horizontalDistance, SPLIT_SECONDS, type TravelLeg, type MovementStage, type RecoveryPlan } from './opponentRecovery';
 export { MAX_OPPONENT_SPEED, MAX_TRAVEL_ACCELERATION } from './courtTravel';
@@ -25,8 +25,8 @@ function rest(root:Vec3,yaw:number,hand:'left'|'right',stage:MovementStage,time=
 
 function arrivalRest(leg:TravelLeg,hand:'left'|'right'):MotionSample {
   const event=leg.arrival?.incomingContact ? undefined : leg.arrival;
-  return event?{...rest(leg.to,leg.toYaw,hand,'approach'),verticalCorrection:contactOffset(event, event.entryTime!),
-    layers:[{clip:event.clip,time:event.entryTime!,weight:1}],stance:sampleShotStance(event,event.entryTime!)}:rest(leg.to,leg.toYaw,hand,'ready');
+  const ready = rest(leg.to, leg.toYaw, hand, event ? 'approach' : 'ready');
+  return event ? prepareStroke(ready, event, event.entryTime!, 1, 1) : ready;
 }
 
 /** A pure distance clock makes cadence follow travel speed and survives seeks.
@@ -35,31 +35,28 @@ export function sampleTravel(leg:TravelLeg,time:number,hand:'left'|'right'):Moti
   const d=horizontalDistance(leg.from,leg.to),duration=leg.end-leg.start;
   if(duration<=0)return arrivalRest(leg,hand);
   if(d<.015 && !leg.departure && !leg.arrival?.incomingContact){
-    const progress=ease((time-leg.start)/duration),sample=rest(point(leg.from,leg.to,progress),yawMix(leg.fromYaw,leg.toYaw,progress),hand,leg.stage);
+    const phase=clamp((time-leg.start)/duration), progress=ease(phase);
+    const sample={ ...rest(point(leg.from,leg.to,progress),yawMix(leg.fromYaw,leg.toYaw,progress),hand,leg.stage),
+      steps: pivotSupport(leg, hand, phase) };
     // A route can become a turn in place after scheduling. Still finish its
     // reserved preparation instead of snapping from ready at the boundary.
     const event=leg.arrival?.incomingContact ? undefined : leg.arrival;
     const localTime=event?Math.max(0,event.entryTime!-(leg.end-time)*event.rate):0;
-    return event?{...sample,verticalCorrection:contactOffset(event,localTime)*progress,stance:sampleShotStance(event,localTime,progress),layers:[
-      {clip:'ready',time:0,weight:1-progress},{clip:event.clip,time:localTime,weight:progress}]}:sample;
+    return event ? prepareStroke(sample, event, localTime, progress, progress) : sample;
   }
   const base = leg.clip ? authoredMotion(leg, leg.clip, time, hand) : footwork(leg, time, hand);
   const arrival = leg.arrival;
   const sample: MotionSample = { ...base, hand, event: null, verticalCorrection: 0, toss: null };
   if (!arrival || arrival.incomingContact) return sample;
-  // Standalone feeds use the authored entry clock. Linked returns instead
-  // prepare from the live net crossing, even during the wait before a leg.
+  // Carry the turn through the last stride. The hands can begin early
+  // on a long approach. Weight transfers only in the final planting window.
   const remaining = Math.max(0, leg.end - time);
-  const weight = ease(1 - remaining * arrival.rate / (entrySpec(arrival)?.blendSeconds ?? .48));
+  const plant = (entrySpec(arrival)?.blendSeconds ?? .48) / arrival.rate;
+  const turn = Math.max(plant, .86 * arrival.entryTime! / arrival.rate);
+  const weight = ease(1 - remaining / Math.min(turn, duration));
+  const support = ease(1 - remaining / Math.min(plant, duration));
   const localTime = Math.max(0, arrival.entryTime! - remaining * arrival.rate);
-  return {
-    ...sample, verticalCorrection: contactOffset(arrival, localTime) * weight,
-    stance: sampleShotStance(arrival, localTime, weight),
-    layers: [...base.layers.map(l => ({ ...l, weight: l.weight * (1 - weight) })),
-      { clip: arrival.clip, time: localTime, weight }],
-    travelLean: (sample.travelLean ?? 0) * (1 - weight), lookYaw: (sample.lookYaw ?? 0) * (1 - weight),
-    footTargetWeight: 1 - weight,
-  };
+  return prepareStroke(sample, arrival, localTime, weight, support);
 }
 
 /** The movement library can also be played explicitly, independently of

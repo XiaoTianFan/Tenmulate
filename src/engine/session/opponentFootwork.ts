@@ -136,7 +136,7 @@ function buildSteps(leg: TravelLeg, hand: Hand) {
       const s = (i + 1) / cycles, center = point(leg.from, leg.to, s), yaw = facing(at(s));
       for (const side of [lead, opposite(lead)] as const) {
         const takeoff = i === 0 && leg.departure ? Math.min(.17, overlap) : overlap;
-        const landing = i === cycles - 1 && leg.arrival?.incomingContact ? Math.min(.17, overlap) : overlap;
+        const landing = i === cycles - 1 && leg.arrival ? Math.min(.17, overlap) : overlap;
         const start = (i + (side === lead ? 0 : takeoff)) / cycles;
         const end = (i + 1 - (side === lead ? landing : 0)) / cycles;
         add(side, start, end, readyAnchor(center, yaw, hand, side), yaw);
@@ -153,7 +153,7 @@ function buildSteps(leg: TravelLeg, hand: Hand) {
     // A wide stance already consumes most of the reach on the first and
     // last steps. Release the trailing foot earlier and set down later.
     const entry = Math.min(stance, (leg.departure ? .095 : .185) / spacing);
-    const exit = Math.min(stance, (leg.arrival?.incomingContact ? .095 : .185) / spacing);
+    const exit = Math.min(stance, (leg.arrival ? .095 : .185) / spacing);
     for (let i = 0; i <= intervals; i++) {
       const side = i % 2 ? opposite(first) : first;
       const start = i === 0 ? 0 : (i - 1 + (i === 1 ? entry : stance)) / intervals;
@@ -218,6 +218,28 @@ export function readySupport(root: Vec3, yaw: number, hand: Hand, lift = 0): Ste
   return { left: pose('left'), right: pose('right') };
 }
 
+/** Between fixed feeds a player can pivot several degrees without taking
+ * a travelling stride. Release each shoe in turn instead of dragging both
+ * ready anchors along with the rotating body. */
+export function pivotSupport(leg: Pick<TravelLeg, 'from' | 'to' | 'fromYaw' | 'toYaw' | 'arrival'>,
+  hand: Hand, progress: number): StepSupport {
+  const turn = Math.atan2(Math.sin(leg.toYaw - leg.fromYaw), Math.cos(leg.toYaw - leg.fromYaw));
+  const first = (turn > 0) === (hand === 'right') ? 'left' : 'right';
+  const placing = !!leg.arrival;
+  const foot = (side: Hand): FootPose => {
+    const from = readyAnchor(leg.from, leg.fromYaw, hand, side);
+    const to = readyAnchor(leg.to, leg.toYaw, hand, side);
+    const distance = horizontalDistance(from, to);
+    const phase = clamp((progress - (side === first ? 0 : .4)) / .6);
+    const w = ease((phase - .17) / .66);
+    const lift = Math.sin(Math.PI * phase) ** 2;
+    const height = placing ? .068 : Math.min(.033, .007 + .23 * distance);
+    const p = { x: mix(from.x, to.x, w), y: from.y + height * lift, z: mix(from.z, to.z, w) };
+    return { point: p, yaw: yawMix(leg.fromYaw, leg.toYaw, w), lift, takeoff: 0, landing: w };
+  };
+  return { left: foot('left'), right: foot('right'), arrival: leg.arrival };
+}
+
 export function footwork(leg: TravelLeg, time: number, hand: Hand) {
   let pair = plans.get(leg);
   if (!pair) { pair = {}; plans.set(leg, pair); }
@@ -264,7 +286,7 @@ export function footwork(leg: TravelLeg, time: number, hand: Hand) {
     movement: { stage: leg.stage, speed, acceleration, distance: covered, phase, heading, pattern,
       gait: gait.gait, stride: gait.stride, runWeight: gait.run, cadenceHz: gait.stride > 0 ? speed / gait.stride : 0, shortRun: gait.shortRun, sourcePhase },
     footTargets: { left: left.point, right: right.point },
-    steps: { left, right, lane: route.lane, compression, departure: leg.departure, arrival: leg.arrival?.incomingContact ? leg.arrival : undefined },
+    steps: { left, right, lane: route.lane, compression, departure: leg.departure, arrival: leg.arrival },
     travelLean: Math.max(-.2, Math.min(.2, lean)) * blend,
     lookYaw: Math.max(-1, Math.min(1, yawMix(yaw, Math.PI, 1) - yaw)) * blend,
   };

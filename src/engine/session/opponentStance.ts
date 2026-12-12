@@ -32,8 +32,20 @@ export function planShotStance(clip: StrokeId, source: Vec3, launch: Pick<Vec3, 
 export function contactOffset(event: MotionEvent, localTime: number): number {
   const clip = library.clips[event.clip];
   const height = clip.contactLocal[1] * library.scale + library.floorOffset;
-  return (event.source.y - height) * ease(localTime / clip.contact)
-    * ease((clip.duration - localTime) / (clip.duration - clip.contact));
+  const offset = event.source.y - height;
+  const envelope = ease(localTime / clip.contact) * ease((clip.duration - localTime) / (clip.duration - clip.contact));
+  if (event.clip === 'serve' || event.clip === 'serve-compact') {
+    // A lower toss primarily shortens the jump. Preserve a natural load
+    // and landing, leaving only the excess reach to be taken by the knees.
+    const jump = Math.max(-.194, offset);
+    const t = localTime - clip.contact;
+    // Spread the correction over the drive and landing. A narrow ease
+    // centred on impact would pull the pelvis down twice in mid-air.
+    const span = t < 0 ? .405 : event.clip === 'serve-compact' ? .282 : .376;
+    const flight = Math.max(0, 1 - (t / span) ** 2) ** 2;
+    return jump * flight + (offset - jump) * envelope;
+  }
+  return offset * envelope;
 }
 
 /** Shared by the moving preparation and stroke sampler, so entry/exit and
@@ -41,7 +53,7 @@ export function contactOffset(event: MotionEvent, localTime: number): number {
 export function sampleShotStance(event: MotionEvent | undefined, localTime: number, blend = 1): MotionSample['stance'] {
   if (!event?.stance) return undefined;
   const clip = library.clips[event.clip];
-  const plantedAt = event.incomingContact && event.entryTime ? event.entryTime : Math.max(.01, clip.contact - .14);
+  const plantedAt = event.entryTime || Math.max(.01, clip.contact - .14);
   const release = movementRelease(event);
   const support = release < event.end ? (release - event.contactTime) * event.rate : 0;
   const releaseAt = Math.min(clip.duration - .01, clip.contact + Math.max(.16, support));

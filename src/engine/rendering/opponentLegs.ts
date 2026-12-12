@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 type Side = 'l' | 'r';
-type Plant = Readonly<{ point: THREE.Vector3; rotation?: THREE.Quaternion }>;
+type Plant = Readonly<{ point: THREE.Vector3; rotation?: THREE.Quaternion; softness?: number }>;
 type Leg = Readonly<{
   thigh: THREE.Object3D; shin: THREE.Object3D; foot: THREE.Object3D;
   ankleRest: THREE.Quaternion; inverseFoot: THREE.Quaternion;
@@ -87,11 +87,25 @@ export class OpponentLegs {
     const hip = point(leg.thigh), knee = point(leg.shin), foot = point(leg.foot);
     const l1 = hip.distanceTo(knee), l2 = knee.distanceTo(foot);
     const axis = target.point.clone().applyMatrix4(this.inverse).sub(hip);
-    const length = clamp(axis.length(), Math.abs(l1 - l2) + .001, l1 + l2 - .001);
+    // Airborne targets may yield a little at full extension. Soften the
+    // distance limit to avoid the square-root velocity spike of a locked
+    // knee. A planted foot always uses the exact, rigid solution.
+    const max = l1 + l2 - .001, zone = target.softness ?? 0;
+    const d = axis.length();
+    const length = zone > 0 && d > max - zone ? max - zone * Math.exp((max - zone - d) / zone)
+      : clamp(d, Math.abs(l1 - l2) + .001, max);
     axis.normalize();
     const ankle = hip.clone().addScaledVector(axis, length);
     const footRotation = target.rotation ?? this.rotation(leg.foot);
     const bend = preserveBend ? knee.sub(hip) : this.hipForward.clone();
+    if (preserveBend && support < 1) {
+      // Move the original knee plane with the leg. Projecting the old
+      // knee directly onto a new axis can reverse the flexion midway
+      // through an extended service landing as the ankle goes past it.
+      const source = foot.sub(hip).normalize();
+      bend.addScaledVector(source, -bend.dot(source));
+      bend.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(source, axis));
+    }
     bend.addScaledVector(axis, -bend.dot(axis)).normalize();
     if (support > 0) {
       // A consistent knee guide through lift and landing. Using a blended
@@ -124,11 +138,6 @@ export class OpponentLegs {
     if (swingAngle > ankleSwing) swing.slerp(new THREE.Quaternion(), 1 - ankleSwing / swingAngle);
     leg.foot.quaternion.copy(leg.ankleRest).multiply(swing).multiply(twist.setFromAxisAngle(up, angle));
     leg.thigh.updateMatrixWorld(true);
-  }
-
-  place(side: Side, target: Plant, weight: number) {
-    this.prepare();
-    this.apply(this.solve(this.legs[side], target, true, weight));
   }
 
   plant(left: Plant, right: Plant, preserveBend: boolean, weight = 0) {

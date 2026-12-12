@@ -1,8 +1,8 @@
 import library from '../../content/opponent-motion.json';
 import type { MotionEvent, MotionSample, MotionLayers, StrokeId } from './opponentTimeline';
-import { movementRelease, type RecoveryPlan } from './opponentRecovery';
+import { movementRelease, overheadEntry, type RecoveryPlan } from './opponentRecovery';
 import { contactOffset, sampleShotStance } from './opponentStance';
-import { ease, mix, readySupport } from './opponentFootwork';
+import { ease, mix, pivotSupport, readySupport } from './opponentFootwork';
 
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 // Calibrated on the delivered clips' shoulder lines. Skip the backhand's
@@ -29,25 +29,68 @@ function preparation(event: MotionEvent, earliest: number, time: number) {
   const net = incoming.netTime ?? mix(incoming.releaseTime, event.contactTime, .4);
   // A ball hit from the net can cross in a tenth of a second. Take the
   // visual cue promptly, but never cram a full turn into those few frames.
-  const read = Math.min(.09, Math.max(0, net - incoming.releaseTime) * .2);
+  const read = Math.min(.09, Math.max(0, net - incoming.releaseTime - .1) * .25);
   const start = Math.max(earliest, incoming.releaseTime,
     Math.min(incoming.releaseTime + read, event.start - .24));
-  const minTurn = event.clip.endsWith('volley') ? .18 : .26;
-  const turned = Math.min(mix(start, event.start, .74), Math.max(start + minTurn, Math.min(net, start + .52)));
   const [takeback, coil] = turnFrames[event.clip];
   const entry = event.entryTime!;
-  const turn = clamp((time - start) / Math.max(.001, turned - start));
-  const weight = ease(turn / .78);
-  const reserve = Math.min(.135, (entry - coil) * .5, (event.start - turned) * event.rate * .32);
-  const join = event.start - reserve / event.rate;
-  let localTime: number;
-  if (time < turned) localTime = mix(takeback, coil, turn);
-  else if (time >= join) localTime = entry - (event.start - time) * event.rate;
-  else {
-    const t = (time - turned) / (join - turned);
-    localTime = mix(coil, entry - reserve, .46 * t + .54 * t * t);
+  if (time <= start || start >= event.start) return { weight: 0, localTime: takeback, start };
+  const minTurn = event.clip.endsWith('volley') ? .18 : .26;
+  const wind = coil - takeback, drop = entry - coil;
+  // Reserve enough time for the drop even on a fast body ball. A positive
+  // slope on each side of the join prevents a rewind or a frozen racket.
+  const share = Math.min(.74, 1.65 * wind / (1.65 * wind + drop));
+  const turned = Math.min(mix(start, event.start, share), Math.max(start + minTurn, Math.min(net, start + .52)));
+  const span = event.start - turned;
+  const ramp = Math.min(.26 / event.rate, span * .65, drop / event.rate);
+  const coast = (drop - .5 * ramp * event.rate) / (span - .5 * ramp);
+  if (time < turned) {
+    // Cubic with the incoming turn speed and the outgoing gather speed.
+    const u = (time - start) / (turned - start);
+    const localTime = takeback + u * wind + u * u * (u - 1) * (coast * (turned - start) - wind);
+    return { weight: ease(u / .78), localTime, start };
   }
-  return { weight, localTime, start };
+  // Integral of a smoothstep velocity change. Match both position and
+  // speed at entry, regardless of how long the receiver stayed coiled.
+  const u = clamp(1 - (event.start - time) / ramp);
+  const localTime = coil + coast * (time - turned) + (event.rate - coast) * ramp * u ** 3 * (1 - .5 * u);
+  return { weight: 1, localTime, start };
+}
+
+/**
+ * Same lower-body handoff for a moving feed and for a live reception.
+ * Travel owns its last two shoe placements even after the hands have set.
+ * A turn in place uses the stationary stance steps instead.
+ */
+export function prepareStroke(base: MotionSample, event: MotionEvent, localTime: number,
+  weight: number, support: number): MotionSample {
+  const steps = base.steps ?? (event.incomingContact ? readySupport(base.root, base.yaw, base.hand) : undefined);
+  const layers = weight > 0 ? blend(base.layers, event, localTime, weight)
+    : [...base.layers, { clip: event.clip, time: localTime, weight: 0 }];
+  return {
+    ...base, steps, layers,
+    legLayers: weight === support ? layers : blend(base.layers, event, localTime, support),
+    upperBody: { event, clip: event.clip, phase: 'prepare', weight, time: localTime, support },
+    stance: sampleShotStance(event, localTime, support),
+    verticalCorrection: contactOffset(event, localTime) * support,
+    footTargetWeight: 1 - support,
+    travelLean: (base.travelLean ?? 0) * (1 - .7 * weight) * (1 - support),
+    lookYaw: (base.lookYaw ?? 0) * (1 - weight),
+  };
+}
+
+/** A standalone forehand overhead has no incoming flight to cue its turn.
+ * Go from ready to pointing up, bypassing the service setup and toss.
+ * Join the same elevated strike as a live lob at full source speed. */
+export function prepareOverhead(event: MotionEvent, localTime: number): MotionSample {
+  const { root, yaw, hand } = event;
+  const entry = overheadEntry(event.clip), start = turnFrames.serve[0];
+  const u = clamp(1 - (entry - localTime) / (4 * (entry - start)));
+  const step = clamp((u - .07) / .93);
+  const steps = pivotSupport({ from: root, to: root, fromYaw: yaw, toYaw: yaw, arrival: event }, hand, step);
+  const ready: MotionSample = { root, yaw, hand, steps, event, verticalCorrection: 0, toss: null,
+    layers: [{ clip: 'ready', time: 0, weight: 1 }] };
+  return prepareStroke(ready, event, mix(start, entry, u ** 4), ease(u / .85), ease(step));
 }
 
 /** The gait drives the legs and pelvis translation right through the unit
@@ -60,18 +103,7 @@ export function sampleTransition(base: MotionSample, plan: RecoveryPlan, previou
     const { weight, localTime } = entry;
     const plantWindow = Math.min(.36, Math.max(.21, .38 / next.rate), next.start - entry.start);
     const support = ease(1 - (next.start - time) / Math.max(.001, plantWindow));
-    return {
-      ...base,
-      steps: base.steps ?? readySupport(base.root, base.yaw, base.hand),
-      layers: blend(base.layers, next, localTime, weight),
-      legLayers: blend(base.layers, next, localTime, support),
-      upperBody: { event: next, clip: next.clip, phase: 'prepare', weight, time: localTime, support },
-      stance: sampleShotStance(next, localTime, support),
-      verticalCorrection: contactOffset(next, localTime) * support,
-      footTargetWeight: 1 - support,
-      travelLean: (base.travelLean ?? 0) * (1 - .7 * weight) * (1 - support),
-      lookYaw: (base.lookYaw ?? 0) * (1 - weight),
-    };
+    return prepareStroke(base, next, localTime, weight, support);
   }
   if (!previous || time >= previous.end || release >= previous.end) return base;
   const clip = library.clips[previous.clip];

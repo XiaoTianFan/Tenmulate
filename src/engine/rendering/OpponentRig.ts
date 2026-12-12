@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { OPPONENT_MOTION, isServeMotion, type BallFocus, type MotionLayers, type MotionSample } from '../session/opponentTimeline';
-import { clearPassingFeet, lowReach, stepSupport, type FootSupport, type Reach } from './strokeSupport';
-import { overheadEntry, supportSeconds } from '../session/opponentRecovery';
+import { clearPassingFeet, lowReach, stanceSupport, stepSupport, type FootSupport, type Reach } from './strokeSupport';
+import { supportSeconds } from '../session/opponentRecovery';
 import { DEFAULT_RALLY_OPPONENT_POSITION } from '../../domain/court';
 import {
   OPPONENT_ASSET,
@@ -16,9 +16,11 @@ import {
   createOpponentOutlineMaterial,
   OPPONENT_PRESENTATION,
 } from './presentationMaterials';
+import { servicePlatform, serviceSteps } from './serviceSteps';
+import { StrokeBody } from './strokeBody';
+import { restTracks, strokeTracks } from './strokeTracks';
 import { OpponentLegs } from './opponentLegs';
 import { attachHeadDetails, followBall } from './opponentHead';
-import { rotateStanceSupport, stanceAngle, stanceFootStep } from './stanceTargets';
 
 export type OpponentLoadReport = Readonly<{
   sourceHeightMeters: number;
@@ -43,6 +45,23 @@ const collectNames = (root: THREE.Object3D): string[] => {
 };
 
 const canonicalBoneNames = new Set<string>(Object.values(OPPONENT_SKELETON_ADAPTER));
+// The support hand starts on the throat. Cradle the ball on the outside
+// until the hands separate, then roll it into the open palm for release.
+const cradle = new THREE.Vector3(.036, .07, -.056);
+const palmCenter = new THREE.Vector3(.054, .103, .012);
+
+const poseJoints = ['pelvis', 'spine_01', 'spine_03', 'upperarm_l', 'upperarm_r', 'thigh_l', 'calf_l', 'foot_l',
+  'thigh_r', 'calf_r', 'foot_r', 'lowerarm_l', 'lowerarm_r', 'neck_01', 'Head'] as const;
+type PoseJoints = Record<typeof poseJoints[number], THREE.Object3D>;
+const location = (bone: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+
+// Only the hip and leg chains are read during support fitting. The final
+// matrix update publishes the whole skeleton once, after all adjustments.
+function updateLegMatrices(joints: PoseJoints) {
+  joints.pelvis.updateWorldMatrix(true, false);
+  joints.thigh_l.updateMatrixWorld(true);
+  joints.thigh_r.updateMatrixWorld(true);
+}
 
 export class OpponentRig {
   readonly group = new THREE.Group();
@@ -59,11 +78,14 @@ export class OpponentRig {
   private activeAction: THREE.AnimationAction | null = null;
   private readonly motionActions = new Map<string, THREE.AnimationAction>();
   private readonly legActions = new Map<string, THREE.AnimationAction>();
+  private joints: PoseJoints | null = null;
   private bakedCorrections: { bone: THREE.Object3D; position: THREE.Vector3; quaternion: THREE.Quaternion }[] = [];
   private readonly readyHips = new THREE.Quaternion();
+  private strokeBody: StrokeBody | null = null;
   private legs: OpponentLegs | null = null;
   private readonly bindRotations = new Map<string, THREE.Quaternion>();
   private readonly stanceSupports = new Map<string, FootSupport>();
+  private readonly tossOffsets = new Map<string, THREE.Vector3>();
   private readonly reaches = new Map<string, Reach>();
   private disposed = false;
 
@@ -224,12 +246,13 @@ export class OpponentRig {
         if (!this.clips.has(name)) throw new Error(`Motion library is missing ${name}.`);
       }
       if (!model.getObjectByName('RacketContact')) throw new Error('Motion library is missing the racket contact anchor.');
+      const rest = restTracks(model, gltf.animations);
       for (const clip of gltf.animations) {
-        // Disjoint channel masks share the original keyframes. Hip rotation
+        // Disjoint masks share a single absolute clock. Hip rotation
         // drives the unit turn, while hip translation follows the footwork.
-        // With no override both channels evaluate exactly the authored pose.
+        // One compiled action per mask keeps sampling independent of frame history.
         const torso: THREE.KeyframeTrack[] = [], legs: THREE.KeyframeTrack[] = [];
-        for (const track of clip.tracks) {
+        for (const track of strokeTracks(clip, model, rest)) {
           const lower = /^(thigh_|calf_|foot_|ball_|pelvis\.position|root\.)/.test(track.name);
           (lower ? legs : torso).push(track);
         }
@@ -242,13 +265,12 @@ export class OpponentRig {
         this.motionActions.set(clip.name, bind(torso));
         this.legActions.set(clip.name, bind(legs));
       }
+      this.strokeBody = new StrokeBody(model);
       this.legs = new OpponentLegs(model, this.bindRotations);
       this.cacheStanceSupports();
-      this.bakedCorrections = ['pelvis', 'spine_01', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r',
-        'lowerarm_l', 'lowerarm_r', 'neck_01', 'Head'].map(name => {
-        const bone = model.getObjectByName(name)!;
-        return { bone, position: bone.position.clone(), quaternion: bone.quaternion.clone() };
-      });
+      this.joints = Object.fromEntries(poseJoints.map(name => [name, model.getObjectByName(name)!])) as PoseJoints;
+      this.bakedCorrections = Object.values(this.joints).map(bone =>
+        ({ bone, position: bone.position.clone(), quaternion: bone.quaternion.clone() }));
     }
     this.group.visible = true;
 
@@ -290,9 +312,20 @@ export class OpponentRig {
         capture(name, 0);
         this.readyHips.copy(this.model.getObjectByName('pelvis')!.quaternion);
       } else if ('contact' in metadata) {
-        if (isServeMotion(name) || name === 'backhand-overhead') {
+        if (name === 'backhand-overhead') {
+          capture('entry-' + name, metadata.contact);
+          this.stanceSupports.set('release-' + name, this.stanceSupports.get('entry-' + name)!);
+        } else if (isServeMotion(name)) {
+          capture('flight-' + name, metadata.contact);
+          if ('tossRelease' in metadata) {
+            legs.time = action.time = metadata.tossRelease;
+            this.mixer.update(0);
+            const hand = this.racketSockets.left!;
+            const center = this.group.worldToLocal(hand.localToWorld(palmCenter.clone()));
+            const wrist = this.group.worldToLocal(hand.getWorldPosition(new THREE.Vector3()));
+            this.tossOffsets.set(name, center.sub(wrist));
+          }
           capture('release-' + name, metadata.contact + supportSeconds(name));
-          if (name !== 'serve-compact') capture('entry-' + name, overheadEntry(name));
         } else {
           capture(name, metadata.contact);
           const position = (key: string) => this.group.worldToLocal(this.model!.getObjectByName(key)!.getWorldPosition(new THREE.Vector3()));
@@ -303,6 +336,8 @@ export class OpponentRig {
       }
       legs.enabled = action.enabled = false; legs.weight = action.weight = 0;
     }
+    const ready = this.stanceSupports.get('ready');
+    if (ready) this.stanceSupports.set('entry-serve', servicePlatform(ready));
     this.mixer.stopAllAction();
     for (const { object, position, quaternion, scale } of transforms) {
       object.position.copy(position); object.quaternion.copy(quaternion); object.scale.copy(scale);
@@ -364,7 +399,8 @@ export class OpponentRig {
 
   /** Sample the same absolute time as ball physics, including backwards seeks. */
   sampleMotion(sample: MotionSample, focus?: BallFocus): void {
-    if (!this.model || !this.mixer || !this.motionActions.size) return;
+    const joints = this.joints;
+    if (!this.model || !this.mixer || !joints) return;
     // PropertyMixer skips unchanged values. Undo procedural corrections before
     // sampling, otherwise a paused frame would accumulate pelvis/leg changes.
     for (const { bone, position, quaternion } of this.bakedCorrections) {
@@ -383,90 +419,82 @@ export class OpponentRig {
     if (overlay && overlay.support < 1) {
       // Keep part of the hip turn while the feet are still adjusting. Transfer
       // the difference to the spine to keep the shoulders and racket coiled.
-      const hips = this.model.getObjectByName('pelvis')!;
-      const spine = this.model.getObjectByName('spine_01')!;
+      const hips = joints.pelvis;
+      const spine = joints.spine_01;
       const authored = hips.quaternion.clone();
       hips.quaternion.slerp(this.readyHips, .32 * overlay.weight * (1 - overlay.support));
       spine.quaternion.premultiply(hips.quaternion.clone().invert().multiply(authored));
     }
-    if (sample.layers.filter(layer => layer.weight > 0).length > 1) {
-      // Blending two valid hinge + forearm-roll quaternions can introduce elbow
-      // sideways bending. Reconstruct those two anatomical DOFs after blending.
-      // The racket is parented to the hand, so its grip remains rigid.
-      for (const side of ['l', 'r']) {
-        const elbow = this.model.getObjectByName(`lowerarm_${side}`)!;
-        const angles = new THREE.Euler().setFromQuaternion(elbow.quaternion, 'XYZ');
-        angles.x = THREE.MathUtils.clamp(angles.x, 0, THREE.MathUtils.degToRad(150));
-        angles.y = THREE.MathUtils.clamp(angles.y, -THREE.MathUtils.degToRad(88), THREE.MathUtils.degToRad(88));
-        angles.z = 0;
-        elbow.quaternion.setFromEuler(angles);
-      }
+    // A quaternion blend can introduce a third elbow axis even between
+    // adjacent keys of a single action. Project all poses onto the same
+    // flexion and forearm roll coordinates, including the approach seam.
+    for (const elbow of [joints.lowerarm_l, joints.lowerarm_r]) {
+      const angles = new THREE.Euler().setFromQuaternion(elbow.quaternion, 'XYZ');
+      angles.x = THREE.MathUtils.clamp(angles.x, 0, THREE.MathUtils.degToRad(150));
+      angles.y = THREE.MathUtils.clamp(angles.y, -THREE.MathUtils.degToRad(88), THREE.MathUtils.degToRad(88));
+      angles.z = 0;
+      elbow.quaternion.setFromEuler(angles);
     }
-    this.group.updateMatrixWorld(true);
+    const transfer = this.strokeBody?.apply(sample);
     if (sample.travelLean && sample.movement) {
       // Push-off and braking tilt the torso while retaining the gait's pelvis
       // and planted-leg geometry. Stroke samples never receive this overlay.
-      const pelvis = this.model.getObjectByName('spine_01')!;
+      const pelvis = joints.spine_01;
       const heading = sample.movement.heading;
       const axis = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading))
         .applyQuaternion(pelvis.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
       pelvis.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, sample.travelLean));
-      this.group.updateMatrixWorld(true);
     }
     if (sample.lookYaw) {
       // Split the counter-turn over the neck and head, respecting the mirrored rig.
       const turn = sample.lookYaw * (sample.hand === 'left' ? -1 : 1);
       for (const [name, weight] of [['neck_01', .4], ['Head', .6]] as const) {
-        const bone = this.model.getObjectByName(name)!;
+        const bone = joints[name];
         const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
         bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, turn * weight));
       }
-      this.group.updateMatrixWorld(true);
     }
-    const left = this.model.getObjectByName('foot_l')!.getWorldPosition(new THREE.Vector3());
-    const right = this.model.getObjectByName('foot_r')!.getWorldPosition(new THREE.Vector3());
+    updateLegMatrices(joints);
+    const left = location(joints.foot_l);
+    const right = location(joints.foot_r);
     const stanceWeight = THREE.MathUtils.clamp(sample.stance?.weight ?? 0, 0, 1);
-    const stance = this.strokeStance(sample);
-    const stroke = sample.event?.clip ?? overlay?.clip ?? stance?.clip ?? '';
+    const fixed = sample.steps;
+    const stance = !fixed && stanceSupport(this.stanceSupports, sample, this.group, stanceWeight);
+    const stroke = sample.event?.clip ?? overlay?.clip ?? '';
     const reach = this.reaches.get(stroke);
     const incline = reach && lowReach(reach, sample.verticalCorrection);
-    let verticalCorrection = sample.verticalCorrection + (incline?.translation.y ?? 0);
-    if (verticalCorrection > 0 && !isServeMotion(stroke)) {
-      // Defensive support for legacy/unreachable poses. The planner postpones
-      // high contacts; the renderer must never pull a foot off its anchor just
-      // because rigid legs cannot reach after a requested pelvis translation.
-      for (const [side, target] of [['l', left], ['r', right]] as const) {
-        const hip = this.model.getObjectByName(`thigh_${side}`)!.getWorldPosition(new THREE.Vector3());
-        const knee = this.model.getObjectByName(`calf_${side}`)!.getWorldPosition(new THREE.Vector3());
-        const reach = hip.distanceTo(knee) + knee.distanceTo(target) - .002;
+    let verticalCorrection = sample.verticalCorrection + (incline?.translation.y ?? 0) + (transfer?.y ?? 0);
+    const shift = transfer && (transfer.x || transfer.z)
+      ? new THREE.Vector3(transfer.x, 0, transfer.z).multiply(this.group.scale).applyQuaternion(this.group.quaternion) : undefined;
+    if (!fixed && (stance || verticalCorrection > 0 || shift) && !isServeMotion(stroke)) {
+      // Bound the weight transfer by the actual placements. The near foot
+      // can be in flight while the far foot is already bearing weight.
+      for (const [side, foot] of [['l', left], ['r', right]] as const) {
+        const hip = location(joints[`thigh_${side}`]);
+        const knee = location(joints[`calf_${side}`]);
+        const reach = hip.distanceTo(knee) + knee.distanceTo(foot) - .002;
+        const target = stance ? stance[side === 'l' ? 'left' : 'right'].point : foot;
+        if (shift) hip.add(shift);
         const horizontal = Math.hypot(hip.x - target.x, hip.z - target.z);
         const supportedLift = target.y + Math.sqrt(Math.max(0, reach * reach - horizontal * horizontal)) - hip.y;
-        verticalCorrection = Math.min(verticalCorrection, Math.max(0, supportedLift));
-        if (stance) {
-          const key = side === 'l' ? 'left' : 'right';
-          const anchor = stance.anchors[key], step = stanceFootStep(stanceWeight, (stance.angle <= 0) === (side === 'l'));
-          const planted = target.clone().lerp(this.group.localToWorld(new THREE.Vector3(anchor.x, anchor.y, anchor.z)), step.progress);
-          planted.y += step.lift;
-          const distance = Math.hypot(hip.x - planted.x, hip.z - planted.z);
-          const stanceLift = planted.y + Math.sqrt(Math.max(0, reach * reach - distance * distance)) - hip.y;
-          verticalCorrection = Math.min(verticalCorrection, Math.max(0, stanceLift));
-        }
+        verticalCorrection = Math.min(verticalCorrection, shift || stance ? supportedLift : Math.max(0, supportedLift));
       }
     }
-    if (Math.abs(verticalCorrection) > 1e-7) {
-      const pelvis = this.model.getObjectByName('pelvis')!;
-      const world = pelvis.getWorldPosition(new THREE.Vector3());
+    if (shift || Math.abs(verticalCorrection) > 1e-7) {
+      const pelvis = joints.pelvis;
+      const world = location(pelvis);
       if (incline) {
-        const spine = this.model.getObjectByName('spine_01')!;
+        const spine = joints.spine_01;
         const parent = new THREE.Quaternion();
         new THREE.Matrix4().copy(this.model.matrixWorld).invert().multiply(spine.parent!.matrixWorld)
           .decompose(new THREE.Vector3(), parent, new THREE.Vector3());
         spine.quaternion.premultiply(parent.clone().invert().multiply(incline.rotation).multiply(parent));
         world.add(incline.translation.setY(0).multiply(this.group.scale).applyQuaternion(this.group.quaternion));
       }
+      if (shift) world.add(shift);
       world.y += verticalCorrection;
       pelvis.position.copy(pelvis.parent!.worldToLocal(world));
-      this.group.updateMatrixWorld(true);
+      updateLegMatrices(joints);
       // Blend ground support using lift above this character's planted ankle.
       // A binary world-height threshold caused a visible landing pop when a
       // taller player's contact correction crossed it on consecutive frames.
@@ -474,20 +502,22 @@ export class OpponentRig {
       const lift = Math.min(left.y, right.y) - plantedAnkleHeight;
       const airborneWeight = isServeMotion(stroke)
         ? THREE.MathUtils.smoothstep(lift, .01, .08) : 0;
-      if (airborneWeight < 1) {
+      const footShift = Math.max(-Math.max(0, lift), verticalCorrection * airborneWeight);
+      if (!stance && !fixed && (Math.abs(footShift - verticalCorrection) > 1e-7 || shift)) {
         // Preserve the service stance and airborne recovery knee's authored
         // bend plane when correcting contact height over the planted foot.
         const preserveBend = isServeMotion(stroke);
-        left.y += verticalCorrection * airborneWeight;
-        right.y += verticalCorrection * airborneWeight;
+        left.y += footShift;
+        right.y += footShift;
         this.legs!.plant({ point: left }, { point: right }, preserveBend);
       }
     }
     // Live steps own their support until the foot lifts, including during
     // the turn. Airborne serves and smashes retain the authored landing.
-    const fixed = sample.steps && (!sample.stance || !!overlay);
     const travelFootWeight = fixed ? 1 : (sample.footTargetWeight ?? 1) * (1 - stanceWeight);
-    if ((fixed || sample.footTargets) && travelFootWeight > 1e-7) {
+    if (stance) {
+      this.legs!.plant(stance.left, stance.right, true, stanceWeight);
+    } else if ((fixed || sample.footTargets) && travelFootWeight > 1e-7) {
       const support = (side: OpponentHand, ankle: THREE.Vector3) => fixed
         ? stepSupport(this.stanceSupports, sample, side)
         : { point: ankle.lerp(new THREE.Vector3().copy(sample.footTargets![side]), travelFootWeight), rotation: undefined };
@@ -497,80 +527,63 @@ export class OpponentRig {
       // This avoids stretching the legs or allowing a planted ankle to slide.
       const compression = sample.steps?.compression ?? 0;
       let hipDrop = compression;
+      // Match the stroke's 2 mm extension reserve at the handoff. A
+      // sudden 4 mm of extra flex can move a nearly straight knee 2 cm.
+      const reserve = .006 - .004 * stanceWeight + .48 * Math.max(0, compression);
       for (const [side, target] of [['l', targets.left.point], ['r', targets.right.point]] as const) {
-        const hip = this.model.getObjectByName(`thigh_${side}`)!.getWorldPosition(new THREE.Vector3());
-        const knee = this.model.getObjectByName(`calf_${side}`)!.getWorldPosition(new THREE.Vector3());
-        const ankle = this.model.getObjectByName(`foot_${side}`)!.getWorldPosition(new THREE.Vector3());
-        const reach = hip.distanceTo(knee) + knee.distanceTo(ankle) - .006 - .48 * Math.max(0, compression);
+        const hip = location(joints[`thigh_${side}`]);
+        const knee = location(joints[`calf_${side}`]);
+        const ankle = location(joints[`foot_${side}`]);
+        const reach = hip.distanceTo(knee) + knee.distanceTo(ankle) - reserve;
         const horizontal = Math.hypot(hip.x - target.x, hip.z - target.z);
         hipDrop = Math.max(hipDrop, hip.y - target.y - Math.sqrt(Math.max(.01, reach * reach - horizontal * horizontal)));
       }
       if (Math.abs(hipDrop) > 1e-7) {
-        const pelvis = this.model.getObjectByName('pelvis')!, world = pelvis.getWorldPosition(new THREE.Vector3());
+        const pelvis = joints.pelvis, world = location(pelvis);
         world.y -= hipDrop;
         pelvis.position.copy(pelvis.parent!.worldToLocal(world));
-        this.group.updateMatrixWorld(true);
+        updateLegMatrices(joints);
       }
       const authored = overlay && !this.stanceSupports.has(stroke);
       const ready = sample.layers.find(l => l.clip === 'ready' || l.clip === 'split-step')?.weight ?? 0;
-      const kneeWeight = fixed ? (authored ? 1 - overlay.support : 1 - ready ** 3) : 0;
+      const kneeWeight = fixed ? (1 - ready ** 3) * (authored ? 1 - overlay.support : 1) : 0;
       const useAuthoredBend = travelFootWeight < 1 || !!authored || (!!fixed && ready > 0);
       this.legs!.plant(targets.left, targets.right, useAuthoredBend, kneeWeight);
     }
-    if (!fixed && sample.stance && stanceWeight > 1e-7) this.applyStrokeStance(sample, stanceWeight);
-    if (focus && focus.weight > 0) followBall(this.model.getObjectByName('Head')!, this.bindRotations.get('Head')!, focus);
-    this.group.updateMatrixWorld(true);
-  }
-
-  private strokeStance(sample: MotionSample) {
-    if (!sample.stance || sample.stance.weight <= 0) return null;
-    const clip = sample.event?.clip ?? sample.upperBody?.clip ?? [...sample.layers].sort((a, b) => b.weight - a.weight)
-      .find(layer => layer.clip !== 'ready' && this.stanceSupports.has(layer.clip))?.clip;
-    const support = clip ? this.stanceSupports.get(clip) : undefined;
-    if (!support) return null;
-    const angle = THREE.MathUtils.clamp(sample.stance.angle, -75 * Math.PI / 180, 75 * Math.PI / 180);
-    return { clip, support, angle, anchors: rotateStanceSupport(support.feet, angle) };
-  }
-
-  private applyStrokeStance(sample: MotionSample, weight: number): void {
-    if (!this.model) return;
-    const stance = this.strokeStance(sample);
-    if (!stance) return;
-    const { support, angle, anchors } = stance;
-    // The authored upper body, pelvis and racket path remain untouched. Only
-    // two rigid leg chains place their feet for the chosen shot direction.
-    const footTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (angle - stanceAngle(support.feet)) * .5);
-    for (const [side, key] of [['l', 'left'], ['r', 'right']] as const) {
-      const step = stanceFootStep(weight, (angle <= 0) === (side === 'l'));
-      if (step.progress < 1e-7) continue;
-      const foot = this.model.getObjectByName(`foot_${side}`)!;
-      const authored = foot.getWorldPosition(new THREE.Vector3());
-      const anchor = anchors[key];
-      const target = authored.clone().lerp(this.group.localToWorld(new THREE.Vector3(anchor.x, anchor.y, anchor.z)), step.progress);
-      target.y += step.lift;
-      const hip = this.model.getObjectByName(`thigh_${side}`)!.getWorldPosition(new THREE.Vector3());
-      const knee = this.model.getObjectByName(`calf_${side}`)!.getWorldPosition(new THREE.Vector3());
-      const reach = hip.distanceTo(knee) + knee.distanceTo(authored) - .002;
-      // Legacy/custom contact heights may leave less reach than the calibrated
-      // support window. Bound placement on the ground rather than stretch a leg
-      // or move the pelvis (which would detach the racket from the ball).
-      const horizontalReach = Math.sqrt(Math.max(0, reach * reach - (target.y - hip.y) ** 2));
-      const horizontal = Math.hypot(target.x - hip.x, target.z - hip.z);
-      if (horizontal > horizontalReach && horizontal > 1e-7) {
-        const ratio = horizontalReach / horizontal;
-        target.x = hip.x + (target.x - hip.x) * ratio;
-        target.z = hip.z + (target.z - hip.z) * ratio;
-      }
-      const currentRotation = new THREE.Quaternion();
-      new THREE.Matrix4().copy(this.model.matrixWorld).invert().multiply(foot.matrixWorld)
-        .decompose(new THREE.Vector3(), currentRotation, new THREE.Vector3());
-      const rotation = currentRotation.slerp(footTurn.clone().multiply(support.rotations[key]), step.progress);
-      this.legs!.place(side, { point: target, rotation }, step.progress);
+    const service = serviceSteps(sample, this.stanceSupports, joints, this.model, this.group);
+    if (service) this.legs!.plant(service.left, service.right, true, service.kneeGuide);
+    if (focus && focus.weight > 0) {
+      joints.neck_01.updateWorldMatrix(true, false);
+      followBall(joints.Head, this.bindRotations.get('Head')!, focus, isServeMotion(stroke) || stroke === 'backhand-overhead');
     }
+    this.group.updateMatrixWorld(true);
   }
 
   getContactPosition(): THREE.Vector3 | null {
     return this.model?.getObjectByName('RacketContact')?.getWorldPosition(new THREE.Vector3()) ?? null;
+  }
+
+  /** Draw one ball from the setup to the strike. The timeline is anchored
+   * at the tossing wrist. Launch the visible sphere from the palm instead,
+   * solving for the same endpoint and acceleration on the same clock. */
+  serviceBall(sample: MotionSample) {
+    const event = sample.event;
+    const hand = this.racketSockets.left;
+    if (!event?.tossEnabled || !hand) return sample.toss;
+    const meta = OPPONENT_MOTION.clips[event.clip];
+    if (!('tossRelease' in meta)) return null;
+    const local = sample.layers[0].time;
+    if (local < meta.tossRelease) {
+      const roll = THREE.MathUtils.smoothstep(local / meta.tossRelease, .26, .46);
+      const center = cradle.clone().lerp(palmCenter, roll);
+      center.x += .012 * Math.sin(roll * Math.PI);
+      return hand.localToWorld(center);
+    }
+    const offset = this.tossOffsets.get(event.clip);
+    if (!sample.toss || !offset) return sample.toss;
+    const remaining = (meta.contact - local) / (meta.contact - meta.tossRelease);
+    return offset.clone().multiply(this.group.scale).applyQuaternion(this.group.quaternion)
+      .multiplyScalar(remaining).add(sample.toss);
   }
 
   dispose(): void {
@@ -596,8 +609,12 @@ export class OpponentRig {
     this.clips.clear();
     this.motionActions.clear();
     this.legActions.clear();
+    this.joints = null;
     this.bakedCorrections = [];
+    this.strokeBody = null;
     this.legs = null;
+    this.racketSockets = {};
+    this.tossOffsets.clear();
     this.bindRotations.clear();
     this.stanceSupports.clear();
     this.reaches.clear();

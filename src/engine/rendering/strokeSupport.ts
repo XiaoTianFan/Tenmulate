@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import library from '../../content/opponent-motion.json';
 import { readyAnchor, type StepSupport } from '../session/opponentFootwork';
+import { supportSeconds } from '../session/opponentRecovery';
 import type { MotionSample } from '../session/opponentTimeline';
-import { rotateStanceSupport, stanceAngle, type StanceSupport } from './stanceTargets';
+import { rotateStanceSupport, stanceAngle, stanceFootStep, type StanceSupport } from './stanceTargets';
 
 export type FootSupport = Readonly<{
   feet: StanceSupport;
@@ -11,6 +13,51 @@ export type FootSupport = Readonly<{
 export type Reach = Readonly<{ axis: THREE.Vector3; arm: THREE.Vector3 }>;
 const up = new THREE.Vector3(0, 1, 0);
 const turn = (angle: number) => new THREE.Quaternion().setFromAxisAngle(up, angle);
+
+/** Step into a high backhand, hold the whole base through contact, then
+ * free the front shoe. Moving drills use the same base at both boundaries. */
+function highBackhand(t: number, supports: ReadonlyMap<string, FootSupport>, group: THREE.Object3D) {
+  const ready = supports.get('ready')!, high = supports.get('entry-backhand-overhead')!;
+  const release = supportSeconds('backhand-overhead');
+  const phase = t < 0 ? THREE.MathUtils.clamp((t + .83) / .477, 0, 1)
+    : 1 - THREE.MathUtils.clamp((t - release) / .473, 0, 1);
+  const weight = THREE.MathUtils.smoothstep(phase, .095, .905);
+  const foot = (side: 'left' | 'right') => {
+    const point = new THREE.Vector3().copy(ready.feet[side]).lerp(high.feet[side], weight);
+    if (side === 'right') point.y += .082 * Math.sin(Math.PI * phase) ** 2;
+    const rotation = ready.rotations[side].clone().slerp(high.rotations[side], weight);
+    return { point: group.localToWorld(point), rotation };
+  };
+  return { left: foot('left'), right: foot('right') };
+}
+
+/** Stationary feeds and demonstrations use two fixed endpoints, just like
+ * the last steps of a moving approach. Blending towards an animated ankle
+ * makes even the supporting shoe follow the rotating pelvis across court. */
+export function stanceSupport(supports: ReadonlyMap<string, FootSupport>, sample: MotionSample,
+  group: THREE.Object3D, weight: number) {
+  if (sample.event?.clip === 'backhand-overhead') {
+    const t = sample.layers[0].time - library.clips['backhand-overhead'].contact;
+    return highBackhand(t, supports, group);
+  }
+  if (!sample.stance || !weight) return;
+  const clip = sample.event?.clip ?? sample.upperBody?.clip;
+  const support = clip && supports.get(clip);
+  if (!support) return;
+  const ready = supports.get('ready')!;
+  const angle = THREE.MathUtils.clamp(sample.stance.angle, -75 * Math.PI / 180, 75 * Math.PI / 180);
+  const anchors = rotateStanceSupport(support.feet, angle);
+  const pivot = turn((angle - stanceAngle(support.feet)) * .5);
+  const place = (side: 'left' | 'right') => {
+    const step = stanceFootStep(weight, clip.startsWith('forehand') === (side === 'right'));
+    const point = new THREE.Vector3().copy(ready.feet[side]).lerp(anchors[side], step.progress);
+    point.y += step.lift;
+    const rotation = ready.rotations[side].clone()
+      .slerp(pivot.clone().multiply(support.rotations[side]), step.progress);
+    return { point: group.localToWorld(point), rotation };
+  };
+  return { left: place('left'), right: place('right') };
+}
 
 /** Divide low-ball reach between leg flexion and trunk inclination. Rotate
  * about the delivered racket normal, preserving its direction at contact.

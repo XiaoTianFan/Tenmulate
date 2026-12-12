@@ -71,7 +71,7 @@ while the upper body completes its follow-through.
 Seeded variation searches feasible candidates instead of stopping at the first
 unsolvable random sample. Opponent contacts must be reachable while grounded;
 where appropriate the planner waits for a later descending intercept rather than
-lifting the model. Serve jumps remain part of the authored motion. Opening serves
+lifting the model. Serve jumps use the authored airborne strike. Opening serves
 preserve the authored receiving camera and incoming pace, including variation.
 
 Workers keep expensive compilation off the UI thread. Exact-input caches and
@@ -166,12 +166,38 @@ physical contact fixed. Opening feeds instead own an authored body position;
 retaining a matching source/trajectory pair on target retries. Both compilers and
 the standalone editor preview use this shared event geometry.
 
-`opponentTransition.ts` aligns clip-specific takeback and coil frames to the
-incoming flight. It allows a minimum turning time for very short flights and
-rejoins the authored stroke clock before the forward swing. The rig samples
-upper-body and leg tracks independently. Pelvis rotation contributes to the
-turn while its translation follows the lower body. The neck and head follow
-the rendered ball and briefly hold the intercept through contact.
+### Composing a stroke
+
+`strokePhrases.ts` defines timing guides in seconds relative to impact. A pair
+places a source posture at a chosen time. A guide can also adjust the shoulder
+in chest space, elbow flexion or forearm roll. The pelvis, trunk, hitting arm,
+guide arm and wrist can have separate curves. A volley can set the wrist early
+while the arm keeps moving forward. Both arms on a two-handed drive use the
+same clock. The hitting arm passes through its calibrated source frame at zero.
+
+`strokeTracks.ts` compiles these guides once when the rig loads. It interpolates
+rotations on a common quaternion hemisphere and uses hinge and roll coordinates
+at the elbow. `backhandGrip.ts` fits the guide arm to the handle in chest space
+and releases it progressively. The slice uses a lighter hold near the throat
+that ends before extension. The original GLB tracks stay available for direct
+clip inspection. The mixer omits constant tracks only when they match the
+loaded rest transform across the library.
+
+`opponentTransition.ts` aligns the turn to the incoming flight, allowing a
+minimum turn time on very short flights. The preparation clock joins the
+forward swing at the same source time and speed. The torso can stay coiled
+while the legs finish a run or a moving feed. Hip translation follows the
+lower body. `strokeBody.ts` varies the loop, transfer and finish with the
+available time, bounce phase, spin, height and stance. It advances the hips
+on a drive about the base of the spine so the racket stays on its path.
+The same approach leg supplies distance, direction and mean speed on both
+sides of contact. Long runs add a brief load and carry in the travel direction.
+Both effects reach zero with zero slope at impact and at the edges of the
+support window. Neither moves a planted shoe.
+The head blends the incoming and intercept sight lines, briefly holds the
+contact area, then turns back into play.
+
+### Foot placement and serves
 
 `courtTravel.ts` uses a distance curve with bounded acceleration and braking,
 plus its inverse for partial recovery. `opponentFootwork.ts` plans finite
@@ -182,16 +208,35 @@ and last plants use the rig's actual release and entry supports. During transit
 only a lifted foot may move between its anchors.
 
 Groundstroke, slice and volley support lines vary continuously between open,
-semi-open and closed positions using launch bearing and contact side. These are
-illustrative direction cues, not measured biomechanics or guarantees about real
-players' targets. Serves and overheads keep their authored support/jump mechanics.
+semi-open and closed positions using launch bearing and contact side. A fixed
+feed steps onto the outside foot and then sets the other foot. An in-place
+turn releases one shoe at a time. These are illustrative direction cues.
 `sampleShotStance` uses source time through approach, impact and recovery.
 The rig adjusts hip height to keep both feet within reach. Rigid two-segment
 leg IK guides the knees past one another and limits ankle twist. For low balls,
 inclination about the racket normal shares the reach with knee flexion. A
 compensating translation preserves the racket's contact point and launch axis.
-The mixer restores the uncorrected pose before each absolute sample so paused
+The rig restores the uncorrected pose before each absolute sample so paused
 frames, seeks and rhythm changes cannot accumulate joint or foot offsets.
+
+`serviceSteps.ts` plants a platform for Normal and brings the rear foot up
+for Compact. Heel roll, leg drive, the front-foot landing and the trailing
+leg share the stroke clock. A lower contact reduces the jump. The ball starts
+in the hand. Its visible release offset from the wrist decays linearly through
+the ballistic toss, preserving gravity and the exact impact point. The toss
+uses source seconds so changing motion rhythm keeps the arm and ball together.
+The outgoing flight still uses the physics clock. A forehand overhead enters
+the high strike directly, with no service setup or toss.
+
+The timing guides are animation choices informed by research on
+[forehand sequencing](https://pmc.ncbi.nlm.nih.gov/articles/PMC3761808/),
+[trunk coordination after different approach distances](https://pmc.ncbi.nlm.nih.gov/articles/PMC12664330/),
+[one- and two-handed backhands](https://pmc.ncbi.nlm.nih.gov/articles/PMC4306773/),
+[volley mechanics](https://pmc.ncbi.nlm.nih.gov/articles/PMC13214886/) and
+[serve phases](https://pmc.ncbi.nlm.nih.gov/articles/PMC3445225/).
+They do not measure the user's technique or predict a player's shot.
+
+### Court and materials
 
 Six authored venue environments provide quality/performance variants. Court
 geometry, ball state, targets and gameplay collision remain engine-owned.

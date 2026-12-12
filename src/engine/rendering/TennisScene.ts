@@ -893,11 +893,12 @@ export class TennisScene {
         } else delete this.canvas.dataset.contactError;
       }
       this.profiler?.mark('opponent');
-      this.ensureBallCount(Math.max(1, visibleFlights.length + (motion?.toss ? 1 : 0)));
+      const serviceBall = motion && this.opponent.serviceBall(motion);
+      this.ensureBallCount(Math.max(1, visibleFlights.length + (serviceBall ? 1 : 0)));
       for (let index = 0; index < this.balls.length; index += 1) {
         const ball = this.balls[index]!;
         const flight = visibleFlights[index];
-        const toss = index === visibleFlights.length ? motion?.toss : null;
+        const toss = index === visibleFlights.length ? serviceBall : null;
         ball.visible = !this.shotPreviewPending && (!!flight || !!toss);
         if (!ball.visible) continue;
         const position = toss ?? (index === 0 ? incoming : undefined) ?? sampleTrajectoryAt(flight!.trajectory, flight!.time, false);
