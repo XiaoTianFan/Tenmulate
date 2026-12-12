@@ -90,6 +90,29 @@ Before **Run drill**, set the total repetitions of the whole drill and rest betw
 repetitions. One repetition includes every authored player shot. The final ball
 finishes before rest; there is no extra rest after the last repetition.
 
+### Reading the opponent
+
+Try **Drills → Crosscourt Rhythm → Run drill**. Watch the opponent push back
+toward the middle while finishing the swing. A wide placement shifts the
+recovery position toward the middle of the angles you could play next. A short
+ball can keep the opponent up near the net.
+
+The opponent split-steps around your contact. Look for the shoulder turn as the
+ball crosses the net. While the racket stays on the chosen side, the feet can
+still adjust for the bounce. On a fast exchange near the net the turn can finish
+just after the crossing. Slower playback makes the foot plants easier to see.
+
+With **Stroke side** set to **Automatic**, a ball near the body can leave time
+to move around it for a forehand. A fixed forehand or backhand in a drill keeps
+that choice through preparation and contact.
+
+[Watch the half-speed replay](images/crosscourt-recovery.mp4) or read these
+close-ups from left to right. The top row shows the forehand turn and contact,
+the middle row shows recovery and the split step, and the bottom row shows the
+backhand turn and contact. The close camera is for this illustration.
+
+![Crosscourt Rhythm showing two strokes with recovery and a split step between them](images/crosscourt-footwork.jpg)
+
 ## Video Comparison
 
 Open **Video Comparison** beside Quick Practice, Drills and Editor. Click the empty

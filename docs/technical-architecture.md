@@ -49,6 +49,25 @@ Standalone Quick Rally responses are solved only at set endings or failed links;
 connected exchanges supply their own return. Seeded target draws retain their
 original order even when a discarded standalone solve is skipped.
 
+For connected exchanges, `incomingContact` records release, net crossing,
+bounce, rebound apex and intercept on the session clock. Relative times are
+cached per immutable flight before trimming. Both automatic stroke candidates
+start from the same estimated receiving position. `opponentStroke.ts` compares
+grounded reach, time, travel and the cost of crossing the contact lane. A
+forehand around a body ball needs time and space. Explicit stroke selections
+take priority. The chosen stroke fixes the contact offset, approach destination
+and upper-body clip for the whole exchange.
+
+`opponentRecovery.ts` estimates where the receiver will meet the previous
+shot by extending its bearing beyond the bounce. It bisects a range of reply
+angles, blends recovery depth between the net and baseline and limits the move
+to the distance available before the split. The ordinary split starts about
+170 ms before player contact and lands about 150 ms after it. An attacking
+serve or a long emergency interception can carry momentum through the split.
+These timings and court bounds are animation heuristics. Scheduling and
+playback both use the same route and release the feet after contact support
+while the upper body completes its follow-through.
+
 Seeded variation searches feasible candidates instead of stopping at the first
 unsolvable random sample. Opponent contacts must be reachable while grounded;
 where appropriate the planner waits for a later descending intercept rather than
@@ -115,8 +134,11 @@ calibration; their observations do not validate every simulation setting.
   in `courtBounce.ts`; surface parameters remain representative calibrations.
 - [Armstrong et al.: Lateral End-Range Movement Profile and Shot Effectiveness](https://pmc.ncbi.nlm.nih.gov/articles/PMC11730432/)
   and [Filipcic et al.: Split-Step Timing of Professional and Junior Tennis Players](https://pmc.ncbi.nlm.nih.gov/articles/PMC5304278/):
-  movement and response-time context for the `playerCoverage.ts` heuristic.
-  Professional observations are not a guarantee of recreational-player reach.
+  movement and response-time context for player coverage, braking and split
+  steps. Timing varies across players and game situations.
+- [Benguigui et al. on Henri Cochet's theory of angles](https://pmc.ncbi.nlm.nih.gov/articles/PMC10858201/)
+  describes the tracking evidence for recovering toward the angle bisector.
+  The simulator approximates the available angles from court geometry.
 
 Coverage uses response delay, acceleration, speed and racket reach, constrained
 by legal contact height and bounce timing. Its numerical assumptions live in
@@ -144,15 +166,32 @@ physical contact fixed. Opening feeds instead own an authored body position;
 retaining a matching source/trajectory pair on target retries. Both compilers and
 the standalone editor preview use this shared event geometry.
 
+`opponentTransition.ts` aligns clip-specific takeback and coil frames to the
+incoming flight. It allows a minimum turning time for very short flights and
+rejoins the authored stroke clock before the forward swing. The rig samples
+upper-body and leg tracks independently. Pelvis rotation contributes to the
+turn while its translation follows the lower body. The neck and head follow
+the rendered ball and briefly hold the intercept through contact.
+
+`courtTravel.ts` uses a distance curve with bounded acceleration and braking,
+plus its inverse for partial recovery. `opponentFootwork.ts` plans finite
+steps once per leg and hand. Short adjustments, side hops, shuffles, crossovers
+and running strides have distinct plants. Retreats keep facing play, with an
+exception for chasing a deep lob or overhead from the forecourt. The first
+and last plants use the rig's actual release and entry supports. During transit
+only a lifted foot may move between its anchors.
+
 Groundstroke, slice and volley support lines vary continuously between open,
 semi-open and closed positions using launch bearing and contact side. These are
 illustrative direction cues, not measured biomechanics or guarantees about real
 players' targets. Serves and overheads keep their authored support/jump mechanics.
-`sampleShotStance` uses source time through approach, impact and recovery; the rig
-steps into cached contact-foot anchors, holds them briefly around impact, then
-returns to the authored ready pose. Rigid leg IK leaves the pelvis, upper body,
-grips and racket contact unchanged. Absolute sampling preserves seeks and rhythm
-changes without accumulating orientation or foot offsets.
+`sampleShotStance` uses source time through approach, impact and recovery.
+The rig adjusts hip height to keep both feet within reach. Rigid two-segment
+leg IK guides the knees past one another and limits ankle twist. For low balls,
+inclination about the racket normal shares the reach with knee flexion. A
+compensating translation preserves the racket's contact point and launch axis.
+The mixer restores the uncorrected pose before each absolute sample so paused
+frames, seeks and rhythm changes cannot accumulate joint or foot offsets.
 
 Six authored venue environments provide quality/performance variants. Court
 geometry, ball state, targets and gameplay collision remain engine-owned.
