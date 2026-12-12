@@ -50,8 +50,29 @@ export class DynamicSkySystem {
   private readonly pmrem: THREE.PMREMGenerator;
   private environmentTarget: THREE.WebGLRenderTarget | null = null;
   private indoorEnvironment: THREE.WebGLRenderTarget | null = null;
-  private dirty = false;
   private changedAt = 0;
+  private dirty = false;
+  private size = 256;
+
+  setCompact(compact: boolean) {
+    const size = compact ? 128 : 256;
+    if (this.size === size) return;
+    this.size = size;
+    this.dirty = true;
+    if (this.indoorEnvironment && !this.sky.visible) {
+      this.applyRoom();
+    }
+  }
+
+  private applyRoom() {
+    if (!this.indoorEnvironment || this.indoorEnvironment.width !== this.size * 3) {
+      this.indoorEnvironment?.dispose();
+      const room = new RoomEnvironment();
+      this.indoorEnvironment = this.pmrem.fromScene(room, .035, .1, 100, { size: this.size });
+      room.dispose();
+    }
+    this.scene.environment = this.indoorEnvironment.texture;
+  }
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -83,17 +104,12 @@ export class DynamicSkySystem {
     if (!outdoor) {
       // One shared prefiltered bounce-light environment, generated on first hall
       // visit only. It lights the roof underside without extra per-frame lights.
-      if (!this.indoorEnvironment) {
-        const room = new RoomEnvironment();
-        this.indoorEnvironment = this.pmrem.fromScene(room, .08);
-        room.dispose();
-      }
-      this.scene.environment = this.indoorEnvironment.texture;
+      this.applyRoom();
       this.scene.environmentIntensity = .35 * configuration.lightIntensity;
       this.scene.background = new THREE.Color(definition.background);
       this.scene.fog = new THREE.Fog(definition.background, definition.fogNear, definition.fogFar);
       this.hemisphere.color.setHex(0xd9e1e4);
-      this.hemisphere.groundColor.setHex(0x252b2e);
+      this.hemisphere.groundColor.setHex(0x504940);
       this.hemisphere.intensity = state.hemisphereIntensity;
       return;
     }
@@ -116,7 +132,7 @@ export class DynamicSkySystem {
     this.sun.color.copy(neutral).lerp(warm, state.golden * .8);
     this.sun.intensity = state.sunIntensity;
     this.hemisphere.color.set(configuration.weather === 'clear' ? 0xcfe8ff : 0xaab9c2);
-    this.hemisphere.groundColor.set(configuration.weather === 'rain' ? 0x27352d : 0x466044);
+    this.hemisphere.groundColor.set(configuration.weather === 'rain' ? 0x27352d : 0x75786b);
     this.hemisphere.intensity = state.hemisphereIntensity;
     this.scene.environmentIntensity = state.environmentIntensity;
     const fogColor = new THREE.Color(configuration.weather === 'rain' ? 0x71808a : configuration.weather === 'overcast' ? 0xaab8bf : definition.background);
@@ -131,7 +147,7 @@ export class DynamicSkySystem {
     this.environmentSky.material.uniforms.time!.value = now * 0.001;
     if (!this.dirty || !this.sky.visible || now - this.changedAt < 120) return;
     this.environmentTarget?.dispose();
-    this.environmentTarget = this.pmrem.fromScene(this.environmentScene, 0, 0.1, 200);
+    this.environmentTarget = this.pmrem.fromScene(this.environmentScene, 0, 0.1, 200, { size: this.size });
     this.scene.environment = this.environmentTarget.texture;
     this.dirty = false;
   }

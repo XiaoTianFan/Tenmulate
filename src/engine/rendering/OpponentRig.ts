@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { OPPONENT_MOTION, isServeMotion, type MotionSample } from '../session/opponentTimeline';
 import { DEFAULT_RALLY_OPPONENT_POSITION } from '../../domain/court';
 import {
@@ -8,6 +9,7 @@ import {
   type OpponentHand,
 } from '../../domain/opponent';
 import {
+  fitPracticeKit,
   createOpponentOutlineClone,
   createOpponentOutlineMaterial,
   OPPONENT_PRESENTATION,
@@ -130,6 +132,29 @@ export class OpponentRig {
         this.bindRotations.set(bone.name,new THREE.Quaternion().setFromRotationMatrix(object.skeleton.boneInverses[index]!.clone().invert()));
       });
     });
+    // Strings share a single rigid racket-local frame and material.
+    const racket = model.getObjectByName('TennisRacket');
+    if (racket && url === OPPONENT_MOTION.url) {
+      const strings = racket.children.filter((child): child is THREE.Mesh =>
+        child instanceof THREE.Mesh && /^String(Horizontal|Vertical)/.test(child.name));
+      if (strings.length > 1 && strings.every(string => string.material === strings[0]!.material)) {
+        const parts = strings.map(string => {
+          string.updateMatrix();
+          return string.geometry.clone().applyMatrix4(string.matrix);
+        });
+        const merged = mergeGeometries(parts);
+        parts.forEach(part => part.dispose());
+        if (merged) {
+          const bed = new THREE.Mesh(merged, strings[0]!.material);
+          bed.name = 'RacketStringBed';
+          racket.add(bed);
+          for (const string of strings) {
+            racket.remove(string);
+            string.geometry.dispose();
+          }
+        }
+      }
+    }
     model.name = 'neutral-opponent-model';
     model.traverse((object) => {
       if (object.name === 'Eyes' || object.name === 'Eyebrows') object.visible = false;
@@ -139,8 +164,9 @@ export class OpponentRig {
         if (object instanceof THREE.SkinnedMesh && !articulatedColors) for (const material of sourceMaterials) {
           if (material !== this.neutralMaterial) material.dispose();
         }
-        // The mannequin carries neutral panels and dark joints in vertex colors.
-        // Keep that contrast; legacy uncolored carriers use the uniform fill.
+        if (url === OPPONENT_MOTION.url && object instanceof THREE.SkinnedMesh && articulatedColors) {
+          fitPracticeKit(object);
+        }
         if (object instanceof THREE.SkinnedMesh && !articulatedColors) object.material = this.neutralMaterial;
         object.castShadow = true;
         object.receiveShadow = true;
@@ -168,7 +194,7 @@ export class OpponentRig {
 
     // The animated fingers and crossed arms need a narrower hull than the static
     // carrier; the old 4.5 cm shell obscured the grip and face during strokes.
-    this.outlineMaterial = createOpponentOutlineMaterial(scale, gltf.animations.length ? .012 : undefined);
+    this.outlineMaterial = createOpponentOutlineMaterial(scale, gltf.animations.length ? .0045 : undefined);
     const outlinedMeshes: THREE.Mesh[] = [];
     model.traverse((object) => {
       if (object instanceof THREE.SkinnedMesh && object.visible) {

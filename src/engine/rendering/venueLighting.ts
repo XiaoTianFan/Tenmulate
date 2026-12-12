@@ -17,7 +17,7 @@ export function resolveVenueLighting(configuration: EnvironmentConfiguration) {
     outdoor, arc, elevation, daylight, golden,
     sunIntensity: outdoor ? MathUtils.lerp(.05375, 4.6 - golden * 1.0, daylight) * attenuation * intensity : 0,
     hemisphereIntensity: outdoor
-      ? MathUtils.lerp(.28, .20 + golden * .18 + cloud * .24, daylight) * intensity
+      ? MathUtils.lerp(.28, .32 + golden * .18 + cloud * .24, daylight) * intensity
       : .56 * intensity,
     environmentIntensity: MathUtils.lerp(.3, .07 + golden * .02 + cloud * .08, daylight),
     fixtureScale: outdoor ? 1 - MathUtils.smoothstep(elevation, 16, 62) : 1,

@@ -182,6 +182,10 @@ describe('local motion asset and shared contact clock', () => {
     expect(bounds.max.y-bounds.min.y).toBeCloseTo(1.88,5);
     expect(OPPONENT_ASSET.nominalHeightMeters).toBe(1.88);
     expect(body.skeleton.bones).toHaveLength(65);
+    const racket = rig.group.getObjectByName('TennisRacket')!;
+    expect(racket.getObjectByName('RacketStringBed')).toBeInstanceOf(THREE.Mesh);
+    expect(racket.children.some(child => /^String(Horizontal|Vertical)/.test(child.name))).toBe(false);
+    expect(racket.getObjectByName('RacketContact')).toBeDefined();
     const colors=body.geometry.getAttribute('color');
     expect(colors).toBeDefined();
     const material=body.material as THREE.MeshStandardMaterial;

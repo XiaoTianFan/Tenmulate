@@ -156,7 +156,7 @@ const spinAxisWeights = (
   }
 };
 
-const spinVector = (
+export const spinVector = (
   intent: Pick<ShotIntent, 'spin' | 'spinRateRpm' | 'shotType' | 'family' | 'opponentHand'>,
   launchVelocity: Vec3,
 ): Vec3 => {

@@ -1,3 +1,4 @@
+import { ContactShadows, courtRatio, feltMap, mobileAuto, orientBall } from './courtDetail';
 import { PlayerCameraControl } from './PlayerCameraControl';
 import type { PreviewAudioFrame } from '../audio/previewCues';
 import * as THREE from 'three';
@@ -123,6 +124,7 @@ export class TennisScene {
   private readonly profiler: RendererProfiler | null;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(54, 16 / 9, 0.05, 350);
+  private readonly shadows = new ContactShadows();
   private readonly ball: THREE.Mesh;
   private readonly balls: THREE.Mesh[] = [];
   private readonly ballMaterial: THREE.MeshStandardMaterial;
@@ -271,10 +273,16 @@ export class TennisScene {
     this.playerPreviewLine.visible = false;
     this.scene.add(this.playerPreviewLine);
     this.scene.add(this.audience.group);
-    this.scene.add(this.opponent.group);
+    this.scene.add(this.opponent.group, this.shadows.mesh);
     this.fallbackBallMachine = court.group.getObjectByName('temporary-ball-machine');
     void this.opponent.load().then(() => {
       this.canvas.dataset.opponentAsset = 'ready';
+      this.shadows.bind(this.opponent.group);
+      this.configureShadows();
+      if (!this.trajectory) this.opponent.sampleMotion({
+        root: this.opponent.group.position.clone(), yaw: Math.PI, hand: 'right',
+        layers: [{ clip: 'ready', time: 0, weight: 1 }], event: null, verticalCorrection: 0, toss: null,
+      });
       if (this.fallbackBallMachine) this.fallbackBallMachine.visible = false;
     }).catch((error: unknown) => {
       if (error instanceof OpponentRigDisposedError) return;
@@ -282,14 +290,16 @@ export class TennisScene {
       if (this.fallbackBallMachine) this.fallbackBallMachine.visible = true;
     });
 
+    const felt = feltMap();
     this.ballMaterial = new THREE.MeshStandardMaterial({
       color: BALL_PRESENTATION.standard.color,
       emissive: BALL_PRESENTATION.standard.emissive,
       emissiveIntensity: BALL_PRESENTATION.standard.emissiveIntensity,
-      roughness: 0.84,
+      map: felt, bumpMap: felt, bumpScale: .0012, roughness: .93,
       metalness: 0,
     });
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(COURT.ballRadius * 1.34, 24, 16), this.ballMaterial);
+    this.finishBall(this.ball);
     this.ball.castShadow = true;
     this.balls.push(this.ball);
     this.scene.add(this.ball);
@@ -514,6 +524,7 @@ export class TennisScene {
       this.environmentConfiguration.audience, arena?.renderedVariant ?? arena?.variant ?? 'quality');
     // Fabric casts one continuous shade, with a bounded diffuse-light allowance.
     // Reset on every asset/venue/cutaway transition; hard and fallback stay intact.
+    this.sun.shadow.needsUpdate = true;
     this.sun.shadow.intensity = ready && arena ? arena.sunShadowIntensity : 1;
     this.sun.shadow.radius = this.sun.shadow.intensity < 1 ? 4 : 2;
     this.canvas.dataset.sunShadowIntensity = String(this.sun.shadow.intensity);
@@ -589,9 +600,25 @@ export class TennisScene {
     this.syncArenaPresentation();
   }
 
+  private configureShadows() {
+    // Cache architecture on mobile. Moving objects use the contact batch
+    // and must never be baked into a stationary depth texture.
+    const dynamic = this.qualityMode !== 'performance' && !this.autoPerformance;
+    this.skySystem.setCompact(!dynamic);
+    this.sun.shadow.autoUpdate = dynamic;
+    this.sun.shadow.needsUpdate = true;
+    this.fallbackBallMachine?.traverse(object => { if (object instanceof THREE.Mesh) object.castShadow = dynamic; });
+    this.opponent.group.traverse(object => {
+      if (object instanceof THREE.Mesh && !object.userData.opponentSilhouetteOutline) object.castShadow = dynamic;
+    });
+    for (const ball of this.balls) ball.castShadow = dynamic;
+  }
+
   setQualityMode(mode: QualityMode): void {
     this.qualityMode = mode;
-    this.autoPerformance = mode === 'auto' && window.innerWidth < 650;
+    this.autoPerformance = mode === 'auto' && mobileAuto(window.innerWidth, navigator.maxTouchPoints,
+      window.matchMedia('(any-pointer: coarse)').matches);
+    this.configureShadows();
     this.slowMetricWindows = 0;
     this.adaptivePixelRatio = mode === 'performance'
       ? Math.min(window.devicePixelRatio, 1)
@@ -698,10 +725,21 @@ export class TennisScene {
     };
   }
 
+  private finishBall(ball: THREE.Mesh) {
+    const material = ball.material as THREE.MeshStandardMaterial;
+    material.customProgramCacheKey = () => 'felt-seam-v1';
+    material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        float seam = smoothstep(.045, .19, sampledDiffuseColor.b - sampledDiffuseColor.r);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8,.82,.69), seam);`);
+    };
+  }
+
   private ensureBallCount(count: number): void {
     while (this.balls.length < count) {
       const ball = new THREE.Mesh(this.ball.geometry, this.ballMaterial.clone());
-      ball.castShadow = true;
+      this.finishBall(ball);
+      ball.castShadow = this.sun.shadow.autoUpdate;
       ball.scale.copy(this.ball.scale);
       this.balls.push(ball);
       this.scene.add(ball);
@@ -834,6 +872,8 @@ export class TennisScene {
         if (!ball.visible) continue;
         const position = toss ?? sampleTrajectoryAt(flight!.trajectory, flight!.time, false);
         ball.position.set(position.x, position.y, position.z);
+        if (flight) orientBall(ball, flight.trajectory, flight.time);
+        else ball.quaternion.identity();
         // A toss or virtual return has not crossed from the opposite court half.
         ball.userData.focusSourceZ = flight?.trajectory.intent.source.z ?? position.z;
       }
@@ -890,6 +930,7 @@ export class TennisScene {
     this.opponentPositionControl.update();
     const cursor = this.playerCameraControl.cursor || this.opponentPositionControl.cursor || this.returnLandingZoneControl.cursor || this.landingZoneControl.cursor;
     if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
+    this.shadows.update(this.opponent.group, this.balls);
     this.updateBallHighlight();
     this.profiler?.mark('presentation');
     this.profiler?.beginGpu();
@@ -930,6 +971,7 @@ export class TennisScene {
         this.slowMetricWindows = fps < 52 ? this.slowMetricWindows + 1 : Math.max(0, this.slowMetricWindows - 1);
         if (this.slowMetricWindows >= 3 && !this.autoPerformance && this.activeAuthoredArena?.state.status === 'ready') {
           this.autoPerformance = true;
+          this.configureShadows();
           for (const arena of Object.values(this.authoredArenas)) arena.setVariant('performance');
         }
         if (this.slowMetricWindows >= 3 && this.adaptivePixelRatio > 0.8) {
@@ -984,7 +1026,8 @@ export class TennisScene {
     this.resizePending = false;
     const width = Math.max(1, this.canvas.clientWidth);
     const height = Math.max(1, this.canvas.clientHeight);
-    const pixelRatio = capturePixelRatio(width, height, this.adaptivePixelRatio, this.captureActive);
+    const preferred = courtRatio(width, height, this.adaptivePixelRatio, this.autoPerformance || this.qualityMode === 'performance');
+    const pixelRatio = capturePixelRatio(width, height, preferred, this.captureActive);
     this.renderer.getSize(this.rendererSize);
     if (this.rendererSize.x === width && this.rendererSize.y === height && this.renderer.getPixelRatio() === pixelRatio) return;
     this.profiler?.reset();
@@ -1017,7 +1060,7 @@ export class TennisScene {
       }
     });
     for (const material of materials) {
-      for (const property of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'emissiveMap'] as const) {
+      for (const property of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'emissiveMap'] as const) {
         const texture = (material as THREE.MeshStandardMaterial)[property];
         if (texture instanceof THREE.Texture) textures.add(texture);
       }
@@ -1025,6 +1068,8 @@ export class TennisScene {
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
     for (const texture of textures) texture.dispose();
+    this.shadows.mesh.dispose();
+    this.sun.shadow.dispose();
     this.skySystem.dispose();
     this.weatherSystem.dispose();
     this.opponent.dispose();

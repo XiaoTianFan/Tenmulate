@@ -1,3 +1,4 @@
+import { dressSurface } from './courtDetail';
 import * as THREE from 'three';
 import { COURT, type SurfaceId } from '../../domain/court';
 import type { SceneMaterialBundle } from './sceneMaterials';
@@ -271,7 +272,12 @@ export class VenueAssetManager {
             }
           }
         }
-        if (object.userData.surfaceRole) surfaces.set(object, object.material);
+        if (object.userData.surfaceRole) {
+          surfaces.set(object, object.material);
+          for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
+            if (mat instanceof THREE.MeshStandardMaterial) dressSurface(mat, AUTHORED_VENUES[this.venueId].surface);
+          }
+        }
       });
       installFilteredNet(parsed);
       const fixtures: THREE.Object3D[] = [];
