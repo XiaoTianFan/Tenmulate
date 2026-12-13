@@ -40,6 +40,7 @@ export type SceneViewportProps = Readonly<{
   trajectoryInterval?: number | null;
   cameraMotion?: CameraMotion | null;
   followSessionCamera?: boolean;
+  cameraMotionScale?: number;
   highContrastBall?: boolean;
   ballFocus?: BallFocusSettings;
   showBallTrail?: boolean;
@@ -102,6 +103,7 @@ export function SceneViewport({
   trajectoryInterval = null,
   cameraMotion = null,
   followSessionCamera = false,
+  cameraMotionScale = 1,
   highContrastBall = false,
   ballFocus = DEFAULT_BALL_FOCUS,
   showBallTrail = false,
@@ -237,7 +239,8 @@ export function SceneViewport({
   useEffect(() => sceneRef.current?.setLoopTrajectory(loopTrajectory), [loopTrajectory]);
   useEffect(() => sceneRef.current?.setTrajectoryInterval(trajectoryInterval), [trajectoryInterval]);
   useEffect(() => sceneRef.current?.setCameraMotion(cameraMotion), [cameraMotion]);
-  useEffect(() => sceneRef.current?.setSessionCameraEnabled(followSessionCamera), [followSessionCamera]);
+  useLayoutEffect(() => sceneRef.current?.setSessionCameraEnabled(followSessionCamera, cameraMotionScale),
+    [followSessionCamera, cameraMotionScale]);
   useEffect(() => sceneRef.current?.setBallPresentation(highContrastBall, showBallTrail), [highContrastBall, showBallTrail]);
 
   const updateAimFromPointer = (event: ReactPointerEvent<HTMLCanvasElement>) => {

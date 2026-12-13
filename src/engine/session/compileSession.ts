@@ -1,6 +1,8 @@
 import { resolveOpponentStroke } from './opponentStroke';
 import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
 import { resolveOpponentOpening } from './opponentOpening';
+import { QUICK_PRACTICE_VIEWS } from '../../domain/practiceViews';
+import { practiceCameraTimeline } from './practiceCamera';
 import { practiceReturnType, resolvePracticeReturn, type PracticeReturn } from './practiceReturn';
 import { movementRelease, planRecovery } from './opponentMovement';
 import { acceptsPlayerReturn, automaticReturnShots, defaultReturnShot, resolveReturnShot } from './returnShot';
@@ -78,7 +80,6 @@ export type SessionSettings = Readonly<{
   rally?: Readonly<{ landingZone: LandingZone; shot: ReturnShotConfiguration; opponentContactTiming?: ContactTiming;
     playerShotPolicy?: 'automatic' | 'configured' }>;
   practiceReturn?: PracticeReturn;
-  followPracticeBall?: boolean;
 }>;
 
 export type CompiledRepetition = MotionRepetition & Readonly<{
@@ -184,7 +185,10 @@ export const compileSession = (
   const motionRate = motionRateForRhythm(rhythmPercent);
   const movementRate = normalizeRhythm(settings.movementPercent ?? drill.defaultMovementPercent) / 100;
   const interval = normalizeShotInterval(settings.shotIntervalSeconds ?? settings.interval ?? drill.defaultInterval);
+  const overheadView = practiceReturn?.type === 'overhead';
   const baseCamera = { ...DEFAULT_DRILL_CAMERA, ...settings.camera };
+  const practiceAnchor = overheadView && settings.camera?.pitch === undefined
+    ? { ...baseCamera, pitch: QUICK_PRACTICE_VIEWS.overhead.pitch } : baseCamera;
   let authoredCamera = baseCamera;
   const cameraScale = Math.max(0, Math.min(1, settings.cameraMotionScale ?? 1));
   const cameraTransitions: CameraTransition[] = [];
@@ -350,7 +354,9 @@ export const compileSession = (
       duration: last ? Math.max(planRecovery(motionEvent(last)).end + .15,
         last.startTime + (last.rallyReturn ? last.rallyReturn.contactTime + last.rallyReturn.duration : last.trajectory.samples.at(-1)?.time ?? 0)) : startTime,
       motionTimingAdjusted, rhythmPercent, mode,
-      cameraTimeline: { initial: repetitions[0]?.camera ?? baseCamera, transitions: [...cameraTransitions] },
+      cameraTimeline: mode === 'quick-practice'
+        ? practiceCameraTimeline(repetitions, practiceAnchor, cameraScale, overheadView)
+        : { initial: repetitions[0]?.camera ?? baseCamera, transitions: [...cameraTransitions] },
       ...(planningIssues.length ? { planningIssues: [...planningIssues] } : {}),
       ...(playableUntil === undefined ? {} : { preparation: { playableUntil, totalRepetitions: totalCount } }),
     };

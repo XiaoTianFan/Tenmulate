@@ -2,13 +2,14 @@ import type { CameraConfiguration } from '../rendering/TennisScene';
 import type { Vec3 } from '../../domain/vector';
 import { COURT } from '../../domain/court';
 import { cameraLookAtCourtPoint, wrapCameraAngle } from '../../domain/camera';
+import { blendLook, flightFocus, watchOpponent } from './cameraAttention';
 import { cameraEase, interpolateCamera } from './cameraMotion';
 import type { CameraTransition } from './cameraTimeline';
 import { sampleTrajectoryAt, type ResolvedTrajectory } from '../trajectory/physics';
 import type { CameraFocusTarget, CameraMoveMoment, DrillCameraTransition } from '../../content/types';
 
 /** Presentation calibration, not measured universal human reaction constants. */
-export const TENNIS_CAMERA = Object.freeze({ release: .12, settle: .12, reaction: .15, serveReaction: .11,
+export const TENNIS_CAMERA = Object.freeze({ release: .12, settle: .12, reaction: .15, serveReaction: .11, compactReaction: .1,
   splitLead: .09, splitCompression: .018, maxSpeed: 7, maxAcceleration: 18, turnSpeed: 110 });
 export type TennisCameraPhase = 'stroke' | 'recover' | 'approach' | 'watch' | 'split' | 'receive' | 'settle' | 'reset' | 'move' | 'hold';
 export type TennisCameraExchange = Readonly<{
@@ -35,7 +36,12 @@ const distance = (a: CameraConfiguration, b: CameraConfiguration) => Math.hypot(
 const duration = (d: number, speed: number, acceleration: number) => d < 1e-7 ? 0 : Math.max(.2, 1.875 * d / speed, Math.sqrt(5.774 * d / acceleration));
 const advanceDepth = (advance: NonNullable<TennisCameraExchange['advance']>, time: number) =>
   advance.from + (advance.to - advance.from) * cameraEase((time - advance.start) / (advance.end - advance.start));
-const softLimit = (value: number, limit: number) => limit > 0 ? limit * Math.tanh(value / limit) : 0;
+/** Soft compression during the split, landing as the receiver pushes off. */
+export function splitHeight(opponentContact: number, reactAt: number, time: number) {
+  const start = opponentContact - TENNIS_CAMERA.splitLead;
+  if (time <= start || time >= reactAt) return 0;
+  return TENNIS_CAMERA.splitCompression * Math.sin(Math.PI * (time - start) / (reactAt - start)) ** 4;
+}
 
 /** Cover the known outgoing ball's possible replies, not the next event's
  * lateral destination. Net players keep a net-ready depth instead of retreating. */
@@ -54,7 +60,7 @@ export function planTennisCamera(input: TennisCameraPlanInput): TennisCameraExch
   const { start, end, opponentContact, from } = input;
   const to = { ...input.to, fov: from.fov };
   const compact = ['volley', 'half-volley'].includes(input.nextFamily);
-  const reaction = input.opponentFamily === 'serve' ? TENNIS_CAMERA.serveReaction : compact ? .1 : TENNIS_CAMERA.reaction;
+  const reaction = input.opponentFamily === 'serve' ? TENNIS_CAMERA.serveReaction : compact ? TENNIS_CAMERA.compactReaction : TENNIS_CAMERA.reaction;
   const reactAt = opponentContact + reaction;
   const settleAt = end - (compact ? .06 : TENNIS_CAMERA.settle);
   const forward = from.behindBaseline - to.behindBaseline;
@@ -169,33 +175,24 @@ export function sampleTennisCamera(initial: CameraConfiguration, transitions: re
     if (exchange.advance) pose.behindBaseline = advanceDepth(exchange.advance, time);
     const authored = interpolateCamera(from, to, cameraEase((time - reactAt) / Math.max(.001, settleAt - reactAt)));
     pose = { ...pose, yaw: authored.yaw, pitch: authored.pitch };
-    // Small loading/landing cue rather than an exaggerated POV jump or head roll.
-    const splitStart = opponentContact - TENNIS_CAMERA.splitLead;
-    if (time > splitStart && time < reactAt) {
-      const u = (time - splitStart) / (reactAt - splitStart);
-      pose.eyeHeight -= TENNIS_CAMERA.splitCompression * Math.sin(Math.PI * u) ** 4;
-    }
+    pose.eyeHeight -= splitHeight(opponentContact, reactAt, time);
     const focus = exchange.configuration?.focus;
     const customFocus = focus && [focus.beforeReturn, focus.afterReturn].some(target => target && target.mode !== 'auto');
     if ((opponent || customFocus) && phase !== 'settle' && phase !== 'stroke') {
-      const look = cameraLookAtCourtPoint(pose, { x: opponent?.x ?? 0, y: 1.35, z: opponent?.z ?? COURT.halfLength });
+      const look = watchOpponent(pose, opponent);
       let yaw = look.yaw, pitch = look.pitch;
       let customYaw: number | undefined;
       let departureLook: Readonly<{ yaw: number; pitch: number }> | undefined;
       let arrivalLook: Readonly<{ yaw: number; pitch: number }> | undefined;
       const age = time - opponentContact;
-      if (age > 0 && exchange.incoming) {
-        // Trailing samples soften bounce tracking without looking ahead in time.
-        const a = sampleTrajectoryAt(exchange.incoming, age, false), b = sampleTrajectoryAt(exchange.incoming, Math.max(0, age - .08), false);
-        const ball = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
-        const ballLook = cameraLookAtCourtPoint(pose, ball);
-        const h = Math.max(0, initial.fov / 2 - 5);
-        const v = Math.max(0, Math.atan(Math.tan(initial.fov * Math.PI / 360) / Math.max(.2, aspect)) * 180 / Math.PI - 5);
-        const weight = .82 * cameraEase(age / .28);
-        // Ball-led panning inside a fixed field of view. If both cannot fit,
-        // avoid whipping sideways after a near ball and retain court context.
-        yaw += softLimit(wrapCameraAngle(ballLook.yaw - look.yaw), h) * weight;
-        pitch += softLimit(ballLook.pitch - look.pitch, v) * weight;
+      if (time > reactAt && exchange.incoming) {
+        const path = flightFocus(pose, look, exchange.incoming, age, exchange.end - opponentContact, aspect);
+        ({ yaw, pitch } = blendLook(look, path, cameraEase((time - reactAt) / .27)));
+      } else if (age < 0 && exchange.outgoing) {
+        const elapsed = time - start;
+        const end = Math.min(opponentContact - start, exchange.outgoing.samples.at(-1)!.time);
+        const gain = cameraEase((elapsed - .1) / .28) * cameraEase((end - elapsed) / .39);
+        if (gain > 0) ({ yaw, pitch } = blendLook(look, flightFocus(pose, look, exchange.outgoing, elapsed, end, aspect), gain));
       }
       if (customFocus) {
         const target = (choice: CameraFocusTarget | undefined, incoming: boolean) => {
@@ -209,7 +206,7 @@ export function sampleTennisCamera(initial: CameraConfiguration, transitions: re
               const elapsed = incoming ? Math.max(0, age) : clamp(time - start, 0, opponentContact - start);
               return flight ? cameraLookAtCourtPoint(pose, sampleTrajectoryAt(flight, elapsed, false)) : look;
             }
-            default: return incoming ? { yaw, pitch } : look;
+            default: return { yaw, pitch };
           }
         };
         const before = target(focus.beforeReturn, false), after = target(focus.afterReturn, true);
@@ -243,7 +240,7 @@ export function sampleTennisCamera(initial: CameraConfiguration, transitions: re
       const fadeInTime = Math.max(.35, 1.875 * Math.max(Math.abs(wrapCameraAngle(departure.yaw - from.yaw)), Math.abs(departure.pitch - from.pitch)) / TENNIS_CAMERA.turnSpeed);
       const toAnchor = cameraLookAtCourtPoint(to, { x: 0, y: 1.35, z: COURT.halfLength });
       const arrival = arrivalLook ?? toAnchor;
-      const fadeOutTime = Math.min(settleAt - reactAt, Math.max(.65, 1.875 * Math.max(Math.abs(wrapCameraAngle(arrival.yaw - to.yaw)), Math.abs(arrival.pitch - to.pitch)) / TENNIS_CAMERA.turnSpeed));
+      const fadeOutTime = Math.min(settleAt - reactAt, Math.max(customFocus ? .65 : .43, 1.875 * Math.max(Math.abs(wrapCameraAngle(arrival.yaw - to.yaw)), Math.abs(arrival.pitch - to.pitch)) / TENNIS_CAMERA.turnSpeed));
       const release = exchange.strategy === 'opening' ? start : start + TENNIS_CAMERA.release;
       const weight = cameraEase((time - release) / fadeInTime) * (time <= reactAt ? 1 : cameraEase((settleAt - time) / Math.max(.001, fadeOutTime)));
       pose.yaw = wrapCameraAngle(unwrappedAuthored + (unwrappedLook - unwrappedAuthored) * weight);

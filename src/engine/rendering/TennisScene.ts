@@ -26,7 +26,7 @@ import { AudienceSystem, type AudienceState } from './AudienceSystem';
 import type { CompiledSession } from '../session/compileSession';
 import { motionEvent, receivingFocus, sampleOpponentTimeline, type MotionEvent, type MotionSample } from '../session/opponentTimeline';
 import { sampleCameraTimeline } from '../session/cameraTimeline';
-import { overheadPracticeCamera } from '../session/practiceReturn';
+import { practiceCameraPhase } from '../session/practiceCamera';
 import { cameraExchangeAt, tennisCameraPhase } from '../session/tennisCamera';
 import { RETURN_LANDING_LIMITS } from '../session/returnLandingZone';
 import { planRecovery } from '../session/opponentMovement';
@@ -204,6 +204,7 @@ export class TennisScene {
   private showBallTrail = false;
   private cameraMotion: CameraMotion | null = null;
   private sessionCameraEnabled = false;
+  private cameraMotionScale = 1;
   private lastFrame = performance.now();
   private metricStartedAt = performance.now();
   private metricFrames = 0;
@@ -748,7 +749,10 @@ export class TennisScene {
   }
 
   /** Playback opts in; editors and MotionLab keep their inspection camera. */
-  setSessionCameraEnabled(enabled: boolean): void { this.sessionCameraEnabled = enabled; }
+  setSessionCameraEnabled(enabled: boolean, motionScale = 1): void {
+    this.sessionCameraEnabled = enabled;
+    this.cameraMotionScale = motionScale;
+  }
 
   courtPointFromClientPoint(clientX:number,clientY:number): {x:number;z:number} | null {
     const bounds=this.canvas.getBoundingClientRect();
@@ -876,6 +880,7 @@ export class TennisScene {
     this.profiler?.mark('environment');
     let opponentRoot: MotionSample['root'] | undefined;
     let practiceRepetition: CompiledRepetition | undefined;
+    let cameraTimeline = this.session?.cameraTimeline;
     const audioFlights: { trajectory: ResolvedTrajectory; time: number }[] = [];
     if (this.trajectory) {
       const duration = this.trajectory.samples.at(-1)?.time ?? 0;
@@ -885,7 +890,10 @@ export class TennisScene {
       if (this.session) {
         const frame=this.practicePreview?.frame(this.elapsed);
         const flights=frame?.flights ?? sessionFlights(this.session,this.elapsed);
-        if (frame) events=frame.events;
+        if (frame) {
+          events = frame.events;
+          cameraTimeline = frame.cameraTimeline;
+        }
         this.canvas.dataset.previewCycle=String(frame?.cycle ?? 0);
         this.canvas.dataset.previewNextContact=String(frame?.nextContact ?? 0);
         visibleFlights.push(...flights);
@@ -970,16 +978,16 @@ export class TennisScene {
           ? this.trajectory.resolved.launchSpeedKmh : undefined;
       this.courtDisplay(this.shotPreviewPending || this.motionPreview ? undefined : speed);
     }
-    if (this.sessionCameraEnabled && this.sessionClock && this.session?.mode === 'drill') {
-      const camera = sampleCameraTimeline(this.session.cameraTimeline, this.elapsed, opponentRoot, this.camera.aspect);
-      const track = this.session.cameraTimeline.tennis, exchange = track && cameraExchangeAt(track, this.elapsed);
-      this.canvas.dataset.cameraPhase = exchange ? tennisCameraPhase(exchange, this.elapsed) : 'reset';
-      if(camera!==this.cameraConfiguration){this.cameraConfiguration=camera;this.applyCamera();}
-    } else if (this.sessionCameraEnabled && !this.courtOverview && this.session?.mode === 'quick-practice'
-      && this.session.settings.followPracticeBall && practiceRepetition && this.baseCameraConfiguration) {
-      this.cameraConfiguration = overheadPracticeCamera(this.baseCameraConfiguration, practiceRepetition.trajectory,
-        this.elapsed - practiceRepetition.startTime, practiceRepetition.rallyReturn?.contactTime ?? practiceRepetition.reachability.contact?.time ?? practiceRepetition.trajectory.samples.at(-1)!.time);
-      this.applyCamera();
+    if (this.sessionCameraEnabled && !this.courtOverview && cameraTimeline && (this.sessionClock || cameraTimeline.practice)) {
+      const camera = sampleCameraTimeline(cameraTimeline, this.elapsed, opponentRoot, this.camera.aspect,
+        this.baseCameraConfiguration ?? undefined, this.cameraMotionScale);
+      const exchange = cameraTimeline.tennis && cameraExchangeAt(cameraTimeline.tennis, this.elapsed);
+      this.canvas.dataset.cameraPhase = cameraTimeline.practice ? practiceCameraPhase(cameraTimeline.practice, this.elapsed)
+        : exchange ? tennisCameraPhase(exchange, this.elapsed) : 'reset';
+      if (camera !== this.cameraConfiguration) {
+        this.cameraConfiguration = camera;
+        this.applyCamera();
+      }
     } else if (this.cameraMotion) {
       const delay = this.cameraMotion.delay ?? 0;
       const currentContact = practiceRepetition && practiceRepetition.startTime <= this.elapsed ? practiceRepetition.startTime : 3;

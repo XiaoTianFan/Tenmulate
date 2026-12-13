@@ -4,6 +4,8 @@ import { SceneViewport, type SceneViewportProps } from './SceneViewport';
 import type { EnvironmentConfiguration } from '../domain/environment';
 import type { QualityMode } from '../engine/rendering/TennisScene';
 import type { BallFocusSettings } from '../engine/rendering/ballFocus';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { CameraMotionContext } from './CameraMotionControl';
 import { BallFocusContext } from './BallFocusControls';
 import { CourtCaptureContext } from './CourtCaptureContext';
 import { CourtCapture } from '../engine/capture/CourtCapture';
@@ -17,6 +19,11 @@ export function SharedCourtProvider({ children, environment, quality, ballFocus,
   children: ReactNode; environment: EnvironmentConfiguration; quality: QualityMode;
   ballFocus: BallFocusSettings; onBallFocusChange: (settings: BallFocusSettings) => void;
 }) {
+  // Shared by the preview and rehearsal for the lifetime of this court.
+  // An OS preference change temporarily overrides the user's chosen level.
+  const reduced = useReducedMotion();
+  const [strength, setStrength] = useState(1);
+  const motion = useMemo(() => ({ strength: reduced ? 0 : strength, reduced, setStrength }), [reduced, strength]);
   const [capture] = useState(() => new CourtCapture(() => practiceAudio.capture()));
   const captureState = useSyncExternalStore(capture.subscribe, capture.getSnapshot);
   useEffect(() => {
@@ -44,10 +51,10 @@ export function SharedCourtProvider({ children, environment, quality, ballFocus,
   }, [host]);
   const lease = useMemo(() => ({ publish, release }), [publish, release]);
   return <CourtCaptureContext.Provider value={capture}><CourtContext.Provider value={lease}><BallFocusContext.Provider value={focus}>
-    {children}
+    <CameraMotionContext.Provider value={motion}>{children}</CameraMotionContext.Provider>
     <div ref={parking} hidden aria-hidden="true" />
     {view ? createPortal(<SceneViewport {...view.props} environment={view.props.environment ?? environment}
-      quality={view.props.quality ?? quality} ballFocus={ballFocus} active={view.active} viewKey={view.owner}
+      quality={view.props.quality ?? quality} ballFocus={ballFocus} cameraMotionScale={motion.strength} active={view.active} viewKey={view.owner}
       onCaptureSource={capture.setSource} captureActive={captureState.state === 'capturing' || captureState.state === 'starting'} />, host) : null}
   </BallFocusContext.Provider></CourtContext.Provider></CourtCaptureContext.Provider>;
 }

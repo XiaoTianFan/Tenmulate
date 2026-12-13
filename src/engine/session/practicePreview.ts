@@ -1,6 +1,8 @@
 import type { DrillDefinitionV1 } from '../../content/types';
 import { compileSession, type CompiledRepetition, type CompiledSession, type SessionSettings } from './compileSession';
 import { motionEvent, type MotionEvent } from './opponentTimeline';
+import { practiceCameraTimeline } from './practiceCamera';
+import type { CameraTimeline } from './cameraTimeline';
 import { solveShotInterval } from './shotTiming';
 import { lastStarted, sessionFlights, type SessionFlight } from './sessionFlights';
 
@@ -13,7 +15,7 @@ export function compilePracticePreview(drill: DrillDefinitionV1, settings: Sessi
 
 type PreviewFrame = Readonly<{
   cycle: number; flights: readonly SessionFlight[]; events: readonly MotionEvent[];
-  repetition: CompiledRepetition; nextContact: number;
+  repetition: CompiledRepetition; nextContact: number; cameraTimeline: CameraTimeline;
 }>;
 
 export type PreviewBatchRequest = Readonly<{
@@ -25,11 +27,17 @@ export type PreviewBatchCompiler = {
   dispose(): void;
 };
 
+function rebasePreview(batch: CompiledSession, repetitions: readonly CompiledRepetition[], offset = 0): CompiledSession {
+  const { initial, practice } = batch.cameraTimeline;
+  return { ...batch, previewLoop: true, repetitions, duration: batch.duration + offset,
+    cameraTimeline: practiceCameraTimeline(repetitions, initial, practice?.motionScale, practice?.overhead) };
+}
+
 /** The same deterministic compilation and seam fitting run in either thread. */
 export function preparePreviewBatch({ drill, settings, last, cycle }: PreviewBatchRequest, batchSize = 6): PreviewBatch {
   if (settings.rally && drill.category === 'Quick Rally') {
     const continued = compileSession(drill, { ...settings, seed: `${settings.seed}:preview:${cycle}`, repetitions: batchSize, workBlockSize: batchSize, restSeconds: 0 }, last);
-    return { last: continued.repetitions[0]!, next: { ...continued, previewLoop: true, repetitions: continued.repetitions.slice(1) } };
+    return { last: continued.repetitions[0]!, next: rebasePreview(continued, continued.repetitions.slice(1)) };
   }
   const next = compilePracticePreview(drill, { ...settings, seed: `${settings.seed}:preview:${cycle}` }, batchSize);
   const first = next.repetitions[0]!, requested = settings.shotIntervalSeconds!;
@@ -37,10 +45,9 @@ export function preparePreviewBatch({ drill, settings, last, cycle }: PreviewBat
   const offset = last.startTime + gap - first.startTime;
   return {
     last: { ...solved.previous, timing: { requested, actual: gap, limited: solved.limited } },
-    next: { ...next, duration: next.duration + offset,
-      repetitions: next.repetitions.map(rep => ({ ...(rep === first ? { ...rep,
+    next: rebasePreview(next, next.repetitions.map(rep => ({ ...(rep === first ? { ...rep,
         motionRate: solved.next.motionRate, movementRate: solved.next.movementRate,
-        preparedApproach: solved.next.preparedApproach } : rep), startTime: rep.startTime + offset })) },
+        preparedApproach: solved.next.preparedApproach } : rep), startTime: rep.startTime + offset })), offset),
   };
 }
 
@@ -49,6 +56,7 @@ export function preparePreviewBatch({ drill, settings, last, cycle }: PreviewBat
 export class ContinuousPracticePreview {
   private previous: CompiledSession | null = null;
   private current: CompiledSession;
+  private timeline: CameraTimeline;
   private next: CompiledSession | null;
   issue: string | undefined;
   private cycle = 0;
@@ -62,6 +70,7 @@ export class ContinuousPracticePreview {
 
   constructor(private readonly initial: CompiledSession, private readonly compiler?: PreviewBatchCompiler) {
     this.current = initial;
+    this.timeline = initial.cameraTimeline;
     if (initial.previewNext) this.prepared = { cycle: 1, batch: initial.previewNext };
     this.next = this.following(initial, 1);
     this.updateEvents();
@@ -106,13 +115,19 @@ export class ContinuousPracticePreview {
   }
 
   private updateEvents(): void {
-    this.events = [this.previous, this.current, this.next].flatMap(session => session?.repetitions.map(motionEvent) ?? []);
+    const reps = [this.previous, this.current, this.next].flatMap(session => session?.repetitions ?? []);
+    this.events = reps.map(motionEvent);
+    const { initial, practice } = this.initial.cameraTimeline;
+    // Rebuild only on a batch boundary. Carry the ready position into the
+    // overlapping window even when the previous recovery was cut short.
+    this.timeline = practiceCameraTimeline(reps, initial, practice?.motionScale, practice?.overhead, this.timeline.practice);
   }
 
   frame(elapsed: number): PreviewFrame {
     if (this.cycle > 0 && elapsed < this.current.repetitions[0]!.startTime) {
       this.prepared = null; this.generation++;
       this.previous = null; this.current = this.initial; this.cycle = 0;
+      this.timeline = this.initial.cameraTimeline;
       if (this.initial.previewNext) this.prepared = { cycle: 1, batch: this.initial.previewNext };
       this.next = this.following(this.current, 1); this.updateEvents(); this.prefetch();
     }
@@ -123,6 +138,6 @@ export class ContinuousPracticePreview {
     const flights = [this.previous, this.current].flatMap(session => session ? sessionFlights(session, elapsed) : []);
     flights.sort((a, b) => a.time - b.time);
     const repetition = lastStarted(this.current.repetitions, elapsed) ?? this.current.repetitions[0]!;
-    return { cycle: this.cycle, flights, events: this.events, repetition, nextContact: this.next?.repetitions[0]?.startTime ?? Infinity };
+    return { cycle: this.cycle, flights, events: this.events, cameraTimeline: this.timeline, repetition, nextContact: this.next?.repetitions[0]?.startTime ?? Infinity };
   }
 }

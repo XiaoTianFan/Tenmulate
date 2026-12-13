@@ -1,17 +1,25 @@
 import type { CameraConfiguration } from '../rendering/TennisScene';
 import { cameraLookAtCourtPoint, wrapCameraAngle } from '../../domain/camera';
 import type { Vec3 } from '../../domain/vector';
+import { NATURAL_PITCH } from '../../domain/practiceViews';
 import { COURT } from '../../domain/court';
 import { cameraEase, interpolateCamera } from './cameraMotion';
+import { samplePracticeCamera, type PracticeCameraTrack } from './practiceCamera';
 import { sampleTennisCamera, type TennisCameraTrack } from './tennisCamera';
 export { cameraEase, interpolateCamera } from './cameraMotion';
 
-export const DEFAULT_DRILL_CAMERA: CameraConfiguration = Object.freeze({eyeHeight:1.7,behindBaseline:1.5,lateral:0,yaw:0,pitch:-1.7,fov:70});
+export const DEFAULT_DRILL_CAMERA: CameraConfiguration = Object.freeze({eyeHeight:1.7,behindBaseline:1.5,lateral:0,yaw:0,pitch:NATURAL_PITCH,fov:70});
 export { SHOT_CAMERA_RANGES } from '../../domain/cameraRanges';
 export type CameraTransition = Readonly<{start:number;end:number;from:CameraConfiguration;to:CameraConfiguration}>;
-export type CameraTimeline = Readonly<{initial:CameraConfiguration;transitions:readonly CameraTransition[];tennis?:TennisCameraTrack}>;
+export type CameraTimeline = Readonly<{
+  initial: CameraConfiguration;
+  transitions: readonly CameraTransition[];
+  tennis?: TennisCameraTrack;
+  practice?: PracticeCameraTrack;
+}>;
 export function scaleCameraTimeline(timeline:CameraTimeline,scale:number):CameraTimeline {
   const value=Math.max(0,Math.min(1,scale));
+  if(timeline.practice)return {...timeline,practice:{...timeline.practice,motionScale:value}};
   return timeline.tennis ? {...timeline,tennis:{...timeline.tennis,motionScale:value}} : {...timeline,
     transitions:timeline.transitions.map(stage=>({...stage,from:interpolateCamera(timeline.initial,stage.from,value),to:interpolateCamera(timeline.initial,stage.to,value)}))};
 }
@@ -36,8 +44,18 @@ export function cameraTravelSeconds(from:CameraConfiguration,to:CameraConfigurat
   const turns=Math.hypot(to.lateral-from.lateral,to.behindBaseline-from.behindBaseline)>.01 ? trackingTurnSeconds(from)+trackingTurnSeconds(to)+.1 : 0;
   return Math.max(.35,turns,1.875*d/Math.min(4.5,3*pace),Math.sqrt(5.774*d/Math.min(5.5,4*pace)),1.875*angle/110,1.875*Math.abs(to.fov-from.fov)/45);
 }
-export function sampleCameraTimeline(timeline:CameraTimeline,time:number,opponent?:Vec3,aspect=16/9):CameraConfiguration {
-  if(timeline.tennis)return sampleTennisCamera(timeline.initial,timeline.transitions,timeline.tennis,time,opponent,aspect);
+/** Preview zoom and look can change without recompiling the physical shots. */
+export function sampleCameraTimeline(timeline: CameraTimeline, time: number, opponent?: Vec3, aspect = 16 / 9,
+  practiceAnchor?: CameraConfiguration, strength = 1): CameraConfiguration {
+  const initial = timeline.practice && practiceAnchor ? practiceAnchor : timeline.initial;
+  if (strength <= 0) return initial;
+  const pose = timeline.practice ? samplePracticeCamera(initial, timeline.practice, time, opponent, aspect)
+    : timeline.tennis ? sampleTennisCamera(initial, timeline.transitions, timeline.tennis, time, opponent, aspect)
+    : sampleLegacyCamera(timeline, time, opponent);
+  return strength >= 1 ? pose : interpolateCamera(initial, pose, strength);
+}
+
+function sampleLegacyCamera(timeline: CameraTimeline, time: number, opponent?: Vec3): CameraConfiguration {
   let pose=timeline.initial;
   for(const stage of timeline.transitions){
     if(time<stage.start)return pose;

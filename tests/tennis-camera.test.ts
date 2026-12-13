@@ -67,6 +67,21 @@ describe('tennis camera decisions and attention', () => {
     for (const aspect of [.6, 1.77, 3.5]) for (const t of [1, 2.2, 2.9, 4.3])
       expect(sampleTennisCamera(from, plan.legs, { exchanges: [{ ...plan, incoming }], motionScale: 1 }, t, opponent, aspect).fov).toBe(from.fov);
   });
+  it('shares the outgoing flight with the opponent, then watches the opponent through the split', () => {
+    const plan = planTennisCamera(input);
+    const outgoing = resolveCourtFlight({ source: { x: -3.6, y: 1.05, z: -12.1 }, target: { x: -1.5, z: 9 },
+      landingZone: { minX: -2, maxX: -1, minZ: 8.5, maxZ: 9.5 }, family: 'groundstroke', spin: 'flat', spinRateRpm: 0,
+      launchSpeedKmh: 68, minimumNetClearanceM: .25, trajectoryMode: 'natural', surface: 'hard' });
+    const time = .68, observed = sample({ ...plan, outgoing }, time);
+    const ball = cameraLookAtCourtPoint(observed, sampleTrajectoryAt(outgoing, time, false));
+    const player = cameraLookAtCourtPoint(observed, { ...opponent, y: 1.35 });
+    expect(observed.yaw).toBeGreaterThan(ball.yaw);
+    expect(observed.yaw).toBeLessThan(player.yaw);
+    expect(observed.yaw).toBeLessThan(sample(plan, time).yaw);
+    for (const t of [0, plan.opponentContact, plan.reactAt, plan.settleAt]) {
+      expect(sample({ ...plan, outgoing }, t)).toEqual(sample(plan, t));
+    }
+  });
   it('settles into the authored contact view and samples identically after seeking', () => {
     const plan = planTennisCamera(input), expected = sample(plan, 3.1);
     for (const time of [4.5, .02, 2.45, 1.8]) sample(plan, time);
@@ -88,15 +103,20 @@ describe('compiled camera and rally integration', () => {
     expect(session.planningIssues).toEqual([]);
     const motion = session.repetitions.map(motionEvent), dt = 1 / 240;
     let previous = sampleCameraTimeline(session.cameraTimeline, 0), velocity = { x: 0, z: 0 };
+    let speed = 0, acceleration = 0, pan = 0, tilt = 0;
     for (let time = dt; time <= session.duration; time += dt) {
       const pose = sampleCameraTimeline(session.cameraTimeline, time, sampleOpponentTimeline(motion, time)?.root);
       const v = { x: (pose.lateral - previous.lateral) / dt, z: (pose.behindBaseline - previous.behindBaseline) / dt };
-      expect(Math.hypot(v.x, v.z)).toBeLessThanOrEqual(TENNIS_CAMERA.maxSpeed + .01);
-      expect(Math.hypot(v.x - velocity.x, v.z - velocity.z) / dt).toBeLessThanOrEqual(TENNIS_CAMERA.maxAcceleration + .1);
-      expect(Math.abs(wrapCameraAngle(pose.yaw - previous.yaw)) / dt).toBeLessThan(110);
-      expect(Math.abs(pose.pitch - previous.pitch) / dt).toBeLessThan(110);
+      speed = Math.max(speed, Math.hypot(v.x, v.z));
+      acceleration = Math.max(acceleration, Math.hypot(v.x - velocity.x, v.z - velocity.z) / dt);
+      pan = Math.max(pan, Math.abs(wrapCameraAngle(pose.yaw - previous.yaw)) / dt);
+      tilt = Math.max(tilt, Math.abs(pose.pitch - previous.pitch) / dt);
       previous = pose; velocity = v;
     }
+    expect(speed).toBeLessThanOrEqual(TENNIS_CAMERA.maxSpeed + .01);
+    expect(acceleration).toBeLessThanOrEqual(TENNIS_CAMERA.maxAcceleration + .1);
+    expect(pan).toBeLessThan(110);
+    expect(tilt).toBeLessThan(110);
   });
   it('keeps old per-shot zoom values out of playback and supports reduced motion without recompiling physics', () => {
     const base = PLAYER_DRILLS[0]!, drill = { ...base, events: base.events.map((event, i) => ({ ...event, camera: { ...event.camera, fov: i ? 130 : 50 } })) };
@@ -105,6 +125,7 @@ describe('compiled camera and rally integration', () => {
     for (let time = 0; time < session.duration; time += .05) {
       expect(sampleCameraTimeline(session.cameraTimeline, time, opponent).fov).toBe(50);
       expect(sampleCameraTimeline(fixed, time, opponent)).toEqual(session.cameraTimeline.initial);
+      expect(sampleCameraTimeline(session.cameraTimeline, time, opponent, 4 / 3, from, 0)).toEqual(session.cameraTimeline.initial);
     }
     expect(session.playerEvents!.map(event => event.event.camera.fov)).toEqual([50, 50, 50, 50]);
     expect(drill.events[1]!.camera.fov).toBe(130);

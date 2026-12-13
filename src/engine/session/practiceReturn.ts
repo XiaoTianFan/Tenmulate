@@ -1,14 +1,12 @@
 import type { ReturnShotType } from '../../content/types';
 import type { CameraConfiguration } from '../rendering/TennisScene';
 import type { ResolvedTrajectory } from '../trajectory/physics';
-import { sampleTrajectoryAt } from '../trajectory/physics';
 import type { LandingZone } from '../trajectory/landingZone';
 import { cameraPlayerPosition } from './playerCoverage';
 import { contactsForTiming } from './bounceContact';
 import { defaultReturnShot, RETURN_SHOT_PROFILES, returnShotContacts } from './returnShot';
 import { landsInZone, resolveCourtFlight, trimFlight } from './courtFlight';
 import type { RallyReturn } from './returnFlight';
-import { cameraLookAtCourtPoint, wrapCameraAngle } from '../../domain/camera';
 
 export type PracticeReturn = Readonly<{ type: ReturnShotType; landingZone: LandingZone }>;
 export const practiceReturnType = (category: string): ReturnShotType => category === 'Serve & Volley' ? 'volley'
@@ -42,20 +40,4 @@ export function resolvePracticeReturn(incoming: ResolvedTrajectory, configuratio
     }
   }
   return undefined;
-}
-
-/** Deterministic look-only tracking; manual position and FOV stay authored. */
-export function overheadPracticeCamera(base: CameraConfiguration, flight: ResolvedTrajectory, age: number, contactTime: number): CameraConfiguration {
-  const smooth = (x: number) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  const weight = smooth(age / .6) * (1 - smooth((age - contactTime) / .8));
-  const point = sampleTrajectoryAt(flight, Math.min(Math.max(0, age), contactTime), false);
-  const player = cameraPlayerPosition(base), heading = base.yaw * Math.PI / 180;
-  const forward = { x: Math.sin(heading), z: Math.cos(heading) };
-  // Keep the focus slightly ahead as a lob passes over the viewer. A literal
-  // look-at becomes a 180-degree turn at that point instead of an upward glance.
-  const ahead = (point.x - player.x) * forward.x + (point.z - player.z) * forward.z;
-  const shift = Math.max(0, .75 - ahead);
-  const look = cameraLookAtCourtPoint(base, { ...point, x: point.x + forward.x * shift, z: point.z + forward.z * shift });
-  return { ...base, yaw: base.yaw + wrapCameraAngle(look.yaw - base.yaw) * weight,
-    pitch: base.pitch + (Math.max(base.pitch, Math.min(65, look.pitch)) - base.pitch) * weight };
 }

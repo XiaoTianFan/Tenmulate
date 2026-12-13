@@ -7,7 +7,7 @@ import { returnServerPosition } from '../src/domain/returnPractice';
 import { compileSession } from '../src/engine/session/compileSession';
 import { sessionFlights } from '../src/engine/session/sessionFlights';
 import { compilePracticePreview, preparePreviewBatch, ContinuousPracticePreview } from '../src/engine/session/practicePreview';
-import { overheadPracticeCamera } from '../src/engine/session/practiceReturn';
+import { sampleCameraTimeline, scaleCameraTimeline } from '../src/engine/session/cameraTimeline';
 import { landsInZone } from '../src/engine/session/courtFlight';
 import { PRACTICE_SHOT_PROFILES } from '../src/engine/trajectory/practiceProfiles';
 
@@ -57,15 +57,18 @@ it.each(modes)('keeps the final $category return visible across a streamed previ
   expect(batch.last.timing!.actual).toBeCloseTo(batch.next.repetitions[0]!.startTime - batch.last.startTime, 8);
 });
 
-it('starts overheads at the T, volleys between the T and net, and tracks the lob without moving the camera', () => {
-  const { drill, settings } = setup(modes[2], 'right'), rep = compileSession(drill, settings).repetitions[0]!;
-  const base = QUICK_PRACTICE_VIEWS.overhead, hit = rep.rallyReturn!.contactTime;
+it('starts overheads at the T, volleys between the T and net, and tracks the lob from the chosen anchor', () => {
+  const { drill, settings } = setup(modes[2], 'right'), session = compileSession(drill, settings);
+  const rep = session.repetitions[0]!, base = QUICK_PRACTICE_VIEWS.overhead;
+  const hit = rep.startTime + rep.rallyReturn!.contactTime;
   expect(-COURT.halfLength - base.behindBaseline).toBeCloseTo(-COURT.serviceLineFromNet);
   expect(-COURT.halfLength - QUICK_PRACTICE_VIEWS.volley.behindBaseline).toBeCloseTo(-COURT.serviceLineFromNet / 2);
-  const look = overheadPracticeCamera(base, rep.trajectory, hit, hit);
-  expect(look.pitch).toBeGreaterThan(base.pitch);
-  expect(look).toMatchObject({ eyeHeight: base.eyeHeight, lateral: 0, behindBaseline: base.behindBaseline, fov: base.fov });
-  expect(overheadPracticeCamera(base, rep.trajectory, hit + 1, hit)).toEqual(base);
+  const look = sampleCameraTimeline(session.cameraTimeline, hit);
+  expect(look.pitch).toBeGreaterThan(0);
+  expect(look).toMatchObject({ eyeHeight: base.eyeHeight, fov: base.fov });
+  expect(look.behindBaseline).toBeGreaterThan(base.behindBaseline);
+  expect(sampleCameraTimeline(session.cameraTimeline, 0)).toEqual(base);
+  expect(sampleCameraTimeline(scaleCameraTimeline(session.cameraTimeline, 0), hit)).toEqual(base);
 });
 
 it('keeps overhead tracking continuous when a lob passes behind the T', () => {
@@ -73,9 +76,9 @@ it('keeps overhead tracking continuous when a lob passes behind the T', () => {
     const { drill, settings } = setup(modes[2], hand), session = compileSession(drill, settings);
     for (const rep of session.repetitions) {
       const hit = rep.rallyReturn!.contactTime, base = QUICK_PRACTICE_VIEWS.overhead;
-      let previous: ReturnType<typeof overheadPracticeCamera> = base;
+      let previous = sampleCameraTimeline(session.cameraTimeline, rep.startTime);
       for (let age = 0; age < hit + 1; age += 1 / 240) {
-        const view = overheadPracticeCamera(base, rep.trajectory, age, hit);
+        const view = sampleCameraTimeline(session.cameraTimeline, rep.startTime + age);
         expect(Math.abs(view.yaw - base.yaw)).toBeLessThan(60);
         expect(Math.abs(view.yaw - previous.yaw)).toBeLessThan(3);
         expect(Math.abs(view.pitch - previous.pitch)).toBeLessThan(3);

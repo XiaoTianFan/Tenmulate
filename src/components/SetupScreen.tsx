@@ -1,6 +1,7 @@
 import { practiceDefaults } from '../app/practiceDefaults';
 import { quickPracticeSet, quickPracticeSetTotal } from '../app/quickPracticeSet';
 
+import { CameraMotionControl } from './CameraMotionControl';
 import { AudioSettings } from './AudioSettings';
 import { usePreviewAudio } from '../hooks/usePreviewAudio';
 import { t, message as translateMessage } from '../i18n/locale';
@@ -211,10 +212,10 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
     variationPercent: variation, timingVariationPercent: timingVariation, launchSpeedKmh, surface, seed,
     spin, spinRateRpm, practiceShotType: shotType, bounceFactor, opponentHand, workBlockSize, restSeconds,
     serveRhythm, landingZone, landingDepthM, aimDirectionDeg, opponentPosition,
-    returnReceiverSide: returnPatternActive ? returnReceiverSide : undefined, windVelocity, rally, practiceReturn, followPracticeBall: practicePreset === 'overhead',
+    returnReceiverSide: returnPatternActive ? returnReceiverSide : undefined, windVelocity, rally, practiceReturn,
   }), [repetitions, interval, movementPercent, practiceStroke, trajectoryMode, rhythmPercent, lateral, behindBaseline, variation, timingVariation, launchSpeedKmh,
     surface, seed, spin, spinRateRpm, shotType, bounceFactor, opponentHand, workBlockSize, restSeconds,
-    serveRhythm, landingZone, landingDepthM, aimDirectionDeg, opponentPosition, returnPatternActive, returnReceiverSide, windVelocity, rally, practiceReturn, practicePreset, eyeHeight]);
+    serveRhythm, landingZone, landingDepthM, aimDirectionDeg, opponentPosition, returnPatternActive, returnReceiverSide, windVelocity, rally, practiceReturn, eyeHeight]);
   const preview = usePracticePreview(drill, sessionSettings, !launching), previewSession = preview.session;
   // Editing during preparation supersedes the captured launch, including its
   // view/environment. A late worker result must never start the old setup.
@@ -564,9 +565,10 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
               setLateral(next.lateral); setBehindBaseline(next.behindBaseline); updateCameraYaw(next.yaw);
               setSelectedPositionPreset(''); setSelectedPerspectivePreset('');
             } : undefined} trajectory={trajectory} surface={surface} environment={environment} quality={quality} running={!launching && !preview.pending && !preview.error} shotPreviewPending={launching || preview.pending} resetToken={resetToken} showTrajectory={trajectoryEnabled || overview} showOpponentLandingZone loopTrajectory session={launching ? undefined : previewSession} onSessionIndex={onPreviewIndex} onLandingZoneChange={changeLandingZone}
-              followSessionCamera={!overview} nearLandingZone={nearZone} returnLandingZone={rallyLandingZone} onReturnLandingZoneChange={setRallyLandingZone}
+              followSessionCamera={!overview && !preview.pending && !preview.error} nearLandingZone={nearZone} returnLandingZone={rallyLandingZone} onReturnLandingZoneChange={setRallyLandingZone}
               opponentPlacement={overview ? { ...opponentPosition, hand: opponentHand } : undefined} onOpponentPositionChange={overview ? changeRecoveryCenter : undefined}
               onCameraFovChange={overview ? zoomOverview : updateCameraFov} onCameraLookChange={overview ? undefined : updateCameraLook} onMetrics={onMetrics} />
+            {!overview ? <CameraMotionControl onCourt /> : null}
             <div className="editor-view-tools"><button type="button" aria-pressed={overview} onClick={() => setOverview(value => !value)}>{overview ? t("Back to player view") : t("Top-down court")}</button>{overview ? <span><i className="return-swatch"/>{t("Your return")} <i className="landing-swatch"/>{t("Opponent landing")}</span> : null}</div>
             <div className="court-metadata" aria-live="polite">{metrics ? t("{0} · {1} fps · {2}× {3}", {"0": metrics.renderer, "1": metrics.fps, "2": metrics.pixelRatio.toFixed(2), "3": t(metrics.quality)}) : t("Starting renderer")} {t("· Stroke")} {resolvedStroke}%{previewGap ? t(" · {0} s between shots", {"0": previewGap.toFixed(2)}) : ''}</div>
           </div>

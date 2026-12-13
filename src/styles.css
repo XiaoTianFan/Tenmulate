@@ -438,6 +438,11 @@ html[lang="zh-CN"] .mode-switch::before { content: "模式"; }
   .editor-primary-actions { position: static; margin: 18px 0 0; padding: 0; }
 }
 
+/* Keep vertical room for lobs when the inspector moves below the tablet court. */
+@media (min-width: 821px) and (max-width: 1180px) {
+  .preview-column { min-height: calc((100vw - 240px) * 0.66 + 112px); }
+}
+
 @media (max-width: 899px) {
   .compact-display-notice { display: block; }
 }
@@ -493,6 +498,20 @@ html[lang="zh-CN"] .mode-switch::before { content: "模式"; }
 .saved-shot-count { margin: 3px 14px 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .return-swatch, .landing-swatch { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border: 1px solid #65cfff; background: #2387b94d; }
 .landing-swatch { border-color: var(--accent); background: #e8e00035; margin-left: 10px; }
+.practice-camera-motion {
+  position: absolute; left: 18px; top: 18px; display: flex; align-items: center; gap: 6px;
+  color: #e0f1f6; background: #07151ee6; border: 1px solid #5c818f; border-radius: 5px;
+  padding-left: 11px; font-size: 12px; color-scheme: dark;
+}
+.practice-camera-motion select {
+  color: inherit; background: transparent; border: 0; border-left: 1px solid #5c818f80;
+  padding: 0 5px; min-height: 36px; cursor: pointer; font: inherit; font-variant-numeric: tabular-nums;
+}
+.practice-camera-motion select:disabled { cursor: default; }
+@container (max-width: 450px) {
+  .practice-camera-motion { top: 10px; left: 10px; font-size: 11px; padding-left: 7px; }
+  .practice-camera-motion select { padding: 0 2px; min-height: 32px; }
+}
 .editor-view-tools { position: absolute; top: 18px; right: 18px; display: grid; justify-items: end; gap: 8px; }
 .editor-view-tools button { border: 1px solid #5c818f; border-radius: 5px; padding: 9px 12px; background: #07151ee6; color: #e0f1f6; cursor: pointer; }
 .editor-view-tools > span { background: #07151ee6; padding: 5px 7px; border-radius: 3px; color: #d4e3e9; font-size: 10px; }

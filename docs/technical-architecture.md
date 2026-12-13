@@ -106,12 +106,48 @@ compiler and existing browser/project save format (`repetitions`, `workBlockSize
 Legacy partial final sets retain their total until a set-size/count edit. Set
 sliders commit on release so dragging does not repeatedly restart compilation.
 
+## Practice and drill cameras
+
+The chosen receiving position is an input to reachability and return selection.
+The view generated after solving is presentation only. `practiceCamera.ts` uses
+the final contact sample, a bounce before that contact when applicable, and the
+arc of an overhead. It bounds each approach and recovery by the available time
+and the peak derivatives of a quintic. The receiver compresses slightly at the
+split, reacts, moves, holds through contact and recovers. An early feed can
+interrupt recovery. An unreturned ball loses attention near the receiver plane.
+
+Continuous preview fits its batch boundaries before building the camera path.
+The three-batch window retains the first overlapping ready position and uses
+the same absolute clock as the flights and opponent. Sampling has no frame
+history. Seeking, rewinding and pausing keep the same framing at a given time.
+The shared court owns the live movement intensity. It scales the output from
+the launch view without replacing the session, restarting audio or changing a
+saved preset. System reduced motion overrides it. Top-down editing bypasses it.
+
+`cameraAttention.ts` blends directions from the eye to the opponent and the
+ball. The projected angular separation gives a nearby ball meaningful weight.
+A short window samples one resolved flight around the current time to smooth
+the bounce. The window ends at interception. The virtual eye eases its turn
+when the ball passes close by. The fixed horizontal field of view and current
+aspect ratio determine the available pan and tilt, including room for the
+opponent's feet and head. Automatic drill focus uses both flight directions.
+Authored shot views, opening serves and explicit focus choices retain priority.
+
+Studies of [serve returns](https://pubmed.ncbi.nlm.nih.gov/34616330/) and
+[anticipation of shot direction](https://pubmed.ncbi.nlm.nih.gov/19201686/)
+motivate keeping the toss, racket and whole-body preparation visible. Research
+on [response timing](https://pubmed.ncbi.nlm.nih.gov/23362917/) and
+[tracking a bouncing ball](https://pubmed.ncbi.nlm.nih.gov/31891654/) informs
+the delayed lateral response and smoothed bounce. The delays, motion limits
+and attention weights are viewing choices. The studies do not prescribe
+camera settings or an optimal division of attention.
+
 ## Court and physics
 
 Court-domain constants use metres and seconds. The net centre is the origin;
 `y` is up and positive `z` points toward the opponent. The renderer and physics
-share court coordinates. Moving the camera changes the virtual receiving position,
-not the dimensions of the court or the ball's world-space trajectory.
+share court coordinates. Moving the authored anchor changes the virtual receiving
+position. Automatic framing leaves the flight and court dimensions unchanged.
 
 The numerical flight model includes gravity, drag and spin-dependent lift.
 Inverse solving fits a trajectory to the landing zone and shot constraints.

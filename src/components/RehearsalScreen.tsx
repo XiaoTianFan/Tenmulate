@@ -1,4 +1,5 @@
 import { useAudioSettings } from '../hooks/useAudioSettings';
+import { CameraMotionControl } from './CameraMotionControl';
 import { AudioSettings } from './AudioSettings';
 import { VENUE_LABELS } from '../domain/environment';
 import { defaultContentText } from '../i18n/content';
@@ -28,7 +29,6 @@ import type { SessionLaunch } from '../app/types';
 import { practiceAudio } from '../engine/audio/AudioCueEngine';
 import { usePracticeAudio } from '../hooks/usePracticeAudio';
 import type { PreparationSnapshot } from '../engine/session/sessionCompiler';
-import { scaleCameraTimeline } from '../engine/session/cameraTimeline';
 import { useSessionPlayer } from '../hooks/useSessionPlayer';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { Modal } from './Modal';
@@ -49,13 +49,12 @@ const noSubscription = () => () => {};
 
 export function RehearsalScreen({ launch, onExit, onRandomize }: RehearsalScreenProps) {
   const preparation = useSyncExternalStore(launch.preparation?.subscribe ?? noSubscription, launch.preparation?.getSnapshot ?? noPreparation);
-  const preparedSession = preparation.session ?? launch.session;
+  const session = preparation.session ?? launch.session;
   const contentText = (value: string) => launch.defaultContent ? defaultContentText(value) : value;
   const [playbackRate, setPlaybackRate] = useState(1);
   const { soundEnabled, setSoundEnabled, audioLevels, crowdEnabled } = useAudioSettings();
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [showTrajectory, setShowTrajectory] = useState(launch.trajectoryEnabled);
-  const [cameraMotionScale, setCameraMotionScale] = useState(1);
   const effectiveAudioLevels = useMemo(() => ({ ...audioLevels, crowd: crowdEnabled ? audioLevels.crowd : 0 }), [audioLevels, crowdEnabled]);
   const [highContrastBall, setHighContrastBall] = useState(false);
   const [showBallTrail, setShowBallTrail] = useState(false);
@@ -65,12 +64,6 @@ export function RehearsalScreen({ launch, onExit, onRandomize }: RehearsalScreen
   const shellRef = useRef<HTMLElement>(null);
   const fullscreen = useFullscreen(shellRef);
   const toggleUI = useCallback(() => { setAutoHideUI(value => !value); setTouchControls(false); }, []);
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const effectiveCameraMotionScale = reducedMotion ? 0 : cameraMotionScale;
-  const session = useMemo(() => {
-    if (effectiveCameraMotionScale === (preparedSession.settings.cameraMotionScale ?? 1)) return preparedSession;
-    return { ...preparedSession, cameraTimeline: scaleCameraTimeline(preparedSession.cameraTimeline, effectiveCameraMotionScale) };
-  }, [effectiveCameraMotionScale, preparedSession]);
   const rawPlayer = useSessionPlayer(session, playbackRate, launch.session);
   useLayoutEffect(() => { if (preparation.error) rawPlayer.pause(); }, [preparation.error, rawPlayer.pause]);
   const { player, status: audioStatus, onAudioFrame } = usePracticeAudio(session, launch, rawPlayer, effectiveAudioLevels, soundEnabled);
@@ -210,7 +203,7 @@ export function RehearsalScreen({ launch, onExit, onRandomize }: RehearsalScreen
           <label className="select-field"><span>{t("Language")}</span><LanguageControl /></label>
           <label className="toggle-field"><span>{t("Trajectory")}</span><button type="button" role="switch" aria-label={t("Trajectory")} aria-checked={showTrajectory} className={showTrajectory ? 'toggle active' : 'toggle'} onClick={() => setShowTrajectory(value => !value)}><span /></button><small>{showTrajectory ? t("On") : t("Off")}</small></label>
           <details className="editor-section" open><summary>{t("Perspective")}</summary><BallFocusControls /></details>
-          <label className="compact-range"><span>{t("Camera motion (restarts set)")}</span><input aria-label={t("Camera motion intensity")} type="range" min="0" max="1" step="0.25" value={cameraMotionScale} onChange={(event) => setCameraMotionScale(Number(event.target.value))} /><output>{Math.round(cameraMotionScale * 100)}%</output></label>
+          <CameraMotionControl />
           <AudioSettings />
           <label className="compact-check"><input type="checkbox" checked={highContrastBall} onChange={(event) => setHighContrastBall(event.target.checked)} /><span>{t("High-contrast ball")}</span></label>
           <label className="compact-check"><input type="checkbox" checked={showBallTrail} onChange={(event) => setShowBallTrail(event.target.checked)} /><span>{t("Short ball trail")}</span></label>

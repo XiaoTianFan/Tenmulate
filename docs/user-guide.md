@@ -24,6 +24,30 @@ to you. Rally, Return, Volley and Overhead each have their own starting setup.
    rest break. **Timing variation** remains under **Ball & rhythm**.
 4. Select **Start practice** to begin a fresh timed set.
 
+### Set your view
+
+Choose a starting point under **Camera positions** below the preview or place the blue camera in
+**Top-down court**. This sets your starting position. Use **Perspectives** to
+choose your viewing direction and zoom.
+
+The continuous preview and timed set both follow each shot. Watch the opponent
+prepare, then pick up the flight and bounce. The view shifts toward the contact
+area, holds through the hit and returns toward your starting position. A short
+volley can cut that recovery short. On a lob, the view steps back and tilts up.
+The camera keeps your chosen field of view throughout.
+
+Adjust **Camera motion** in the upper left of the player view. At **0%** the camera stays
+at your starting view. Try **50%** for gentler movement or **100%** for full
+tracking. You can change the same setting in **Settings** during a set without
+restarting. It applies to Quick Practice and Drills while the app is open.
+Your device's **Reduce Motion** setting temporarily fixes the view at 0%.
+
+Very close balls, high lobs and tight zoom can put one subject outside the
+frame. A wider perspective gives the camera more room. A missed ball can
+continue behind you while the view stays on court.
+
+### Read the court
+
 The yellow zone is the incoming ball's landing area. The blue zone is the target
 for your illustrative return. Blue stays visible during playback; yellow hides.
 **Trajectory** controls the incoming flight line independently of those zones.
@@ -77,7 +101,10 @@ movement between views. Choose an existing drill and **Edit drill**, or select
 - Configure the opening opponent feed/serve for each point. Opening serves retain
   their authored receiving view and serve pace; the illustrative return adapts.
 - Select a narrow camera event between shots to configure movement and focus.
-  Capture an intermediate position or direction without changing the shot view.
+  **Automatic** keeps the opponent and moving ball together where the view
+  allows, then settles into the next shot's camera. Choose an explicit focus to
+  direct the view elsewhere. Capture an intermediate position or direction
+  without changing the shot view.
 - **Preview actual shot** includes resolved contact and movement; **Preview
   sequence** plays the complete authored sequence. Isolated previews are estimates.
 - **Player handedness** mirrors court setup for left-handed play while retaining
