@@ -1,5 +1,6 @@
 import { dressSurface } from './playingSurface';
 import { dressStands } from './standMaterials';
+import { installStandVisibility } from './standVisibility';
 import * as THREE from 'three';
 import { COURT, type SurfaceId } from '../../domain/court';
 import type { SceneMaterialBundle } from './sceneMaterials';
@@ -348,6 +349,7 @@ export class VenueAssetManager {
         object.matrixAutoUpdate = false;
         object.matrixWorldAutoUpdate = false;
       });
+      installStandVisibility(parsed);
       this.group.visible = this.active;
       this.readyState = { status: 'ready', loadedBytes, totalBytes: manifest.bytes };
       this.update(this.readyState);
