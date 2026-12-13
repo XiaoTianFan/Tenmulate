@@ -497,9 +497,11 @@ const targetAdjustedVelocity = (intent: ShotIntent): Vec3 => {
   return velocity;
 };
 
-/** Search pace and spin together, measuring the actual height at the net rather
- * than using launch angle as a proxy. Keep the sampled landing fixed. */
-const resolveNaturalRallyShot = (intent: ShotIntent, accepts?: (flight: ResolvedTrajectory) => boolean): ResolvedTrajectory => {
+export type RallySearch = 'best' | 'first-playable';
+
+/** Search pace and spin together, measuring the actual height at the net.
+ * Keep the sampled landing fixed. */
+const resolveNaturalRallyShot = (intent: ShotIntent, search: RallySearch, accepts?: (flight: ResolvedTrajectory) => boolean): ResolvedTrajectory => {
   const volley = trajectoryShotType(intent) === 'volley', netShot = volley || intent.family === 'half-volley';
   const baseSpeed = Math.max(28.8, intent.launchSpeedKmh);
   const baseSpin = intent.spinRateRpm ?? defaultSpinRateRpm(intent);
@@ -554,6 +556,10 @@ const resolveNaturalRallyShot = (intent: ShotIntent, accepts?: (flight: Resolved
     return { candidateIntent, velocity, error, legal, clearance, angle, score, speedFactor, spinFactor };
   }
   const evaluate = (speedFactor: number, spinFactor: number) => {
+    // An entire linked volley can require a second physical solve for
+    // every intercept. In that fallback keep the first playable launch
+    // and rank all of its contacts in the caller.
+    if (accepted && search === 'first-playable') return accepted;
     const speed = Math.max(28.8, baseSpeed * Math.max(minimumSpeedFactor, Math.min(maximumSpeedFactor, speedFactor)));
     let spin = Math.max(minimumSpin, baseSpin * Math.max(0, Math.min(1.2, spinFactor)));
     if (intent.spin === 'flat') spin = Math.max(GROUNDSTROKE_FLAT_SPIN_PROFILE.minRpm,
@@ -616,7 +622,8 @@ const resolveNaturalRallyShot = (intent: ShotIntent, accepts?: (flight: Resolved
 
 /** Natural shots keep a low arc and publish every bounded adjustment. The
  * target remains an intention: an infeasible request is never labelled matched. */
-export const resolveTrajectory = (intent: ShotIntent, accepts?: (flight: ResolvedTrajectory) => boolean): ResolvedTrajectory => {
+export const resolveTrajectory = (intent: ShotIntent, accepts?: (flight: ResolvedTrajectory) => boolean,
+  rallySearch: RallySearch = 'best'): ResolvedTrajectory => {
   const spin = normalizeShotSpin(trajectoryShotType(intent), intent.spin);
   if (spin !== intent.spin) intent = { ...intent, spin };
   if (intent.trajectoryMode !== 'natural') {
@@ -629,7 +636,7 @@ export const resolveTrajectory = (intent: ShotIntent, accepts?: (flight: Resolve
     return {...result,solution:{mode:'exact',status:legal&&error<=.18?'matched':'unreachable',targetErrorM:error}};
   }
   const type = trajectoryShotType(intent);
-  if (type === 'groundstroke' || type === 'volley') return resolveNaturalRallyShot(intent, accepts);
+  if (type === 'groundstroke' || type === 'volley') return resolveNaturalRallyShot(intent, rallySearch, accepts);
   const baseSpin = intent.spinRateRpm ?? defaultSpinRateRpm(intent);
   const desiredAngle = type === 'lob' ? 78 : type === 'serve' ? 12 : type === 'overhead' ? 12 : 22;
   const evaluate = (speedFactor: number, spinFactor: number) => {

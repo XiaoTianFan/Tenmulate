@@ -65,7 +65,10 @@ route that would force a faster turn costs extra. The requested interval
 helps choose between similar routes. Explicit phases still filter the flight,
 and a half-volley must rise. For consecutive net volleys, a failed automatic
 link can try a more central reply within the authored zone before refitting
-the player's pace and spin. The selected flight determines the real clock.
+the player's pace and spin. If a new launch is needed, the inside target
+uses the first launch that connects both shots. Its contacts still compete
+on comfort and distance. The original target retains the full search if
+the inside route fails. The selected flight determines the real clock.
 
 `opponentRecovery.ts` estimates where the receiver will meet the previous
 shot by extending its bearing beyond the bounce. It bisects a range of reply

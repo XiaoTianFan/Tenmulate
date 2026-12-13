@@ -5,7 +5,7 @@ import type { OpponentBall, DrillDefinitionV2, OpeningFeed, PlayerShotEventV2, S
 import type { CompiledRepetition, CompiledSession, SessionSettings } from './compileSession';
 import type { Vec3 } from '../../domain/vector';
 import type { CameraConfiguration } from '../rendering/TennisScene';
-import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
+import type { FlightSample, RallySearch, ResolvedTrajectory } from '../trajectory/physics';
 import { landingZoneCenter, sampleLandingZone, sampleParameter, type LandingZone } from '../trajectory/landingZone';
 import { createSeededRandom } from '../random/seeded';
 import { cameraTravelSeconds, DEFAULT_DRILL_CAMERA, type CameraTransition } from './cameraTimeline';
@@ -68,10 +68,11 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     paceKmh: sampleParameter(ball.paceKmh, ball.variationPercent / 100, 20, 260, random(role, index, 'speed')),
     spinRateRpm: sampleParameter(ball.spinRateRpm, ball.variationPercent / 100, 0, 6000, random(role, index, 'spin')) });
   const resolve = (source: Vec3, ball: OpponentBall, zone: LandingZone, target: { x: number; z: number }, pace = ball.paceKmh,
-    accepts?: (flight: ResolvedTrajectory) => boolean, fixedLaunchSpeed = false) =>
+    accepts?: (flight: ResolvedTrajectory) => boolean, { fixedLaunchSpeed = false, search = 'best' }:
+      { fixedLaunchSpeed?: boolean; search?: RallySearch } = {}) =>
     resolveCourtFlight({ source, target, landingZone: zone, family: ball.family, opponentHand: ball.hand,
       launchSpeedKmh: pace, spin: ball.spin, spinRateRpm: ball.spinRateRpm, surface: settings.surface,
-      minimumNetClearanceM: ball.netClearanceM, bounceFactor: ball.bounceFactor, trajectoryMode: ball.trajectoryMode, windVelocity: settings.windVelocity, fixedLaunchSpeed }, accepts);
+      minimumNetClearanceM: ball.netClearanceM, bounceFactor: ball.bounceFactor, trajectoryMode: ball.trajectoryMode, windVelocity: settings.windVelocity, fixedLaunchSpeed }, accepts, search);
   const fitIncoming = (source: Vec3, ball: OpponentBall, zone: LandingZone, target: { x: number; z: number }, receiver?: PlayerShotEventV2, desired?: number,
     canReceive?: (contact: FlightSample) => boolean, preferHeight = true): IncomingFit => {
     let best: IncomingFit | undefined;
@@ -132,7 +133,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     const opening = resolveOpponentOpening(shotDefinition(source, ball, target, 'Opening shot'), feed.position,
       repetitions.length, (shot): IncomingFit => {
         if (!serve) return fitIncoming(shot.source, ball, feed.landingZone, target, event);
-        const trajectory = resolve(shot.source, ball, feed.landingZone, target, ball.paceKmh, undefined, true);
+        const trajectory = resolve(shot.source, ball, feed.landingZone, target, ball.paceKmh, undefined, { fixedLaunchSpeed: true });
         const contact = landsInZone(trajectory) ? [...playerFamilyContacts(trajectory, event)]
           .sort((a, b) => contactDistance(a, event) - contactDistance(b, event)
             || Math.abs(a.position.y - playerContactHeight(event)) - Math.abs(b.position.y - playerContactHeight(event)))[0] ?? null : null;
@@ -368,9 +369,22 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     };
     let best = fitResponse(playerFlight);
     if (!best && ball.trajectoryMode === 'natural' && ['volley', 'half-volley'].includes(ball.family)) {
+      // Keep the sampled landing and require a playable route all the
+      // way to the next camera. Re-evaluate stance and height once the
+      // player's launch has been selected.
+      const refit = (aim: typeof replyTarget, search: RallySearch) => {
+        const alternate = resolve(current.contact!.position, ball, event.landingZone, target, ball.paceKmh,
+          flight => landsInZone(flight) && !!fitResponse(flight, aim, true), { search });
+        if (!landsInZone(alternate)) return;
+        const link = fitResponse(alternate, aim);
+        if (!link) return;
+        best = link;
+        playerFlight = alternate;
+        playerEvents[index] = { ...playerEvents[index]!, trajectory: alternate };
+      };
       // Two close volleys may leave too little time to cross for a reply
       // aimed at the far edge of its zone. Try the centre and inside lane
-      // before running another speed/spin search over the player's shot.
+      // before searching the speed and spin of the player's volley.
       if (replyBall.contactTiming === 'auto' && replyBall.trajectoryMode === 'natural'
         && receiver && ['volley', 'half-volley'].includes(receiver.ball.family)) {
         const zone = response.landingZone, center = landingZoneCenter(zone);
@@ -381,14 +395,9 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
           best = fitResponse(playerFlight, aim);
           if (best || inside.x === center.x) break;
         }
+        if (!best) refit(inside, 'first-playable');
       }
-    }
-    if (!best && ball.trajectoryMode === 'natural' && ['volley', 'half-volley'].includes(ball.family)) {
-      // Fit the entire link without slowing the clock or lifting the ball.
-      playerFlight = resolve(current.contact.position, ball, event.landingZone, target, ball.paceKmh,
-        flight => !!fitResponse(flight, replyTarget, true));
-      best = fitResponse(playerFlight);
-      playerEvents[index] = { ...playerEvents[index]!, trajectory: playerFlight };
+      if (!best) refit(replyTarget, 'best');
     }
     if (!best) {
       addFlight('player', 'player', index, playerTime, playerFlight);

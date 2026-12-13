@@ -1,7 +1,7 @@
 import { COURT } from '../../domain/court';
 import type { Vec3 } from '../../domain/vector';
 import type { OpponentBall, PlayerShotEventV2, ShotFamily } from '../../content/types';
-import { aimDirectionToCourtPoint, netHeightAt, resolveTrajectory, type FlightSample, type ResolvedTrajectory, type ShotIntent } from '../trajectory/physics';
+import { aimDirectionToCourtPoint, netHeightAt, resolveTrajectory, type FlightSample, type RallySearch, type ResolvedTrajectory, type ShotIntent } from '../trajectory/physics';
 import type { LandingZone } from '../trajectory/landingZone';
 import { cameraPlayerPosition, legalReturnContacts } from './playerCoverage';
 import { contactsForTiming } from './bounceContact';
@@ -21,14 +21,15 @@ export function rotateCourtFlight(flight: ResolvedTrajectory): ResolvedTrajector
 }
 /** The aerodynamic solver has one canonical half; rotate the entire physical
  * solution for a player stroke, including velocity, wind and event coordinates. */
-export function resolveCourtFlight(intent: ShotIntent, accepts?: (flight: ResolvedTrajectory) => boolean): ResolvedTrajectory {
-  if (intent.source.z > 0) return resolveTrajectory({ ...intent, aimDirectionDeg: aimDirectionToCourtPoint(intent.source, intent.target) }, accepts);
+export function resolveCourtFlight(intent: ShotIntent, accepts?: (flight: ResolvedTrajectory) => boolean,
+  search: RallySearch = 'best'): ResolvedTrajectory {
+  if (intent.source.z > 0) return resolveTrajectory({ ...intent, aimDirectionDeg: aimDirectionToCourtPoint(intent.source, intent.target) }, accepts, search);
   const source = rotateCourtPoint(intent.source), target = { x: -intent.target.x, z: -intent.target.z };
   return rotateCourtFlight(resolveTrajectory({ ...intent, source, target,
     landingZone: intent.landingZone && rotateZone(intent.landingZone),
     aimDirectionDeg: aimDirectionToCourtPoint(source, target),
     windVelocity: intent.windVelocity && rotateCourtPoint(intent.windVelocity),
-    receiverZ: intent.receiverZ === undefined ? undefined : -intent.receiverZ }, accepts && (flight => accepts(rotateCourtFlight(flight)))));
+    receiverZ: intent.receiverZ === undefined ? undefined : -intent.receiverZ }, accepts && (flight => accepts(rotateCourtFlight(flight))), search));
 }
 export function trimFlight(flight: ResolvedTrajectory, contact: FlightSample): ResolvedTrajectory {
   return { ...flight, samples: [...flight.samples.filter(s => s.time < contact.time), contact],
@@ -83,10 +84,10 @@ export function playerContactCamera(event: Pick<PlayerShotEventV2, 'camera' | 'b
     behindBaseline: event.camera.behindBaseline - (contact.z - anchor.z) };
 }
 export function opponentContacts(flight: ResolvedTrajectory, ball: OpponentBall): readonly FlightSample[] {
-  const rotated = rotateCourtFlight(flight);
   // The visible opponent uses a real clip and rigid legs. A late ankle-height
   // contact would lower its pelvis through the court just to extend the interval.
   const minimumHeight = ball.family === 'overhead' ? 2.2 : ball.family === 'volley' ? 1.1 : .65;
-  return groundedOpponentContacts(flight, ball.family, legalReturnContacts(rotated).filter(sample => familyContact(sample, ball.family) && sample.position.y >= minimumHeight)
-    .map(sample => ({ ...sample, position: rotateCourtPoint(sample.position), velocity: rotateCourtPoint(sample.velocity) })), ball.contactTiming, opponentContactCeiling(ball));
+  const contacts = legalReturnContacts(flight, 'opponent').filter(sample =>
+    familyContact(sample, ball.family) && sample.position.y >= minimumHeight);
+  return groundedOpponentContacts(flight, ball.family, contacts, ball.contactTiming, opponentContactCeiling(ball));
 }

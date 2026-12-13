@@ -4,7 +4,8 @@ import { compileSession, type SessionSettings } from '../src/engine/session/comp
 import { sessionFlights } from '../src/engine/session/sessionFlights';
 import { cameraEase, sampleCameraTimeline } from '../src/engine/session/cameraTimeline';
 import { motionEvent, minimumMotionGap } from '../src/engine/session/opponentTimeline';
-import { PLAYER_CONTACT_RADIUS_M, contactDistance, playerContactAnchor } from '../src/engine/session/courtFlight';
+import { PLAYER_CONTACT_RADIUS_M, contactDistance, landsInZone, playerContactAnchor, rotateCourtFlight } from '../src/engine/session/courtFlight';
+import { legalReturnContacts } from '../src/engine/session/playerCoverage';
 import { sessionCues } from '../src/engine/audio/sessionCues';
 import { bounceContactPhase } from '../src/engine/session/bounceContact';
 import { receivingZone } from '../src/content/playerShots';
@@ -42,13 +43,29 @@ describe('player-owned drill clock and physical handoffs', () => {
       }
     }
   });
-  it('keeps both close volleys connected inside the authored return zone', () => {
-    const drill = PLAYER_DRILLS.find(d => d.id === 'net-overhead')!;
-    const session = compileSession(drill, { ...settings, seed: '52614', repetitions: drill.events.length });
+  it.each([
+    ['net-overhead', '52614', 0],
+    ['tactical-approach-close', '55725', 1],
+    ['serve-volley', '54627', 2],
+  ] as const)('connects consecutive volleys inside both authored zones in %s', (id, seed, index) => {
+    const drill = PLAYER_DRILLS.find(d => d.id === id)!;
+    const session = compileSession(drill, { ...settings, seed, repetitions: drill.events.length });
     expect(session.planningIssues).toEqual([]);
     expect(session.playerEvents).toHaveLength(drill.events.length);
-    const response = session.repetitions[session.playerEvents![0]!.responseIndex!]!;
-    const zone = drill.events[0]!.opponentReturn.landingZone;
+    const play = session.playerEvents![index]!;
+    const response = session.repetitions[play.responseIndex!]!;
+    const zone = drill.events[index]!.opponentReturn.landingZone;
+    expect(play.trajectory.intent.landingZone).toEqual(drill.events[index]!.landingZone);
+    expect(landsInZone(play.trajectory)).toBe(true);
+    expect(landsInZone(response.trajectory)).toBe(true);
+    expect(groundedOpponentShot(response.shot)).toBe(true);
+    expect(response.incomingContact!.releaseTime).toBe(play.startTime);
+    expect(response.incomingContact!.contactTime).toBeCloseTo(response.startTime, 6);
+    const contacts = legalReturnContacts(play.trajectory, 'opponent');
+    const mirrored = legalReturnContacts(rotateCourtFlight(play.trajectory));
+    expect(contacts.map(s => s.time)).toEqual(mirrored.map(s => s.time));
+    const hit = contacts.find(s => Math.abs(play.startTime + s.time - response.startTime) < 1e-7);
+    expect(hit?.position).toEqual(response.shot.source);
     expect(response.trajectory.intent.landingZone).toEqual(zone);
     expect(response.shot.target.x).toBeGreaterThanOrEqual(zone.minX);
     expect(response.shot.target.x).toBeLessThanOrEqual(zone.maxX);

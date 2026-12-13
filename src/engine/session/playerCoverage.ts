@@ -23,21 +23,24 @@ export const movementReach = (time: number): number => {
   return (t < ramp ? .5 * PLAYER_COVERAGE.acceleration * t * t
     : PLAYER_COVERAGE.speedMps * (t - ramp / 2)) * PLAYER_COVERAGE.displayAllowance;
 };
-/** Physical contacts on the incoming path, independent of the viewing camera. */
-export const legalReturnContacts = (trajectory: ResolvedTrajectory): readonly FlightSample[] => {
+/** Read depth into the receiver's half. Net height, court width and serve
+ * diagonal are symmetric. Preserve the actual samples on either side. */
+export const legalReturnContacts = (trajectory: ResolvedTrajectory, receiver: 'player' | 'opponent' = 'player'): readonly FlightSample[] => {
+  const sign = receiver === 'player' ? -1 : 1;
   const net = trajectory.events.find(e => e.type === 'net-crossing');
   if (!net || net.position.y < netHeightAt(net.position.x) + COURT.ballRadius) return [];
   const bounce = trajectory.events.find(e => e.type === 'bounce');
-  const serve=trajectory.intent.family==='serve'||trajectory.intent.shotType==='serve';
-  const legalBounce = bounce && bounce.position.z < 0 && bounce.position.z >= -COURT.halfLength
+  const serve = trajectory.intent.family === 'serve' || trajectory.intent.shotType === 'serve';
+  const depth = bounce ? sign * bounce.position.z : 0;
+  const legalBounce = bounce && depth > 0 && depth <= COURT.halfLength
     && Math.abs(bounce.position.x) <= COURT.singlesWidth / 2
-    && (!serve || bounce.position.z >= -COURT.serviceLineFromNet && bounce.position.x*trajectory.intent.source.x <= 0);
+    && (!serve || depth <= COURT.serviceLineFromNet && bounce.position.x * trajectory.intent.source.x <= 0);
   const end = trajectory.events.find(e => e.type === 'second-bounce')?.time ?? Infinity;
-  return trajectory.samples.filter(s => s.time >= net.time && s.time < end && s.position.z < 0
+  return trajectory.samples.filter(s => s.time >= net.time && s.time < end && sign * s.position.z > 0
     && (!serve || s.bounced)
     && (!s.bounced || legalBounce)
     && s.position.y >= PLAYER_COVERAGE.minContactM && s.position.y <= PLAYER_COVERAGE.maxContactM
-    && Math.abs(s.position.x) <= CONTACT_COURT_LIMITS.halfWidth && s.position.z >= -CONTACT_COURT_LIMITS.halfLength);
+    && Math.abs(s.position.x) <= CONTACT_COURT_LIMITS.halfWidth && sign * s.position.z <= CONTACT_COURT_LIMITS.halfLength);
 };
 export const reachableContacts = (trajectory: ResolvedTrajectory, player: PlayerPath): readonly FlightSample[] =>
   legalReturnContacts(trajectory).filter(s => Math.hypot(s.position.x - playerAt(player,s.time).x, s.position.z - playerAt(player,s.time).z)
