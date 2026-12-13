@@ -292,8 +292,9 @@ Gameplay caches the architectural shadow until the light direction, geometry
 or roof visibility changes. The renderer releases the depth target indoors
 and at night. One instanced batch projects the posed limbs and ball onto the
 court under sun or fixtures and adds local occlusion at the feet and ball.
-Close venue and motion review can enable full dynamic shadows. Refraction
-through roof fabric is reserved for venue review. Capture has its own cap.
+Motion review can enable full dynamic shadows. The venue viewer defaults
+to Auto. Selecting Quality there enables dynamic shadows and refraction
+through the roof fabric. Capture has its own cap.
 
 Auto lowers resolution after three consecutive one-second windows below 52 fps
 and recovers in smaller steps after twelve windows at 59 fps or higher. Venue

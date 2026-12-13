@@ -599,6 +599,13 @@ In the [hard](images/outdoor-hard.jpg), [clay](images/outdoor-clay.jpg) and
 launch speed in km/h for either side. Slowing playback keeps the same
 reading. The [indoor courts](images/indoor-courts.jpg) use hall lighting.
 
+[Inspect all six courts](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=clay-sunset-arena&quality=performance&audience=full&camera=corner).
+Drag to look around, then pinch or use the wheel to zoom. Choose a camera
+to return to its starting view. You can change the time of day outdoors
+or the lamp settings indoors. Copy the address to share the selected
+court, camera preset, quality, crowd and lighting. Viewer settings are
+separate from your practice setup.
+
 **Sound** is available while configuring and during playback. If prompted, select
 **Tap to enable sound**. Adjust contact, bounce, training cues, ambience and crowd
 levels; **Crowd sound** and **Mute all sound** are independent controls. The mix

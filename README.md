@@ -35,6 +35,8 @@ after a running backhand. The last sequence shows a short lateral adjustment.
 ![Forehand, recovery, split landing, push, run and backhand](docs/images/crosscourt-footwork.jpg)
 
 The stadium views use **Quality** with full stands and elevated cameras.
+In the [interactive viewer](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=clay-sunset-arena&quality=performance&audience=full&camera=corner),
+drag to look around and pinch or use the wheel to zoom.
 See the [three indoor courts](docs/images/indoor-courts.jpg) for the
 timber hall, covered clay and indoor grass settings.
 

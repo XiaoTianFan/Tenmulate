@@ -1,24 +1,77 @@
 import { TennisScene, type CameraConfiguration, type QualityMode } from './engine/rendering/TennisScene';
-import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, normalizeAudienceOccupancy, normalizeVenueId, type EnvironmentConfiguration } from './domain/environment';
+import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, normalizeAudienceOccupancy, normalizeVenueId, type EnvironmentConfiguration, type LightingPreset } from './domain/environment';
+import { bindVenueGestures, reviewCamera } from './engine/rendering/venueGestures';
+import { getLocale, message, t } from './i18n/locale';
 import { registerPwa } from './app/registerPwa';
 
 const canvas = document.querySelector('canvas')!;
 const status = document.querySelector('#status')!;
+const venue = document.querySelector<HTMLSelectElement>('[aria-label="Venue"]')!;
+const clock = document.querySelector<HTMLSelectElement>('[aria-label="Time of day"]')!;
+const lamps = document.querySelector<HTMLSelectElement>('[aria-label="Lighting"]')!;
+const quality = document.querySelector<HTMLSelectElement>('[aria-label="Render quality"]')!;
+const occupancy = document.querySelector<HTMLSelectElement>('[aria-label="Audience"]')!;
+const retry = document.querySelector<HTMLButtonElement>('#retry')!;
+
+if (navigator.maxTouchPoints > 0) {
+  document.querySelector('footer span:last-child')!.textContent = 'Drag to look · Pinch to zoom';
+}
+for (const item of document.querySelectorAll('nav button, nav option, nav a, footer span')) {
+  item.textContent = t(item.textContent!);
+}
+for (const field of document.querySelectorAll('nav[aria-label], select[aria-label]')) {
+  field.setAttribute('aria-label', t(field.getAttribute('aria-label')!));
+}
 const parameters = new URLSearchParams(location.search);
 function rememberReviewChoice(key: string, value: string): void {
   const url = new URL(location.href);
-  url.searchParams.set(key, value);
+  if (value) url.searchParams.set(key, value);
+  else url.searchParams.delete(key);
   history.replaceState(null, '', url);
 }
 registerPwa();
-const initialQuality: QualityMode = parameters.get('quality') === 'performance' ? 'performance' : parameters.get('quality') === 'auto' ? 'auto' : 'quality';
+const initialQuality: QualityMode = parameters.get('quality') === 'performance' ? 'performance'
+  : parameters.get('quality') === 'quality' ? 'quality' : 'auto';
 const initialVenue = normalizeVenueId(parameters.get('venue'));
-let environment: EnvironmentConfiguration = { ...DEFAULT_ENVIRONMENT, venue: initialVenue, lighting: SCENE_DEFINITIONS[initialVenue].defaultLighting, audience: normalizeAudienceOccupancy(parameters.get('audience')) };
+const hasOption = (field: HTMLSelectElement, value: string) =>
+  Array.from(field.options).some(option => option.value === value);
+
+// Keep the outdoor clock when visiting a hall. A hall's fixture preset
+// belongs to that venue and never replaces the time of day.
+function lightingForVenue(id: EnvironmentConfiguration['venue'], preset?: string | null) {
+  const definition = SCENE_DEFINITIONS[id];
+  const indoor = definition.setting === 'indoor';
+  clock.hidden = indoor;
+  lamps.hidden = !indoor;
+  if (indoor) {
+    lamps.value = preset && hasOption(lamps, preset) ? preset : definition.defaultLighting;
+    return lamps.value as LightingPreset;
+  }
+  const hours = Number(clock.value);
+  return hours > 20 ? 'night' : hours > 17 ? 'golden-hour' : 'day';
+}
+const clockChoice = parameters.get('timeOfDay');
+if (clockChoice && hasOption(clock, clockChoice)) clock.value = clockChoice;
+let environment: EnvironmentConfiguration = {
+  ...DEFAULT_ENVIRONMENT, venue: initialVenue, timeOfDay: Number(clock.value),
+  lighting: lightingForVenue(initialVenue, parameters.get('lighting')),
+  audience: normalizeAudienceOccupancy(parameters.get('audience')),
+};
 const scene = new TennisScene(canvas, metrics => {
-  status.textContent = `${canvas.dataset.venueSource === 'blender' ? 'Blender · ' + canvas.dataset.venueVariant : metrics.venueAsset.status === 'error' ? 'Venue unavailable: ' + metrics.venueAsset.message : 'Loading venue…'} · ${metrics.drawCalls} draws · ${(metrics.triangles / 1000).toFixed(0)}k triangles · ${metrics.fps} fps · ${metrics.audience.count.toLocaleString()} spectators${metrics.audience.status === 'loading' ? ' (loading)' : metrics.audience.status === 'error' ? ' · ' + metrics.audience.message : ''}`;
+  const source = canvas.dataset.venueSource === 'blender'
+    ? 'Blender · ' + (canvas.dataset.venueVariant === 'performance' ? t('Performance') : t('Quality'))
+    : metrics.venueAsset.status === 'error' ? t('Venue unavailable') : t('Loading arena…');
+  const crowd = metrics.audience.status === 'loading' ? t('Loading spectators…')
+    : metrics.audience.status === 'error' ? t('Audience unavailable')
+      : t('{0} spectators', { 0: metrics.audience.count.toLocaleString(getLocale()) });
+  const details = [source, t('{0} draws', { 0: metrics.drawCalls }),
+    t('{0}k triangles', { 0: (metrics.triangles / 1000).toFixed(0) }), metrics.fps + ' fps', crowd];
+  if (metrics.venueAsset.status === 'error') details.push(message(metrics.venueAsset.message));
+  if (metrics.audience.status === 'error') details.push(message(metrics.audience.message));
+  status.textContent = details.filter(Boolean).join(' · ');
   canvas.dataset.audience = metrics.audience.status;
   canvas.dataset.spectators = String(metrics.audience.count);
-  document.querySelector<HTMLButtonElement>('#retry')!.hidden = metrics.venueAsset.status !== 'error' && metrics.audience.status !== 'error';
+  retry.hidden = metrics.venueAsset.status !== 'error' && metrics.audience.status !== 'error';
   canvas.dataset.drawCalls = String(metrics.drawCalls);
   canvas.dataset.triangles = String(metrics.triangles);
   canvas.dataset.textures = String(metrics.textures);
@@ -33,7 +86,7 @@ const views: Record<string, CameraConfiguration> = {
   roof: { eyeHeight: 72, behindBaseline: 63, lateral: 56, yaw: -37, pitch: -40, fov: 82 },
 };
 const initialCamera = parameters.get('camera') ?? 'player';
-let cameraPreset = views[initialCamera] ? initialCamera : 'player';
+let cameraPreset = Object.hasOwn(views, initialCamera) ? initialCamera : 'player';
 function cameraView(name: string): CameraConfiguration {
   const indoor = SCENE_DEFINITIONS[environment.venue].setting === 'indoor';
   if (indoor && name === 'sideline') return { ...views.sideline!, eyeHeight: 3.8, lateral: 11.5, pitch: 6, fov: 105 };
@@ -44,7 +97,7 @@ let view: CameraConfiguration = cameraView(cameraPreset);
 scene.setCamera(view);
 scene.setVenueReview(parameters.get('camera') !== 'overview');
 document.querySelectorAll<HTMLButtonElement>('[data-camera]').forEach(button => {
-  button.setAttribute('aria-pressed', String(button.dataset.camera === (views[initialCamera] ? initialCamera : 'player')));
+  button.setAttribute('aria-pressed', String(button.dataset.camera === cameraPreset));
   button.addEventListener('click', () => {
     cameraPreset = button.dataset.camera!;
     rememberReviewChoice('camera', cameraPreset);
@@ -54,53 +107,59 @@ document.querySelectorAll<HTMLButtonElement>('[data-camera]').forEach(button => 
     document.querySelectorAll('[data-camera]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
   });
 });
-document.querySelector<HTMLSelectElement>('[aria-label="Time of day"]')!.addEventListener('change', event => {
-  const timeOfDay = Number((event.target as HTMLSelectElement).value);
-  environment = { ...environment, timeOfDay, lighting: timeOfDay > 20 ? 'night' : timeOfDay > 17 ? 'golden-hour' : 'day' };
+clock.addEventListener('change', () => {
+  if (clock.hidden) return;
+  environment = { ...environment, timeOfDay: Number(clock.value), lighting: lightingForVenue(environment.venue) };
+  rememberReviewChoice('timeOfDay', clock.value);
   scene.setEnvironment(environment);
 });
-const venue = document.querySelector<HTMLSelectElement>('[aria-label="Venue"]')!;
+lamps.addEventListener('change', () => {
+  if (lamps.hidden) return;
+  environment = { ...environment, lighting: lightingForVenue(environment.venue, lamps.value) };
+  rememberReviewChoice('lighting', lamps.value);
+  scene.setEnvironment(environment);
+});
 function updateReviewIdentity() {
-  const name = environment.venue === 'grass-center-court' ? 'Grass Open Arena' : environment.venue === 'clay-sunset-arena' ? 'Clay Open Arena' : environment.venue === 'hard-open-arena' ? 'Hard Open Arena' : SCENE_DEFINITIONS[environment.venue].label;
-  document.title = `${name} — Tenmulate review`;
-  document.querySelector('h1')!.textContent = `${name} / venue study`;
-  canvas.setAttribute('aria-label', `${name} scene review`);
+  const name = t(SCENE_DEFINITIONS[environment.venue].label);
+  document.title = t('{0} — Tenmulate review', { 0: name });
+  document.querySelector('h1')!.textContent = t('{0} / venue study', { 0: name });
+  canvas.setAttribute('aria-label', t('{0} scene review', { 0: name }));
 }
 venue.value = environment.venue;
 updateReviewIdentity();
 venue.addEventListener('change', () => {
-  environment = { ...environment, venue: normalizeVenueId(venue.value), lighting: SCENE_DEFINITIONS[normalizeVenueId(venue.value)].defaultLighting };
-  rememberReviewChoice('venue', environment.venue);
-  scene.setSurface(SCENE_DEFINITIONS[environment.venue].defaultSurface);
+  const id = normalizeVenueId(venue.value);
+  status.textContent = t('Loading arena…');
+  environment = { ...environment, venue: id, lighting: lightingForVenue(id) };
+  rememberReviewChoice('lighting', '');
+  rememberReviewChoice('venue', id);
+  scene.setSurface(SCENE_DEFINITIONS[id].defaultSurface);
   scene.setEnvironment(environment);
   updateReviewIdentity();
   view = cameraView(cameraPreset);
   scene.setCamera(view);
 });
-document.querySelector<HTMLSelectElement>('[aria-label="Render quality"]')!.value = initialQuality;
-document.querySelector<HTMLSelectElement>('[aria-label="Render quality"]')!.addEventListener('change', event => {
-  const quality = (event.target as HTMLSelectElement).value as QualityMode;
-  rememberReviewChoice('quality', quality);
-  scene.setQualityMode(quality);
+quality.value = initialQuality;
+quality.addEventListener('change', () => {
+  rememberReviewChoice('quality', quality.value);
+  scene.setQualityMode(quality.value as QualityMode);
 });
-const occupancy = document.querySelector<HTMLSelectElement>('[aria-label="Audience"]')!;
 occupancy.value = environment.audience;
 occupancy.addEventListener('change', () => {
   environment = { ...environment, audience: normalizeAudienceOccupancy(occupancy.value) };
   rememberReviewChoice('audience', environment.audience);
   scene.setEnvironment(environment);
 });
-document.querySelector('#retry')!.addEventListener('click', () => scene.retryVenue());
-let pointer: { x: number; y: number } | null = null;
-canvas.addEventListener('pointerdown', e => { pointer = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointerup', () => { pointer = null; });
-canvas.addEventListener('pointercancel', () => { pointer = null; });
-canvas.addEventListener('pointermove', e => {
-  if (!pointer) return;
-  view = { ...view, yaw: view.yaw - (e.clientX - pointer.x) * .16, pitch: Math.max(-89, Math.min(89, view.pitch - (e.clientY - pointer.y) * .16)) };
-  pointer = { x: e.clientX, y: e.clientY };
+retry.addEventListener('click', () => scene.retryVenue());
+const unbind = bindVenueGestures(canvas, (dx, dy, zoom) => {
+  view = reviewCamera(view, dx, dy, zoom);
   scene.setCamera(view);
 });
-canvas.addEventListener('wheel', e => { e.preventDefault(); view = { ...view, fov: Math.max(25, Math.min(115, view.fov + e.deltaY * .035)) }; scene.setCamera(view); }, { passive: false });
-window.addEventListener('pagehide', () => scene.dispose(), { once: true });
-if (import.meta.hot) import.meta.hot.dispose(() => scene.dispose());
+function dispose() {
+  unbind();
+  scene.dispose();
+}
+window.addEventListener('pagehide', event => {
+  if (!event.persisted) dispose();
+});
+if (import.meta.hot) import.meta.hot.dispose(dispose);

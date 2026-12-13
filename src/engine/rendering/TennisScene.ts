@@ -543,7 +543,7 @@ export class TennisScene {
     const arena = this.activeAuthoredArena;
     // A refracting roof triggers a second full scene render, even when
     // barely visible. Keep it for inspections of the actual canopy.
-    arena?.setRoofRefraction(this.venueReview && this.reviewRoofVisible && !this.courtOverview);
+    arena?.setRoofRefraction(this.venueReview && this.qualityMode === 'quality' && this.reviewRoofVisible && !this.courtOverview);
     const ready = arena?.hasAsset;
     this.canvas.dataset.venueAsset = arena?.state.status ?? 'idle';
     this.canvas.dataset.authoredVenue = ready ? this.environmentConfiguration.venue : '';
@@ -551,6 +551,10 @@ export class TennisScene {
     this.canvas.dataset.venueVariant = arena?.renderedVariant ?? arena?.variant ?? 'quality';
     this.audience.apply(this.environmentConfiguration.venue, ready ? arena.audienceManifest : undefined,
       this.environmentConfiguration.audience, arena?.renderedVariant ?? arena?.variant ?? 'quality');
+    // Never label a freshly loaded court with the previous stand's count
+    // while its seat manifest is still in flight between metrics frames.
+    this.canvas.dataset.audience = this.audience.state.status;
+    this.canvas.dataset.spectators = String(this.audience.state.count);
     // Fabric casts one continuous shade, with a bounded diffuse-light allowance.
     // Reset on every asset/venue/cutaway transition; hard and fallback stay intact.
     const { venue, timeOfDay, lightDirection } = this.environmentConfiguration;
@@ -672,7 +676,7 @@ export class TennisScene {
     // single batch. Only close review benefits from full self-shadowing.
     // The sky resolution remains independent of this choice.
     const compact = this.qualityMode === 'performance' || this.autoPerformance;
-    const dynamic = !compact && (this.venueReview || !!this.motionPreview);
+    const dynamic = !compact && ((this.venueReview && this.qualityMode === 'quality') || !!this.motionPreview);
     this.skySystem.setCompact(compact);
     this.sun.shadow.autoUpdate = dynamic;
     this.shadows.setLighting(this.sun, resolveVenueLighting(this.environmentConfiguration).fixtureScale);
@@ -704,6 +708,9 @@ export class TennisScene {
     }
     this.resize();
     for (const arena of Object.values(this.authoredArenas)) arena.setVariant(mode === 'performance' || this.autoPerformance ? 'performance' : 'quality');
+    // Auto and Quality can share geometry. In that case there is no
+    // asset-load callback to toggle the roof's extra transmission pass.
+    if (this.venueReview) this.syncArenaPresentation();
   }
 
   retryVenue(): void { this.activeAuthoredArena?.retry(); this.audience.retry(); this.syncArenaPresentation(); }
