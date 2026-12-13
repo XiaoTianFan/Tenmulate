@@ -92,32 +92,42 @@ finishes before rest; there is no extra rest after the last repetition.
 
 ### Reading the opponent
 
-Try **Drills → Crosscourt Rhythm → Run drill**. Watch the opponent push back
-toward the middle while finishing the swing. A wide placement shifts the
-recovery position toward the middle of the angles you could play next. A short
-ball can keep the opponent up near the net.
+Try **Drills → Corner switch → Run drill**. On a tablet, scroll the drill
+details past **Practice set** to find **Run drill**. To follow the clip below,
+choose **Right-handed** on hard court, set **Shot interval** to 5 s and
+leave **Stroke rhythm** and **Movement pace** at 100%. Watch the opponent
+push back toward the middle while finishing the swing. A wide placement
+shifts the recovery position toward the middle of the angles you could play
+next. A short ball can keep the opponent up near the net.
 
-The opponent split-steps around your contact. Look for the shoulder turn as the
-ball crosses the net. While the racket stays on the chosen side, the feet can
-still adjust for the bounce. On a fast exchange near the net the turn can finish
-just after the crossing. Slower playback makes the foot plants easier to see.
+Watch the split step around your simulated contact. The opponent can land
+while still recovering, load the outside leg and push into the next move.
+Look for the shoulder turn as the ball crosses the net. The feet can still
+adjust for the bounce while the upper body stays coiled. On a fast exchange
+near the net the turn can finish just after the crossing.
+
+Short lateral adjustments use a wide base and low steps. On a longer chase
+the hips turn into the run. The opponent can hit a difficult ball in stride,
+then brake and turn back toward the court. A retreat usually keeps the player
+facing the net. A deep lob past a player in the forecourt can require turning
+away to chase it.
 
 With **Stroke side** set to **Automatic**, a ball near the body can leave time
 to move around it for a forehand. A fixed forehand or backhand in a drill keeps
 that choice through preparation and contact.
 
-### Reading the opponent
+[Watch the exchange at full speed and half speed](images/crosscourt-recovery.mp4).
+The last clip shows a shorter lateral adjustment in a rally. Read these
+close-ups from left to right. The top row shows the forehand and recovery,
+the middle row shows the split landing and push, and the bottom row shows the
+run and backhand contact. The close camera is for this illustration.
 
-[Watch the half-speed replay](images/crosscourt-recovery.mp4) or read these
-close-ups from left to right. The top row shows the forehand turn and contact,
-the middle row shows recovery and the split step, and the bottom row shows the
-backhand turn and contact. The close camera is for this illustration.
+![Corner switch with the split step leading into a running backhand](images/crosscourt-footwork.jpg)
 
-![Crosscourt Rhythm showing two strokes with recovery and a split step between them](images/crosscourt-footwork.jpg)
-
-[Compare eight strokes at half speed](images/stroke-sequence.mp4). Watch
-which foot takes the weight and how the racket moves through the ball. At
-0:24 the two serves play side by side, synchronized at contact.
+[Compare eight strokes at half speed](images/stroke-sequence.mp4).
+Watch which foot takes the weight on the hard-court drives, clay slices,
+indoor volleys and grass serves. At 0:24 the two serves play side by side,
+synchronized at contact.
 
 - A rising ball or a rushed return shortens the backswing. Topspin drives
   finish higher than flat drives. On a two-handed backhand the guide hand
@@ -584,12 +594,19 @@ rate changes. **Performance** limits resolution for a steadier workload.
 **Quality** adds finer stadium details and more precise sun shadows, which can
 use more battery. The seam follows the ball's spin as it changes on the bounce.
 
+In the [hard](images/outdoor-hard.jpg), [clay](images/outdoor-clay.jpg) and
+[grass](images/outdoor-grass.jpg) stadiums the display shows the latest
+launch speed in km/h for either side. Slowing playback keeps the same
+reading. The [indoor courts](images/indoor-courts.jpg) use hall lighting.
+
 **Sound** is available while configuring and during playback. If prompted, select
 **Tap to enable sound**. Adjust contact, bounce, training cues, ambience and crowd
 levels; **Crowd sound** and **Mute all sound** are independent controls. The mix
 follows you between setup and playback for this visit; reload restores defaults.
 Stereo playback places impacts relative to the camera. The court surface changes
-the bounce sound. Outdoor wind and rain follow the weather settings.
+the bounce sound. Outdoor wind and rain follow the weather settings. Seeking
+skips the intervening sounds. Speaker and Bluetooth latency can still affect
+when you hear an impact.
 Pause/backgrounding fades sound. Loading/failure status offers **Retry sound**;
 procedural fallback keeps cues available when recorded samples are unavailable.
 

@@ -6,7 +6,9 @@ schedule. Completed features belong in the user guide and architecture.
 - **Technique and reach calibration:** independent coach review of contact poses,
   grips, footwork and reaction/coverage assumptions. The model does not measure
   the user's physical movement or fitness. A dedicated one-handed topspin
-  backhand remains future work.
+  backhand remains future work. Step selection and braking are procedural.
+  The leg solver preserves segment lengths but does not simulate forces
+  or guarantee clearance for every combination of user-authored shots.
 - **Device coverage:** real Safari/iOS, lower-power hardware, TVs and projectors
   need broader performance, audio-latency, display-calibration and interaction
   testing. Desktop tests do not establish device-wide compatibility.
@@ -40,6 +42,9 @@ schedule. Completed features belong in the user guide and architecture.
   budgets before a renderer migration. A WebGPU prototype needs explicit material,
   custom-shader, capture and device-compatibility validation; it is not an assumed
   speed improvement. Keep the current renderer available until parity is proven.
+  Moving shadows in gameplay approximate the silhouette of the rig. Crowd
+  members use seated cards, so close side views can reveal flat profiles
+  and repeated faces. The stadiums are original court designs.
 - **Casting:** the current app offers local court capture and screen-mirroring
   instructions. Direct website-to-existing-TV-receiver transport is not provided;
   the website cannot confirm a mirroring connection.

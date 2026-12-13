@@ -61,9 +61,12 @@ and upper-body clip for the whole exchange.
 `opponentRecovery.ts` estimates where the receiver will meet the previous
 shot by extending its bearing beyond the bounce. It bisects a range of reply
 angles, blends recovery depth between the net and baseline and limits the move
-to the distance available before the split. The ordinary split starts about
-170 ms before player contact and lands about 150 ms after it. An attacking
-serve or a long emergency interception can carry momentum through the split.
+to the distance available before the split. The normal split begins about
+170 ms before player contact. It stays neutral until after the cue. The feet
+land a few milliseconds apart, with directional push-off starting about
+125 ms after contact. A recovery still in progress can cover its last metres
+during that split. An attacking serve or emergency interception can require
+one continuous approach. Fixed feeds skip the hop when no move follows.
 These timings and court bounds are animation heuristics. Scheduling and
 playback both use the same route and release the feet after contact support
 while the upper body completes its follow-through.
@@ -139,6 +142,13 @@ calibration; their observations do not validate every simulation setting.
 - [Benguigui et al. on Henri Cochet's theory of angles](https://pmc.ncbi.nlm.nih.gov/articles/PMC10858201/)
   describes the tracking evidence for recovering toward the angle bisector.
   The simulator approximates the available angles from court geometry.
+- [First-serve return timing](https://pubmed.ncbi.nlm.nih.gov/34530683/) and
+  [on-court split-step velocities](https://pmc.ncbi.nlm.nih.gov/articles/PMC5304280/)
+  informed the delay from reading the ball to pushing off a staggered landing.
+  [Stance under pressure](https://pmc.ncbi.nlm.nih.gov/articles/PMC7734511/) and
+  [running forehands](https://pubmed.ncbi.nlm.nih.gov/32935627/) informed the
+  changes in hip opening and braking. Widths, step thresholds and carry
+  distances are animation choices for this rig.
 
 Coverage uses response delay, acceleration, speed and racket reach, constrained
 by legal contact height and bounce timing. Its numerical assumptions live in
@@ -191,18 +201,24 @@ lower body. `strokeBody.ts` varies the loop, transfer and finish with the
 available time, bounce phase, spin, height and stance. It advances the hips
 on a drive about the base of the spine so the racket stays on its path.
 The same approach leg supplies distance, direction and mean speed on both
-sides of contact. Long runs add a brief load and carry in the travel direction.
-Both effects reach zero with zero slope at impact and at the edges of the
-support window. Neither moves a planted shoe.
+sides of contact. The torso transfer fades to zero at the calibrated strike.
+On a stretched return `runningContact.ts` keeps the lower body moving through
+that instant. The travel curve reaches the original position at strike time
+with positive velocity, then brakes during the follow-through. Recovery begins
+from the actual stop. A settled shot retains its stationary contact. Neither
+choice changes the ball flight or requires a previous rendered frame.
 The head blends the incoming and intercept sight lines, briefly holds the
 contact area, then turns back into play.
 
 ### Foot placement and serves
 
-`courtTravel.ts` uses a distance curve with bounded acceleration and braking,
-plus its inverse for partial recovery. `opponentFootwork.ts` plans finite
-steps once per leg and hand. Short adjustments, side hops, shuffles, crossovers
-and running strides have distinct plants. Retreats keep facing play, with an
+`courtTravel.ts` integrates a bounded push and brake, with an inverse for
+partial recovery. A slower incoming ball allows a smaller spacing step
+after the initial push. `opponentFootwork.ts` and `opponentSteps.ts` use
+that clock to cache a finite sequence of plants per leg and hand. Close
+adjustments and shuffles keep a wide base. A crossover connects steps on an
+intermediate route. A longer run turns the pelvis and alternates strides
+on two tracks. Retreats keep facing play, with an
 exception for chasing a deep lob or overhead from the forecourt. The first
 and last plants use the rig's actual release and entry supports. During transit
 only a lifted foot may move between its anchors.
@@ -213,15 +229,19 @@ feed steps onto the outside foot and then sets the other foot. An in-place
 turn releases one shoe at a time. These are illustrative direction cues.
 `sampleShotStance` uses source time through approach, impact and recovery.
 The rig adjusts hip height to keep both feet within reach. Rigid two-segment
-leg IK guides the knees past one another and limits ankle twist. For low balls,
+leg IK varies knee flexion with lateral span, foot lift and braking. It guides
+the thighs and knees past one another and limits ankle twist. For low balls,
 inclination about the racket normal shares the reach with knee flexion. A
 compensating translation preserves the racket's contact point and launch axis.
 The rig restores the uncorrected pose before each absolute sample so paused
 frames, seeks and rhythm changes cannot accumulate joint or foot offsets.
 
-`serviceSteps.ts` plants a platform for Normal and brings the rear foot up
-for Compact. Heel roll, leg drive, the front-foot landing and the trailing
-leg share the stroke clock. A lower contact reduces the jump. The ball starts
+`serviceSteps.ts` sets the rear foot first so the other foot has room to turn.
+The projected front edge of the shoe sets a small baseline clearance for angled
+serves. Normal keeps a platform stance. Compact brings the rear foot up during
+the toss. The trailing heel folds back before impact and the lead foot levels
+out first for landing. Ankle pitch depends on the jump height and the space
+under each shoe. The landing takes longer after a higher leap. The ball starts
 in the hand. Its visible release offset from the wrist decays linearly through
 the ballistic toss, preserving gravity and the exact impact point. The toss
 uses source seconds so changing motion rhythm keeps the arm and ball together.
@@ -243,7 +263,18 @@ geometry, ball state, targets and gameplay collision remain engine-owned.
 Native and alternative surfaces share one mipmapped atlas of grain, skid marks
 and wear in court coordinates. Hard, clay and grass shaders interpret that data
 differently. Rain changes the finish outdoors. Static venue transforms are
-frozen after loading. The crowd uses instanced, tightly cropped spectator cards.
+frozen after loading. The crowd uses instanced, tightly cropped spectator cards
+with eave shade and a stable per-seat appearance. The net, court markings and
+bounce path use court dimensions from the simulation. Hardware, cloth, seams
+and local occlusion are batched at venue load. The stadium board advances its
+atlas coordinates only when the most recent launch speed changes.
+
+`standVisibility.ts` orders large opaque architectural meshes around the
+court, tests conservative sector bounds and draws one contiguous range.
+Compact seats use a similar count limit, while full seat meshes have separate
+sector bounds. Each view restores the complete geometry for shadow passes.
+The wind updates pennant vertices in the shader. A shared solar schedule
+controls the sky, fixtures, glazing, crowd shade and projected shadows.
 
 Ball orientation is sampled from absolute flight age. The renderer estimates
 incoming velocity from the last flight sample and impact speed, then applies
@@ -255,11 +286,14 @@ rigid mesh attached to their respective animated parts.
 
 Auto starts with performance assets for narrow windows and coarse touch devices.
 That path and manual Performance cap the drawing buffer at 1.25 million pixels,
-prefilter lighting at 128 pixels per cube face, and cache the architectural sun
-shadow until lighting, geometry or roof visibility changes. One instanced batch
-projects the posed limbs and ball onto the court, attenuates direct shadows
-under roofs and adds local occlusion at the feet and ball. Quality retains
-dynamic sun shadows and 256-pixel environment faces. Capture has its own cap.
+prefilter lighting at 128 pixels per cube face and use a 2048-pixel sun map.
+Quality uses 256-pixel environment faces and up to 4096 pixels for the sun.
+Gameplay caches the architectural shadow until the light direction, geometry
+or roof visibility changes. The renderer releases the depth target indoors
+and at night. One instanced batch projects the posed limbs and ball onto the
+court under sun or fixtures and adds local occlusion at the feet and ball.
+Close venue and motion review can enable full dynamic shadows. Refraction
+through roof fabric is reserved for venue review. Capture has its own cap.
 
 Auto lowers resolution after three consecutive one-second windows below 52 fps
 and recovers in smaller steps after twelve windows at 59 fps or higher. Venue
@@ -268,7 +302,13 @@ restoration invalidates the cached shadows and prefiltered lighting.
 
 ## Sound and capture
 
-A shared Web Audio graph follows simulation events. A bounded decoded palette
+A shared Web Audio graph follows the frame presented by the renderer. Playback
+and preview sample the same contact and bounce times as the visible flights.
+The cursor advances through the crossed interval only, skipping deliberate
+seeks and stale gaps. A shared launch boundary keeps exactly one ball on the
+strings when independently shifted times differ by floating-point rounding.
+Long sessions search back by the longest complete flight in each immutable
+batch, preserving overlap between independent feeds. A bounded decoded palette
 supplies recorded contacts/crowds and synthesized bounces/environment layers.
 Twelve recorded forehand/serve/slice contacts use seeded selection with recent-take
 avoidance. Volley/drop-shot and overhead mappings are authored approximations.
@@ -792,7 +832,9 @@ courts with known launch motion; field calibration against radar remains open.
 
 Local workspace bytes, deployed bytes, browser storage and decoded CPU/GPU memory
 are separate budgets. Removing local intermediates does not reduce frame time.
-The service worker precaches only the selected opponent GLB; venues load on demand.
+Vite splits Three's core and WebGL modules from the practice code so the browser
+can reuse them on subsequent releases when their exports are unchanged. The
+service worker precaches only the selected opponent GLB. Venues load on demand.
 Venue caching permits twelve model responses for thirty days, while audience and
 audio caches have their own limits. These are entry/age limits, not byte budgets.
 Browser drill/configuration saves are separate from these replaceable asset caches.

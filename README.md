@@ -6,7 +6,7 @@ A first-person tennis rehearsal tool for shadow-swing timing, reading incoming
 balls, and visualizing tactical shot sequences. Use a large display with enough
 clear space to move and swing safely.
 
-![An incoming forehand viewed from behind the grass baseline](docs/images/grass-return.jpg)
+![An incoming return viewed from behind the grass baseline](docs/images/grass-return.jpg)
 
 ## What you can practice
 
@@ -26,10 +26,25 @@ Six court environments, venue-aware sound, adjustable views and ball highlight
 support the rehearsal. The interface and built-in content support English and
 Simplified Chinese; your own content stays in the language you wrote it.
 
-## Court views
+## Movement and court views
 
-These frames show tablet **Auto** rendering. The closer camera angles show
-the racket at contact and the seam on the incoming ball.
+[Watch Corner switch at normal speed and half speed](docs/images/crosscourt-recovery.mp4).
+Follow the split step into the first push, then watch the opponent brake
+after a running backhand. The last sequence shows a short lateral adjustment.
+
+![Forehand, recovery, split landing, push, run and backhand](docs/images/crosscourt-footwork.jpg)
+
+The stadium views use **Quality** with full stands and elevated cameras.
+See the [three indoor courts](docs/images/indoor-courts.jpg) for the
+timber hall, covered clay and indoor grass settings.
+
+![Late sunlight crossing the clay stadium](docs/images/outdoor-clay.jpg)
+
+![Evening lights around the hard court](docs/images/outdoor-hard.jpg)
+
+![Grass court viewed from the corner stands](docs/images/outdoor-grass.jpg)
+
+These closer views use **Auto** rendering at tablet dimensions.
 
 ![Evening light and slide marks on the clay court](docs/images/clay-evening.jpg)
 

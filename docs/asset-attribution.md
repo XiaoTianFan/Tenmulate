@@ -80,6 +80,11 @@ source links, license and hashes are retained in the source records.
 Indoor venues use authored scenes and generated material maps. Active venue
 manifests and delivery assets retain their source metadata.
 
+The court galleries, footwork sequence and replays in `docs/images/` show
+the app's own renderer and mannequin. The extra railings, glass, flags,
+court equipment, surface detail and display artwork are generated in code.
+The documentation images and videos are separate from the offline app cache.
+
 ## Dependencies and reuse
 
 Serve-speed endpoint reconstruction adapts the deterministic RK4 flight and shooting
