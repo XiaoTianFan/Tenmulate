@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { PLAYER_DRILLS } from '../src/content/playerDrills';
 import { defaultDrillSettings } from '../src/app/defaults';
 import { compilePlayerDrill } from '../src/engine/session/compilePlayerDrill';
+import { reachableDistance } from '../src/engine/session/courtTravel';
+import { horizontalDistance, RECEIVE_REACTION_SECONDS } from '../src/engine/session/opponentRecovery';
+import { motionEvent, sampleOpponentTimeline } from '../src/engine/session/opponentTimeline';
 import { landsInZone, playerContactAnchor } from '../src/engine/session/courtFlight';
 import { playerDrillForHand } from '../src/content/playerHandedness';
 import type { DrillDefinitionV2 } from '../src/content/types';
@@ -27,6 +30,30 @@ describe('selected shot physics independent of sequence validation', () => {
     const full = compilePlayerDrill(drill, { ...defaultDrillSettings(drill), repetitions: drill.events.length });
     expect(full.planningIssues!.length).toBeGreaterThan(0);
     expect(full.shotPreview).toBeUndefined();
+  });
+
+  it('shows the same short adjustment used to select a reply from an off-centre feed', () => {
+    const drill = PLAYER_DRILLS.find(d => d.id === 'serve-volley')!;
+    const event = motionEvent(preview(drill).repetitions[0]!);
+    const from = sampleOpponentTimeline([event], event.incomingContact!.releaseTime)!.root;
+    expect(from.x).toBeCloseTo(drill.launch.position.x, 8);
+    expect(from.z).toBeCloseTo(drill.launch.position.z, 8);
+    expect(horizontalDistance(from, event.root)).toBeLessThan(.25);
+    expect(event.home).toBeUndefined();
+  });
+
+  it('moves an unreachable editor start just far enough along the line to the chosen stance', () => {
+    const drill = PLAYER_DRILLS.find(d => d.id === 'serve-volley')!;
+    const event = motionEvent(preview(drill, 1).repetitions[0]!);
+    const from = sampleOpponentTimeline([event], 0)!.root;
+    const home = { ...drill.launch.position, y: 0 };
+    const distance = horizontalDistance(home, event.root);
+    const available = event.start - event.incomingContact!.releaseTime - RECEIVE_REACTION_SECONDS;
+    const reach = reachableDistance(available, event.movementRate!);
+    expect(distance).toBeGreaterThan(reach);
+    expect(horizontalDistance(from, event.root)).toBeCloseTo(reach, 7);
+    expect(horizontalDistance(home, from)).toBeCloseTo(distance - reach, 7);
+    expect(sampleOpponentTimeline([event], event.contactTime)!.root).toEqual(event.root);
   });
 
   it('recomputes the opponent contact from the edited player flight and preserves the handoff', () => {

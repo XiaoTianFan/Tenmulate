@@ -13,7 +13,7 @@ export function opponentStrokeOptions<T extends MotionRepetition>(previous: Moti
   const before = previous && motionEvent(previous);
   const fastest = previous && motionEvent({ ...previous, motionRate: 3, movementRate: 3 });
   const incoming = draft.incomingContact;
-  const base = before && incoming ? receivingBase(before, incoming.releaseTime).center : before?.root ?? draft.home;
+  const base = before && incoming ? receivingBase(before, incoming.releaseTime).center : before?.root ?? draft.previewOrigin ?? draft.home;
   const lateral = (draft.shot.source.x - (base?.x ?? 0)) * (draft.shot.opponentHand === 'left' ? -1 : 1);
   return sides.map(stroke => {
     const repetition = withPreparedApproach(previous, { ...draft, shot: { ...draft.shot, stroke } });
@@ -53,7 +53,10 @@ export function opponentContactEffort(previous: MotionRepetition | null, next: M
   // Allow a comfortable strike zone before charging for a deep knee drop.
   const low = Math.max(0, height - event.source.y - .12);
   const posture = 6 * low * low;
-  if (!previous) return posture + (next.home ? horizontalDistance(next.home, event.root) : 0);
+  if (!previous) {
+    const origin = next.previewOrigin ?? next.home;
+    return posture + (origin ? horizontalDistance(origin, event.root) : 0);
+  }
   const before = motionEvent(previous);
   const plan = planRecovery(before, event);
   const leg = plan.approach ?? plan.recover;

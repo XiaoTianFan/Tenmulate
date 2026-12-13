@@ -219,12 +219,12 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
         const preference = bounceContactPreference(playerFlight, replyBall.family, replyBall.contactTiming);
         // A single-shot preview has no preceding recovery. Compare each stance
         // from the point's opening position, without adding a new opening ball.
-        const home = { ...feed.position, y: 0 };
+        const previewOrigin = { ...feed.position, y: 0 };
         const automatic = replyBall.contactTiming === 'auto' && replyBall.family !== 'half-volley';
         const contacts = landsInZone(playerFlight) ? opponentContacts(playerFlight, replyBall) : [];
         const ranked = contacts.map(contact => {
           const shot = shotDefinition(contact.position, replyBall, replyTarget, `${event.label} — opponent return`);
-          const draft = resolveOpponentStroke(null, { index: 0, shot, home, startTime: playerTime + contact.time,
+          const draft = resolveOpponentStroke(null, { index: 0, shot, previewOrigin, startTime: playerTime + contact.time,
             incomingContact: incomingContact(playerFlight, contact, playerTime) }, replyBall.stroke);
           const score = automatic ? opponentContactEffort(null, draft) : bounceContactCost(contact, preference)
             + Math.abs(contact.position.y - contactHeight(replyBall.family)) * .4;
@@ -239,9 +239,8 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
         if (reply) {
           const time = playerTime + reply.contact.time;
           const draft = { ...repetition(shotDefinition(reply.contact.position, replyBall, replyTarget, `${event.label} — opponent return`), reply.trajectory, time, event),
-            incomingContact: incomingContact(playerFlight, reply.contact, playerTime) };
-          const { shot } = resolveOpponentStroke(null, { ...draft, home }, replyBall.stroke);
-          repetitions.push({ ...draft, shot });
+            previewOrigin, incomingContact: incomingContact(playerFlight, reply.contact, playerTime) };
+          repetitions.push(resolveOpponentStroke(null, draft, replyBall.stroke));
           addFlight('opponent', 'response', index, time, reply.trajectory);
           shotPreview = { player: playerFlight, opponent: reply.trajectory };
         } else issues.push({ index, phase: landsInZone(playerFlight) ? 'response' : 'player', message: landsInZone(playerFlight)

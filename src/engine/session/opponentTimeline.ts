@@ -30,6 +30,8 @@ export type MotionEvent = Readonly<{
   spin?: ShotDefinitionV1['spin'];
   movementRate?: number;
   entryTime?: number;
+  /** Start of a stand-alone receive. It does not fix recovery after the hit. */
+  previewOrigin?: Vec3;
   home?: Vec3; recoveryPolicy?: 'home' | 'auto' | 'recover' | 'direct';
   tossEnabled?: boolean;
   incomingContact?: IncomingContact;
@@ -38,7 +40,7 @@ export type MotionEvent = Readonly<{
 export type MotionRepetition = Readonly<{ index: number; startTime: number; shot: ShotDefinitionV1;
   trajectory?: Pick<ResolvedTrajectory, 'launchVelocity'>;
   motionRate?: number; movementRate?: number; home?: Vec3; recoveryPolicy?: MotionEvent['recoveryPolicy']; preparedApproach?: boolean;
-  incomingContact?: IncomingContact }>;
+  incomingContact?: IncomingContact; previewOrigin?: Vec3 }>;
 
 export const strokeForShot = (shot: Pick<ShotDefinitionV1, 'family' | 'spin' | 'source' | 'opponentHand' | 'stroke' | 'backhandStyle' | 'serveRhythm'>, _index: number): StrokeId => {
   if (shot.family === 'serve') return shot.serveRhythm === 'compact' ? 'serve-compact' : 'serve';
@@ -77,7 +79,8 @@ export const motionEvent = (repetition: MotionRepetition): MotionEvent => {
     end: startTime + (metadata.duration - metadata.contact!) / rate, rate, yaw, hand: shot.opponentHand, target: shot.target, spin: shot.spin,
     root: { x: shot.source.x - local.x, y: 0, z: shot.source.z - local.z }, source: shot.source,
     movementRate: repetition.movementRate, home: repetition.home, recoveryPolicy: repetition.recoveryPolicy, tossEnabled: shot.family === 'serve',
-    incomingContact: repetition.incomingContact, stance: planShotStance(clip, shot.source, launch, shot.opponentHand, nominalHeading) };
+    incomingContact: repetition.incomingContact, previewOrigin: repetition.previewOrigin,
+    stance: planShotStance(clip, shot.source, launch, shot.opponentHand, nominalHeading) };
 };
 
 /** Linked returns use the incoming flight. Standalone preparations use the planned approach. */
@@ -172,8 +175,8 @@ function previewStart(next: MotionEvent): MotionEvent {
     openingBases.set(next, base);
     return base;
   }
-  const start = next.incomingContact!.releaseTime;
-  const center = { x: 0, y: 0, z: Math.max(3, Math.min(13, next.root.z)) };
+  const start = next.incomingContact.releaseTime;
+  const center = next.previewOrigin ?? { x: 0, y: 0, z: Math.max(3, Math.min(13, next.root.z)) };
   const d = Math.hypot(next.root.x - center.x, next.root.z - center.z);
   const available = next.start - start - RECEIVE_REACTION_SECONDS;
   const fraction = d ? Math.min(1, reachableDistance(available, next.movementRate ?? 1) / d) : 0;
