@@ -15,6 +15,8 @@ import { createCourt } from './buildCourt';
 import { OpponentRig, OpponentRigDisposedError } from './OpponentRig';
 import { DynamicSkySystem } from './DynamicSkySystem';
 import { WeatherSystem } from './WeatherSystem';
+import { bindPennants } from './venuePennants';
+import { bindCourtDisplay } from './venueDisplays';
 import { updateSceneMaterialEnvironment, type SceneMaterialBundle } from './sceneMaterials';
 import { BALL_PRESENTATION } from './presentationMaterials';
 import { DEFAULT_BALL_FOCUS, ballFocusWeight, normalizeBallFocus, type BallFocusSettings } from './ballFocus';
@@ -29,7 +31,7 @@ import { cameraExchangeAt, tennisCameraPhase } from '../session/tennisCamera';
 import { RETURN_LANDING_LIMITS } from '../session/returnLandingZone';
 import { planRecovery } from '../session/opponentMovement';
 import { ContinuousPracticePreview } from '../session/practicePreview';
-import { lastStarted, sessionFlights } from '../session/sessionFlights';
+import { lastLaunchSpeed, lastStarted, sessionFlights } from '../session/sessionFlights';
 import type { CompiledRepetition } from '../session/compileSession';
 import { LandingZoneControl } from './LandingZoneControl';
 import { OpponentPositionControl } from './OpponentPositionControl';
@@ -165,6 +167,8 @@ export class TennisScene {
   private readonly materialBundle: SceneMaterialBundle;
   private readonly skySystem: DynamicSkySystem;
   private readonly weatherSystem: WeatherSystem;
+  private pennantTime?: THREE.Uniform<number>;
+  private courtDisplay?: ReturnType<typeof bindCourtDisplay>;
   private readonly resizeObserver: ResizeObserver;
   private readonly aimRaycaster = new THREE.Raycaster();
   private readonly aimPointer = new THREE.Vector2();
@@ -190,6 +194,7 @@ export class TennisScene {
   private previewEvent: MotionEvent | null = null;
   private feedSequence?: { interval: number; single: MotionEvent[]; loop: MotionEvent[] };
   private elapsed = 0;
+  private weatherTime = 0;
   private running = true;
   private active = true;
   private sessionRevision = 0;
@@ -549,6 +554,9 @@ export class TennisScene {
     // Fabric casts one continuous shade, with a bounded diffuse-light allowance.
     // Reset on every asset/venue/cutaway transition; hard and fallback stay intact.
     const { venue, timeOfDay, lightDirection } = this.environmentConfiguration;
+    this.courtDisplay = ready && isOutdoorVenue(venue) ? bindCourtDisplay(arena.group) : undefined;
+    this.pennantTime = ready && venue === 'clay-sunset-arena'
+      ? bindPennants(arena.group, this.environmentConfiguration) : undefined;
     const layout = [venue, timeOfDay, lightDirection, ready, arena?.renderedVariant, this.reviewRoofVisible, this.courtOverview].join('/');
     if (this.shadowLayout !== layout) {
       this.shadowLayout = layout;
@@ -848,9 +856,16 @@ export class TennisScene {
     this.lastFrame = now;
     if (this.sessionClock) this.elapsed = this.sessionClock.current;
     else if (this.running) this.elapsed += delta * this.playbackRate;
-    if(this.session&&!this.session.previewLoop&&!this.session.planningIssues?.length&&!this.sessionClock&&this.loopTrajectory&&this.session.duration>0)this.elapsed%=this.session.duration;
+    if (this.session && !this.session.previewLoop && !this.session.planningIssues?.length
+      && !this.sessionClock && this.loopTrajectory && this.session.duration > 0) this.elapsed %= this.session.duration;
+    // A repeated preview or editor feed can restart on either clock.
+    // Keep wind and rain continuous over that seam. A seek in a timed
+    // rehearsal still reproduces the same weather at the same instant.
+    if (!this.loopTrajectory) this.weatherTime = this.elapsed;
+    else if (this.running) this.weatherTime += delta * this.playbackRate;
     this.skySystem.update(now);
-    this.weatherSystem.update(this.elapsed);
+    this.weatherSystem.update(this.weatherTime);
+    if (this.pennantTime) this.pennantTime.value = this.weatherTime;
     this.profiler?.mark('environment');
     let opponentRoot: MotionSample['root'] | undefined;
     let practiceRepetition: CompiledRepetition | undefined;
@@ -942,6 +957,12 @@ export class TennisScene {
       this.ballTrail.visible = false;
     }
     this.profiler?.mark('balls');
+    if (this.courtDisplay) {
+      const speed = this.session ? lastLaunchSpeed(this.session, this.elapsed, practiceRepetition)
+        : this.trajectory && this.previewEvent && this.elapsed >= this.previewEvent.contactTime
+          ? this.trajectory.resolved.launchSpeedKmh : undefined;
+      this.courtDisplay(this.shotPreviewPending || this.motionPreview ? undefined : speed);
+    }
     if (this.sessionCameraEnabled && this.sessionClock && this.session?.mode === 'drill') {
       const camera = sampleCameraTimeline(this.session.cameraTimeline, this.elapsed, opponentRoot, this.camera.aspect);
       const track = this.session.cameraTimeline.tennis, exchange = track && cameraExchangeAt(track, this.elapsed);

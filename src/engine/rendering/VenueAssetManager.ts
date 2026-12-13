@@ -6,6 +6,7 @@ import type { SceneMaterialBundle } from './sceneMaterials';
 import { installFilteredNet } from './filteredNet';
 import { dressCourtFixtures } from './courtFixtures';
 import { aimVenueFixture } from './venueLighting';
+import { detailArchitecture } from './venueArchitecture';
 import { bowls } from './venueSections';
 import { FixtureUniforms } from './venueLuminaires';
 
@@ -276,7 +277,7 @@ export class VenueAssetManager {
       parsed.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
         object.receiveShadow = true;
-        dressStands(object, this.venueId);
+        dressStands(object, this.venueId, this.luminaires, variant === 'performance');
         // GLTFLoader sanitises spaces to underscores. Skip both forms so
         // hundreds of thousands of seat supports stay out of each depth pass.
         object.castShadow = !(object instanceof THREE.InstancedMesh) && !/seat[ _]pedestals|net[ _]cords/i.test(object.name);
@@ -313,6 +314,7 @@ export class VenueAssetManager {
       });
       installFilteredNet(parsed);
       dressCourtFixtures(parsed, this.venueId);
+      detailArchitecture(parsed, this.venueId, variant === 'performance', this.luminaires);
       const fixtures: THREE.Object3D[] = [];
       parsed.traverse(object => { if (object.userData.role === 'venue-light') fixtures.push(object); });
       // Legacy hard-arena anchors describe only two sides; preserve its four fixtures.

@@ -1,0 +1,60 @@
+import * as THREE from 'three';
+import { expect, it } from 'vitest';
+import { DEFAULT_ENVIRONMENT } from '../src/domain/environment';
+import { installClayGallery } from '../src/engine/rendering/clayGallery';
+import { FixtureUniforms } from '../src/engine/rendering/venueLuminaires';
+import { bindPennants, installPennants } from '../src/engine/rendering/venuePennants';
+import { VenueTrim } from '../src/engine/rendering/venueTrim';
+import { disposeVenue } from '../src/engine/rendering/VenueAssetManager';
+
+it('keeps the three glazed decks above the entrances, behind the display and clear of the clay canopy', () => {
+  const root = new THREE.Group(), trim = new VenueTrim(), lights = new FixtureUniforms();
+  installClayGallery(root, trim, lights);
+  trim.install(root);
+  expect(root.children).toHaveLength(2);
+  const glass = root.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  const pane = new THREE.Box3().setFromObject(glass);
+  const structure = new THREE.Box3().setFromObject(root);
+  expect(pane.min.y).toBeGreaterThan(17.60);
+  expect(pane.min.z).toBeGreaterThan(48.52);
+  expect(pane.max.z).toBeLessThan(48.98);
+  expect(structure.max.y).toBeLessThan(25.58);
+  expect(glass.material.transparent).toBe(true);
+  expect(glass.material.depthWrite).toBe(false);
+  expect(glass.material.uniforms.fixtureLevel).toBe(lights.fixtureLevel);
+  disposeVenue(root);
+});
+
+it('moves one clay pennant batch with the same wind as the ball and hides it with the roof', () => {
+  const root = new THREE.Group(), roof = new VenueTrim();
+  installPennants(root, 'hard-open-arena', roof);
+  expect(bindPennants(root, DEFAULT_ENVIRONMENT)).toBeUndefined();
+  expect(root.children).toHaveLength(0);
+  installPennants(root, 'clay-sunset-arena', roof);
+  roof.install(root, true);
+  expect(root.children).toHaveLength(2);
+  for (const mesh of root.children) expect(mesh.userData.arenaPart).toBe('roof');
+  const cloth = root.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  const positions = cloth.geometry.getAttribute('position');
+  const hoists = new Set<number>();
+  for (let i = 0; i < positions.count; i++) hoists.add(positions.getX(i));
+  expect(hoists.size).toBe(11);
+  expect(cloth.geometry.boundingSphere!.radius).toBeGreaterThan(24.7);
+
+  const shader = { vertexShader: THREE.ShaderLib.standard.vertexShader, uniforms: {} as Record<string, THREE.IUniform> };
+  cloth.material.onBeforeCompile(shader as never, {} as never);
+  const { pennantAxis, pennantFill, pennantTime } = shader.uniforms;
+  const windy = { ...DEFAULT_ENVIRONMENT, windSpeedMps: 6, windDirection: -90 };
+  const time = bindPennants(root, windy)!;
+  expect(time).toBe(pennantTime);
+  expect(pennantAxis.value.x).toBeCloseTo(-1);
+  expect(pennantAxis.value.y).toBeCloseTo(0);
+  expect(pennantFill.value).toBeGreaterThan(.8);
+  expect(pennantFill.value).toBeLessThan(1);
+  time.value = 1.3;
+  expect(bindPennants(root, DEFAULT_ENVIRONMENT)).toBe(time);
+  expect(pennantTime.value).toBe(1.3);
+  expect(pennantFill.value).toBe(0);
+  expect(pennantAxis.value.length()).toBe(1);
+  disposeVenue(root);
+});

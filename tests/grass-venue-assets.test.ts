@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { COURT_ASSET_ANCHORS, validateVenueManifest } from '../src/engine/rendering/VenueAssetManager';
+import { dressStands } from '../src/engine/rendering/standMaterials';
 
 let document: Document;
 let nodes: Node[];
@@ -106,6 +107,31 @@ describe('shipped Blender grass arena', () => {
       expect(mat.getDoubleSided()).toBe(true);
     }
     expect(nodes.some(n => n.getName() === 'Opaque grid panel canopy underside')).toBe(true);
+  });
+
+  it('retains both travel rails without the eight props suspended over occupied tiers', () => {
+    const node = nodes.find(n => n.getName() === 'Concertina rails supports and travel beams')!;
+    const source = node.getMesh()!.listPrimitives()[0];
+    const geometry = new THREE.BufferGeometry();
+    const p = source.getAttribute('POSITION')!;
+    const points = Array.from({ length: p.getCount() }, (_, i) => p.getElement(i, [])).flat();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    geometry.setIndex([...source.getIndices()!.getArray()!]);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial());
+    mesh.name = node.getName().replaceAll(' ', '_');
+    mesh.matrixWorld.fromArray(node.getWorldMatrix());
+    dressStands(mesh, 'grass-center-court');
+    const rails = new THREE.Box3();
+    for (const i of geometry.index!.array) {
+      rails.expandByPoint(new THREE.Vector3().fromArray(p.getElement(i, [])).applyMatrix4(mesh.matrixWorld));
+    }
+    expect(geometry.index!.count).toBe(4 * 12 * 3);
+    expect(rails.min.y).toBeCloseTo(21.5, 2);
+    expect(rails.getSize(new THREE.Vector3()).toArray()).toEqual([
+      expect.closeTo(77.7, 2), expect.closeTo(1.25, 2), expect.closeTo(96, 2),
+    ]);
+    geometry.dispose();
+    mesh.material.dispose();
   });
 
   it('matches all ordinary seat row heights to the three authored rake profiles', () => {
