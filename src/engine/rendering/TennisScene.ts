@@ -544,7 +544,10 @@ export class TennisScene {
       this.shadowLayout = layout;
       this.sun.shadow.needsUpdate = true;
     }
-    this.shadows.setLighting(this.sun, resolveVenueLighting(this.environmentConfiguration).fixtureScale);
+    const lighting = resolveVenueLighting(this.environmentConfiguration);
+    const covered = this.reviewRoofVisible && !this.courtOverview;
+    this.audience.setDaylight(covered ? lighting.daylight * (1 - .75 * lighting.fixtureScale) : 0);
+    this.shadows.setLighting(this.sun, lighting.fixtureScale);
     this.sun.shadow.intensity = ready && arena ? arena.sunShadowIntensity : 1;
     this.sun.shadow.radius = this.sun.shadow.intensity < 1 ? 4 : 2;
     this.canvas.dataset.sunShadowIntensity = String(this.sun.shadow.intensity);

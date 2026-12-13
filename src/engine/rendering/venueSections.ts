@@ -1,0 +1,59 @@
+import type { VenueId } from '../../domain/environment';
+
+// Section dimensions in metres. Match the registered Blender masters, in
+// gameplay axes (X across court, Y above the slab, Z along the court).
+export interface Hall {
+  x: number; z: number; eave: number; crown: number; rows: number; lens: number;
+}
+
+export interface Bowl {
+  x: number; z: number; corner: number; growth: number; depth: number;
+  wall: number; thickness: number; padding: number; membraneTransmission: number;
+  access: { z: number; width: number; height: number; depth: number };
+  tiers: { start: number; base: number; rise: number; rows: number }[];
+}
+
+// Width, depth, centre Z, clear height (m). Stay inside the authored inner
+// roof lips and the rounded grass corners. The clay membrane covers one end.
+export const roofOpenings: Partial<Record<VenueId, [number, number, number, number]>> = {
+  'hard-open-arena': [32.5, 36.5, 0, 26.8],
+  'clay-sunset-arena': [61.5, 29, 16.3, 27],
+  'grass-center-court': [57.6, 64.4, 0, 19.8],
+};
+
+export const halls: Partial<Record<VenueId, Hall>> = {
+  'timber-hall': { x: 18, z: 26, eave: 8.8, crown: 12.4, rows: 5, lens: 7.9 },
+  'clay-stadium': { x: 20, z: 28, eave: 11, crown: 14, rows: 8, lens: 9.7 },
+  'covered-grass-arena': { x: 19, z: 27, eave: 7.5, crown: 15.5, rows: 6, lens: 9.7 },
+};
+
+export const bowls: Partial<Record<VenueId, Bowl>> = {
+  'hard-open-arena': {
+    x: 14.3, z: 23.3, corner: 8, growth: 1, depth: .82,
+    wall: 2.35, thickness: .32, padding: 0x195485, membraneTransmission: 0,
+    access: { z: 10.7, width: 2.8, height: 2.18, depth: 2.09 },
+    tiers: [
+      { start: 0, base: 2.65, rise: .46, rows: 20 },
+      { start: 19.6, base: 13.8, rise: .57, rows: 18 },
+    ],
+  },
+  'clay-sunset-arena': {
+    x: 12.2, z: 23.2, corner: 3.2, growth: .4, depth: .78,
+    wall: 2.1, thickness: .24, padding: 0x205b45, membraneTransmission: .32,
+    access: { z: 16, width: 2.5, height: 2.04, depth: 2.79 },
+    tiers: [
+      { start: 0, base: 2.47, rise: .39, rows: 24 },
+      { start: 22.32, base: 14.15, rise: .55, rows: 16 },
+    ],
+  },
+  'grass-center-court': {
+    x: 12.2, z: 22, corner: 3.5, growth: .78, depth: .74,
+    wall: 1.3, thickness: 0, padding: 0x1d503b, membraneTransmission: .22,
+    access: { z: 16, width: 2.6, height: 2.18, depth: 4.2 },
+    tiers: [
+      { start: 0, base: 1.5, rise: .29, rows: 12 },
+      { start: 10.48, base: 6.1, rise: .41, rows: 26 },
+      { start: 30.47, base: 17.44, rise: .43, rows: 6 },
+    ],
+  },
+};

@@ -1,30 +1,17 @@
 import * as THREE from 'three';
 import type { AudienceOccupancy, VenueId } from '../../domain/environment';
 import type { AudienceManifest, VenueVariant } from './VenueAssetManager';
+import { occupiedSeatIndices, seatCoordinateLimit, spectatorPoses, spectatorSection, type SeatPlacement } from './seatedSpectators';
 
-export type SeatPlacement = readonly [number, number, number, number];
+export { occupiedSeatIndices, seatHash, type SeatPlacement } from './seatedSpectators';
 export type AudienceState = Readonly<{ status: 'empty' | 'loading' | 'ready' | 'error'; count: number; message?: string }>;
-
-export const seatHash = (index: number): number => {
-  let x = (index + 1031) | 0;
-  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
-  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
-  return (x ^ (x >>> 16)) >>> 0;
-};
-
-/** Exact half occupancy, stable identities and a strict subset of full. */
-export function occupiedSeatIndices(count: number, occupancy: AudienceOccupancy): number[] {
-  if (occupancy === 'empty') return [];
-  const indices = Array.from({ length: count }, (_, i) => i);
-  if (occupancy === 'half') return indices.sort((a, b) => seatHash(a) - seatHash(b)).slice(0, Math.floor(count / 2));
-  return indices;
-}
+const sectionsPerTier = 12;
 
 export function validateSeatPlacements(value: unknown, expectedCount: number): asserts value is { seats: SeatPlacement[] } {
   const data = value as { version?: number; stride?: number; count?: number; seats?: unknown[] } | null;
   if (!data || data.version !== 1 || data.stride !== 4 || data.count !== expectedCount || !Array.isArray(data.seats)
     || data.seats.length !== expectedCount || expectedCount < 1 || expectedCount > 20000
-    || data.seats.some(s => !Array.isArray(s) || s.length !== 4 || s.some(v => typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 150))) {
+    || data.seats.some(s => !Array.isArray(s) || s.length !== 4 || s.some(v => typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > seatCoordinateLimit))) {
     throw new Error('Invalid audience seat registration');
   }
 }
@@ -38,15 +25,21 @@ export class AudienceSystem {
   private generation = 0;
   private controller: AbortController | null = null;
   private seats: SeatPlacement[] = [];
+  private poses: Uint8Array = new Uint8Array();
   private material: THREE.MeshLambertMaterial | null = null;
   private textures: THREE.Texture[] = [];
   private occupancy: AudienceOccupancy = 'empty';
   private time = { value: 0 };
   private motion = { value: 1 };
+  private daylight = { value: 0 };
   private reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   private variant: VenueVariant = 'quality';
 
   constructor() { this.group.name = 'instanced-seated-audience'; }
+
+  setDaylight(amount: number): void {
+    this.daylight.value = amount;
+  }
 
   releaseTextureUploads(): void {
     for (const texture of this.textures) texture.dispose();
@@ -61,7 +54,7 @@ export class AudienceSystem {
     }
     const key = `${venue}:${descriptor.sha256}:${variant}`;
     if (key === this.key) {
-      if (this.state.status === 'ready' && this.state.count !== occupiedCount(this.seats.length, occupancy)) this.rebuild();
+      if (this.state.status === 'ready' && this.state.count !== occupiedCount(this.seats.length, occupancy)) this.rebuild(venue);
       return;
     }
     this.clear();
@@ -102,6 +95,7 @@ export class AudienceSystem {
       }
       if (generation !== this.generation) { bitmaps.forEach(b => b.close()); return; }
       this.seats = data.seats;
+      this.poses = spectatorPoses(data.seats);
       this.textures = bitmaps.map(bitmap => {
         const texture = new THREE.Texture(bitmap);
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -118,92 +112,114 @@ export class AudienceSystem {
       material.onBeforeCompile = shader => {
         shader.uniforms.audienceTime = this.time;
         shader.uniforms.audienceMotion = this.motion;
+        shader.uniforms.audienceDaylight = this.daylight;
         shader.uniforms.audienceBack = { value: this.textures[1] };
-        shader.vertexShader = `attribute vec4 audienceStyle;
-          varying vec4 audienceUvs;
-          varying float audienceShade;
+        shader.vertexShader = `attribute vec4 audienceFrame;
+          attribute vec4 audienceStyle;
+          attribute vec4 audienceFabric;
+          attribute vec4 audienceDye;
+          attribute float audienceCover;
+          uniform float audienceDaylight;
+          varying vec3 audienceUv;
+          varying vec4 fabric;
+          varying vec4 dye;
           uniform float audienceTime;
           uniform float audienceMotion;
           ${shader.vertexShader}`
           .replace('#include <begin_vertex>', `#include <begin_vertex>
-            vec2 tile = vec2(mod(audienceStyle.x,4.0),3.0-floor(audienceStyle.x/4.0));
-            vec2 cell = vec2((uv.x-.5)*.62, uv.y*.976+.012);
-            // The front and back atlases have distinct optical centres.
-            float front = .572 - tile.x*.060;
-            float back = .521 - tile.x*.032;
-            audienceUvs = (tile.xyxy + vec4(front+cell.x,cell.y,back-cell.x,cell.y))*.25;
-            audienceShade = audienceStyle.w * mix(.24, 1.04, uv.y);
-            transformed.x += sin(audienceTime * 1.3 + audienceStyle.y) * .012 * audienceStyle.z * audienceMotion * smoothstep(-.5,.6,position.y);`);
-        shader.fragmentShader = `varying vec4 audienceUvs;
-          varying float audienceShade;
+            mat4 seat = modelMatrix * instanceMatrix;
+            vec2 toEye = cameraPosition.xz - seat[3].xz;
+            toEye *= inversesqrt(max(.001, dot(toEye, toEye)));
+            float facing = dot(toEye, seat[2].xz);
+            float rear = step(facing, 0.);
+            float side = dot(toEye, seat[0].xz) * (1. - 2. * rear);
+            float reach = abs(audienceStyle.z) / 112.;
+            // Keep the feet planted. At oblique angles give shoulders and
+            // head some depth instead of collapsing to a hairline.
+            transformed.x *= reach;
+            transformed.z -= transformed.x * side * mix(.18, .76, uv.y);
+            transformed.x *= 1. - .42 * side * side;
+            // The back view sits against the backrest, behind the chest.
+            transformed.z -= .20 * smoothstep(0., .75, -facing) * smoothstep(.32, .6, uv.y);
+            float lean = audienceFabric.w;
+            float pose = audienceStyle.w * .001;
+            if (audienceMotion > 0. && pose > 0.) {
+              lean += sin(audienceTime * 1.22 + pose * 6.283) * .012;
+            }
+            vec2 posture = vec2(lean, abs(pose) * .19 - .095);
+            transformed.xz += posture * max(uv.y * 2. - 1., 0.);
+            vec2 cell = mix(audienceFrame.xy, audienceFrame.zw, rear);
+            vec2 span = vec2(audienceStyle.z * (1. - 2. * rear), mix(audienceStyle.x, audienceStyle.y, rear));
+            audienceUv = vec3((cell + (uv - vec2(.5, 0.)) * span) / 1024., rear);
+            fabric = vec4(audienceFabric.rgb, audienceCover * audienceDaylight);
+            dye = audienceDye;`);
+        shader.fragmentShader = `varying vec3 audienceUv;
+          varying vec4 fabric;
+          varying vec4 dye;
           uniform sampler2D audienceBack;
           ${shader.fragmentShader}`
           .replace('#include <map_fragment>', `
-            vec3 person = gl_FrontFacing ? texture2D(map,audienceUvs.xy).rgb : texture2D(audienceBack,audienceUvs.zw).rgb;
-            // Recover coverage and subtract the magenta mixed into filtered
-            // pixels by mipmaps. The fallback discard also works without MSAA.
-            float spill = max(0., min(person.r,person.b)-person.g);
-            float alpha = 1. - smoothstep(.07,.61,spill);
-            if (alpha < .18) discard;
-            person.rb = max(vec2(0.),person.rb-vec2(spill));
-            person /= max(.48,1.-spill);
-            diffuseColor *= vec4(person * audienceShade, alpha);
+            // Undo the measured linear-light key colour in mip-filtered
+            // silhouettes. Keep alpha coverage for hair, fingers and shoes.
+            vec3 person = audienceUv.z < .5 ? texture2D(map, audienceUv.xy).rgb : texture2D(audienceBack, audienceUv.xy).rgb;
+            vec3 key = mix(vec3(.888,.0017,.760), vec3(.792,.0017,.708), audienceUv.z);
+            float spill = max(0., (min(person.r, person.b) - person.g) / key.b);
+            // The neutral estimate leaves a pink fringe when a warm
+            // silhouette and the key occupy the same distant mip texel.
+            float warmth = max(0., person.r - person.b - spill * (key.r - key.b));
+            spill += min(.50 * spill, min(.46 * warmth, .5 * person.g));
+            float alpha = 1. - smoothstep(.065, .84, spill);
+            if (alpha < .15) discard;
+            person = max(vec3(0.), person - key * spill) / max(.35, 1. - spill);
+            // Isolate the original fabric hue within the shirt. Preserve
+            // wrinkles and leave exposed arms, heads and trousers alone.
+            float h = vMapUv.y;
+            vec3 thread = person * fabric.rgb;
+            float hi = max(max(thread.r, thread.g), thread.b);
+            float lo = min(min(thread.r, thread.g), thread.b);
+            float shirt = smoothstep(.46, .54, h) * (1. - smoothstep(.75, .81, h));
+            float cloth = smoothstep(.31, .70, lo / max(.01, hi)) * (1. - smoothstep(1.42, 2.18, hi));
+            person = mix(person, min(vec3(1.), dye.rgb * thread), .84 * shirt * cloth);
+            float ambient = .22 + smoothstep(.02, .84, h) * .83;
+            diffuseColor *= vec4(person * ambient * dye.a * 2., alpha);
           `)
+          .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+            // The roof shadow map handles the direct beam. Also attenuate
+            // sky fill and diffuse transmission deep behind the lip.
+            reflectedLight.indirectDiffuse *= 1. - .69 * fabric.a;
+            reflectedLight.directDiffuse *= 1. - .40 * fabric.a;`)
           .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-            // A seated audience receives diffuse skylight from above as well
-            // as the court. Lift both sides of the billboard toward world up.
-            normal = normalize(normal + viewMatrix[1].xyz * .52);`);
+            // Skylight over the crown and shoulders on both sides.
+            normal = normalize(normal * faceDirection * (1. - 2. * audienceUv.z) + viewMatrix[1].xyz * .51);`);
       };
-      material.customProgramCacheKey = () => 'seated-audience-v2';
+      material.customProgramCacheKey = () => 'seated-audience-v4';
       this.material = material;
-      this.rebuild();
+      this.rebuild(venue);
     } catch (error) {
       bitmaps.forEach(b => b.close());
       if (generation === this.generation) this.state = { status: 'error', count: 0, message: error instanceof Error ? error.message : 'Audience unavailable' };
     } finally { if (generation === this.generation) this.controller = null; }
   }
 
-  private rebuild(): void {
+  private rebuild(venue: VenueId): void {
     this.clearMeshes();
     if (!this.material) return;
-    const chunks = new Map<string, number[]>();
+    // Thirty-degree sections follow the bowl. Separating upper tiers keeps
+    // their simpler Performance silhouette stable across camera movements.
+    const chunks = new Map<number, number[]>();
     const occupied = occupiedSeatIndices(this.seats.length, this.occupancy);
     for (const i of occupied) {
-      const p = this.seats[i]!;
-      const key = `${Math.floor(p[0]/20)},${Math.floor(p[2]/20)}`;
+      const [x, y, z] = this.seats[i]!;
+      const longitude = Math.atan2(x, z) / (Math.PI * 2) + .5;
+      const sector = Math.round(longitude * sectionsPerTier) % sectionsPerTier;
+      const key = y > 7 ? sector + sectionsPerTier : sector;
       const chunk = chunks.get(key) ?? [];
       chunk.push(i); chunks.set(key, chunk);
     }
-    const matrix = new THREE.Matrix4();
-    const rotation = new THREE.Quaternion();
-    const position = new THREE.Vector3();
-    const up = new THREE.Vector3(0,1,0);
-    const scale = new THREE.Vector3();
     for (const [key, indices] of chunks) {
-      const geometry = new THREE.PlaneGeometry(1.3 * .62, 1.4);
-      const styles = new Float32Array(indices.length*4);
-      const mesh = new THREE.InstancedMesh(geometry, this.material, indices.length);
+      const distant = this.variant === 'performance' && key >= sectionsPerTier;
+      const mesh = spectatorSection(venue, this.material, this.seats, this.poses, indices, distant);
       mesh.name = `spectator-chunk-${key}`;
-      indices.forEach((id, i) => {
-        const p = this.seats[id]!;
-        const h = seatHash(id);
-        const size = .95 + (h % 11)*.01;
-        position.set(p[0] + Math.sin(p[3])*.10,p[1]+.71*size,p[2]+Math.cos(p[3])*.10);
-        rotation.setFromAxisAngle(up, p[3] + ((h >>> 16) % 15 - 7) * .015);
-        matrix.compose(position, rotation, scale.setScalar(size));
-        mesh.setMatrixAt(i,matrix);
-        // Use distinct hash bits for clothing value and sprite index.
-        // Shade the upper tiers under the canopy.
-        const shade = (1.05 + ((h >>> 8) % 31) * .014) * (1 - .21 * THREE.MathUtils.smoothstep(p[1], 5, 21));
-        styles.set([h%16,(h%628)/100,h%7===0?1:0,shade],i*4);
-      });
-      geometry.setAttribute('audienceStyle',new THREE.InstancedBufferAttribute(styles,4));
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.receiveShadow = true;
-      mesh.castShadow = false;
-      mesh.computeBoundingSphere();
-      // Small shader sway stays inside the culling bound.
-      if (mesh.boundingSphere) mesh.boundingSphere.radius += .03;
       this.group.add(mesh);
     }
     this.state = { status: 'ready', count: occupied.length };
@@ -220,7 +236,7 @@ export class AudienceSystem {
     this.clearMeshes();
     this.material?.dispose(); this.material = null;
     for (const texture of this.textures) { (texture.image as ImageBitmap).close(); texture.dispose(); }
-    this.textures = []; this.seats = []; this.key = '';
+    this.textures = []; this.seats = []; this.poses = new Uint8Array(); this.key = '';
     this.state = { status: 'empty', count: 0 };
   }
 
