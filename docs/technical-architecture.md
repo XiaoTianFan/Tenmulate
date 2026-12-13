@@ -111,10 +111,13 @@ sliders commit on release so dragging does not repeatedly restart compilation.
 The chosen receiving position is an input to reachability and return selection.
 The view generated after solving is presentation only. `practiceCamera.ts` uses
 the final contact sample, a bounce before that contact when applicable, and the
-arc of an overhead. It bounds each approach and recovery by the available time
-and the peak derivatives of a quintic. The receiver compresses slightly at the
-split, reacts, moves, holds through contact and recovers. An early feed can
-interrupt recovery. An unreturned ball loses attention near the receiver plane.
+arc of an overhead. Each approach and recovery fits the available time, speed
+and acceleration. Normal steps follow a quintic curve. A long retreat under a
+high lob has smooth acceleration and braking around a constant-speed middle
+section. It leaves extra time to steady the view before contact. The receiver
+compresses slightly at the split, reacts, moves, holds through contact and
+recovers. An early feed can interrupt recovery. An unreturned ball loses
+attention near the receiver plane.
 
 Continuous preview fits its batch boundaries before building the camera path.
 The three-batch window retains the first overlapping ready position and uses

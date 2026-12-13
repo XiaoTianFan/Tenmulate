@@ -16,7 +16,7 @@ type Stance = Pick<CameraConfiguration, 'lateral' | 'behindBaseline'>;
 type Feed = Readonly<{
   startTime: number; reactAt: number; settleAt: number; contactAt: number;
   recoverAt: number; recoveredAt: number; handoff: number;
-  ready: Stance; strike: Stance; recovery: Stance;
+  ready: Stance; strike: Stance; recovery: Stance; longRetreat: boolean;
   incoming: ResolvedTrajectory; contact: Vec3; outgoing?: ResolvedTrajectory;
 }>;
 export type PracticeCameraTrack = Readonly<{ feeds: readonly Feed[]; motionScale: number; overhead: boolean }>;
@@ -29,9 +29,16 @@ const between = (a: Stance, b: Stance, u: number): Stance => ({
   behindBaseline: a.behindBaseline + (b.behindBaseline - a.behindBaseline) * u,
 });
 
-// The peak first and second derivatives of the quintic are 1.875 and 10/sqrt(3).
-function reachable(from: Stance, to: Stance, seconds: number, speed: number, acceleration: number) {
-  const range = Math.min(speed * seconds / 1.875, acceleration * seconds * seconds / 5.774);
+// Peak first and second derivatives of the two unit travel curves. A long
+// retreat can sustain its speed through the middle of the move. Its shorter
+// acceleration ramps need a different bound from the usual quintic.
+const normalTravel = { velocity: 1.875, acceleration: 5.774 };
+const ramp = .26;
+const runningTravel = { velocity: 1 / (1 - ramp), acceleration: 1.5 / (ramp * (1 - ramp)) };
+const stepLimit = 3.35;
+
+function reachable(from: Stance, to: Stance, seconds: number, speed: number, acceleration: number, curve = normalTravel) {
+  const range = Math.min(speed * seconds / curve.velocity, acceleration * seconds * seconds / curve.acceleration);
   const d = distance(from, to);
   return d <= range ? to : between(from, to, range / d);
 }
@@ -42,7 +49,7 @@ function lobClearance(flight: ResolvedTrajectory, time: number, contact: Vec3, e
   let depth = 1.38;
   for (const lead of [.2, .45, .7]) {
     const point = sampleTrajectoryAt(flight, time - lead, false);
-    depth = Math.max(depth, (point.y - eyeHeight) * 1.71 - (point.z - contact.z));
+    depth = Math.max(depth, (point.y - eyeHeight) * 1.74 - (point.z - contact.z));
   }
   return depth;
 }
@@ -60,7 +67,9 @@ function receivingStance(anchor: Stance, contact: Vec3, height: number, bounce: 
     behindBaseline: clamp(anchor.behindBaseline + (step > 0 ? step : step * .56), ...SHOT_CAMERA_RANGES.behindBaseline),
   };
   const d = distance(anchor, goal);
-  const limit = clearance ? 5.25 : 3.35;
+  // From the service line, allow the eye to pass just behind the baseline
+  // on a deep overhead. The flight clock still limits the actual travel.
+  const limit = clearance ? 6.35 : stepLimit;
   return d > limit ? between(anchor, goal, limit / d) : goal;
 }
 
@@ -89,17 +98,23 @@ export function practiceCameraTimeline(repetitions: readonly CompiledRepetition[
     const next = repetitions[i + 1];
     const handoff = next ? next.startTime - TENNIS_CAMERA.splitLead : Number.MAX_VALUE;
     const finish = Math.min(contactAt, handoff);
-    const settleAt = Math.max(reactAt, finish - (overhead ? .32 : .055));
+    // On a high lob, make space before the ball descends over the receiver.
+    // Use up to 280 ms of the extra hang time to steady the head early.
+    const hold = overhead ? .32 + clamp(finish - reactAt - 1.9, 0, .28) : .055;
+    const settleAt = Math.max(reactAt, finish - hold);
     const landing = bounce && startTime + bounce.time <= contactAt ? bounce.position : undefined;
     const clearance = overhead ? lobClearance(incoming, contactAt - startTime, contact, anchor.eyeHeight) : 0;
     const goal = receivingStance(anchor, contact, anchor.eyeHeight, landing, serve, clearance);
-    const strike = reachable(ready, goal, settleAt - reactAt, 5.7, 17.5);
+    const travel = settleAt - reactAt;
+    const longRetreat = overhead && travel > 1.45 && goal.behindBaseline > ready.behindBaseline
+      && distance(ready, goal) > stepLimit;
+    const strike = reachable(ready, goal, travel, 5.7, 17.5, longRetreat ? runningTravel : normalTravel);
     const recoverAt = Math.min(handoff, contactAt + .09);
     const d = distance(strike, anchor);
-    const recoveryDuration = Math.max(.72, d * 1.875 / 3.9, Math.sqrt(d * 5.774 / 9));
+    const recoveryDuration = Math.max(.72, d * normalTravel.velocity / 3.9, Math.sqrt(d * normalTravel.acceleration / 9));
     const recoveredAt = Math.min(handoff, recoverAt + recoveryDuration);
     const recovery = reachable(strike, home, recoveredAt - recoverAt, 3.9, 9);
-    feeds.push({ startTime, reactAt, settleAt, contactAt, recoverAt, recoveredAt, handoff, ready, strike, recovery,
+    feeds.push({ startTime, reactAt, settleAt, contactAt, recoverAt, recoveredAt, handoff, ready, strike, recovery, longRetreat,
       incoming, contact, outgoing: reply?.trajectory });
     ready = recovery;
   }
@@ -120,19 +135,19 @@ export function practiceCameraPhase(track: PracticeCameraTrack, time: number): T
 
 function stance(feed: Feed, time: number): Stance {
   if (time <= feed.reactAt) return feed.ready;
-  if (time < feed.settleAt) return between(feed.ready, feed.strike, cameraEase((time - feed.reactAt) / (feed.settleAt - feed.reactAt)));
+  if (time < feed.settleAt) {
+    const progress = (time - feed.reactAt) / (feed.settleAt - feed.reactAt);
+    return between(feed.ready, feed.strike, feed.longRetreat ? coast(progress) : cameraEase(progress));
+  }
   if (time <= feed.recoverAt) return feed.strike;
   if (time < feed.recoveredAt) return between(feed.strike, feed.recovery, cameraEase((time - feed.recoverAt) / (feed.recoveredAt - feed.recoverAt)));
   return feed.recovery;
 }
 
-/** A smooth ramp into a constant pan, then smooth braking. Compared to
- * stepping the whole angle through a quintic, this leaves more time to
- * read the flight at the same peak turn rate. */
-function pan(t: number): number {
-  const ramp = .26;
+/** Smooth acceleration, constant speed, then smooth braking. */
+function coast(t: number): number {
   if (t < 0) return 0;
-  if (t > 1 - ramp) return 1 - pan(1 - t);
+  if (t > 1 - ramp) return 1 - coast(1 - t);
   if (t >= ramp) return (t - ramp / 2) / (1 - ramp);
   const u = t / ramp;
   return ramp * u * u * u * (1 - .5 * u) / (1 - ramp);
@@ -149,7 +164,7 @@ function practiceLook(view: CameraConfiguration, opponent: Vec3 | undefined, fee
   const age = time - feed.contactAt;
   const duration = incoming ? feed.contactAt - feed.startTime : flight?.samples.at(-1)?.time ?? 0;
   const lead = feed.contact.y > view.eyeHeight + .43 ? .28 : .414;
-  const hold = incoming ? pan((age + lead) / (lead - .016)) : pan((.51 - age) / .49);
+  const hold = incoming ? coast((age + lead) / (lead - .016)) : coast((.51 - age) / .49);
   const path = hold < 1 && flight ? flightFocus(view, watch, flight, elapsed, duration, aspect) : watch;
   // Settle on the strike area before contact, then release gradually onto the
   // outgoing path. Both sides of the handoff use the very same contact point.

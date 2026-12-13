@@ -163,17 +163,31 @@ it.each([[drill, settings], [overhead, lobs]] as const)('continues the $category
   preview.dispose();
 });
 
-it.each([[drill, settings], [overhead, lobs]] as const)('frames the ball and opponent with bounded travel throughout $category', (definition, config) => {
+const deepLob: SessionSettings = {
+  ...lobs, seed: '123702', shotIntervalSeconds: 5, rhythmPercent: 100, movementPercent: 100,
+  variationPercent: 13, timingVariationPercent: 0, landingZone: { width: 6.1, depth: 4.1 },
+  landingDepthM: 9.3, launchSpeedKmh: 52, spin: 'topspin', spinRateRpm: 1199, bounceFactor: 1,
+  opponentHand: 'right', trajectoryMode: 'natural', aimDirectionDeg: 0, practiceStroke: 'auto', surface: 'hard',
+};
+
+it.each([[drill, settings], [overhead, lobs], [overhead, deepLob]] as const)('frames the ball and opponent with bounded travel in $category (case %#)', (definition, config) => {
   const session = compileSession(definition, config);
   const motion = session.repetitions.map(motionEvent);
   const timeline = session.cameraTimeline;
+  if (config === deepLob) {
+    // A lob over ten metres high used to disappear above the scoreboard.
+    const feed = timeline.practice!.feeds[0]!;
+    expect(Math.max(...feed.incoming.samples.map(p => p.position.y))).toBeGreaterThan(10);
+    expect(feed.settleAt).toBeLessThan(feed.contactAt - .5);
+    expect(feed.strike.behindBaseline).toBeGreaterThan(0);
+  }
   const camera = new PerspectiveCamera(), point = new Vector3();
   const visible = (p: { x: number; y: number; z: number }) => {
     point.copy(p).project(camera);
     return Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1;
   };
   const dt = 1 / 120;
-  for (const aspect of [3 / 4, 4 / 3, 16 / 9]) {
+  for (const aspect of [3 / 4, 4 / 3, 1180 / 820, 16 / 9]) {
     let previous = sampleCameraTimeline(timeline, 0), vx = 0, vz = 0;
     let count = 0, both = 0, speed = 0, acceleration = 0, turn = 0, tilt = 0;
     camera.aspect = aspect;
@@ -202,6 +216,7 @@ it.each([[drill, settings], [overhead, lobs]] as const)('frames the ball and opp
     expect(acceleration).toBeLessThanOrEqual(TENNIS_CAMERA.maxAcceleration);
     expect(turn).toBeLessThan(TENNIS_CAMERA.turnSpeed);
     expect(tilt).toBeLessThan(TENNIS_CAMERA.turnSpeed);
-    expect(both / count, `frame coverage at aspect ${aspect}`).toBeGreaterThan(aspect > 1.6 ? .88 : .94);
+    const minimum = aspect > 1.6 ? .88 : config === deepLob ? .99 : .94;
+    expect(both / count, `frame coverage at aspect ${aspect}`).toBeGreaterThan(minimum);
   }
 });
