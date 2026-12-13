@@ -1,7 +1,7 @@
 import { COURT, type SurfaceId } from '../../domain/court';
 import { add, cross, magnitude, scale, subtract, vec3, type Vec3 } from '../../domain/vector';
 import type { PracticeShotType } from './practiceProfiles';
-import type { LandingZone } from './landingZone';
+import { bounceInLandingZone, type LandingZone } from './landingZone';
 import { GROUNDSTROKE_FLAT_SPIN_PROFILE, GROUNDSTROKE_TOPSPIN_DEFAULT_RPM } from './spinCalibration';
 import { normalizeShotSpin } from '../../domain/shotKinds';
 import { resolveCourtBounce, SURFACE_PROFILES } from './courtBounce';
@@ -539,7 +539,8 @@ const resolveNaturalRallyShot = (intent: ShotIntent, search: RallySearch, accept
     const { bounce, netCrossing: net } = firstFlight(candidateIntent, velocity);
     const error = Math.hypot(bounce.position.x - intent.target.x, bounce.position.z - intent.target.z);
     const clearance = net ? net.position.y - netHeightAt(net.position.x) : -Infinity;
-    const legal = bounce.bounced && !!net && net.time < bounce.time && clearance >= minimumClearance - .015;
+    const legal = bounce.bounced && !!net && net.time < bounce.time && clearance >= minimumClearance - .015
+      && (!intent.landingZone || bounceInLandingZone(intent.landingZone, bounce.position));
     const speedFactor = speed / baseSpeed, spinFactor = baseSpin ? spin / baseSpin : 1;
     const speedChange = Math.abs(speedFactor - 1), spinChange = Math.abs(spinFactor - 1);
     const angle = Math.atan2(velocity.y, Math.hypot(velocity.x, velocity.z)) * 180 / Math.PI;
@@ -613,7 +614,8 @@ const resolveNaturalRallyShot = (intent: ShotIntent, search: RallySearch, accept
   const net = result.events.find(event => event.type === 'net-crossing');
   const error = bounce ? Math.hypot(bounce.position.x - intent.target.x, bounce.position.z - intent.target.z) : 50;
   const legal = !!net && !!bounce && net.time < bounce.time
-    && net.position.y - netHeightAt(net.position.x) >= minimumClearance - .015;
+    && net.position.y - netHeightAt(net.position.x) >= minimumClearance - .015
+    && (!intent.landingZone || bounceInLandingZone(intent.landingZone, bounce.position));
   const adjusted = Math.abs(result.resolved.launchSpeedKmh - intent.launchSpeedKmh) > .001
     || Math.abs(result.resolved.spinRateRpm - baseSpin) > .001;
   return { ...result, intent, solution: { mode: 'natural',

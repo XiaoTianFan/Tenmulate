@@ -46,8 +46,10 @@ describe('player-owned drill clock and physical handoffs', () => {
   it.each([
     ['net-overhead', '52614', 0],
     ['tactical-approach-close', '55725', 1],
+    // A flight within 18 cm of this deep aim can still cross the zone edge.
+    ['tactical-approach-close', '60483', 0],
     ['serve-volley', '54627', 2],
-  ] as const)('connects consecutive volleys inside both authored zones in %s', (id, seed, index) => {
+  ] as const)('connects the next volley inside both authored zones in %s (seed %s)', (id, seed, index) => {
     const drill = PLAYER_DRILLS.find(d => d.id === id)!;
     const session = compileSession(drill, { ...settings, seed, repetitions: drill.events.length });
     expect(session.planningIssues).toEqual([]);

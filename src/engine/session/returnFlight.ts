@@ -1,7 +1,7 @@
 import { COURT } from '../../domain/court';
 import type { OpponentContactTiming, ReturnShotConfiguration, ShotFamily } from '../../content/types';
 import type { Vec3 } from '../../domain/vector';
-import type { LandingZone } from '../trajectory/landingZone';
+import { bounceInLandingZone, type LandingZone } from '../trajectory/landingZone';
 import { netHeightAt, type FlightSample, type ResolvedTrajectory } from '../trajectory/physics';
 import { resolveCourtFlight } from './courtFlight';
 import { resolveReturnShot, RETURN_SHOT_PROFILES, returnShotContacts } from './returnShot';
@@ -71,8 +71,7 @@ export function returnPlanCandidates(incoming: ResolvedTrajectory, family: ShotF
       const bounce = flight.events.find(e => e.type === 'bounce');
       if (!net || net.position.y < netHeightAt(net.position.x) + COURT.ballRadius + .05 || !bounce
         || bounce.position.z <= 0 || bounce.position.z > COURT.halfLength || Math.abs(bounce.position.x) > COURT.singlesWidth / 2
-        || bounce.position.x < zone.minX - .04 || bounce.position.x > zone.maxX + .04
-        || bounce.position.z < zone.minZ - .04 || bounce.position.z > zone.maxZ + .04) return [];
+        || !bounceInLandingZone(zone, bounce.position)) return [];
       const end = flight.events.find(e => e.type === 'second-bounce')?.time ?? Infinity;
       const eligible = (s: FlightSample) => s.time > net.time && s.time < end && s.position.z > .3
         && s.position.z <= CONTACT_COURT_LIMITS.halfLength && Math.abs(s.position.x) <= CONTACT_COURT_LIMITS.halfWidth

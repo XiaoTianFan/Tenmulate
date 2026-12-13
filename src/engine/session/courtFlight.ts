@@ -2,7 +2,7 @@ import { COURT } from '../../domain/court';
 import type { Vec3 } from '../../domain/vector';
 import type { OpponentBall, PlayerShotEventV2, ShotFamily } from '../../content/types';
 import { aimDirectionToCourtPoint, netHeightAt, resolveTrajectory, type FlightSample, type RallySearch, type ResolvedTrajectory, type ShotIntent } from '../trajectory/physics';
-import type { LandingZone } from '../trajectory/landingZone';
+import { bounceInLandingZone, type LandingZone } from '../trajectory/landingZone';
 import { cameraPlayerPosition, legalReturnContacts } from './playerCoverage';
 import { contactsForTiming } from './bounceContact';
 import { groundedOpponentContacts, opponentContactCeiling } from './opponentContact';
@@ -38,8 +38,7 @@ export function trimFlight(flight: ResolvedTrajectory, contact: FlightSample): R
 export function landsInZone(flight: ResolvedTrajectory): boolean {
   const net = flight.events.find(e => e.type === 'net-crossing'), bounce = flight.events.find(e => e.type === 'bounce'), zone = flight.intent.landingZone;
   return !!net && net.position.y >= netHeightAt(net.position.x) + COURT.ballRadius && !!bounce && !!zone
-    && bounce.position.x >= zone.minX - .04 && bounce.position.x <= zone.maxX + .04
-    && bounce.position.z >= zone.minZ - .04 && bounce.position.z <= zone.maxZ + .04;
+    && bounceInLandingZone(zone, bounce.position);
 }
 function familyContact(sample: FlightSample, family: ShotFamily, player = false): boolean {
   const height = sample.position.y;

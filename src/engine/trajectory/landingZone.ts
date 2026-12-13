@@ -2,6 +2,13 @@ import { COURT } from '../../domain/court';
 
 export type LandingZoneSize = Readonly<{ width: number; depth: number }>;
 export type LandingZone = Readonly<{ minX: number; maxX: number; minZ: number; maxZ: number }>;
+/** The zone and the sampled aim are separate constraints. A bounce can
+ * miss the zone even when it is within the solver's 18 cm aim tolerance. */
+export function bounceInLandingZone(zone: LandingZone, point: Readonly<{ x: number; z: number }>): boolean {
+  return point.x >= zone.minX - .04 && point.x <= zone.maxX + .04
+    && point.z >= zone.minZ - .04 && point.z <= zone.maxZ + .04;
+}
+
 export const defaultLandingZone = (family?: string): LandingZoneSize =>
   family === 'serve' ? { width: .9, depth: 1.2 } : { width: 1.6, depth: 2 };
 

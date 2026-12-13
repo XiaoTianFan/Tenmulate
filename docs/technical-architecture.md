@@ -70,6 +70,12 @@ uses the first launch that connects both shots. Its contacts still compete
 on comfort and distance. The original target retains the full search if
 the inside route fails. The selected flight determines the real clock.
 
+In a single-shot editor preview, the point’s opening position stands in for
+the previous recovery. The planner and playback share this origin. When the
+available flight time is too short, the preview moves the starting stance
+towards the chosen contact just far enough to keep the approach reachable.
+Recovery after the strike still follows its outgoing angle.
+
 `opponentRecovery.ts` estimates where the receiver will meet the previous
 shot by extending its bearing beyond the bounce. It bisects a range of reply
 angles, blends recovery depth between the net and baseline and limits the move
@@ -166,6 +172,10 @@ position. Automatic framing leaves the flight and court dimensions unchanged.
 
 The numerical flight model includes gravity, drag and spin-dependent lift.
 Inverse solving fits a trajectory to the landing zone and shot constraints.
+Natural rally shots check the landing rectangle during the speed and spin
+search. Their 18 cm tolerance around the sampled aim can extend beyond the
+rectangle, so the solver, drill compiler and Quick Rally also apply the same
+4 cm margin at the zone edges.
 The hot first-flight inverse probe keeps its integration state in scalar locals
 using the same fixed step, drag, spin decay and lift equations as the sampled
 forward model. It preserves the search order and physical acceptance checks.
