@@ -36,12 +36,12 @@ area, holds through the hit and returns toward your starting position. A short
 volley can cut that recovery short. On a lob, the view steps back and tilts up.
 The camera keeps your chosen field of view throughout.
 
-Adjust **Camera motion** in the upper left of the player view. Try **50%**
-for gentler movement or **100%** for full tracking. At **0%** the camera
-stays at your starting view. You can also adjust it in **Settings** during
-a set without restarting. Quick Practice and Drills share this setting while
-the app is open. Your device's **Reduce Motion** setting temporarily fixes the
-view at 0%.
+**Camera motion** starts at **25%** for a gentle shift. Adjust it in the
+upper left of the player view or in **Settings** during a set. At **0%** the
+camera stays at your starting view. **100%** gives the full movement shown
+in the clip below. Quick Practice and Drills share this setting while the app
+is open. Changing it keeps the set running. Your device's **Reduce Motion**
+setting temporarily fixes the view at 0%.
 
 Very close balls, high lobs and tight zoom can put one subject outside the
 frame. A wider perspective gives the camera more room. A missed ball can

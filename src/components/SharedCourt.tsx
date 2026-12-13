@@ -22,7 +22,7 @@ export function SharedCourtProvider({ children, environment, quality, ballFocus,
   // Shared by the preview and rehearsal for the lifetime of this court.
   // An OS preference change temporarily overrides the user's chosen level.
   const reduced = useReducedMotion();
-  const [strength, setStrength] = useState(1);
+  const [strength, setStrength] = useState(.25);
   const motion = useMemo(() => ({ strength: reduced ? 0 : strength, reduced, setStrength }), [reduced, strength]);
   const [capture] = useState(() => new CourtCapture(() => practiceAudio.capture()));
   const captureState = useSyncExternalStore(capture.subscribe, capture.getSnapshot);
