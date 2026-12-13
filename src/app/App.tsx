@@ -152,6 +152,8 @@ function AppRoutes({ appData }: { appData: ReturnType<typeof useAppData> }) {
     finally { if (calculation.current === controller) setBusy(false); }
   };
   const editDrill = (drill: DrillDefinitionV2) => {
+    // A direct /drills visit has no court or audio context until this gesture.
+    practiceAudio.unlock();
     drafts.flush();
     const cached = drafts.get(drill.id), restored = cached && reconcileEditorDraft(cached, drill);
     if (restored) drafts.put(restored);
@@ -163,7 +165,7 @@ function AppRoutes({ appData }: { appData: ReturnType<typeof useAppData> }) {
         if (launch.session.drill.schemaVersion === 2) void drillLaunch(launch.session.drill, { rerun: launch });
         else void randomizePractice(launch);
       }}/>
-      : route === 'drills' ? <DrillLibraryScreen environment={appData.data.preferences.environment} surface={appData.data.preferences.surface} route={route} drills={drills} projectIds={projectIds}
+      : route === 'drills' ? <DrillLibraryScreen route={route} drills={drills} projectIds={projectIds}
         projectStatus={storageStatus} writable={true} onRoute={navigate}
         playerHand={appData.data.drillPlayerHand} onPlayerHandChange={appData.saveDrillPlayerHand} onPrepare={prepareDrill}
         onRun={(drill, rhythm, interval, movement, practiceSet) => void drillLaunch(drill, { rhythm, interval, movement, practiceSet, defaultContent: projectIds.includes(drill.id) })} onEdit={editDrill} onSave={saveDrill}

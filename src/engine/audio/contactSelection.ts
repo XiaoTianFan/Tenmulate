@@ -6,8 +6,9 @@ export class ContactSelector {
   private recent = new Map<number, number[]>();
   reset() { this.recent.clear(); }
   select(cue: SpatialCue, seed: number) {
+    const drop = cue.family === 'drop-shot', volley = cue.family === 'volley' || cue.family === 'half-volley';
     const group = cue.family === 'serve' || cue.family === 'overhead' ? 1
-      : cue.spin === 'slice' || cue.family === 'volley' || cue.family === 'drop-shot' ? 2 : 0;
+      : cue.spin === 'slice' || volley || drop ? 2 : 0;
     let hash = seed | 0;
     for (const char of cue.id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
     const random = audioRandom(hash), recent = this.recent.get(group) ?? [];
@@ -17,7 +18,6 @@ export class ContactSelector {
     const intensity = Math.max(0, Math.min(1, ((cue.speedKmh ?? 90) - 30) / 170));
     // A blocked volley has a short bright attack. A cushioned drop shot
     // should be quieter and darker even at the same outgoing speed.
-    const drop = cue.family === 'drop-shot', volley = cue.family === 'volley';
     const level = drop ? .72 : volley ? .92 : 1;
     const tone = drop ? .68 : volley ? 1.15 : cue.spin === 'slice' ? 1.06 : 1;
     const sustain = drop ? .54 : volley ? .68 : cue.family === 'overhead' ? .88 : 1;

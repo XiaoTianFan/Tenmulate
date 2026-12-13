@@ -7,7 +7,8 @@ const app = await openMemoryApp(browser);
 try {
   const page = await app.context.newPage(); await page.goto(app.url);
   const button = name => page.getByRole('button', { name, exact: true }).click();
-  await button('Drills'); await page.locator('.drill-table-row').first().click(); await button('Run drill');
+  await page.getByRole('link', { name: 'Drills', exact: true }).click();
+  await page.locator('.drill-table-row').first().click(); await button('Run drill');
   const safety = page.getByRole('checkbox', { name: 'I have cleared a safe practice area.' });
   if (await safety.count()) { await safety.check(); await button('Continue'); }
   await page.getByRole('button', { name: 'Pause', exact: true }).waitFor(); await page.keyboard.press('h');

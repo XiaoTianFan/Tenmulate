@@ -121,7 +121,7 @@ export const normalizeEnvironmentConfiguration = (value: unknown): EnvironmentCo
   };
 };
 
-export const windVelocityFromEnvironment = (configuration: EnvironmentConfiguration) => {
+export const windVelocityFromEnvironment = (configuration: Pick<EnvironmentConfiguration, 'windDirection' | 'windSpeedMps'>) => {
   const radians = configuration.windDirection * Math.PI / 180;
   return Object.freeze({
     x: Math.sin(radians) * configuration.windSpeedMps,

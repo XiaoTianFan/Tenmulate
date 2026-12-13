@@ -1,7 +1,4 @@
 import { AudioSettings } from './AudioSettings';
-import { usePreviewAudio } from '../hooks/usePreviewAudio';
-import type { EnvironmentConfiguration } from '../domain/environment';
-import type { SurfaceId } from '../domain/court';
 import { t, message as translateMessage } from '../i18n/locale';
 import { SaveCancelled } from '../storage/savePolicy';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +17,6 @@ import { Modal } from './Modal';
 import { maxDrillRepetitions, type DrillPracticeSet } from '../app/drillPracticeSet';
 
 type Props = {
-  environment: EnvironmentConfiguration; surface: SurfaceId;
   route: AppRoute; drills: readonly DrillDefinitionV2[]; projectIds: readonly string[];
   writable: boolean; projectStatus: string;
   playerHand: OpponentHand; onPlayerHandChange: (hand: OpponentHand) => void;
@@ -32,7 +28,7 @@ type Props = {
   onDelete: (id: string) => Promise<void>;
 };
 
-export function DrillLibraryScreen({ environment, surface, route, drills, projectIds, writable, projectStatus, playerHand, onPlayerHandChange, onRoute, onRun, onPrepare, onEdit, onSave, onDelete }: Props) {
+export function DrillLibraryScreen({ route, drills, projectIds, writable, projectStatus, playerHand, onPlayerHandChange, onRoute, onRun, onPrepare, onEdit, onSave, onDelete }: Props) {
   const [selectedId, setSelectedId] = useState(drills[0]?.id ?? '');
   const [rhythmOverride, setRhythmOverride] = useState<number | null>(null);
   const [intervalOverride, setIntervalOverride] = useState<number | null>(null);
@@ -43,7 +39,6 @@ export function DrillLibraryScreen({ environment, surface, route, drills, projec
   const inputRef = useRef<HTMLInputElement>(null);
   const authored = drills.find(drill => drill.id === selectedId) ?? drills[0];
   const selected = useMemo(() => authored && playerDrillForHand(authored, playerHand), [authored, playerHand]);
-  usePreviewAudio(environment, surface, !!selected);
   const inProject = !!selected && projectIds.includes(selected.id);
   const rhythm = rhythmOverride ?? selected?.defaultRhythmPercent ?? rhythmFromLegacyInterval(selected?.defaultInterval ?? 4.5);
   const interval = intervalOverride ?? selected?.defaultInterval ?? 4.5;

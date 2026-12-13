@@ -42,6 +42,20 @@ export class AudioCueEngine {
     this.listeners.forEach(listener => listener());
   };
 
+  private contextChanged = () => {
+    if (this.context?.state !== 'running') {
+      // Audio time freezes on interruption. A scheduled fade would play the
+      // previous stroke when the OS lets the audio clock run again.
+      this.graph?.reset();
+      this.loops.clear();
+    } else {
+      // Foregrounding may precede the browser's own resume event.
+      this.applyVenue();
+      this.syncLoops();
+    }
+    this.publish();
+  };
+
   unlock(): void { void this.resume(); }
   private async resume() {
     try {
@@ -49,7 +63,7 @@ export class AudioCueEngine {
       await context.resume(); this.publish();
       // Re-apply the current scene after an interrupted context recovers.
       this.graph!.setMaster(!this.enabled, this.audible);
-      if (this.audible && this.enabled) this.graph!.setVenue(this.environment.venue);
+      this.applyVenue();
       if (this.playback !== 'idle') await this.prepare();
     } catch { this.status = this.context ? 'locked' : 'unavailable'; this.listeners.forEach(listener => listener()); }
   }
@@ -62,12 +76,17 @@ export class AudioCueEngine {
     this.graph.output.connect(context.destination);
     this.graph.setMaster(!this.enabled, this.audible);
     this.palette = new AudioPalette(context, this.publish);
-    context.addEventListener('statechange', this.publish);
+    context.addEventListener('statechange', this.contextChanged);
     return context;
   }
 
   private clearTimer() { if (this.cleanupTimer !== null) clearTimeout(this.cleanupTimer); this.cleanupTimer = null; }
+  private applyVenue(force = false) {
+    if (this.enabled && this.audible && this.context?.state === 'running') this.graph?.setVenue(this.environment.venue, force);
+  }
+
   private async prepare() {
+    if (!this.enabled) return;
     await this.palette?.prepare(this.surface, this.environment.audience !== 'empty' && this.levels.crowd > 0);
     this.syncLoops();
   }
@@ -81,8 +100,8 @@ export class AudioCueEngine {
     this.graph?.setMaster(!enabled, this.audible);
     if (!enabled && wasEnabled) { this.graph?.silence(); this.loops.clear(); }
     if (becameEmpty || levels.crowd <= 0) this.graph?.stopBus('crowd');
-    if (this.graph && enabled && this.audible) this.graph.setVenue(environment.venue);
-    if (reload && this.playback !== 'idle') void this.prepare();
+    this.applyVenue();
+    if (enabled && (reload || !wasEnabled) && this.playback !== 'idle') void this.prepare();
     this.syncLoops();
   }
 
@@ -104,12 +123,14 @@ export class AudioCueEngine {
     if (playback === 'idle' || playback === 'paused') { this.settle(playback === 'idle'); return; }
     this.audible = true;
     if (!this.context) { this.status = 'locked'; this.listeners.forEach(listener => listener()); return; }
-    this.graph!.setMaster(!this.enabled, true); this.graph!.setVenue(this.environment.venue);
-    if (previous === 'idle') { this.contacts.reset(); this.bounces.reset(); this.dispatches = []; void this.prepare(); }
+    this.graph!.setMaster(!this.enabled, true); this.applyVenue();
+    if (previous === 'idle') { this.contacts.reset(); this.bounces.reset(); this.dispatches = []; }
+    // A preview can enter its route while compilation is still paused.
+    if (this.palette?.status === 'idle') void this.prepare();
     if (playback === 'completed') {
       this.stopLoops();
       this.play('complete', this.levels.countdown);
-      if (this.enabled && this.environment.audience !== 'empty' && this.levels.crowd > 0) {
+      if (this.enabled && this.context.state === 'running' && this.environment.audience !== 'empty' && this.levels.crowd > 0) {
         const cheer = this.palette?.get(this.sequence++ % 2 === 0 ? 'cheer-0' : 'cheer-1');
         if (cheer) this.graph!.play(cheer, 'crowd', { gain: .35 * this.levels.crowd * audienceGain(this.environment.audience, false) });
       }
@@ -164,7 +185,8 @@ export class AudioCueEngine {
     if (!this.graph || !this.palette || !this.enabled || !this.audible || volume <= 0 || this.context?.state !== 'running') return;
     if (cue.kind === 'footwork') { this.play('footwork', volume); return; }
     const variation = cueVariation(cue.id, seed);
-    const speed = Math.max(.45, Math.min(1, (cue.speedKmh ?? 85) / 140));
+    // A second landing retains horizontal speed but has a weaker normal impact.
+    const speed = Math.max(.45, Math.min(1, (cue.speedKmh ?? 85) / 140)) * (cue.secondaryBounce ? .65 : 1);
     const contact = cue.kind === 'contact' ? this.contacts.select(cue, seed) : null;
     const source = contact ? this.palette.contactSource(contact.index) : undefined;
     const buffer = cue.kind === 'contact' ? this.palette.contact(contact!.index) : this.palette.bounce(this.surface, this.bounces.select(variation));
@@ -184,7 +206,7 @@ export class AudioCueEngine {
   resetTimeline() {
     this.generation++; this.clearTimer(); this.dispatches = [];
     this.graph?.silence(); this.loops.clear(); this.sequence = 0; this.contacts.reset(); this.bounces.reset();
-    if (this.enabled && this.audible) this.graph?.setVenue(this.environment.venue, true);
+    this.applyVenue(true);
     this.syncLoops();
   }
 
@@ -212,7 +234,7 @@ export class AudioCueEngine {
 
   dispose() {
     this.generation++; this.clearTimer(); this.stopLoops(); this.palette?.clear(); this.graph?.dispose();
-    this.context?.removeEventListener('statechange', this.publish);
+    this.context?.removeEventListener('statechange', this.contextChanged);
     void this.context?.close(); this.context = null; this.graph = null; this.palette = null;
     this.audible = false; this.playback = 'idle'; this.status = 'idle'; this.listeners.forEach(listener => listener());
   }

@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
+import { COURT } from '../src/domain/court';
 import { AudioCueCursor, cueSpatialMix, spatialSessionCues, type SpatialCue } from '../src/engine/audio/spatialCues';
+import { sessionCues } from '../src/engine/audio/sessionCues';
 import type { CompiledSession } from '../src/engine/session/compileSession';
 
 const cues: SpatialCue[] = [0, .1, .3, 1].map((time, index) => ({ time, id: `contact:${index}`, kind: 'contact' }));
@@ -20,6 +22,35 @@ it('suppresses paused crossings, forward/backward seeks and stale impacts on res
   expect(cursor.advance(cues, 1, true)).toEqual([]);
   expect(cursor.advance(cues, .3, false)).toEqual([]);
   expect(cursor.advance(cues, .31, true)).toEqual([]);
+});
+
+it('silently consumes an adjacent seek even when there is no intervening paused draw', () => {
+  const cursor = new AudioCueCursor();
+  cursor.advance(cues, .04, true);
+  cursor.seek(.1);
+  expect(cursor.advance(cues, .11, true)).toEqual([]);
+  expect(cursor.advance(cues, .3, true)).toEqual([cues[2]]);
+});
+
+it('respects the active ball at volley handoffs and the end of a return', () => {
+  const position = { x: 0, y: .0335, z: -8 };
+  const trajectory = {
+    intent: { source: position }, resolved: { launchSpeedKmh: 90 },
+    samples: [{ time: 3 }], events: [
+      { type: 'bounce', time: .7, position, speedKmh: 72 },
+      { type: 'second-bounce', time: 1.4, position, speedKmh: 48 },
+    ],
+  };
+  const session = { mode: 'quick-practice', repetitions: [
+    { startTime: 1, trajectory, rallyReturn: { contactTime: .5, duration: .6, trajectory } },
+    { startTime: 4, trajectory },
+  ] } as unknown as CompiledSession;
+  const spatial = spatialSessionCues(session);
+  expect(spatial.filter(c => c.kind === 'contact').map(c => c.time)).toEqual([1, 1.5, 4]);
+  const bounces = spatial.filter(c => c.kind === 'bounce');
+  expect(bounces.map(c => c.time)).toEqual([4.7, 5.4]);
+  expect(bounces[1]).toMatchObject({ secondaryBounce: true, speedKmh: 48 });
+  expect(sessionCues(session)).toEqual(spatial.map(({ time, kind }) => ({ time, kind })));
 });
 
 it('keeps cue dispatch bounded by the authoritative clock at every supported rate', () => {
@@ -62,4 +93,12 @@ it('follows the camera axis and retains readable near/far impacts', () => {
   expect(far.brightness).toBeLessThan(near.brightness);
   expect(cueSpatialMix({ x: -2, y: 1, z: 10 }, { ...camera, yaw: 180 }).brightness).toBeLessThan(far.brightness);
   expect(far.gain).toBeGreaterThanOrEqual(.38);
+});
+
+it('keeps equal-distance landings equally bright on both sides of a top-down court', () => {
+  const camera = { lateral: 0, eyeHeight: 20, behindBaseline: -COURT.halfLength, yaw: 0, pitch: -90 };
+  const near = cueSpatialMix({ x: 1, y: COURT.ballRadius, z: -9 }, camera);
+  const far = cueSpatialMix({ x: 1, y: COURT.ballRadius, z: 9 }, camera);
+  expect(near.brightness).toBeCloseTo(far.brightness, 10);
+  expect(near.pan).toBeCloseTo(far.pan, 10);
 });

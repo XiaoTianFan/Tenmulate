@@ -193,7 +193,10 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
   const activePractice = PRACTICE_PRESETS.find((preset) => preset.id === practicePreset) ?? PRACTICE_PRESETS[0]!;
   const drill = DRILL_BY_CATEGORY.get(sessionCategory) ?? DRILL_BY_CATEGORY.get('Quick Rally')!;
   const environment = useMemo<EnvironmentConfiguration>(() => ({ venue, audience, lighting, lightDirection, lightIntensity, timeOfDay, weather, weatherIntensity, windDirection, windSpeedMps }), [audience, lightDirection, lightIntensity, lighting, timeOfDay, venue, weather, weatherIntensity, windDirection, windSpeedMps]);
-  const windVelocity = useMemo(() => windVelocityFromEnvironment(environment), [environment]);
+  // Only wind changes the flight. An audience or lighting change must
+  // leave the compiled preview, its movement clock and audio cursor intact.
+  const windVelocity = useMemo(() => windVelocityFromEnvironment({ windDirection, windSpeedMps }),
+    [windDirection, windSpeedMps]);
   const shotProfile = PRACTICE_SHOT_PROFILES[shotType];
   const spinRateProfile = spinRateProfileForPracticeShot(shotType, spin);
   const returnPatternActive = practicePreset === 'return' && shotType === 'serve' && returnTargetMode === 'pattern';

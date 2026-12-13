@@ -73,7 +73,7 @@ export function RehearsalScreen({ launch, onExit, onRandomize }: RehearsalScreen
   }, [effectiveCameraMotionScale, preparedSession]);
   const rawPlayer = useSessionPlayer(session, playbackRate, launch.session);
   useLayoutEffect(() => { if (preparation.error) rawPlayer.pause(); }, [preparation.error, rawPlayer.pause]);
-  const { player, status: audioStatus } = usePracticeAudio(session, launch, rawPlayer, effectiveAudioLevels, soundEnabled);
+  const { player, status: audioStatus, onAudioFrame } = usePracticeAudio(session, launch, rawPlayer, effectiveAudioLevels, soundEnabled);
   const playerEvent = session.playerEvents?.[Math.max(0, player.currentIndex)];
   const activeFlight = session.scheduledFlights?.find(flight => player.elapsed >= flight.startTime && player.elapsed < flight.endTime);
   const repetition = session.repetitions[playerEvent ? playerEvent.incomingIndex : player.currentIndex] ?? session.repetitions[0];
@@ -145,7 +145,7 @@ export function RehearsalScreen({ launch, onExit, onRandomize }: RehearsalScreen
         event.preventDefault();
         event.stopPropagation();
       }}>
-      <CourtViewport camera={launch.camera} trajectory={trajectory} surface={launch.surface} environment={launch.environment} quality={launch.quality} running={playing} resetToken={0} showTrajectory={showTrajectory} returnLandingZone={activeEvent?.event.landingZone ?? repetition?.returnLandingZone} playbackRate={playbackRate} loopTrajectory={false} cameraMotion={null} followSessionCamera highContrastBall={highContrastBall} showBallTrail={showBallTrail} onMetrics={onMetrics} session={session} sessionClock={player.clock} />
+      <CourtViewport camera={launch.camera} trajectory={trajectory} surface={launch.surface} environment={launch.environment} quality={launch.quality} running={playing} resetToken={0} showTrajectory={showTrajectory} returnLandingZone={activeEvent?.event.landingZone ?? repetition?.returnLandingZone} playbackRate={playbackRate} loopTrajectory={false} cameraMotion={null} followSessionCamera highContrastBall={highContrastBall} showBallTrail={showBallTrail} onMetrics={onMetrics} session={session} sessionClock={player.clock} onPreviewAudioFrame={onAudioFrame} />
       <div className="rehearsal-header-zone rehearsal-chrome-zone">
       <header className="rehearsal-header rehearsal-chrome-content">
         <strong>Tenmulate</strong>

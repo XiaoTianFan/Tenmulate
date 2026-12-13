@@ -1,25 +1,54 @@
 import type { CameraConfiguration } from '../rendering/TennisScene';
 import type { ResolvedTrajectory } from '../trajectory/physics';
+import { appendFlightCues } from './sessionCues';
 import { AudioCueCursor, type SpatialCue } from './spatialCues';
-export type PreviewFlight = Readonly<{ trajectory: ResolvedTrajectory; time: number }>;
+export type PreviewFlight = Readonly<{ trajectory: ResolvedTrajectory; time: number; endTime?: number }>;
 export type PreviewAudioFrame = (time: number, flights: readonly PreviewFlight[], camera: CameraConfiguration) => void;
 
 /** Flight age comes from the renderer, including continuous-preview batch offsets. */
 export function previewFlightCues(time: number, flights: readonly PreviewFlight[]): SpatialCue[] {
-  return flights.flatMap(({ trajectory, time: age }, index) => {
+  const cues: SpatialCue[] = [];
+  flights.forEach(({ trajectory, time: age, endTime }, index) => {
     const start = time - age;
-    const id = `${Math.round(start * 1000000)}:${index}`;
-    return [{ id: `contact:${id}`, kind: 'contact' as const, time: start, position: trajectory.intent.source, family: trajectory.intent.family ?? trajectory.intent.shotType, spin: trajectory.intent.spin, speedKmh: trajectory.resolved.launchSpeedKmh },
-      ...trajectory.events.filter(event => event.type === 'bounce').map((event, i) => ({ id: `bounce:${id}:${i}`, kind: 'bounce' as const, time: start + event.time, position: event.position, speedKmh: event.speedKmh }))];
+    appendFlightCues(cues, trajectory, `${Math.round(start * 1000000)}:${index}`, start, endTime);
   });
+  return flights.length > 1 ? cues.sort((a, b) => a.time - b.time) : cues;
 }
 
-/** A zero-time opening must sound again when its editor preview loops. */
+/** Keep only the flights from the last draw. A batch can replace a ball between frames. */
 export class PreviewAudioCursor extends AudioCueCursor {
-  private lastTime = 0;
+  private flights: readonly PreviewFlight[] = [];
+  private schedule: readonly SpatialCue[] = [];
+
+  override reset() {
+    super.reset();
+    this.flights = []; this.schedule = [];
+  }
+
+  advanceFlights(time: number, flights: readonly PreviewFlight[], running: boolean) {
+    const delta = time - this.previous;
+    if (!running) flights = [];
+    const same = (a: PreviewFlight, b: PreviewFlight) =>
+      a.trajectory === b.trajectory && a.endTime === b.endTime && Math.abs(a.time + delta - b.time) < 1e-8;
+    let timeline = this.schedule;
+    if (delta < 0 || flights.length !== this.flights.length || !flights.every((flight, i) => same(this.flights[i]!, flight))) {
+      // A half-volley can follow a bounce during one slow frame. Keep the final
+      // crossing only if the previous physical flight really expired this frame.
+      const expired = running && delta > 0 && delta <= .2 ? this.flights.filter(flight =>
+        flight.endTime !== undefined && flight.endTime > this.previous && flight.endTime <= time
+        && !flights.some(active => same(flight, active))) : [];
+      this.schedule = previewFlightCues(time, flights);
+      timeline = expired.length
+        ? this.schedule.concat(previewFlightCues(this.previous, expired)).sort((a, b) => a.time - b.time)
+        : this.schedule;
+    }
+    this.flights = flights;
+    return this.advance(timeline, time, running);
+  }
+
   override advance(cues: readonly SpatialCue[], current: number, running: boolean) {
-    if (running && current === 0 && this.lastTime > 0) this.reset();
-    this.lastTime = current;
+    // A zero-time opening sounds once on each editor loop.
+    if (running && current === 0 && this.previous > 0) super.reset();
     return super.advance(cues, current, running);
   }
 }

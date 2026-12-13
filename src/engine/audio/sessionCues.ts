@@ -1,32 +1,76 @@
+import { COURT } from '../../domain/court';
+import type { Vec3 } from '../../domain/vector';
 import type { CompiledSession } from '../session/compileSession';
+import { outgoingFlightEnd, returnFlightEnd } from '../session/sessionFlights';
+import type { ResolvedTrajectory } from '../trajectory/physics';
 
 export type TimedCue = Readonly<{ time: number; kind: 'contact' | 'bounce' | 'footwork' }>;
-export const sessionCues = (session: CompiledSession): TimedCue[] => {
-  if (session.scheduledFlights) return [
-    ...session.scheduledFlights.flatMap(flight => [
-      { time: flight.startTime, kind: 'contact' as const },
-      ...flight.trajectory.events.filter(event => event.type === 'bounce' && flight.startTime + event.time <= flight.endTime)
-        .map(event => ({ time: flight.startTime + event.time, kind: 'bounce' as const })),
-    ]),
-    ...(session.playerEvents ?? []).map(event => ({ time: Math.max(0, event.startTime - .55), kind: 'footwork' as const })),
-  ].sort((a, b) => a.time - b.time);
-  return session.repetitions.flatMap(repetition => {
-  const cues: TimedCue[] = [{ time: repetition.startTime, kind: 'contact' }];
-  const bounce = repetition.trajectory.events.find(event => event.type === 'bounce');
-  const receiver = repetition.trajectory.events.find(event => event.type === 'receiver-plane');
-  if (bounce && bounce.time <= (repetition.rallyReturn?.contactTime ?? Infinity)) cues.push({ time: repetition.startTime + bounce.time, kind: 'bounce' });
-  if(repetition.rallyReturn){
-    const rally=repetition.rallyReturn;
-    cues.push({time:repetition.startTime+rally.contactTime,kind:'contact'});
-    const returnBounce=rally.trajectory.events.find(event=>event.type==='bounce');
-    if(returnBounce)cues.push({time:repetition.startTime+rally.contactTime+returnBounce.time,kind:'bounce'});
-  }
-  const responseTime=repetition.rallyReturn?.contactTime??receiver?.time;
-  if (responseTime!==undefined) cues.push({ time: repetition.startTime + Math.max(.08, responseTime - .55), kind: 'footwork' });
-  return cues;
-}).sort((a, b) => a.time - b.time);
-};
+export type SpatialCue = TimedCue & Readonly<{
+  id: string; position?: Vec3; speedKmh?: number; family?: string; spin?: string; secondaryBounce?: true;
+}>;
 
-/** Pauses and seeks do not replay an impact; ordinary frame crossings do. */
-export const crossedCues = (cues: readonly TimedCue[], previous: number, current: number): readonly TimedCue[] =>
-  current <= previous || current - previous > .2 ? [] : cues.filter(cue => cue.time > previous && cue.time <= current);
+/** Both playback and preview use the solved trajectory, never a guessed bounce time. */
+export function appendFlightCues(cues: SpatialCue[], trajectory: ResolvedTrajectory, id: number | string, start: number, end = Infinity) {
+  const { intent, resolved } = trajectory;
+  cues.push({ id: `contact:${id}`, time: start, kind: 'contact', position: intent.source,
+    family: intent.family ?? intent.shotType, spin: intent.spin, speedKmh: resolved.launchSpeedKmh });
+  trajectory.events.forEach((event, index) => {
+    const secondary = event.type === 'second-bounce';
+    const time = start + event.time;
+    // Relative flight ages can round the last bounce just beyond the absolute cutoff.
+    if ((!secondary && event.type !== 'bounce') || time - end > 1e-8) return;
+    const { position, speedKmh } = event;
+    // The solver continues beyond the modeled court and has no wall collisions.
+    if (secondary && (Math.abs(position.x) > COURT.doublesWidth / 2 + COURT.internationalSideRunoff
+      || Math.abs(position.z) > COURT.halfLength + COURT.internationalBackRunoff)) return;
+    cues.push({ id: `bounce:${id}:${index}`, time: Math.min(time, end), kind: 'bounce', position, speedKmh,
+      ...(secondary ? { secondaryBounce: true } : {}) });
+  });
+}
+
+/** Clip impacts to the same handoffs as sessionFlights. Independent feeds may overlap. */
+export function spatialSessionCues(session: CompiledSession): SpatialCue[] {
+  const cues: SpatialCue[] = [];
+  if (session.scheduledFlights) {
+    session.scheduledFlights.forEach((flight, index) =>
+      appendFlightCues(cues, flight.trajectory, index, flight.startTime, flight.endTime));
+    session.playerEvents?.forEach((event, index) => cues.push({
+      id: `footwork:${index}`, time: Math.max(0, event.startTime - .55), kind: 'footwork',
+    }));
+  } else {
+    let flight = 0;
+    session.repetitions.forEach((rep, index) => {
+      const { trajectory, startTime, rallyReturn } = rep;
+      appendFlightCues(cues, trajectory, flight++, startTime, outgoingFlightEnd(session, rep));
+      if (rallyReturn) {
+        const handoff = startTime + rallyReturn.contactTime;
+        appendFlightCues(cues, rallyReturn.trajectory, flight++, handoff, returnFlightEnd(startTime, rallyReturn));
+      }
+      const response = rallyReturn?.contactTime ?? trajectory.events.find(event => event.type === 'receiver-plane')?.time;
+      if (response !== undefined) cues.push({
+        id: `footwork:${index}`, time: startTime + Math.max(.08, response - .55), kind: 'footwork',
+      });
+    });
+  }
+  return cues.sort((a, b) => a.time - b.time);
+}
+
+export const sessionCues = (session: CompiledSession): TimedCue[] =>
+  spatialSessionCues(session).map(({ time, kind }) => ({ time, kind }));
+
+const none: readonly never[] = [];
+/** Timelines are sorted. Find the crossed interval without scanning every shot each frame. */
+export function crossedCues<T extends TimedCue>(cues: readonly T[], previous: number, current: number, opening = false): readonly T[] {
+  if (current < previous || (!opening && current === previous) || current - previous > .2) return none;
+  let first = 0, end = cues.length;
+  if (!opening) {
+    while (first < end) {
+      const mid = (first + end) >>> 1;
+      if (cues[mid]!.time <= previous) first = mid + 1;
+      else end = mid;
+    }
+  }
+  end = first;
+  while (end < cues.length && cues[end]!.time <= current) end++;
+  return first === end ? none : cues.slice(first, end);
+}

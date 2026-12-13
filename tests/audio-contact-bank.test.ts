@@ -33,7 +33,7 @@ it('decodes contact recordings without fetching any media URL and coalesces load
 it('uses stroke families, avoids the last two takes, and reproduces selection after reset', () => {
  const selector = new ContactSelector();
  const run = (family: string, spin = 'flat') => Array.from({length: 20}, (_, i) => selector.select({ id: `shot:${i}`, time: i, kind: 'contact', family, spin }, 71));
- for (const [family, spin, start] of [['groundstroke','flat',0], ['serve','flat',4], ['groundstroke','slice',8], ['volley','flat',8]] as const) {
+ for (const [family, spin, start] of [['groundstroke','flat',0], ['serve','flat',4], ['groundstroke','slice',8], ['volley','flat',8], ['half-volley','flat',8]] as const) {
   selector.reset(); const result=run(family,spin);
   result.forEach((value,i)=>{expect(value.index).toBeGreaterThanOrEqual(start);expect(value.index).toBeLessThan(start+4);
    expect(result.slice(Math.max(0,i-2),i).map(v=>v.index)).not.toContain(value.index);});

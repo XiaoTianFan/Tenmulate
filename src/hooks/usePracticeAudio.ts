@@ -4,16 +4,15 @@ import type { CompiledSession } from '../engine/session/compileSession';
 import type { SessionPlayer } from './useSessionPlayer';
 import { practiceAudio, type AudioLevels } from '../engine/audio/AudioCueEngine';
 import { AudioCueCursor, cueSpatialMix, spatialSessionCues } from '../engine/audio/spatialCues';
-import { sampleCameraTimeline } from '../engine/session/cameraTimeline';
-import { motionEvent, sampleOpponentTimeline } from '../engine/session/opponentTimeline';
-import { overheadPracticeCamera } from '../engine/session/practiceReturn';
+import type { PreviewAudioFrame } from '../engine/audio/previewCues';
 
-/** Observes the existing clock. Never advances or schedules ahead of the simulation. */
+/** Dispatch on the same scene frame as the ball, with its actual camera pose. */
 export function usePracticeAudio(session: CompiledSession, launch: SessionLaunch, player: SessionPlayer, levels: AudioLevels, enabled: boolean) {
   const cursor = useRef(new AudioCueCursor());
   const countdown = useRef<number | null>(null);
   const cues = useMemo(() => spatialSessionCues(session), [session]);
-  const motion = useMemo(() => session.repetitions.map(motionEvent), [session]);
+  const seed = useMemo(() => [...session.settings.seed].reduce((value, character) =>
+    Math.imul(value ^ character.charCodeAt(0), 16777619), 2166136261), [session.settings.seed]);
   const state = useRef({ player, levels, enabled });
   const status = useSyncExternalStore(practiceAudio.subscribe, practiceAudio.getSnapshot, () => 'idle' as const);
   useLayoutEffect(() => { state.current = { player, levels, enabled }; }, [player, levels, enabled]);
@@ -31,34 +30,20 @@ export function usePracticeAudio(session: CompiledSession, launch: SessionLaunch
       if (!document.hidden && enabled) practiceAudio.play('countdown', levels.countdown);
     }
   }, [session, player.status, player.countdown, levels.countdown, enabled]);
-  useEffect(() => {
-    let frame = 0;
-    const seed = [...session.settings.seed].reduce((value, character) => Math.imul(value ^ character.charCodeAt(0), 16777619), 2166136261);
-    const tick = () => {
-      const { player, levels, enabled } = state.current;
-      const current = player.clock.current;
-      const running = !document.hidden && player.status !== 'paused' && player.status !== 'buffering' && player.status !== 'completed';
-      const crossed = cursor.current.advance(cues, current, running);
-      if (enabled && crossed.length) {
-        const opponent = session.opponentIdle ? { ...session.opponentIdle, y: 0 } : sampleOpponentTimeline(motion, current)?.root;
-        let camera = session.mode === 'drill' ? sampleCameraTimeline(session.cameraTimeline, current, opponent, window.innerWidth / window.innerHeight) : launch.camera;
-        if (session.mode === 'quick-practice' && session.settings.followPracticeBall) {
-          const repetition = session.repetitions.reduce((active, value) => current >= value.startTime ? value : active, session.repetitions[0]);
-          if (repetition) camera = overheadPracticeCamera(launch.camera, repetition.trajectory, current - repetition.startTime,
-            repetition.rallyReturn?.contactTime ?? repetition.reachability.contact?.time ?? repetition.trajectory.samples.at(-1)!.time);
-        }
-        for (const cue of crossed) practiceAudio.playCue(cue, levels[cue.kind], seed, cueSpatialMix(cue.position, camera), current);
-      }
-      practiceAudio.tick();
-      frame = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => cancelAnimationFrame(frame);
-  }, [cues, session, motion, launch.camera]);
+  const onAudioFrame = useCallback<PreviewAudioFrame>((time, _flights, camera) => {
+    const { player, levels, enabled } = state.current;
+    // A final bounce can coincide with completion. The cursor consumes it once.
+    const running = enabled && !document.hidden && player.status !== 'paused' && player.status !== 'buffering';
+    for (const cue of cursor.current.advance(cues, time, running)) {
+      practiceAudio.playCue(cue, levels[cue.kind], seed, cueSpatialMix(cue.position, camera), time);
+    }
+    practiceAudio.tick();
+  }, [cues, seed]);
   useEffect(() => {
     const visibility = () => {
       if (document.hidden) {
         practiceAudio.setPlayback('paused');
+        cursor.current.seek(state.current.player.clock.current);
         if (state.current.player.status !== 'completed') state.current.player.pause();
       }
     };
@@ -66,12 +51,18 @@ export function usePracticeAudio(session: CompiledSession, launch: SessionLaunch
     return () => document.removeEventListener('visibilitychange', visibility);
   }, []);
   const play = useCallback(() => { practiceAudio.unlock(); player.play(); }, [player.play]);
-  const pause = useCallback(() => { practiceAudio.setPlayback('paused'); player.pause(); }, [player.pause]);
+  // A seek and resume can both happen between draws, even for adjacent shots.
+  const stopAt = useCallback((action: () => void) => {
+    practiceAudio.setPlayback('paused');
+    action();
+    cursor.current.seek(player.clock.current);
+  }, [player.clock]);
+  const pause = useCallback(() => stopAt(player.pause), [stopAt, player.pause]);
   const restart = useCallback(() => {
     practiceAudio.unlock(); practiceAudio.resetTimeline(); cursor.current.reset(); countdown.current = null;
     player.restart();
   }, [player.restart]);
-  const previous = useCallback(() => { practiceAudio.setPlayback('paused'); player.previous(); }, [player.previous]);
-  const next = useCallback(() => { practiceAudio.setPlayback('paused'); player.next(); }, [player.next]);
-  return { status, player: { ...player, play, pause, restart, previous, next } };
+  const previous = useCallback(() => stopAt(player.previous), [stopAt, player.previous]);
+  const next = useCallback(() => stopAt(player.next), [stopAt, player.next]);
+  return { status, onAudioFrame, player: { ...player, play, pause, restart, previous, next } };
 }

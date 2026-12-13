@@ -41,7 +41,7 @@ try {
  assert.equal(await page.getByRole('slider',{name:'Contact volume',exact:true}).inputValue(),'0.3');
  await page.getByRole('button',{name:'Close settings',exact:true}).click();
  await page.getByRole('button',{name:'Exit',exact:true}).click();
- await page.getByRole('button',{name:'Drills',exact:true}).click();
+ await page.getByRole('link',{name:'Drills',exact:true}).click();
  assert.equal(await page.getByRole('slider',{name:'Contact volume',exact:true}).inputValue(),'0.3');
  await page.getByRole('slider',{name:'Bounce volume',exact:true}).fill('0.2');
  console.log('Quick preview, actual capture/mute, and setup -> rehearsal -> library mix passed');
@@ -51,7 +51,7 @@ try {
  await page.screenshot({path:'tmp/audio-review/editor-setup-audio.png'});
  assert.equal(await page.getByRole('slider',{name:'Bounce volume',exact:true}).inputValue(),'0.2');
  await page.waitForTimeout(12000); const looped=await page.evaluate(()=>audioUnderTest.metrics.dispatches.length); assert(looped>editor.dispatches.length);
- await page.getByRole('button',{name:'Drills',exact:true}).click();
+ await page.getByRole('link',{name:'Drills',exact:true}).click();
  await page.getByRole('button',{name:'Run drill',exact:true}).click();
  await page.getByRole('button',{name:'Pause',exact:true}).waitFor(); await page.keyboard.press('h');
  await page.getByRole('button',{name:'Settings',exact:true}).click();

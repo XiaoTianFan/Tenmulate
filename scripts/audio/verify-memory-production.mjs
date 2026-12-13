@@ -53,7 +53,8 @@ try {
   await page.screenshot({ path: 'tmp/audio-review/production-mobile-zh.png' });
   await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en');
   await page.setViewportSize({ width: 1365, height: 900 }); await button('Close settings'); await button('Exit');
-  await button('Drills'); await page.locator('.drill-table-row').first().click(); await button('Run drill');
+  await page.getByRole('link', { name: 'Drills', exact: true }).click();
+  await page.locator('.drill-table-row').first().click(); await button('Run drill');
   await page.getByRole('button', { name: 'Pause', exact: true }).waitFor(); await page.keyboard.press('h');
   await page.waitForTimeout(8000); const drillRms = await rms(); assert(drillRms > 1e-7);
   await page.screenshot({ path: 'tmp/audio-review/production-drill.png' });
