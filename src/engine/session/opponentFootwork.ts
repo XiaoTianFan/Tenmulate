@@ -85,7 +85,7 @@ function buildSteps(leg: TravelLeg, hand: Hand) {
   const mirror = hand === 'right' ? 1 : -1;
   const ramp = leg.ramp, gather = leg.gather;
   const spacing = leg.launch && ramp && !running && !split && !gather
-    ? spacingTravel(d, duration, ramp, leg.arrival?.movementRate ?? 1) : undefined;
+    ? spacingTravel(d, duration, ramp, leg.movementRate ?? leg.arrival?.movementRate ?? 1) : undefined;
   const curve = running?.curve ?? split?.curve ?? (ramp && gather ? (u: number) => gatherTravel(u, ramp, gather)
     : ramp ? (u: number) => sampleCourtTravel(u, ramp, leg.launch) : travelCurve);
   const peaks = running ?? split ?? spacing ?? (ramp ? travelPeaks(d, duration, ramp) : undefined);

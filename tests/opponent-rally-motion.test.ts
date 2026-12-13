@@ -69,6 +69,20 @@ describe('committed court movement', () => {
     }
   });
 
+  it('respects an inherited movement pace when waiting on a near ball', () => {
+    const first = motionEvent({ ...stroke(0, 1), movementRate: .5 });
+    const next = motionEvent(stroke(1, 1)), base = receivingBase(first, 4.9).center;
+    const reply = { ...next, root: { ...base, x: base.x + .7 } };
+    const inherited = planRecovery(first, reply).approach!;
+    const explicit = planRecovery(first, { ...reply, movementRate: .5 }).approach!;
+    for (let i = 0; i <= 40; ++i) {
+      const time = inherited.start + (inherited.end - inherited.start) * i / 40;
+      const sample = sampleTravel(inherited, time, 'right');
+      expect(sample.movement!.speed).toBeLessThanOrEqual(1 + 1e-7);
+      expect(sample.root).toEqual(sampleTravel(explicit, time, 'right').root);
+    }
+  });
+
   it('backpedals on retreats and allows a turn away only to chase a deep lob from the forecourt', () => {
     const incoming = motionEvent(stroke(1, 1, 13));
     for (const fromNet of [true, false]) for (const fromLob of [true, false]) {

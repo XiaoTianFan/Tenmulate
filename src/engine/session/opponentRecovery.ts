@@ -8,6 +8,8 @@ export type TravelLeg = Readonly<{
   from: Vec3; to: Vec3; start: number; end: number;
   fromYaw: number; toYaw: number; stage: MovementStage;
   crossover?: boolean; clip?: MotionId; arrival?: MotionEvent; departure?: MotionEvent;
+  /** Resolved pace, including inheritance when the next shot omits it. */
+  movementRate?: number;
   ramp?: number;
   /** Land the split on the first support of this approach. */
   launch?: boolean;
@@ -84,7 +86,7 @@ function leg(from: Vec3, to: Vec3, fromYaw: number, toYaw: number, rate: number,
   const chaseLob = !!arrival && from.z < COURT.serviceLineFromNet + .5 && to.z - from.z > 3.5
     && (arrival.incomingContact?.fromLob || arrival.clip === 'backhand-overhead' || (arrival.clip === 'serve' && !arrival.tossEnabled));
   return {
-    from, to, fromYaw, toYaw, stage, start, end: start + duration, arrival, ramp: profile.ramp,
+    from, to, fromYaw, toYaw, stage, start, end: start + duration, arrival, movementRate: rate, ramp: profile.ramp,
     crossover: Math.abs(to.x - from.x) > 1.4, chaseLob,
   };
 }
