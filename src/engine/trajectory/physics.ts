@@ -1,7 +1,7 @@
 import { COURT, type SurfaceId } from '../../domain/court';
 import { add, cross, magnitude, scale, subtract, vec3, type Vec3 } from '../../domain/vector';
 import type { PracticeShotType } from './practiceProfiles';
-import { bounceInLandingZone, type LandingZone } from './landingZone';
+import { bounceInLandingZone, pointInLandingZone, type LandingZone } from './landingZone';
 import { GROUNDSTROKE_FLAT_SPIN_PROFILE, GROUNDSTROKE_TOPSPIN_DEFAULT_RPM } from './spinCalibration';
 import { normalizeShotSpin } from '../../domain/shotKinds';
 import { resolveCourtBounce, SURFACE_PROFILES } from './courtBounce';
@@ -519,6 +519,10 @@ const resolveNaturalRallyShot = (intent: ShotIntent, search: RallySearch, accept
   const comfortableClearance = netShot ? preferredClearance + .2 : Math.max(1.7, minimumClearance);
   const softClearance = netShot ? comfortableClearance : Math.max(GROUNDSTROKE_SOFT_NET_CLEARANCE_M, minimumClearance);
   const highVolley = volley && intent.source.y > netHeightAt(0) + minimumClearance + .25;
+  // A sampled target must also land in its rectangle. A standalone aim
+  // can move outside a previous rectangle. Fit that point directly and
+  // leave the session's independent zone check intact.
+  const zone = intent.landingZone && pointInLandingZone(intent.landingZone, intent.target) ? intent.landingZone : undefined;
   const candidates = new Map<string, ReturnType<typeof evaluateUncached>>();
   const acceptance = new Map<string, boolean>();
   let accepted: ReturnType<typeof evaluateUncached> | undefined;
@@ -540,7 +544,7 @@ const resolveNaturalRallyShot = (intent: ShotIntent, search: RallySearch, accept
     const error = Math.hypot(bounce.position.x - intent.target.x, bounce.position.z - intent.target.z);
     const clearance = net ? net.position.y - netHeightAt(net.position.x) : -Infinity;
     const legal = bounce.bounced && !!net && net.time < bounce.time && clearance >= minimumClearance - .015
-      && (!intent.landingZone || bounceInLandingZone(intent.landingZone, bounce.position));
+      && (!zone || bounceInLandingZone(zone, bounce.position));
     const speedFactor = speed / baseSpeed, spinFactor = baseSpin ? spin / baseSpin : 1;
     const speedChange = Math.abs(speedFactor - 1), spinChange = Math.abs(spinFactor - 1);
     const angle = Math.atan2(velocity.y, Math.hypot(velocity.x, velocity.z)) * 180 / Math.PI;
@@ -615,7 +619,7 @@ const resolveNaturalRallyShot = (intent: ShotIntent, search: RallySearch, accept
   const error = bounce ? Math.hypot(bounce.position.x - intent.target.x, bounce.position.z - intent.target.z) : 50;
   const legal = !!net && !!bounce && net.time < bounce.time
     && net.position.y - netHeightAt(net.position.x) >= minimumClearance - .015
-    && (!intent.landingZone || bounceInLandingZone(intent.landingZone, bounce.position));
+    && (!zone || bounceInLandingZone(zone, bounce.position));
   const adjusted = Math.abs(result.resolved.launchSpeedKmh - intent.launchSpeedKmh) > .001
     || Math.abs(result.resolved.spinRateRpm - baseSpin) > .001;
   return { ...result, intent, solution: { mode: 'natural',

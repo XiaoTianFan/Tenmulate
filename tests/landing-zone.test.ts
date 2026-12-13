@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DRILLS, SHOTS } from '../src/content/bundled';
 import { parseDrillJson, validateDrill } from '../src/content/validation';
 import { compileSession, type SessionSettings } from '../src/engine/session/compileSession';
+import { landsInZone, resolveCourtFlight } from '../src/engine/session/courtFlight';
 import { createSeededRandom } from '../src/engine/random/seeded';
 import { defaultLandingZone, resolveLandingZone, sampleLandingZone } from '../src/engine/trajectory/landingZone';
 import { PRACTICE_SHOT_PROFILES } from '../src/engine/trajectory/practiceProfiles';
@@ -11,6 +12,21 @@ const settings: SessionSettings = {repetitions:12,shotIntervalSeconds:5,rhythmPe
   opponentHand:'right',workBlockSize:50,restSeconds:0,serveRhythm:'preset',trajectoryMode:'natural'};
 
 describe('uniform landing zones', () => {
+  it('fits a separate point without counting its bounce as a hit inside the original zone', () => {
+    for (const side of [-1, 1]) {
+      const zone = { minX: -.8, maxX: .8, minZ: side * 10 - 1, maxZ: side * 10 + 1 };
+      const flight = resolveCourtFlight({
+        source: { x: 0, y: 1.15, z: -side * 12.885 }, target: { x: 3.5, z: side * 10.5 },
+        landingZone: zone, launchSpeedKmh: 70, spin: 'topspin', spinRateRpm: 1224,
+        shotType: 'groundstroke', surface: 'hard', trajectoryMode: 'natural',
+      });
+      expect(flight.solution!.status).not.toBe('unreachable');
+      expect(flight.solution!.targetErrorM).toBeLessThan(.18);
+      expect(flight.intent.landingZone).toEqual(zone);
+      expect(landsInZone(flight)).toBe(false);
+    }
+  });
+
   it.each(['groundstroke','serve'] as const)('has uniform area density including clipped %s edges', family => {
     const zone = resolveLandingZone({x:family==='serve' ? -.15 : 4,z:-6.2}, {width:2,depth:2},family,{x:1});
     const random = createSeededRandom('uniform'), bins = Array<number>(16).fill(0);

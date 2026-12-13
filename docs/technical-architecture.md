@@ -181,9 +181,11 @@ position. Automatic framing leaves the flight and court dimensions unchanged.
 The numerical flight model includes gravity, drag and spin-dependent lift.
 Inverse solving fits a trajectory to the landing zone and shot constraints.
 Natural rally shots check the landing rectangle during the speed and spin
-search. Their 18 cm tolerance around the sampled aim can extend beyond the
-rectangle, so the solver, drill compiler and Quick Rally also apply the same
-4 cm margin at the zone edges.
+search when the aim comes from that rectangle. The 18 cm tolerance around
+the sampled aim can extend beyond it, so the solver, drill compiler and
+Quick Rally also apply the same 4 cm margin at the zone edges. The physics
+solver can fit a separate point outside the rectangle. Sessions still
+validate the actual bounce against the configured zone.
 
 The inverse solver for the first flight stores its state in local variables
 using the same fixed step, drag, spin decay and lift equations as the sampled
