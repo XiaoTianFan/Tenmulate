@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHOTS } from '../src/content/bundled';
+import { COURT } from '../src/domain/court';
 import { OpponentRig } from '../src/engine/rendering/OpponentRig';
 import { strokePhrases } from '../src/engine/rendering/strokePhrases';
 import { horizontalDistance, sampleTravel } from '../src/engine/session/opponentMovement';
@@ -239,6 +240,61 @@ describe('composed strokes on the delivered skeleton', () => {
       expect(ball(fast, -.00001).distanceTo(new THREE.Vector3().copy(fast.source))).toBeLessThan(.001);
       expect(rig.serviceBall(pose(fast, 0))).toBeNull();
       expect(velocity(slow).z).toBeGreaterThan(18);
+    }
+  });
+
+  it.each(['serve', 'serve-compact'] as const)('drives %s off the toes and folds the rear leg before contact', clip => {
+    for (const hand of hands) {
+      const e = stroke(clip, hand);
+      const flex = (side: 'l' | 'r') => {
+        const knee = local('calf_' + side);
+        return local('thigh_' + side).sub(knee).angleTo(knee.sub(local('foot_' + side)));
+      };
+      const pitch = (side: 'l' | 'r') => local('foot_' + side).y - local('ball_' + side).y;
+      pose(e, -.018);
+      expect(flex('r')).toBeGreaterThan(flex('l') + .07);
+      pose(e, 0);
+      expect(pitch('l')).toBeGreaterThan(.11);
+      expect(pitch('r')).toBeGreaterThan(pitch('l') + .008);
+      expect(position('RacketContact').distanceTo(new THREE.Vector3().copy(e.source))).toBeLessThan(.002);
+      pose(e, .18);
+      expect(pitch('l')).toBeLessThan(.09);
+      expect(local('foot_r').y - local('foot_l').y).toBeGreaterThan(.15);
+    }
+  });
+
+  it.each(['serve', 'serve-compact'] as const)('sets the %s shoes behind the baseline up to takeoff', clip => {
+    const body = node('NeutralOpponentBody') as THREE.SkinnedMesh;
+    const skin = body.geometry.getAttribute('skinIndex'), weights = body.geometry.getAttribute('skinWeight');
+    const toes = [];
+    for (let i = 0; i < skin.count; i++) {
+      for (let j = 0; j < 4; j++) {
+        if (weights.getComponent(i, j) > .5 && /^(foot|ball)_[lr]$/.test(body.skeleton.bones[skin.getComponent(i, j)].name)) {
+          toes.push(i);
+          break;
+        }
+      }
+    }
+    // Use the skinned shoe edge. The ankle can be well behind the line
+    // even when the toe box is touching it during the last push.
+    expect(toes.length).toBeGreaterThan(24);
+    const point = new THREE.Vector3();
+    for (const hand of hands) for (const height of [0, -.17]) {
+      const shot = stroke(clip, hand, 1, height);
+      const dz = COURT.halfLength + COURT.defaultServeRunback - shot.root.z;
+      const e = { ...shot, root: { ...shot.root, z: shot.root.z + dz }, source: { ...shot.source, z: shot.source.z + dz } };
+      let margin = Infinity, floor = Infinity;
+      for (let i = -65; i < 0; i++) {
+        pose(e, i / 120);
+        for (const index of toes) {
+          body.getVertexPosition(index, point).applyMatrix4(body.matrixWorld);
+          floor = Math.min(floor, point.y);
+          if (point.y < .013) margin = Math.min(margin, point.z - COURT.halfLength);
+        }
+      }
+      expect(margin).toBeGreaterThan(.009);
+      expect(floor).toBeGreaterThan(-.002);
+      expect(floor).toBeLessThan(.01);
     }
   });
 

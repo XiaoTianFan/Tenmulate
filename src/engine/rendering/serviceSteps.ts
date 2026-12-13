@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COURT } from '../../domain/court';
 import { isServeMotion, motionClip, type MotionSample } from '../session/opponentTimeline';
 import { overheadEntry, supportSeconds } from '../session/opponentRecovery';
 import { contactOffset } from '../session/opponentStance';
@@ -33,39 +34,76 @@ export function serviceSteps(sample: MotionSample, supports: ReadonlyMap<string,
   const local = sample.layers[0].time;
   const hit = motionClip(event.clip).contact!, t = local - hit;
   const release = supportSeconds(event.clip);
-  if (t >= 0 && t <= .024) return;
   const ready = supports.get('ready')!, landing = supports.get('release-' + event.clip)!;
-  if (t > .024 && t <= release) {
+  const flight = supports.get('flight-' + event.clip)!.feet.left;
+  const height = Math.max(.01, flight.y + contactOffset(event, hit) - landing.feet.left.y);
+  // At a wide service angle the outer toe can reach the baseline before
+  // push-off. Project the fitted shoe's front corner onto the court and
+  // set the platform once, while the feet are still stepping into it.
+  const across = Math.sin(event.yaw) * (event.hand === 'left' ? 1 : -1);
+  const down = -Math.cos(event.yaw);
+  const margin = event.root.z - COURT.halfLength - .019;
+  const setback = event.tossEnabled ? THREE.MathUtils.clamp(.366 * down + .32 * across - margin, 0, .125) : 0;
+  const inverse = new THREE.Matrix4().copy(model.matrixWorld).invert();
+  const orientation = (ankle: THREE.Object3D) => {
+    const rotation = new THREE.Quaternion();
+    new THREE.Matrix4().multiplyMatrices(inverse, ankle.matrixWorld)
+      .decompose(new THREE.Vector3(), rotation, new THREE.Vector3());
+    return rotation;
+  };
+  // Stay extended through takeoff, then let the trailing heel fold back
+  // as the hitting shoulder comes through. The lead foot levels out first.
+  // Work in the shoe's own toe direction so the ankle can unwind in yaw.
+  function flightFoot(front: boolean, point: THREE.Vector3, rotation: THREE.Quaternion, softness = 0) {
+    if (t > -.195 && t < release) {
+      // Set the amplitude from the jump at impact. Following a fast
+      // rising heel frame by frame can flick the ankle on a low toss.
+      const airborne = smooth(height, .004, .155);
+      // Even on a low toss, unweight the shoes while changing their
+      // horizontal position. Keep the airborne reach of higher serves.
+      point.y += .033 * (1 - smooth(height, .036, .102)) * smooth(t, -.193, -.125)
+        * (1 - smooth(t, .036, short ? .161 : .185));
+      const unwind = airborne + (1 - airborne) * smooth(t, 0, short ? .148 : .181);
+      if (!front) {
+        const kick = unwind * smooth(t, -.123, short ? .156 : .202) * (1 - smooth(t, .263, release));
+        point.addScaledVector(new THREE.Vector3(0, .047, -.147).applyQuaternion(group.quaternion), kick);
+        softness += .012 * airborne * smooth(t, -.146, -.084) * (1 - smooth(t, 0, .094));
+      }
+      const clearance = point.y - ready.feet[front ? 'left' : 'right'].y;
+      const roll = front ? .42 * (1 - smooth(t, .02, short ? .186 : .215))
+        : .58 * (1 - smooth(t, short ? .068 : .092, short ? .25 : .313));
+      const pitch = roll * airborne * smooth(t, -.195, -.051) * smooth(clearance, .01, .146);
+      if (pitch > 0) {
+        const toe = new THREE.Vector3(0, 1, 0).applyQuaternion(rotation);
+        const axle = toe.set(toe.z, 0, -toe.x).normalize();
+        rotation.premultiply(new THREE.Quaternion().setFromAxisAngle(axle, pitch));
+      }
+    }
+    return { point, rotation, softness };
+  }
+  if (t >= 0 && t <= release) {
     const ankle = feet.foot_l;
     const left = new THREE.Vector3().setFromMatrixPosition(ankle.matrixWorld);
     const right = new THREE.Vector3().setFromMatrixPosition(feet.foot_r.matrixWorld);
-    const kick = smooth(t, .024, short ? .188 : .235) * (1 - smooth(t, .263, release));
     // The front shoe lands once, then holds while the rear leg follows.
     // Lower contacts mean a shorter flight, never a second hop.
-    const flight = supports.get('flight-' + event.clip)!.feet.left;
-    const height = Math.max(.01, flight.y + contactOffset(event, hit) - landing.feet.left.y);
-    const touch = (short ? .174 : .198) + .062 * smooth(height, .03, .225);
+    const touch = (short ? .174 : .198) + .062 * smooth(height, .03, .225) + .046 * smooth(height, .248, .50);
     const phase = stepPhase(t, 0, touch);
     const target = new THREE.Vector3().copy(flight).lerp(landing.feet.left, stride(phase));
     target.y = landing.feet.left.y + height * (1 - phase ** 2) * (1 - smooth(phase, .86, 1));
     left.lerp(group.localToWorld(target), smooth(t, .024, .111));
-    const rotation = new THREE.Quaternion();
-    new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(ankle.matrixWorld)
-      .decompose(new THREE.Vector3(), rotation, new THREE.Vector3());
+    const rotation = orientation(ankle);
     rotation.slerp(landing.rotations.left, smooth(t, .024, touch));
     const softness = .043 * smooth(t, .024, .115) * (1 - smooth(t, touch - .068, touch));
-    right.add(new THREE.Vector3(0, .033, -.147).applyQuaternion(group.quaternion).multiplyScalar(kick));
-    return { left: { point: left, rotation, softness }, right: { point: right }, kneeGuide: 0 };
+    return { left: flightFoot(true, left, rotation, softness),
+      right: flightFoot(false, right, orientation(feet.foot_r)), kneeGuide: 0 };
   }
-  const inverse = new THREE.Matrix4().copy(model.matrixWorld).invert();
   const airborne = smooth(t, -.199, -.036);
   const foot = (side: 'left' | 'right') => {
     const front = side === 'left';
     const ankle = front ? feet.foot_l : feet.foot_r;
     const current = new THREE.Vector3().setFromMatrixPosition(ankle.matrixWorld);
-    const rotation = new THREE.Quaternion();
-    new THREE.Matrix4().multiplyMatrices(inverse, ankle.matrixWorld)
-      .decompose(new THREE.Vector3(), rotation, new THREE.Vector3());
+    const rotation = orientation(ankle);
     const point = new THREE.Vector3().copy(ready.feet[side]);
     const rest = ready.rotations[side];
     if (t > release) {
@@ -84,7 +122,7 @@ export function serviceSteps(sample: MotionSample, supports: ReadonlyMap<string,
       return { point: group.localToWorld(point), rotation };
     }
 
-    const phase = front ? stepPhase(local, .014, short ? .222 : .323)
+    const phase = !front ? stepPhase(local, .014, short ? .222 : .323)
       : stepPhase(local, short ? .178 : .281, short ? .415 : .598);
     const step = stride(phase);
     const advance = !front && short ? stepPhase(t, -.635, -.35) : 0;
@@ -121,7 +159,12 @@ export function serviceSteps(sample: MotionSample, supports: ReadonlyMap<string,
       rotation.slerp(flight.rotations[side], 1 - follow);
       planted.slerp(rotation, drift);
     }
-    return { point: group.localToWorld(point), rotation: planted, softness };
+    group.localToWorld(point);
+    // Keep the trailing shoe under its hip on a platform serve. In a
+    // pinpoint stance it must follow the front foot all the way up.
+    point.z += step * (front ? setback : Math.min(.022, setback) + upStep * Math.max(0, setback - .022))
+      * (1 - smooth(t, -.192, -.058));
+    return flightFoot(front, point, planted, softness);
   };
   return {
     left: foot('left'), right: foot('right'),
