@@ -141,11 +141,50 @@ describe('rendered receiving and recovery poses', () => {
   });
   afterAll(() => { rig.dispose(); vi.restoreAllMocks(); });
 
+  it.each(['right', 'left'] as const)('opens at the hip then gathers over a wide base on both sides (%s)', hand => {
+    for (const direction of [-1, 1]) {
+      const leg = { from: { x: 0, y: 0, z: 13 }, to: { x: direction * 1.45, y: 0, z: 13 },
+        fromYaw: Math.PI, toYaw: Math.PI, stage: 'approach' as const, start: 0, end: 1.12,
+        ramp: courtTravel(1.45, 1).ramp, launch: true };
+      const mirror = hand === 'right' ? 1 : -1;
+      let flexion = 0, width = 0, frames = 0, narrowest = Infinity, widest = 0;
+      let minOut = 1, maxOut = 0;
+      for (let i = 0; i <= 80; i++) {
+        const pose = sampleTravel(leg, leg.end * i / 80, hand);
+        rig.sampleMotion(pose);
+        const gap = (point('foot_r').x - point('foot_l').x) * mirror;
+        narrowest = Math.min(narrowest, gap);
+        widest = Math.max(widest, gap);
+        if (pose.movement!.speed <= .3) continue;
+        frames++;
+        width += gap;
+        for (const s of ['l', 'r']) {
+          const knee = point('calf_' + s);
+          const thigh = point('thigh_' + s).sub(knee);
+          flexion += thigh.angleTo(knee.sub(point('foot_' + s))) * 180 / Math.PI;
+          if ((s === 'r' ? 1 : -1) * mirror === direction) {
+            const outward = -direction * thigh.x / thigh.length();
+            minOut = Math.min(minOut, outward);
+            maxOut = Math.max(maxOut, outward);
+          }
+        }
+      }
+      expect(narrowest).toBeGreaterThan(.45);
+      expect(widest).toBeGreaterThan(.94);
+      expect(width / frames).toBeGreaterThan(.73);
+      expect(maxOut - minOut).toBeGreaterThan(.26);
+      expect(flexion / (2 * frames)).toBeGreaterThan(28);
+      expect(flexion / (2 * frames)).toBeLessThan(51);
+    }
+  });
+
   it.each(['right', 'left'] as const)('splits, coils at the net, adjusts and starts recovering under the follow-through (%s)', hand => {
     const source = PLAYER_DRILLS.find(d => d.id === 'baseline-corner-switch')!;
+    // This fixture exercises a wide running save. Automatic timing can now
+    // intercept the same ball earlier, before a full sprint is necessary.
     const drill = { ...source, launch: { ...source.launch, ball: { ...source.launch.ball, hand } },
       events: source.events.map(event => ({ ...event, opponentReturn: { ...event.opponentReturn,
-        ball: { ...event.opponentReturn.ball, hand } } })) };
+        ball: { ...event.opponentReturn.ball, hand, contactTiming: 'descent' as const } } })) };
     const session = compileSession(drill, { ...settings, opponentHand: hand });
     expect(session.planningIssues).toEqual([]);
     const events = session.repetitions.map(motionEvent);

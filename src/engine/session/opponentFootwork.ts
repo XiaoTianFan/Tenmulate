@@ -3,7 +3,7 @@ import type { Vec3 } from '../../domain/vector';
 import type { MotionId, MotionLayers } from './opponentTimeline';
 import { horizontalDistance, type TravelLeg } from './opponentRecovery';
 import { solveLocomotion } from './locomotion';
-import { gatherTravel, sampleCourtTravel, travelPeaks } from './courtTravel';
+import { gatherTravel, sampleCourtTravel, spacingTravel, travelPeaks } from './courtTravel';
 import { runningContact } from './runningContact';
 import { clamp, crossingStep, ease, lateralStep, mix, planSteps, point, readyAnchor, signOf, splitAnchor,
   yawMix, type FootPose, type Hand, type StepPattern, type StepSupport } from './opponentSteps';
@@ -84,11 +84,14 @@ function buildSteps(leg: TravelLeg, hand: Hand) {
   const lateral = Math.abs(dx), forward = -dz;
   const mirror = hand === 'right' ? 1 : -1;
   const ramp = leg.ramp, gather = leg.gather;
+  const spacing = leg.launch && ramp && !running && !split && !gather
+    ? spacingTravel(d, duration, ramp, leg.arrival?.movementRate ?? 1) : undefined;
   const curve = running?.curve ?? split?.curve ?? (ramp && gather ? (u: number) => gatherTravel(u, ramp, gather)
     : ramp ? (u: number) => sampleCourtTravel(u, ramp, leg.launch) : travelCurve);
-  const peaks = running ?? split ?? (ramp ? travelPeaks(d, duration, ramp) : undefined);
+  const peaks = running ?? split ?? spacing ?? (ramp ? travelPeaks(d, duration, ramp) : undefined);
   const gait = solveLocomotion(d, duration, lateral, peaks);
-  const pattern = !gather && gait.shortRun > .5 && lateral > .66 && d < 1.02
+  const pattern = spacing && lateral > .52 ? d < .43 ? 'adjust' : 'shuffle'
+    : !gather && gait.shortRun > .5 && lateral > .66 && d < 1.02
     ? 'lateral-hop' : choosePattern(leg, d, lateral, forward, gait.peakSpeed);
   const cross = crossingStep(pattern);
   const sideStep = lateralStep(pattern);
@@ -114,9 +117,10 @@ function buildSteps(leg: TravelLeg, hand: Hand) {
     const base = yawMix(leg.fromYaw, leg.toYaw, ease(u / plantAt));
     return yawMix(base, face, weight * (pivot ? .105 : gait.headingWeight));
   };
-  const steps = planSteps(leg, hand, { to, d, dx, dz, face, duration, direction, pattern, gait, curve, running });
+  const steps = planSteps(leg, hand, { to, d, dx, dz, face, duration: spacing?.active ?? duration,
+    direction, pattern, gait, curve: spacing?.step ?? curve, running });
   return { d, to, duration, heading, pattern, gait, adjustment, direction, cross, curve, facing,
-    drive, face, steps, sideStep, split, running };
+    drive, face, steps, sideStep, split, running, spacing, lateral };
 }
 
 const plans = new WeakMap<TravelLeg, Partial<Record<Hand, ReturnType<typeof buildSteps>>>>();
@@ -192,7 +196,8 @@ export function footwork(leg: TravelLeg, time: number, hand: Hand) {
   const route = routeFor(leg, hand);
   const { d, duration, gait, pattern, heading, steps } = route;
   const u = clamp((time - leg.start) / duration);
-  const curve = route.curve(u), covered = curve.progress * d;
+  const spacing = route.spacing?.curve(u);
+  const curve = spacing ?? route.curve(u), covered = curve.progress * d;
   const speed = curve.velocity * d / duration;
   const acceleration = curve.acceleration * d / (duration * duration);
   const blend = ease(Math.min(time - leg.start, leg.end - time) / Math.min(.16, duration * .26)) * ease(d / .25);
@@ -219,20 +224,22 @@ export function footwork(leg: TravelLeg, time: number, hand: Hand) {
       time: clamp(curve.progress / .6) * library.clips['cross-front-left'].duration, weight: blend * cross,
     }] as MotionLayers).filter(l => l.weight > 0),
   ];
-  const { left, right } = steps.sample(u, curve.progress);
+  const { left, right } = steps.sample(spacing?.placement ?? u, spacing?.stepProgress ?? curve.progress);
   const drive = route.drive(u, covered);
   const yaw = route.facing(u, drive);
   const lean = Math.atan2(acceleration, 9.81) * .25 + speed * .008;
-  // Let the outside hip load over a wide support and rise as the feet
-  // gather. A sprint changes height with each stance and flight, rather
-  // than carrying both folded knees at the same height through the run.
+  // Stand taller on a shuffle. Opening the hips and drawing up the
+  // trailing leg change the width of the base. The leg solver supplies
+  // the remaining flexion where a longer reach calls for it.
   const launch = leg.launch ? 1 - ease((time - leg.start) / .18) : 0;
   const span = ease((horizontalDistance(left.point, right.point) - .48) / .47);
   const braking = ease(-acceleration / 10);
   const airborne = Math.min(left.lift, right.lift);
-  const load = shuffle ? .007 + .052 * span - .043 * airborne
+  const spread = route.sideStep ? ease((route.lateral + .12) / .58) * blend : 0;
+  const load = route.sideStep ? -.026 + .01 * span - .011 * airborne
+    : route.cross ? .007 + .052 * span - .043 * airborne
     : reverse ? .026 + .02 * span : pattern === 'walk' ? 0 : .016 - .032 * Math.max(left.lift, right.lift);
-  const compression = launchLoad * launch + (load + .016 * braking) * blend;
+  const compression = launchLoad * launch + (load + (route.sideStep ? .008 : .016) * braking) * blend;
   const open = Math.max(launch, blend * (shuffle ? 1 : reverse ? .46 : .09));
   // In a moving retreat the legs are still coming under the player when
   // the swing starts. Release the hip turn on the strike, not on entry.
@@ -248,7 +255,7 @@ export function footwork(leg: TravelLeg, time: number, hand: Hand) {
     movement: { stage: leg.stage, speed, acceleration, distance: covered, phase, heading, pattern,
       gait: gait.gait, stride: gait.stride, runWeight: gait.run, cadenceHz: gait.stride > 0 ? speed / gait.stride : 0, shortRun: gait.shortRun, sourcePhase },
     footTargets: { left: left.point, right: right.point },
-    steps: { left, right, lane, compression, hip, open, departure: leg.departure,
+    steps: { left, right, lane, compression, hip, open, spread, departure: leg.departure,
       arrival: route.running?.support ?? leg.arrival },
     travelLean: Math.max(-.2, Math.min(.2, lean)) * blend,
     lookYaw: Math.max(-1, Math.min(1, yawMix(yaw, Math.PI, 1) - yaw)) * blend,

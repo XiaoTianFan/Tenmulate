@@ -92,6 +92,17 @@ function leg(from: Vec3, to: Vec3, fromYaw: number, toYaw: number, rate: number,
 const duration = (l: TravelLeg) => l.end - l.start;
 const ending = (l: TravelLeg, end: number): TravelLeg => ({ ...l, start: end - duration(l), end });
 
+/** Ease a small reset into the follow-through when there is time in hand.
+ * Only spend slack, so the next split and the minimum legal gap stay fixed. */
+function quietRecovery(recover: TravelLeg, splitStart: number, rate: number): TravelLeg {
+  if (recover.end <= recover.start || recover.end >= splitStart) return recover;
+  const d = horizontalDistance(recover.from, recover.to);
+  if (d < .015 && !recover.departure) return recover;
+  const seconds = (.62 + .34 * Math.sqrt(d)) / Math.sqrt(rate);
+  const end = Math.min(splitStart, recover.start + seconds);
+  return end > recover.end ? { ...recover, end } : recover;
+}
+
 /** Position at the split derived from the previous stroke and the time of
  * player contact. Both candidate sides start the decision from the same base. */
 export function receivingBase(previous: MotionEvent, releaseTime: number) {
@@ -117,18 +128,19 @@ function receive(previous: MotionEvent, next: MotionEvent, arrival: MotionEvent 
   // A player still covering the angle can split on the move. Take the
   // last fraction of the route in flight, independent of the next side.
   const moving = recover.end > splitStart - .22 && horizontalDistance(previous.root, center) > .42;
-  const recovery = { ...recover, departure: start < previous.end ? previous : undefined,
+  const recovery = quietRecovery({ ...recover, departure: start < previous.end ? previous : undefined,
     end: moving ? splitStart : Math.min(recover.end, splitStart),
-    splitLanding: moving ? splitEnd : undefined };
+    splitLanding: moving ? splitEnd : undefined }, splitStart, rate);
   const approach = leg(center, next.root, Math.PI, next.yaw, approachRate, 'approach', splitEnd, arrival);
   const turnTime = (next.clip.endsWith('volley') ? .21 : .33) / next.rate;
   const earliest = splitEnd + Math.max(duration(approach), turnTime);
   const end = Math.max(earliest, next.start);
-  // Never put a wait between the split and the first push. Loose time
-  // belongs between the initial move and the smaller spacing adjustment.
+  // Only a longer run needs a second push. On a body ball the player can
+  // absorb the landing, read the bounce and make one spacing adjustment.
   const move = duration(approach);
   const room = end - splitEnd;
-  const gather = room > 1.31 * move && room - move > .25 ? Math.max(.3, .88 * move / room) : undefined;
+  const gather = horizontalDistance(center, next.root) > 1.3 && room > 1.31 * move && room - move > .25
+    ? Math.max(.3, .88 * move / room) : undefined;
 
   // A few interceptions (notably serve-and-volley) require continuing an
   // attack. Only allow this route if even a maximum-effort split cannot reach
@@ -187,7 +199,7 @@ export function planRecovery(previous: MotionEvent, next?: MotionEvent): Recover
   // bounce in place on the way to serve or stretch a hop to a whole second.
   const moving = approach && horizontalDistance(center, approach.to) >= .015;
   const split = moving && !next?.tossEnabled ? Math.min(.39, splitSeconds) : 0;
-  return { kind: 'recovery', center, requiredDuration, end, recover,
+  return { kind: 'recovery', center, requiredDuration, end, recover: quietRecovery(recover, splitEnd - split, rate),
     splitStart: splitEnd - split, splitEnd,
     approach: approach && { ...ending(approach, end), launch: !!split } };
 }

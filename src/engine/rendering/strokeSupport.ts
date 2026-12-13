@@ -106,7 +106,12 @@ export function stepSupport(supports: ReadonlyMap<string, FootSupport>, sample: 
   // including the pivot into the stroke, for toe-to-heel clearance.
   const { x, y, z, w } = rotation;
   const yaw = sample.yaw + sign * Math.atan2(x * y - z * w, y * z + x * w);
-  return { point, rotation, yaw, open: (steps.open ?? 0) * (side === 'left' ? 1 : -1) };
+  // Guide the opening thigh away from the midline as the lead shoe reaches.
+  // Let it draw back under the hip when the trailing leg closes the gap.
+  const outward = side === 'left' ? 1 : -1;
+  const extension = (point.x - sample.root.x) * -sign * outward;
+  const flare = (steps.spread ?? 0) * THREE.MathUtils.smoothstep(extension, .18, .53);
+  return { point, rotation, yaw, open: ((steps.open ?? 0) + 1.35 * flare) * outward };
 }
 
 /** Separate swing shoes across the actual hips. A coiled runner can

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courtTravel, gatherTravel, runningTravel } from '../src/engine/session/courtTravel';
+import { courtTravel, gatherTravel, runningTravel, spacingTravel, travelPeaks } from '../src/engine/session/courtTravel';
 import { sampleTravel, type TravelLeg } from '../src/engine/session/opponentMovement';
 
 const move = (x: number, z = 0, slow = false): TravelLeg => {
@@ -42,6 +42,75 @@ describe('directional footwork', () => {
           expect(step(.5).layers.some(layer => layer.clip.startsWith('cross-'))).toBe(false);
           expect(peak).toBeGreaterThan(.12);
           expect(peak).toBeLessThan(.19);
+        }
+      }
+    }
+  });
+
+  it('leaves the feet quiet on a close read and keeps the first push available under pressure', () => {
+    const close = move(.59), patient = { ...close, end: 1.4 };
+    const support = (leg: TravelLeg, t: number) => sampleTravel(leg, t, 'right');
+    const read = support(patient, .32);
+    expect(read.root.x).toBeGreaterThan(.015);
+    expect(read.root.x).toBeLessThan(.09);
+    expect(read.footTargets).toEqual(support(patient, 0).footTargets);
+    expect(read.movement!.pattern).toBe('shuffle');
+    expect(support(close, .12).steps!.right.lift).toBeGreaterThan(.25);
+    expect(support(close, .25).movement!.speed).toBeGreaterThan(1.5);
+
+    function measure(leg: TravelLeg) {
+      let last = support(leg, 0).steps!, count = 0, speed = 0, height = 0;
+      const y = last.left.point.y;
+      for (let i = 1; i <= 120; ++i) {
+        const pose = support(leg, leg.end * i / 120);
+        for (const side of ['left', 'right'] as const) {
+          const shoe = pose.steps![side];
+          if (shoe.lift > .5 && last[side].lift <= .5) count++;
+          height = Math.max(height, shoe.point.y - y);
+        }
+        last = pose.steps!;
+        speed = Math.max(speed, pose.movement!.speed);
+      }
+      return { count, speed, height };
+    }
+    const easy = measure(patient), urgent = measure(close), wider = measure(move(1.45));
+    expect(easy.count).toBe(2);
+    expect(urgent.count).toBe(2);
+    expect(wider.count).toBe(4);
+    expect(easy.speed).toBeLessThan(.7 * urgent.speed);
+    expect(easy.height).toBeLessThan(.04);
+    expect(easy.height).toBeLessThan(wider.height);
+    expect(support(patient, .32)).toEqual(read);
+  });
+
+  it('spends only spare time on a weight shift, on one bounded distance clock at every pace', () => {
+    expect(spacingTravel(1.5, 3, .5, 1)).toBeUndefined();
+    for (const rate of [.5, 1, 1.5, 3]) for (const d of [.05, .25, .59, .87, 1.12]) {
+      const { duration, ramp } = courtTravel(d, rate);
+      const limit = travelPeaks(d, duration, ramp);
+      expect(spacingTravel(d, duration, ramp, rate)).toBeUndefined();
+      for (const slack of [.21, 1.45]) {
+        const seconds = duration + slack;
+        const read = spacingTravel(d, seconds, ramp, rate);
+        if (!read && slack < 1) continue;
+        const { curve, active } = read!;
+        expect(active).toBeGreaterThanOrEqual(duration);
+        expect(curve(0).progress).toBe(0);
+        expect(curve(1).progress).toBeCloseTo(1, 8);
+        expect(curve(1).velocity).toBeCloseTo(0, 8);
+        let maxSpeed = 0, maxAcceleration = 0;
+        for (let i = 0; i <= 100; i++) {
+          const { velocity, acceleration } = curve(i / 100);
+          maxSpeed = Math.max(maxSpeed, velocity * d / seconds);
+          maxAcceleration = Math.max(maxAcceleration, Math.abs(acceleration) * d / seconds ** 2);
+        }
+        expect(maxSpeed).toBeLessThanOrEqual(limit.peakSpeed + 1e-7);
+        expect(maxAcceleration).toBeLessThanOrEqual(limit.peakAcceleration + 1e-7);
+        const delta = 1e-6;
+        for (const u of [.06, .15, .3, .64, .79, .96]) {
+          const a = curve(u - delta), b = curve(u + delta);
+          expect(curve(u).velocity).toBeCloseTo((b.progress - a.progress) / (2 * delta), 5);
+          expect(curve(u).acceleration).toBeCloseTo((b.velocity - a.velocity) / (2 * delta), 3);
         }
       }
     }

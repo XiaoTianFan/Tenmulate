@@ -14,6 +14,8 @@ export type StepSupport = Readonly<{
   compression?: number;
   hip?: Readonly<{ yaw: number; weight: number }>;
   open?: number;
+  /** Extra outward knee tracking as the thighs separate in a chasse. */
+  spread?: number;
 }>;
 type Step = Readonly<{
   start: number; end: number; fromDistance: number; toDistance: number; from: Vec3; to: Vec3; fromYaw: number; toYaw: number;
@@ -44,9 +46,13 @@ export function splitAnchor(leg: TravelLeg, hand: Hand, side: Hand) {
   const sign = signOf(side, hand);
   const dx = leg.to.x - leg.from.x;
   const toward = ease((dx * sign - .06) / .99);
+  // Land a little into a close lateral read. Both shoes share the drift,
+  // preserving the split width and reducing the reach of the next step.
+  const d = Math.hypot(dx, leg.to.z - leg.from.z);
+  const drift = Math.sign(dx) * .089 * ease((Math.abs(dx) - .14) / .49) * (1 - ease((d - .94) / .94));
   const anchor = readyAnchor(leg.from, leg.fromYaw, hand, side);
   return {
-    point: { ...anchor, x: anchor.x + sign * (.085 + .021 * toward), z: anchor.z - .022 * toward },
+    point: { ...anchor, x: anchor.x + drift + sign * (.085 + .021 * toward), z: anchor.z - .022 * toward },
     yaw: leg.fromYaw - sign * (.105 + .215 * toward),
   };
 }
@@ -87,14 +93,15 @@ export function planSteps(leg: TravelLeg, hand: Hand, route: StepRoute) {
   const rear = opposite(lead);
   const pace = ease((gait.peakSpeed - 1) / 3.9);
   const place = (side: Hand, start: number, end: number, station: number, height: number,
-    { x = 0, z = 0, yaw = face, curl = 0, pass = 0 }: Placement = {}) => {
+    { x = 0, z = 0, yaw = face, curl = 0, pass = 0 }: Placement = {},
+    startTime = at(start), endTime = at(end)) => {
     const prev = steps[side].at(-1);
     const anchor = !prev && leg.launch && splitAnchor(leg, hand, side);
     const target = station >= 1 ? readyAnchor(to, leg.toYaw, hand, side) :
       { x: leg.from.x + station * dx * d + x, z: leg.from.z + station * dz * d + z,
         y: .087 * library.scale + library.floorOffset };
     steps[side].push({
-      start: at(start), end: at(end), fromDistance: start, toDistance: end, height, pass, curl,
+      start: startTime, end: endTime, fromDistance: start, toDistance: end, height, pass, curl,
       from: prev?.to ?? (anchor ? anchor.point : readyAnchor(leg.from, leg.fromYaw, hand, side)),
       fromYaw: prev?.toYaw ?? (anchor ? anchor.yaw : leg.fromYaw),
       to: target, toYaw: station >= 1 ? leg.toYaw : yaw,
@@ -103,30 +110,44 @@ export function planSteps(leg: TravelLeg, hand: Hand, route: StepRoute) {
   let lane: StepSupport['lane'];
   if (lateralStep(pattern) || d < .55) {
     const hop = pattern === 'lateral-hop';
-    const cycles = hop || d < .45 ? 1 : Math.max(gather ? 2 : 1, Math.ceil(d / .52));
+    // Each cycle already moves *both* feet. Use one low placement pair
+    // within reach and lengthen an urgent side step before adding another.
+    const reach = .88 + .08 * pace;
+    const cycles = hop ? 1 : Math.max(1, Math.ceil(d / reach));
     const slow = hop ? 0 : ease((1.42 - d / duration) / .76);
-    const height = hop ? .073 : .041 + .021 * pace - .01 * slow;
+    const height = hop ? .061 : .019 + .023 * ease(d / .95) + .009 * pace;
     // Stay on the balls of the feet. Open, then draw up, leaving the
     // ankles under the shoulders even at the narrowest part of a chasse.
-    const edge = (i: number) => i === 0 ? 0 : gather && cycles === 2 && i === 1 ? .62 : i / cycles;
+    const edge = (i: number) => i === 0 ? 0 : gather && cycles === 2 && i === 1 ? Math.min(.58, .89 / d) : i / cycles;
     for (let i = 0; i < cycles; ++i) {
       const s = edge(i), t = edge(i + 1);
-      // With no flight phase the new shoe has to take the weight before
-      // the old one rolls up. A slow body ball must never stretch a hop.
-      // Release sooner from the wide split or stroke support. Holding
-      // that anchor for half a cycle would pull the hip down abruptly.
-      const a = i === 0 && leg.departure ? .17 : i === 0 && leg.launch && cycles > 1 ? .25
-        : mix(hop ? .205 : .322, .475, slow);
-      const b = mix(i === cycles - 1 && leg.arrival ? .18 : hop ? .21 : .324, .475, slow);
+      // Release sooner from a wide split or a stroke support. Holding
+      // that shoe for half a cycle pulls the hip down abruptly. Limit
+      // the time both shoes are up when there is less pace on the ball.
+      const departing = i === 0 && !!leg.departure;
+      const arriving = i === cycles - 1 && !!leg.arrival;
+      const slide = ease((d * (t - s) - .34) / .36);
+      const overlap = mix(hop ? .205 : mix(.334, .475, slow), .125, slide);
+      const a = departing ? .11 : i === 0 && leg.launch && cycles > 1 ? Math.min(overlap, .25) : overlap;
+      const b = arriving ? Math.min(overlap, mix(.11, .32, slow)) : overlap;
+      const take = at(mix(s, t, a)), land = at(mix(s, t, 1 - b));
+      const start = at(s), end = at(t);
+      const maxAir = (hop ? .14 : .116) / duration + .133 * (end - start);
+      const excess = Math.max(0, land - take - maxAir);
+      // Preserve the push from the previous stance or the reach into
+      // the next one. Between neutral steps share the correction evenly.
+      const share = .5 + .24 * (Number(arriving) - Number(departing));
+      const release = take + excess * share, plant = land - excess * (1 - share);
       for (const side of [lead, rear] as const) {
         const sign = signOf(side, hand);
         // The leading leg opens from the hip. It never crosses the other
         // ankle on a diagonal adjustment or a short backward step.
-        const width = .237 + .042 * (1 - lateral);
-        place(side, side === lead ? s : mix(s, t, a), side === lead ? mix(s, t, 1 - b) : t,
+        const width = .258 + (side === lead ? .026 : .011) * lateral;
+        place(side, side === lead ? s : curve(release).progress,
+          side === lead ? curve(plant).progress : t,
           t, height * (side === lead ? 1 : .91), {
-            x: sign * width, z: .032 * sign, yaw: Math.PI - sign * (side === lead ? .225 : .108),
-          });
+            x: sign * width, z: .032 * sign, yaw: Math.PI - sign * (side === lead ? .315 : .145),
+          }, side === lead ? start : release, side === lead ? plant : end);
       }
     }
   } else if (crossingStep(pattern)) {
@@ -223,17 +244,17 @@ export function planSteps(leg: TravelLeg, hand: Hand, route: StepRoute) {
       });
     }
   }
+  const glide = lateralStep(pattern) ? 7 : pattern === 'backpedal' ? 4 : 0;
   return {
     lane,
     phaseOffset: steps.left[0].start === 0 ? .5 : 0,
     sample(time: number, progress: number) {
-      const reverse = pattern === 'backpedal';
-      return { left: footAt(steps.left, time, progress, reverse), right: footAt(steps.right, time, progress, reverse) };
+      return { left: footAt(steps.left, time, progress, glide), right: footAt(steps.right, time, progress, glide) };
     },
   };
 }
 
-function footAt(steps: Step[], time: number, progress: number, reverse: boolean): FootPose {
+function footAt(steps: Step[], time: number, progress: number, glide: number): FootPose {
   let index = 0;
   while (index + 1 < steps.length && time >= steps[index + 1].start) index++;
   const step = steps[index];
@@ -244,9 +265,9 @@ function footAt(steps: Step[], time: number, progress: number, reverse: boolean)
   // Clear the floor before moving a planted anchor horizontally.
   const margin = Math.asin(Math.sqrt(.004 / step.height)) / Math.PI;
   const u = clamp((swing - margin) / (1 - 2 * margin));
-  // Spread a retreat over more of the airborne interval while retaining
-  // zero horizontal velocity at both anchor points.
-  const w = ease(u) + (reverse ? 4 * u * u * (1 - u) ** 2 * (.5 - u) : 0);
+  // Begin drawing the trailing shoe in as soon as it clears the ground.
+  // Ease the final reach of the leading shoe, keeping both plants still.
+  const w = ease(u) + glide * u * u * (1 - u) ** 2 * (.5 - u);
   const curl = step.curl * (1 - ease((swing - .4) / .46));
   const early = swing + .16 * curl * 4 * swing * (1 - swing);
   const lift = Math.sin(Math.PI * early) ** 2;

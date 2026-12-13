@@ -556,20 +556,34 @@ export class OpponentRig {
       // This avoids stretching the legs or allowing a planted ankle to slide.
       const compression = sample.steps?.compression ?? 0;
       let hipDrop = compression;
+      // Follow the midpoint of the feet by at most 3.6 cm as the lead
+      // leg opens. Fade off this correction before either stroke anchor.
+      const spread = fixed?.spread ?? 0;
+      const dx = (targets.left.point.x + targets.right.point.x - leftHip.x - rightHip.x) * .5;
+      const dz = (targets.left.point.z + targets.right.point.z - leftHip.z - rightHip.z) * .5;
+      const balance = spread && .14 * spread / Math.sqrt(1 + (dx * dx + dz * dz) / .26 ** 2);
+      leftHip.x += dx * balance; rightHip.x += dx * balance;
+      leftHip.z += dz * balance; rightHip.z += dz * balance;
       // Match the stroke's 2 mm extension reserve at the handoff. A
       // sudden 4 mm of extra flex can move a nearly straight knee 2 cm.
-      const reserve = .006 - .004 * stanceWeight + .48 * Math.max(0, compression);
+      const reserve = .006 - .004 * stanceWeight + .48 * Math.max(0, compression) + .012 * spread;
+      const band = .08 * spread;
       for (const [side, target] of [['l', targets.left.point], ['r', targets.right.point]] as const) {
         const hip = side === 'l' ? leftHip : rightHip;
         const knee = location(joints[`calf_${side}`]);
         const ankle = location(joints[`foot_${side}`]);
         const reach = hip.distanceTo(knee) + knee.distanceTo(ankle) - reserve;
         const horizontal = Math.hypot(hip.x - target.x, hip.z - target.z);
-        hipDrop = Math.max(hipDrop, hip.y - target.y - Math.sqrt(Math.max(.01, reach * reach - horizontal * horizontal)));
+        const needed = hip.y - target.y - Math.sqrt(Math.max(.01, reach * reach - horizontal * horizontal));
+        // Spring into the reach limit across a few centimetres. A sharp
+        // switch between supporting legs can otherwise snap a nearly
+        // straight knee during the exchange of weight.
+        const transition = band - Math.abs(hipDrop - needed);
+        hipDrop = Math.max(hipDrop, needed) + (transition > 0 ? transition * transition / (4 * band) : 0);
       }
-      if (Math.abs(hipDrop) > 1e-7) {
+      if (Math.abs(hipDrop) > 1e-7 || balance) {
         const pelvis = joints.pelvis, world = location(pelvis);
-        world.y -= hipDrop;
+        world.x += dx * balance; world.y -= hipDrop; world.z += dz * balance;
         pelvis.position.copy(pelvis.parent!.worldToLocal(world));
         updateLegMatrices(joints);
       }

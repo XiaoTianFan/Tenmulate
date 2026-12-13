@@ -114,6 +114,47 @@ export function runningTravel(distance: number, seconds: number, tail: number, i
   return { carry, duration, impactSpeed, peakSpeed, peakAcceleration, curve };
 }
 
+/** A close reply can be read over a planted base. Let the hips absorb a
+ * little ground immediately, then move the shoes once at a comfortable
+ * speed. Both pulses have zero velocity at their ends. When under pressure
+ * this collapses to the ordinary split-to-stride clock. */
+export function spacingTravel(distance: number, seconds: number, ramp: number, rate: number) {
+  if (distance >= 1.3) return;
+  const short = Math.min(1, (1.3 - distance) / .68);
+  const natural = (.51 + .35 * Math.sqrt(distance)) / Math.sqrt(rate);
+  const spare = seconds - Math.max(courtTravel(distance, rate).duration, natural);
+  if (spare <= 0) return;
+  const delay = (spare - Math.min(.07, .24 * spare)) * short * short * (3 - 2 * short);
+  if (delay < .015) return;
+  const active = seconds - delay;
+  // Finish accelerating the weight shift before the feet move. The two
+  // accelerations can overlap only with opposite signs. Even the slowest
+  // movement setting allows the shift's peak of 4 × .8 / .85 m/s².
+  const load = Math.min(.59, 2 * delay, delay + .18 * active);
+  const shift = Math.min(.085, .34 * distance, .8 * load * load) * Math.min(1, delay / .32);
+  const fraction = distance ? shift / distance : 0;
+  const feet = (u: number) => Math.max(0, Math.min(1, (u * seconds - delay) / active));
+  const step = (u: number) => sampleCourtTravel(u, ramp);
+  const a = seconds / load, b = seconds / active;
+  const read = travelPeaks(shift, load, .5);
+  const move = travelPeaks(distance - shift, active, ramp);
+  return {
+    peakSpeed: Math.max(read.peakSpeed, move.peakSpeed),
+    peakAcceleration: Math.max(read.peakAcceleration, move.peakAcceleration),
+    active, step,
+    curve: (u: number) => {
+      const placement = feet(u);
+      const weight = sampleCourtTravel(u * a, .5, true), motion = step(placement);
+      return {
+        placement, stepProgress: motion.progress,
+        progress: fraction * weight.progress + (1 - fraction) * motion.progress,
+        velocity: fraction * weight.velocity * a + (1 - fraction) * motion.velocity * b,
+        acceleration: fraction * weight.acceleration * a * a + (1 - fraction) * motion.acceleration * b * b,
+      };
+    },
+  };
+}
+
 /** With time in hand, take most of the ground off the split and use a
  * shorter second push to adjust. Both pulses are integrals of the same
  * velocity profile. The small shared component keeps progress monotone. */

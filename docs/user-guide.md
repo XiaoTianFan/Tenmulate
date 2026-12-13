@@ -147,11 +147,13 @@ Look for the shoulder turn as the ball crosses the net. The feet can still
 adjust for the bounce while the upper body stays coiled. On a fast exchange
 near the net the turn can finish just after the crossing.
 
-Short lateral adjustments use a wide base and low steps. On a longer chase
-the hips turn into the run. The opponent can hit a difficult ball in stride,
-then brake and turn back toward the court. A retreat usually keeps the player
-facing the net. A deep lob past a player in the forecourt can require turning
-away to chase it.
+On a slow ball close to the body, look for a small weight shift before the
+feet move. On a quicker ball the opponent pushes off as the split lands.
+For a sideways adjustment the leading leg opens from the hip and the trailing
+foot draws in, keeping a wide base. On a longer chase the hips turn into the
+run. The opponent can hit a difficult ball in stride, then brake and turn
+back toward the court. A retreat usually keeps the player facing the net.
+A deep lob past a player in the forecourt can require turning away to chase it.
 
 The opponent's **Contact timing** defaults to **Automatic** in Quick Rally
 and new drill responses. The opponent looks for a comfortable strike that

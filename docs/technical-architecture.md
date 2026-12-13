@@ -271,11 +271,20 @@ contact area, then turns back into play.
 ### Foot placement and serves
 
 `courtTravel.ts` integrates a bounded push and brake, with an inverse for
-partial recovery. A slower incoming ball allows a smaller spacing step
-after the initial push. `opponentFootwork.ts` and `opponentSteps.ts` use
-that clock to cache a finite sequence of plants per leg and hand. Close
-adjustments and shuffles keep a wide base. A crossover connects steps on an
-intermediate route. A longer run turns the pelvis and alternates strides
+partial recovery. The approach compares time after the split with the
+minimum travel and preparation times. On a close, unhurried ball the hips
+can shift up to 8.5 cm over planted shoes before a low adjustment. Only
+spare time delays the feet. A longer approach can use a second push to
+adjust for the bounce. Small recoveries can extend into spare time before
+the next split without changing its timing.
+
+`opponentFootwork.ts` and `opponentSteps.ts` cache a finite sequence of
+plants per leg and hand. Each lateral step opens the leading thigh and
+draws up the trailing leg. Distance and pace control the number of pairs,
+reach and clearance. The solver lets the pelvis follow the midpoint of
+the feet slightly and eases into each leg's reach limit as support changes.
+A crossover connects steps on an intermediate route. A longer run turns
+the pelvis and alternates strides
 on two tracks. Retreats keep facing play, with an
 exception for chasing a deep lob or overhead from the forecourt. The first
 and last plants use the rig's actual release and entry supports. During transit
@@ -326,6 +335,11 @@ with eave shade and a stable per-seat appearance. The net, court markings and
 bounce path use court dimensions from the simulation. Hardware, cloth, seams
 and local occlusion are batched at venue load. The stadium board advances its
 atlas coordinates only when the most recent launch speed changes.
+
+The hard-court Open Arena uses the glazed concourse as the visible front
+of the second tier. The Blender generator omits the buried concrete face.
+`standMaterials.ts` also removes it once at load time from existing exports,
+where vertex quantization can put concrete and glass in the same depth range.
 
 `standVisibility.ts` orders large opaque architectural meshes around the
 court, tests conservative sector bounds and draws one contiguous range.
