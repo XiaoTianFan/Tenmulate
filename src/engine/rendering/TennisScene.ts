@@ -19,7 +19,7 @@ import { updateSceneMaterialEnvironment, type SceneMaterialBundle } from './scen
 import { BALL_PRESENTATION } from './presentationMaterials';
 import { DEFAULT_BALL_FOCUS, ballFocusWeight, normalizeBallFocus, type BallFocusSettings } from './ballFocus';
 import { AUTHORED_VENUES, isAuthoredVenue, VenueAssetManager, type AuthoredVenueId, type VenueAssetState } from './VenueAssetManager';
-import { resolveVenueLighting } from './venueLighting';
+import { configureVenueFixtures, resolveVenueLighting } from './venueLighting';
 import { AudienceSystem, type AudienceState } from './AudienceSystem';
 import type { CompiledSession } from '../session/compileSession';
 import { motionEvent, receivingFocus, sampleOpponentTimeline, type MotionEvent, type MotionSample } from '../session/opponentTimeline';
@@ -149,7 +149,11 @@ export class TennisScene {
   private readonly opponent = new OpponentRig();
   private motionPreview: ((time: number) => MotionSample | null) | null = null;
   /** Local motion review uses the production rig and renderer, at the same clock. */
-  setOpponentMotionPreview(preview: ((time: number) => MotionSample | null) | null): void { this.motionPreview = preview; }
+  setOpponentMotionPreview(preview: ((time: number) => MotionSample | null) | null): void {
+    const changed = !!preview !== !!this.motionPreview;
+    this.motionPreview = preview;
+    if (changed) this.configureShadows();
+  }
   private readonly fallbackBallMachine: THREE.Object3D | undefined;
   private readonly authoredArenas: Readonly<Record<AuthoredVenueId, VenueAssetManager>>;
   private readonly audience = new AudienceSystem();
@@ -230,6 +234,9 @@ export class TennisScene {
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Transmission is only used by the rough, translucent canopy cloth.
+    // The blurred image under it needs a quarter of the display pixels.
+    this.renderer.transmissionResolutionScale = .5;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.5;
     this.renderer.shadowMap.enabled = true;
@@ -529,6 +536,9 @@ export class TennisScene {
 
   private syncArenaPresentation(): void {
     const arena = this.activeAuthoredArena;
+    // A refracting roof triggers a second full scene render, even when
+    // barely visible. Keep it for inspections of the actual canopy.
+    arena?.setRoofRefraction(this.venueReview && this.reviewRoofVisible && !this.courtOverview);
     const ready = arena?.hasAsset;
     this.canvas.dataset.venueAsset = arena?.state.status ?? 'idle';
     this.canvas.dataset.authoredVenue = ready ? this.environmentConfiguration.venue : '';
@@ -564,6 +574,7 @@ export class TennisScene {
       this.scene.fog.far = 500;
     }
     if (ready && arena) this.applyVenueFixtures(arena.group);
+    else this.shadows.setFixtures([]);
   }
 
   private get activeAuthoredArena(): VenueAssetManager | undefined {
@@ -573,8 +584,10 @@ export class TennisScene {
 
   /** Inspection-only cutaway; never changes gameplay or the exported master. */
   setVenueReview(roofVisible: boolean): void {
+    const entering = !this.venueReview;
     this.venueReview = true;
     this.reviewRoofVisible = roofVisible;
+    if (entering) this.configureShadows();
     this.syncRoofVisibility();
   }
 
@@ -596,14 +609,8 @@ export class TennisScene {
     const configuration = this.environmentConfiguration;
     const { fixtureScale } = resolveVenueLighting(configuration);
     const intensity = Math.min(1.5, Math.max(.35, configuration.lightIntensity));
-    group.traverse(object => {
-      if (!(object instanceof THREE.PointLight || object instanceof THREE.SpotLight)) return;
-      object.intensity = Number(object.userData.baseIntensity ?? 35) * intensity * fixtureScale;
-      // Three still generates/evaluates lighting code for visible zero lights.
-      // Restore them for dusk/night/indoors; never discard a nonzero contribution.
-      object.visible = object.intensity > 0;
-      object.color.setHex(configuration.lighting === 'indoor-warm' ? 0xffd09a : 0xe7f2ff);
-    });
+    this.activeAuthoredArena?.setFixtureLevel(intensity * fixtureScale);
+    this.shadows.setFixtures(configureVenueFixtures(group, configuration, intensity * fixtureScale));
   }
 
   setEnvironment(configuration: EnvironmentConfiguration): void {
@@ -653,10 +660,12 @@ export class TennisScene {
   };
 
   private configureShadows() {
-    // Cache architecture on mobile. Moving objects use the contact batch
-    // and must never be baked into a stationary depth texture.
-    const dynamic = this.qualityMode !== 'performance' && !this.autoPerformance;
-    this.skySystem.setCompact(!dynamic);
+    // Gameplay caches the arena depth and projects the moving pose in a
+    // single batch. Only close review benefits from full self-shadowing.
+    // The sky resolution remains independent of this choice.
+    const compact = this.qualityMode === 'performance' || this.autoPerformance;
+    const dynamic = !compact && (this.venueReview || !!this.motionPreview);
+    this.skySystem.setCompact(compact);
     this.sun.shadow.autoUpdate = dynamic;
     this.shadows.setLighting(this.sun, resolveVenueLighting(this.environmentConfiguration).fixtureScale);
     this.sun.shadow.needsUpdate = true;

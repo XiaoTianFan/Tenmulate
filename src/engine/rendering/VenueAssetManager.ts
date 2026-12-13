@@ -5,6 +5,9 @@ import { COURT, type SurfaceId } from '../../domain/court';
 import type { SceneMaterialBundle } from './sceneMaterials';
 import { installFilteredNet } from './filteredNet';
 import { dressCourtFixtures } from './courtFixtures';
+import { aimVenueFixture } from './venueLighting';
+import { bowls } from './venueSections';
+import { FixtureUniforms } from './venueLuminaires';
 
 export const AUTHORED_VENUES = {
   'hard-open-arena': { surface: 'hard' },
@@ -102,6 +105,9 @@ export class VenueAssetManager {
   private active = false;
   private roofVisible = true;
   private roofTransmission = 0;
+  private roofRefraction = true;
+  private membranes = new Map<THREE.MeshPhysicalMaterial, number>();
+  private readonly luminaires = new FixtureUniforms();
   private generation = 0;
   private readonly surfaces = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   variant: VenueVariant = 'quality';
@@ -165,6 +171,8 @@ export class VenueAssetManager {
   private releaseAsset(): void {
     for (const [mesh, original] of this.surfaces) mesh.material = original;
     this.surfaces.clear();
+    for (const [material, authored] of this.membranes) material.transmission = authored;
+    this.membranes.clear();
     if (this.asset) disposeVenue(this.asset);
     this.group.clear();
     this.group.visible = false;
@@ -191,6 +199,19 @@ export class VenueAssetManager {
   setRoofVisible(visible: boolean): void {
     this.roofVisible = visible;
     this.asset?.traverse(object => { if (object.userData.arenaPart === 'roof') object.visible = visible; });
+  }
+
+  /** Reserve the second full scene render for a close inspection of the
+   * fabric. Ground-level gameplay keeps its diffuse bounce and court shade.
+   * Three invalidates the program as transmission crosses zero. */
+  setRoofRefraction(enabled: boolean): void {
+    this.roofRefraction = enabled;
+    for (const [material, authored] of this.membranes) material.transmission = enabled ? authored : 0;
+  }
+
+  /** Keep luminous surfaces and the lamps that light the court in sync. */
+  setFixtureLevel(strength: number): void {
+    this.luminaires.fixtureLevel.value = strength;
   }
 
   private update(state: VenueAssetState): void { this.state = state; this.changed(); }
@@ -250,13 +271,15 @@ export class VenueAssetManager {
       if (generation !== this.generation) { disposeVenue(parsed); return; }
       validateCourtRegistration(parsed);
       const surfaces = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+      const membranes = new Map<THREE.MeshPhysicalMaterial, number>();
       let roofTransmission = 0;
       parsed.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
         object.receiveShadow = true;
         dressStands(object, this.venueId);
-        // A million seat triangles need not be redrawn into every shadow pass.
-        object.castShadow = !(object instanceof THREE.InstancedMesh) && !/seat pedestals|net cords/i.test(object.name);
+        // GLTFLoader sanitises spaces to underscores. Skip both forms so
+        // hundreds of thousands of seat supports stay out of each depth pass.
+        object.castShadow = !(object instanceof THREE.InstancedMesh) && !/seat[ _]pedestals|net[ _]cords/i.test(object.name);
         if (object.userData.surfaceRole) object.castShadow = false;
         // Single-sided architectural sheets must still block sunlight from
         // either side. Visible material culling is unchanged.
@@ -265,13 +288,18 @@ export class VenueAssetManager {
         }
         // Dense roof fabric participates in the architectural shadow pass.
         // Excluding it leaves high-contrast truss stripes across the playing area.
-        // Visible rough transmission remains glTF-owned; depth shadows approximate
-        // the fabric's continuous shade without changing other venues' lighting.
+        // Derive shade from the authored fabric before changing the view.
         if (object.userData.roofMembrane === true) {
           object.castShadow = true;
+          // Compact exports drop KHR_materials_transmission to avoid a
+          // second scene render. Keep the same diffuse shade on the court.
+          if (variant === 'performance') {
+            roofTransmission = Math.max(roofTransmission, bowls[this.venueId]?.membraneTransmission ?? 0);
+          }
           for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
             mat.forceSinglePass = true;
             if (mat instanceof THREE.MeshPhysicalMaterial && Number.isFinite(mat.transmission)) {
+              membranes.set(mat, mat.transmission);
               roofTransmission = Math.max(roofTransmission, THREE.MathUtils.clamp(mat.transmission, 0, .5));
             }
           }
@@ -292,9 +320,11 @@ export class VenueAssetManager {
         : [-18, 18].flatMap(x => [-20, 20].map(z => new THREE.Vector3(x, 24, z)));
       for (const [index, position] of positions.entries()) {
         const light = new THREE.SpotLight(0xe7f2ff, 0, 110, .95, .65, 2);
+        // configureVenueFixtures mutates this colour on preset changes.
+        if (index === 0) this.luminaires.fixtureTint.value = light.color;
         light.position.copy(position);
         light.userData.baseIntensity = Number(fixtures[index]?.userData.intensity) || 4500;
-        light.target.position.set(0, 0, position.z * .2);
+        aimVenueFixture(light, this.venueId);
         parsed.add(light, light.target);
       }
       // Commit the complete replacement together. Never expose an empty stadium
@@ -303,6 +333,8 @@ export class VenueAssetManager {
       this.asset = parsed;
       this.renderedVariant = variant;
       this.roofTransmission = roofTransmission;
+      this.membranes = membranes;
+      this.setRoofRefraction(this.roofRefraction);
       for (const [mesh, material] of surfaces) this.surfaces.set(mesh, material);
       this.audienceManifest = catalog.audience;
       this.setRoofVisible(this.roofVisible);

@@ -471,6 +471,65 @@ describe('authored venue boundary', () => {
     expect(manager.group.visible).toBe(false);
     manager.dispose();
   });
+  it('skips the refraction pass in gameplay and restores each canopy in review without changing court shade', async () => {
+    serve(clayManifest);
+    const scene = registeredScene();
+    const meshes = [.32, .24].map(transmission => {
+      const skin = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshPhysicalMaterial({ transmission }));
+      skin.userData = { arenaPart: 'roof', roofMembrane: true };
+      scene.add(skin);
+      return skin;
+    });
+    parse.mockResolvedValue({ scene });
+    const manager = new VenueAssetManager(vi.fn(), 'clay-sunset-arena');
+    manager.setRoofRefraction(false);
+    manager.setActive(true);
+    await vi.waitFor(() => expect(manager.state.status).toBe('ready'));
+    const levels = () => meshes.map(m => m.material.transmission);
+    expect(levels()).toEqual([0, 0]);
+    expect(meshes.every(m => m.castShadow && m.visible)).toBe(true);
+    expect(manager.sunShadowIntensity).toBeCloseTo(.68);
+    const version = meshes[0].material.version;
+    manager.setRoofRefraction(false);
+    expect(meshes[0].material.version).toBe(version);
+    manager.setRoofRefraction(true);
+    expect(levels()).toEqual([.32, .24]);
+    expect(meshes[0].material.version).toBeGreaterThan(version);
+    expect(manager.sunShadowIntensity).toBeCloseTo(.68);
+    manager.setRoofRefraction(false);
+    manager.setRoofVisible(false);
+    expect(manager.sunShadowIntensity).toBe(1);
+    manager.dispose();
+    expect(levels()).toEqual([.32, .24]);
+  });
+  it.each([
+    ['clay-sunset-arena', clayManifest, .68],
+    ['grass-center-court', grassManifest, .78],
+  ] as const)('keeps the fabric shade in compact %s without a transmission pass', async (id, source, shade) => {
+    const performance = { ...source, url: source.url.replace('.abcdef', '.performance.abcdef') };
+    const catalog = { ...source, performance };
+    serve(catalog);
+    const scene = registeredScene();
+    const skin = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshStandardMaterial());
+    skin.userData = { arenaPart: 'roof', roofMembrane: true };
+    const support = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    support.name = 'Tier_2_seat_pedestals_and_arms';
+    scene.add(skin, support);
+    parse.mockResolvedValue({ scene });
+    const manager = new VenueAssetManager(vi.fn(), id);
+    manager.setVariant('performance');
+    manager.setActive(true);
+    await vi.waitFor(() => expect(manager.state.status).toBe('ready'));
+    expect(manager.sunShadowIntensity).toBeCloseTo(shade);
+    expect(skin.castShadow).toBe(true);
+    expect(skin.material).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+    expect(support.castShadow).toBe(false);
+    expect(support.receiveShadow).toBe(true);
+    manager.setRoofVisible(false);
+    expect(manager.sunShadowIntensity).toBe(1);
+    expect(skin.visible).toBe(false);
+    manager.dispose();
+  });
   it('uses gameplay coordinates, including export-axis conversion, as registration authority', () => {
     const scene = registeredScene();
     expect(() => validateCourtRegistration(scene)).not.toThrow();

@@ -1,53 +1,19 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { isOutdoorVenue, type EnvironmentConfiguration, type SceneDefinition } from '../../domain/environment';
+import { windVelocityFromEnvironment, type EnvironmentConfiguration, type SceneDefinition } from '../../domain/environment';
 import { resolveVenueLighting } from './venueLighting';
-
-const configureSky = (sky: Sky, sunPosition: THREE.Vector3, configuration: EnvironmentConfiguration): void => {
-  const weather = configuration.weather;
-  const amount = configuration.weatherIntensity;
-  const state = resolveVenueLighting(configuration);
-  const goldenFactor = state.golden;
-  const solarArc = state.arc;
-  const noonFactor = THREE.MathUtils.smoothstep(solarArc, 0.68, 0.96);
-  const uniforms = sky.material.uniforms;
-  uniforms.turbidity!.value = weather === 'clear' ? THREE.MathUtils.lerp(2, 4.4, goldenFactor) : THREE.MathUtils.lerp(7.5, 15, amount);
-  uniforms.rayleigh!.value = weather === 'clear' ? THREE.MathUtils.lerp(2.3, 1.3, goldenFactor) : THREE.MathUtils.lerp(1.5, 0.62, amount);
-  uniforms.mieCoefficient!.value = weather === 'rain' ? 0.012 : weather === 'overcast' ? 0.008 : THREE.MathUtils.lerp(0.0012, 0.003, goldenFactor);
-  uniforms.mieDirectionalG!.value = weather === 'clear' ? THREE.MathUtils.lerp(0.62, 0.72, goldenFactor) : 0.68;
-  uniforms.cloudScale!.value = weather === 'clear' ? 0.0042 : 0.0056;
-  uniforms.cloudCoverage!.value = weather === 'clear'
-    ? 0.46
-    : weather === 'rain'
-      ? THREE.MathUtils.lerp(0.8, 0.97, amount)
-      : THREE.MathUtils.lerp(0.65, 0.86, amount);
-  uniforms.cloudDensity!.value = weather === 'clear' ? 0.68 : THREE.MathUtils.lerp(0.72, 0.94, amount);
-  uniforms.cloudElevation!.value = weather === 'clear' ? 0.58 : 0.7;
-  uniforms.cloudSpeed!.value = 0.0012;
-  uniforms.showSunDisc!.value = weather === 'clear' ? THREE.MathUtils.lerp(0.22, 0.025, noonFactor) : 0.008;
-  (uniforms.sunPosition!.value as THREE.Vector3).copy(sunPosition);
-  uniforms.venueGolden!.value = goldenFactor * (weather === 'clear' ? 1 : 1 - amount);
-};
-
-const addTwilightColor = (sky: Sky): void => {
-  sky.material.uniforms.venueGolden = { value: 0 };
-  sky.material.fragmentShader = 'uniform float venueGolden;\n' + sky.material.fragmentShader.replace(
-    'gl_FragColor = vec4( texColor, 1.0 );',
-    `// Warm clouds and the horizon without replacing the physical sky with a gradient.
-    float warmth = venueGolden * mix(0.86, 0.64, smoothstep(0.0, 0.9, direction.y));
-    float skyLuminance = dot(texColor, vec3(0.2126, 0.7152, 0.0722));
-    vec3 duskColor = mix(vec3(0.50, 0.25, 0.19), vec3(1.55, 0.80, 0.30), smoothstep(0.0, 1.4, skyLuminance));
-    texColor = mix(texColor, duskColor * (0.3 + skyLuminance), warmth);
-    gl_FragColor = vec4(texColor, 1.0);`,
-  );
-};
+import { configureSky, createCloudField, installClouds } from './skyClouds';
 
 export class DynamicSkySystem {
   readonly sky = new Sky();
+  private clouds: THREE.DataTexture | null = null;
+  private readonly cloudOffset = new THREE.Vector2();
+  private readonly drift = new THREE.Vector2();
+  private lastTime: number | null = null;
   private readonly environmentScene = new THREE.Scene();
   private readonly environmentSky = new Sky();
-  private pmrem: THREE.PMREMGenerator;
+  private pmrem: THREE.PMREMGenerator | null;
   private environmentTarget: THREE.WebGLRenderTarget | null = null;
   private indoorEnvironment: THREE.WebGLRenderTarget | null = null;
   private changedAt = 0;
@@ -56,8 +22,12 @@ export class DynamicSkySystem {
   private skyKey = '';
 
   releaseTargets() {
-    this.pmrem.dispose();
+    this.pmrem?.dispose();
+    this.pmrem = null;
+    // Detach the buffers from both passes before WebGL restores a context.
+    this.sky.geometry.dispose();
     this.environmentSky.geometry.dispose();
+    this.clouds?.dispose();
     this.indoorEnvironment?.dispose();
     this.indoorEnvironment = null;
     this.environmentTarget?.dispose();
@@ -68,6 +38,7 @@ export class DynamicSkySystem {
 
   restore(renderer: THREE.WebGLRenderer) {
     this.pmrem = new THREE.PMREMGenerator(renderer);
+    if (this.clouds) this.clouds.needsUpdate = true;
     if (!this.sky.visible) this.applyRoom();
   }
 
@@ -82,6 +53,9 @@ export class DynamicSkySystem {
   }
 
   private applyRoom() {
+    // A venue can change while the context is lost. Wait for restore
+    // before caching the result of a GPU pass.
+    if (!this.pmrem) return;
     if (!this.indoorEnvironment || this.indoorEnvironment.width !== this.size * 3) {
       this.indoorEnvironment?.dispose();
       const room = new RoomEnvironment();
@@ -97,8 +71,6 @@ export class DynamicSkySystem {
     private readonly sun: THREE.DirectionalLight,
     private readonly hemisphere: THREE.HemisphereLight,
   ) {
-    addTwilightColor(this.sky);
-    addTwilightColor(this.environmentSky);
     this.sky.name = 'dynamic-physical-sky';
     // Sky vertices sit at the far depth. Opaque court/stadium depth can reject
     // their expensive cloud shading; transparent nets/weather still follow it.
@@ -109,25 +81,35 @@ export class DynamicSkySystem {
     this.environmentScene.add(this.environmentSky);
     this.scene.add(this.sky);
     this.pmrem = new THREE.PMREMGenerator(renderer);
-    this.pmrem.compileCubemapShader();
   }
 
   apply(configuration: EnvironmentConfiguration, definition: SceneDefinition): void {
     const state = resolveVenueLighting(configuration);
-    const outdoor = isOutdoorVenue(configuration.venue);
+    const { outdoor, cloud, rain, golden, daylight } = state;
     this.sky.visible = outdoor;
-    this.sun.visible = outdoor;
+    this.sun.visible = state.sunIntensity > 0;
+    this.sun.intensity = state.sunIntensity;
+    // Three keeps inactive lights' render targets alive. Free the outdoor
+    // colour and depth textures before allocating a hall or a night probe.
+    // In cached-shadow mode the first daylight frame needs an explicit bake.
+    const shadow = this.sun.shadow;
+    if (!this.sun.visible && shadow.map) {
+      shadow.map.dispose();
+      shadow.map = null;
+      shadow.needsUpdate = true;
+    }
     this.hemisphere.visible = true;
+    this.hemisphere.intensity = state.hemisphereIntensity;
+    this.scene.environmentIntensity = state.environmentIntensity * configuration.lightIntensity;
     if (!outdoor) {
       // One shared prefiltered bounce-light environment, generated on first hall
       // visit only. It lights the roof underside without extra per-frame lights.
       this.applyRoom();
-      this.scene.environmentIntensity = .35 * configuration.lightIntensity;
       this.scene.background = new THREE.Color(definition.background);
-      this.scene.fog = new THREE.Fog(definition.background, definition.fogNear, definition.fogFar);
-      this.hemisphere.color.setHex(0xd9e1e4);
-      this.hemisphere.groundColor.setHex(0x504940);
-      this.hemisphere.intensity = state.hemisphereIntensity;
+      const warm = configuration.lighting === 'indoor-warm';
+      this.scene.fog = new THREE.Fog(warm ? 0x8f826d : 0x788995, 15, definition.fogFar * 2.35);
+      this.hemisphere.color.setHex(0xe4edfa);
+      this.hemisphere.groundColor.setHex(warm ? 0x826f57 : 0x717578);
       return;
     }
 
@@ -142,26 +124,38 @@ export class DynamicSkySystem {
       THREE.MathUtils.degToRad(90 - elevation),
       THREE.MathUtils.degToRad(azimuth),
     );
-    configureSky(this.sky, sunPosition, configuration);
-    configureSky(this.environmentSky, sunPosition, configuration);
+    if (!this.clouds) {
+      this.clouds = createCloudField();
+      installClouds(this.sky, this.clouds, this.cloudOffset, false);
+      installClouds(this.environmentSky, this.clouds, this.cloudOffset, true);
+    }
+    configureSky(this.sky, sunPosition, state);
+    const probeGain = configureSky(this.environmentSky, sunPosition, state);
+    this.scene.environmentIntensity *= probeGain;
+    // ~10 km per tile. Light high-altitude drift persists above still courts.
+    const wind = windVelocityFromEnvironment(configuration);
+    this.drift.set((wind.x + 1.8) * .0001, (wind.z - .8) * .0001);
     // Keep the complete stadium in front of the shadow camera at low angles.
     this.sun.position.copy(sunPosition).multiplyScalar(150);
     this.sun.target.position.set(0, 0, 0);
-    const warm = new THREE.Color(0xffa45c);
-    const neutral = new THREE.Color(0xfff1d0);
-    this.sun.color.copy(neutral).lerp(warm, state.golden * .8);
-    if (configuration.weather !== 'clear') this.sun.color.lerp(new THREE.Color(0xdce8fc), configuration.weatherIntensity);
-    this.sun.intensity = state.sunIntensity;
-    this.hemisphere.color.set(configuration.weather === 'clear' ? 0xcfe8ff : 0xaab9c2);
-    this.hemisphere.groundColor.set(configuration.weather === 'rain' ? 0x27352d : 0x75786b);
-    this.hemisphere.intensity = state.hemisphereIntensity;
-    this.scene.environmentIntensity = state.environmentIntensity * configuration.lightIntensity;
-    const fogColor = new THREE.Color(configuration.weather === 'rain' ? 0x71808a : configuration.weather === 'overcast' ? 0xaab8bf : definition.background);
-    const fogCompression = configuration.weather === 'clear' ? 1 : THREE.MathUtils.lerp(0.92, 0.55, configuration.weatherIntensity);
-    // Aerial perspective begins behind the net. Avoid pale blue bleachers at night.
-    fogColor.lerp(new THREE.Color(0x122337), 1 - state.daylight);
-    this.scene.fog = new THREE.Fog(fogColor, definition.fogNear * .32 * fogCompression, definition.fogFar * 1.28 * fogCompression);
-    const key = [configuration.weather, configuration.weatherIntensity, elevation, azimuth].join('/');
+    this.sun.color.setHex(0xfff5e8).lerp(new THREE.Color(0xffb477), golden * (1 - cloud))
+      .lerp(new THREE.Color(0xd6e3f4), cloud);
+    this.hemisphere.color.setHex(0xe0efff).lerp(new THREE.Color(0xe8eef3), cloud)
+      .lerp(new THREE.Color(0xbacedf), 1 - daylight);
+    const ground = configuration.venue === 'clay-sunset-arena' ? 0xc59278
+      : configuration.venue === 'grass-center-court' ? 0x99a378 : 0x8b9fb3;
+    this.hemisphere.groundColor.setHex(ground).lerp(new THREE.Color(0x89909c), 1 - daylight);
+    const fogColor = new THREE.Color(0x9fb6c3)
+      .lerp(new THREE.Color(0xe4af80), golden * .78)
+      .lerp(new THREE.Color(0xacb8bf), cloud)
+      .lerp(new THREE.Color(0x7a8892), rain)
+      .lerp(new THREE.Color(0x485b77), 1 - daylight);
+    // Clear air contributes about 5% at a 90 m sightline across the bowl.
+    // At night, scattered light from the banks lifts the darkest upper tier.
+    const haze = cloud * (.44 + .56 * rain);
+    const visibility = THREE.MathUtils.lerp(1.84 + 1.76 * daylight, 1.55, haze);
+    this.scene.fog = new THREE.Fog(fogColor, definition.fogNear * (.28 - .15 * haze), definition.fogFar * visibility);
+    const key = [cloud, rain, elevation, daylight ? azimuth : 0].join('/');
     if (this.skyKey !== key) {
       this.skyKey = key;
       this.dirty = true;
@@ -170,9 +164,13 @@ export class DynamicSkySystem {
   }
 
   update(now: number): void {
-    this.sky.material.uniforms.time!.value = now * 0.001;
-    this.environmentSky.material.uniforms.time!.value = now * 0.001;
-    if (!this.dirty || !this.sky.visible || now - this.changedAt < 120) return;
+    const elapsed = Math.max(0, now - (this.lastTime ?? now)) * .001;
+    this.lastTime = now;
+    if (!this.sky.visible) return;
+    // Integrating displacement avoids cloud jumps when wind controls change.
+    this.cloudOffset.addScaledVector(this.drift, elapsed);
+    // Debounce slider edits only when the previous reflection is usable.
+    if (!this.pmrem || !this.dirty || (this.environmentTarget && now - this.changedAt < 120)) return;
     this.environmentTarget?.dispose();
     this.environmentTarget = this.pmrem.fromScene(this.environmentScene, 0, 0.1, 200, { size: this.size });
     this.scene.environment = this.environmentTarget.texture;
@@ -181,7 +179,7 @@ export class DynamicSkySystem {
 
   dispose(): void {
     this.releaseTargets();
-    this.sky.geometry.dispose();
+    this.clouds = null;
     this.sky.material.dispose();
     this.environmentSky.material.dispose();
   }
