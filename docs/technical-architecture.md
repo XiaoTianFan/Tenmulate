@@ -63,12 +63,18 @@ Quick Rally and player drills compare the horizontal move from the recovered
 position to the hips implied by the racket offset. A deep knee drop or a
 route that would force a faster turn costs extra. The requested interval
 helps choose between similar routes. Explicit phases still filter the flight,
-and a half-volley must rise. For consecutive net volleys, a failed automatic
-link can try a more central reply within the authored zone before refitting
-the player's pace and spin. If a new launch is needed, the inside target
-uses the first launch that connects both shots. Its contacts still compete
-on comfort and distance. The original target retains the full search if
-the inside route fails. The selected flight determines the real clock.
+and a half-volley must rise.
+
+When players cross between volleys, a reply to the edge of a zone can
+force the opponent to retreat just to leave time for the crossing. Automatic
+timing can try one nearby aim for the preferred stance in a natural exchange.
+It can move up to 35 cm within the zone and must save about a step after
+checking the next volley and camera route. A failed link can also try the
+centre and inside of that zone before refitting the player's pace and spin.
+For the inside target the first launch that connects both shots is enough.
+Its contacts still compete on comfort and distance. The original target
+retains the full search if the inside route fails. The selected flight
+determines the real clock.
 
 In a single-shot editor preview, the point’s opening position stands in for
 the previous recovery. The planner and playback share this origin. When the

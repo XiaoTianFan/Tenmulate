@@ -28,9 +28,23 @@ export type CompiledPlayerEvent = Readonly<{ index: number; event: PlayerShotEve
   opponentContactPhase?: BounceContactPhase; }>;
 export type DrillPlanningIssue = Readonly<{ index: number; phase: 'opening' | 'player' | 'response'; message: string }>;
 type IncomingFit = { trajectory: ResolvedTrajectory; contact: FlightSample | null; score: number };
+type ResponseFit = { contact: FlightSample; fit: IncomingFit; rep: CompiledRepetition; score: number };
 export type PlayerShotSelection = Readonly<{ eventId: string; opening: boolean; initialOpening?: boolean }>;
 export type ShotPreviewTrajectories = Readonly<{ player?: ResolvedTrajectory; opponent?: ResolvedTrajectory }>;
 export const MAX_PLAYER_DRILL_SHOTS = 200;
+
+/** Reply placements for a player crossing the net area between volleys.
+ * The small adjustment retains at least two thirds of the seeded placement.
+ * Reserve the centre and inside lane for an otherwise broken exchange. */
+function volleyAims(zone: LandingZone, target: { x: number; z: number }, fromX: number) {
+  const center = landingZoneCenter(zone);
+  const inside = { ...center, x: center.x + Math.sign(fromX - center.x) * .42 * (zone.maxX - zone.minX) };
+  const dx = inside.x - target.x, dz = inside.z - target.z;
+  const distance = Math.hypot(dx, dz);
+  const fraction = distance > 0 ? Math.min(1 / 3, .35 / distance) : 0;
+  const near = fraction ? { x: target.x + dx * fraction, z: target.z + dz * fraction } : undefined;
+  return { center, inside, near };
+}
 
 export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSettings, selection?: PlayerShotSelection,
   onProgress?: (session: CompiledSession) => void): CompiledSession {
@@ -326,7 +340,11 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
       end: opponentTime + nextContact.time, from: contactCamera, to: playerContactCamera(next, nextContact.position), playerTarget: target,
       currentFamily: event.ball.family, nextFamily: next.ball.family, opponentFamily: replyBall.family,
       movementRate: normalizeRhythm(next.movementPercent ?? movement) / 100, configuration: event.cameraTransition });
-    const fitResponse = (flight: ResolvedTrajectory, aim = replyTarget, feasibilityOnly = false) => {
+    const netShot = ball.trajectoryMode === 'natural' && ['volley', 'half-volley'].includes(ball.family);
+    const volley = netShot && replyBall.contactTiming === 'auto' && replyBall.trajectoryMode === 'natural'
+      && receiver && ['volley', 'half-volley'].includes(receiver.ball.family)
+      ? volleyAims(response.landingZone, replyTarget, current.contact.position.x) : undefined;
+    const fitResponse = (flight: ResolvedTrajectory, aim = replyTarget, feasibilityOnly = false): ResponseFit | undefined => {
       // Filter motion feasibility before reducing the physics search. A short
       // legal window near the end of a bounce must not disappear in downsampling.
       const eligible = opponentContacts(flight, replyBall).filter(contact => canMeet(flight, contact, aim));
@@ -344,30 +362,47 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
       for (const c of [automatic && ranked[0], eligible.at(-1), eligible[0], ...ranked]) {
         if (c && selected.length < 8 && selected.every(s => Math.abs(s.time - c.time) > .07)) selected.push(c);
       }
-      let best: { contact: FlightSample; fit: IncomingFit; rep: CompiledRepetition; score: number } | undefined;
-      for (const contact of selected) {
+      const fitContact = (contact: FlightSample, point: typeof aim): ResponseFit | undefined => {
         const time = playerTime + contact.time;
-        const draftShot = shotDefinition(contact.position, replyBall, aim, `${event.label} — opponent return`);
-        const fit = fitIncoming(contact.position, replyBall, response.landingZone, aim, receiver, requested - contact.time,
+        const draftShot = shotDefinition(contact.position, replyBall, point, `${event.label} — opponent return`);
+        const fit = fitIncoming(contact.position, replyBall, response.landingZone, point, receiver, requested - contact.time,
           sample => cameraPlan(time, sample).feasible, !feasibilityOnly);
-        if (!landsInZone(fit.trajectory) || receiver && !fit.contact) continue;
+        if (!landsInZone(fit.trajectory) || receiver && !fit.contact) return;
         const total = contact.time + (fit.contact?.time ?? 0);
         const postureCost = Math.max(0, contactHeight(replyBall.family) - contact.position.y) ** 2 * 8;
         const rep = resolveOpponentStroke(previous, { ...repetition(draftShot, fit.trajectory, time, event),
           incomingContact: incomingContact(flight, contact, playerTime) }, replyBall.stroke);
         // Wind and spin can turn the final launch away from the draft target.
         // Recheck the resulting stance before making this intercept immutable.
-        if (minimumMotionGap(fastest, { ...rep, movementRate: 3, motionRate: 3 }) > time - previous.startTime + 1e-8) continue;
+        if (minimumMotionGap(fastest, { ...rep, movementRate: 3, motionRate: 3 }) > time - previous.startTime + 1e-8) return;
         const timingCost = receiver ? Math.abs(total - requested) + fit.score * .1 : Math.abs(contact.time - desired);
         const score = automatic ? opponentContactEffort(previous, rep) + .2 * timingCost
           : timingCost + postureCost + bounceContactCost(contact, preference);
-        if (!best || score < best.score) best = { contact, fit, rep, score };
-        if (feasibilityOnly) break;
+        return { contact, fit, rep, score };
+      };
+      let best: ResponseFit | undefined;
+      for (const contact of selected) {
+        const option = fitContact(contact, aim);
+        if (option && (!best || option.score < best.score)) best = option;
+        if (feasibilityOnly && best) break;
+      }
+      // A shot to the edge of the volley zone can force a long retreat just
+      // to give the player time to cross. Test one nearby aim for the most
+      // comfortable stance. Preserve the draw unless it saves a full step.
+      const preferred = ranked[0];
+      const near = volley?.near;
+      if (near && best && preferred && best.contact !== preferred && !feasibilityOnly && aim === replyTarget
+        && automatic && receiver?.ball.trajectoryMode === 'natural') {
+        const effort = opponentContactEffort(previous, approach(flight, preferred, false, near));
+        if (effort + .6 < opponentContactEffort(previous, best.rep) && canMeet(flight, preferred, near)) {
+          const option = fitContact(preferred, near);
+          if (option && option.score + .6 < best.score) best = option;
+        }
       }
       return best;
     };
     let best = fitResponse(playerFlight);
-    if (!best && ball.trajectoryMode === 'natural' && ['volley', 'half-volley'].includes(ball.family)) {
+    if (!best && netShot) {
       // Keep the sampled landing and require a playable route all the
       // way to the next camera. Re-evaluate stance and height once the
       // player's launch has been selected.
@@ -384,11 +419,8 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
       // Two close volleys may leave too little time to cross for a reply
       // aimed at the far edge of its zone. Try the centre and inside lane
       // before searching the speed and spin of the player's volley.
-      if (replyBall.contactTiming === 'auto' && replyBall.trajectoryMode === 'natural'
-        && receiver && ['volley', 'half-volley'].includes(receiver.ball.family)) {
-        const zone = response.landingZone, center = landingZoneCenter(zone);
-        const side = Math.sign(current.contact.position.x - center.x);
-        const inside = { ...center, x: center.x + side * .42 * (zone.maxX - zone.minX) };
+      if (volley) {
+        const { center, inside } = volley;
         for (const aim of [center, inside]) {
           if (aim.x === replyTarget.x && aim.z === replyTarget.z) continue;
           best = fitResponse(playerFlight, aim);

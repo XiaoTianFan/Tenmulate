@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { PLAYER_DRILLS } from '../src/content/playerDrills';
 import { compileSession, type SessionSettings } from '../src/engine/session/compileSession';
 import { sessionFlights } from '../src/engine/session/sessionFlights';
+import { createSeededRandom } from '../src/engine/random/seeded';
+import { sampleLandingZone } from '../src/engine/trajectory/landingZone';
+import { horizontalDistance, receivingBase } from '../src/engine/session/opponentRecovery';
 import { cameraEase, sampleCameraTimeline } from '../src/engine/session/cameraTimeline';
 import { motionEvent, minimumMotionGap } from '../src/engine/session/opponentTimeline';
 import { PLAYER_CONTACT_RADIUS_M, contactDistance, landsInZone, playerContactAnchor, rotateCourtFlight } from '../src/engine/session/courtFlight';
@@ -75,6 +78,30 @@ describe('player-owned drill clock and physical handoffs', () => {
     expect(response.shot.target.z).toBeLessThanOrEqual(zone.maxZ);
     expect(response.reachability.contact!.bounced).toBe(false);
   });
+  it.each(['auto', 'descent'] as const)('limits placement changes for a close net reply with %s timing', timing => {
+    const original = PLAYER_DRILLS.find(d => d.id === 'net-half-volley')!;
+    const events = original.events.map((event, i) => i !== 1 ? event : { ...event, opponentReturn: {
+      ...event.opponentReturn, ball: { ...event.opponentReturn.ball, contactTiming: timing },
+    } });
+    const seed = '18427', session = compileSession({ ...original, events }, { ...settings, seed, repetitions: events.length });
+    expect(session.planningIssues).toEqual([]);
+    const exchange = session.playerEvents![1]!;
+    const before = motionEvent(session.repetitions[exchange.incomingIndex]!);
+    const reply = session.repetitions[exchange.responseIndex!]!;
+    const zone = events[1]!.opponentReturn.landingZone;
+    const drawn = sampleLandingZone(zone, createSeededRandom(`${seed}:player-drill:response:1:landing`));
+    expect(landsInZone(reply.trajectory)).toBe(true);
+    expect(reply.reachability.contact!.bounced).toBe(false);
+    if (timing === 'auto') {
+      const base = receivingBase(before, exchange.startTime).center;
+      expect(horizontalDistance(motionEvent(reply).root, base)).toBeLessThan(.6);
+      expect(Math.hypot(reply.shot.target.x - drawn.x, reply.shot.target.z - drawn.z)).toBeLessThanOrEqual(.35 + 1e-8);
+    } else {
+      expect(reply.incomingContact!.phase).toBe(timing);
+      expect(reply.shot.target).toEqual(drawn);
+    }
+  });
+
   it('connects the default player pattern with continuous contacts and one opening', () => {
     const drill = PLAYER_DRILLS[0]!, session = compileSession(drill, settings);
     expect(session.planningIssues).toEqual([]);
