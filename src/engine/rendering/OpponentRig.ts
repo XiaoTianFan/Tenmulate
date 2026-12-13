@@ -16,6 +16,7 @@ import {
   createOpponentOutlineMaterial,
   OPPONENT_PRESENTATION,
 } from './presentationMaterials';
+import { finishRacketMaterials } from './opponentMaterials';
 import { servicePlatform, serviceSteps } from './serviceSteps';
 import { StrokeBody } from './strokeBody';
 import { restTracks, strokeTracks } from './strokeTracks';
@@ -162,6 +163,7 @@ export class OpponentRig {
     // Strings share a single rigid racket-local frame and material.
     const racket = model.getObjectByName('TennisRacket');
     if (racket && url === OPPONENT_MOTION.url) {
+      finishRacketMaterials(racket);
       const strings = racket.children.filter((child): child is THREE.Mesh =>
         child instanceof THREE.Mesh && /^String(Horizontal|Vertical)/.test(child.name));
       if (strings.length > 1 && strings.every(string => string.material === strings[0]!.material)) {
