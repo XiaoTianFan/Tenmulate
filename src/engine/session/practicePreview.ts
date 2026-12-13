@@ -2,7 +2,7 @@ import type { DrillDefinitionV1 } from '../../content/types';
 import { compileSession, type CompiledRepetition, type CompiledSession, type SessionSettings } from './compileSession';
 import { motionEvent, type MotionEvent } from './opponentTimeline';
 import { solveShotInterval } from './shotTiming';
-import { sessionFlights, type SessionFlight } from './sessionFlights';
+import { lastStarted, sessionFlights, type SessionFlight } from './sessionFlights';
 
 /** Preview batches ignore planned set/rest counts. Six feeds cover alternating
  * sides, three step offsets and T/body/wide serves. The next batch is fresh. */
@@ -122,7 +122,7 @@ export class ContinuousPracticePreview {
     }
     const flights = [this.previous, this.current].flatMap(session => session ? sessionFlights(session, elapsed) : []);
     flights.sort((a, b) => a.time - b.time);
-    const repetition = [...this.current.repetitions].reverse().find(rep => elapsed >= rep.startTime) ?? this.current.repetitions[0]!;
+    const repetition = lastStarted(this.current.repetitions, elapsed) ?? this.current.repetitions[0]!;
     return { cycle: this.cycle, flights, events: this.events, repetition, nextContact: this.next?.repetitions[0]?.startTime ?? Infinity };
   }
 }

@@ -10,6 +10,7 @@ import { COURT, type SurfaceId } from '../../domain/court';
 import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, isOutdoorVenue, type EnvironmentConfiguration } from '../../domain/environment';
 import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
 import { aimDirectionToCourtPoint, sampleTrajectoryAt } from '../trajectory/physics';
+import { samplePathSegment, trajectoryGeometry, trajectoryPath, type PathSample } from './trajectoryPath';
 import { createCourt } from './buildCourt';
 import { OpponentRig, OpponentRigDisposedError } from './OpponentRig';
 import { DynamicSkySystem } from './DynamicSkySystem';
@@ -28,7 +29,7 @@ import { cameraExchangeAt, tennisCameraPhase } from '../session/tennisCamera';
 import { RETURN_LANDING_LIMITS } from '../session/returnLandingZone';
 import { planRecovery } from '../session/opponentMovement';
 import { ContinuousPracticePreview } from '../session/practicePreview';
-import { sessionFlights } from '../session/sessionFlights';
+import { lastStarted, sessionFlights } from '../session/sessionFlights';
 import type { CompiledRepetition } from '../session/compileSession';
 import { LandingZoneControl } from './LandingZoneControl';
 import { OpponentPositionControl } from './OpponentPositionControl';
@@ -179,8 +180,11 @@ export class TennisScene {
   private onSessionIndex: ((index:number, repetition: CompiledRepetition)=>void) | null = null;
   private sessionIndex = -1;
   private lineTrajectory: ResolvedTrajectory | null = null;
+  private linePath: readonly PathSample[] = [];
+  private playerPath: readonly PathSample[] = [];
   private baseCameraConfiguration: CameraConfiguration | null = null;
   private previewEvent: MotionEvent | null = null;
+  private feedSequence?: { interval: number; single: MotionEvent[]; loop: MotionEvent[] };
   private elapsed = 0;
   private running = true;
   private active = true;
@@ -336,6 +340,7 @@ export class TennisScene {
     this.trajectory = trajectory;
     if (!this.session) this.elapsed = 0;
     const family = trajectory.intent.shotType ?? trajectory.intent.family;
+    this.feedSequence = undefined;
     this.previewEvent = motionEvent({ index: 0, startTime: 3, trajectory, shot: {
       ...SHOTS[0]!, ...trajectory.intent, family: family === 'serve' || family === 'overhead' || family === 'volley' || family === 'lob' ? family : 'groundstroke',
       opponentHand: trajectory.intent.opponentHand ?? 'right', paceKmh: trajectory.resolved.launchSpeedKmh,
@@ -360,17 +365,16 @@ export class TennisScene {
         landingZoneLimits(trajectory.intent.shotType ?? trajectory.intent.family ?? 'groundstroke', trajectory.intent.source));
     }
     this.updateBounceMarkers();
-    const points = trajectory.samples.map(
-      (sample) => new THREE.Vector3(sample.position.x, sample.position.y, sample.position.z),
-    );
+    this.linePath = trajectoryPath(trajectory);
     this.trajectoryLine.geometry.dispose();
-    this.trajectoryLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
+    this.trajectoryLine.geometry = trajectoryGeometry(this.linePath);
   }
 
   setSession(session: CompiledSession | null, clock: Readonly<{ current: number }> | null, onIndex?: (index:number, repetition: CompiledRepetition)=>void): void {
     this.onSessionIndex = onIndex ?? null;
     if (this.session === session && this.sessionClock === clock) return;
-    if (clock && this.sessionClock === clock && this.session && session && !this.session.previewLoop && !session.previewLoop) {
+    if (clock && this.sessionClock === clock && this.session && session && !this.session.previewLoop && !session.previewLoop
+      && !this.session.shotPreview && !session.shotPreview) {
       // Append the worker's validated buffer without restarting visible playback.
       this.session = session;
       this.motionEvents = session.repetitions.map(motionEvent);
@@ -390,8 +394,10 @@ export class TennisScene {
     this.canvas.dataset.sessionCategory = session?.drill.category ?? '';
     this.playerPreviewLine.geometry.dispose();
     const player = session?.shotPreview?.opponent && session.shotPreview.player;
-    this.playerPreviewLine.geometry = new THREE.BufferGeometry().setFromPoints(player?.samples.map(sample => new THREE.Vector3(sample.position.x, sample.position.y, sample.position.z)) ?? []);
+    this.playerPath = player ? trajectoryPath(player) : [];
+    this.playerPreviewLine.geometry = trajectoryGeometry(this.playerPath);
     this.lineTrajectory = null;
+    this.linePath = [];
     const path = session?.mode === 'quick-practice' ? session.repetitions[0]?.trajectory
       : session?.shotPreview?.opponent ?? session?.shotPreview?.player ?? this.trajectory;
     if (path) this.setTrajectoryLine(path);
@@ -505,6 +511,7 @@ export class TennisScene {
   }
 
   setTrajectoryInterval(seconds: number | null): void {
+    this.feedSequence = undefined;
     this.trajectoryInterval = seconds === null ? null : Math.max(0.25, seconds);
     this.elapsed = 0;
   }
@@ -727,45 +734,35 @@ export class TennisScene {
 
   trajectorySampleFromClientPoint(clientX: number, clientY: number, thresholdPx = 11, trajectory = this.lineTrajectory): FlightSample | null {
     if (!trajectory || !this.trajectoryLine.visible) return null;
+    const path = trajectory === this.lineTrajectory ? this.linePath
+      : trajectory === this.session?.shotPreview?.player ? this.playerPath : trajectoryPath(trajectory);
+    if (path.length < 2) return null;
     const bounds = this.canvas.getBoundingClientRect();
     if (bounds.width <= 0 || bounds.height <= 0) return null;
     const pointer = { x: clientX - bounds.left, y: clientY - bounds.top };
-    const projected = new THREE.Vector3();
+    const projected = new THREE.Vector4();
     const project = (sample: FlightSample) => {
-      projected.set(sample.position.x, sample.position.y, sample.position.z).project(this.camera);
+      projected.set(sample.position.x, sample.position.y, sample.position.z, 1)
+        .applyMatrix4(this.camera.matrixWorldInverse).applyMatrix4(this.camera.projectionMatrix);
+      if (projected.w <= 0 || Math.abs(projected.z) > projected.w) return null;
       return {
-        x: (projected.x * 0.5 + 0.5) * bounds.width,
-        y: (-projected.y * 0.5 + 0.5) * bounds.height,
-        depth: projected.z,
+        x: (projected.x / projected.w * .5 + .5) * bounds.width,
+        y: (-projected.y / projected.w * .5 + .5) * bounds.height,
+        w: projected.w,
       };
     };
-    let closest: Readonly<{ left: FlightSample; right: FlightSample; alpha: number; distancePx: number }> | null = null;
-    for (let index = 1; index < trajectory.samples.length; index += 1) {
-      const left = trajectory.samples[index - 1];
-      const right = trajectory.samples[index];
-      if (!left || !right) continue;
-      const start = project(left);
-      const end = project(right);
-      if (start.depth < -1 || start.depth > 1 || end.depth < -1 || end.depth > 1) continue;
-      const candidate = closestPointOnScreenSegment(pointer, start, end);
-      if (!closest || candidate.distancePx < closest.distancePx) closest = { left, right, ...candidate };
+    let closest: (ClosestScreenPoint & { index: number; leftW: number; rightW: number }) | null = null;
+    let start = project(path[0]!);
+    for (let index = 1; index < path.length; index++) {
+      const end = project(path[index]!);
+      if (start && end) {
+        const candidate = closestPointOnScreenSegment(pointer, start, end);
+        if (!closest || candidate.distancePx < closest.distancePx) closest = { index, leftW: start.w, rightW: end.w, ...candidate };
+      }
+      start = end;
     }
     if (!closest || closest.distancePx > thresholdPx) return null;
-    const mix = (left: number, right: number) => THREE.MathUtils.lerp(left, right, closest.alpha);
-    return {
-      time: mix(closest.left.time, closest.right.time),
-      position: {
-        x: mix(closest.left.position.x, closest.right.position.x),
-        y: mix(closest.left.position.y, closest.right.position.y),
-        z: mix(closest.left.position.z, closest.right.position.z),
-      },
-      velocity: {
-        x: mix(closest.left.velocity.x, closest.right.velocity.x),
-        y: mix(closest.left.velocity.y, closest.right.velocity.y),
-        z: mix(closest.left.velocity.z, closest.right.velocity.z),
-      },
-      bounced: closest.alpha < 0.5 ? closest.left.bounced : closest.right.bounced,
-    };
+    return samplePathSegment(path[closest.index - 1]!, path[closest.index]!, closest.alpha, closest.leftW, closest.rightW);
   }
 
   private ensureBallCount(count: number): void {
@@ -819,6 +816,18 @@ export class TennisScene {
     this.elapsed = 0;
   }
 
+  // A looping single-shot preview reuses three immutable events. This
+  // lets the recovery and foot-placement caches survive the next frame.
+  private planFeed(feed: MotionEvent, duration: number) {
+    const gap = planRecovery(feed, feed).requiredDuration;
+    const interval = Math.max(feed.end - feed.start + gap, this.trajectoryInterval ?? duration + .5);
+    const shifted = (index: number): MotionEvent => ({
+      ...feed, index, start: feed.start + index * interval, end: feed.end + index * interval,
+      contactTime: feed.contactTime + index * interval,
+    });
+    return { interval, single: [feed], loop: [feed, shifted(1), shifted(2)] };
+  }
+
   private readonly animate = (now: number): void => {
     if (this.contextLost) return;
     this.resizeBeforeRender();
@@ -849,7 +858,7 @@ export class TennisScene {
         audioFlights.push(...flights);
         this.canvas.dataset.ballPhase=flights[0]?.phase??'none';
         this.canvas.dataset.sessionTime=this.elapsed.toFixed(4);
-        const repetition=frame?.repetition ?? this.session.repetitions.reduce((active,rep)=>motionTime>=rep.startTime?rep:active,this.session.repetitions[0]!);
+        const repetition = frame?.repetition ?? lastStarted(this.session.repetitions, motionTime) ?? this.session.repetitions[0];
         practiceRepetition = repetition;
         if (repetition) {
           const index=repetition.index, cycle=frame?.cycle??0;
@@ -858,14 +867,10 @@ export class TennisScene {
         const path = this.session.mode === 'quick-practice' ? repetition?.trajectory : flights[0]?.trajectory ?? repetition?.trajectory;
         if (path) this.setTrajectoryLine(path);
       } else if (this.previewEvent) {
-        const interval = Math.max(this.previewEvent.end-this.previewEvent.start+planRecovery(this.previewEvent,this.previewEvent).requiredDuration, this.trajectoryInterval ?? duration + .5);
+        const { interval, loop, single } = this.feedSequence ??= this.planFeed(this.previewEvent, duration);
         const cycle = this.loopTrajectory ? Math.max(0, Math.floor((this.elapsed - 3) / interval)) : 0;
-        const shiftEvent = (offset: number): MotionEvent => ({ ...this.previewEvent!, index: offset,
-          start: this.previewEvent!.start + offset * interval, end: this.previewEvent!.end + offset * interval,
-          contactTime: 3 + offset * interval });
-        events = [shiftEvent(0), shiftEvent(1), shiftEvent(2)];
+        events = this.loopTrajectory ? loop : single;
         if (cycle > 0) motionTime = this.elapsed - (cycle - 1) * interval;
-        else events = this.loopTrajectory ? events : [shiftEvent(0)];
         const first = this.loopTrajectory ? Math.max(0, cycle - Math.ceil(duration / interval)) : 0;
         for (let index = cycle; index >= first; index -= 1) {
           const age = this.elapsed - 3 - index * interval;
@@ -912,7 +917,7 @@ export class TennisScene {
       const ballActive = visibleFlights.length > 0;
       this.ballTrail.visible = this.showBallTrail && ballActive && !this.shotPreviewPending
         && !(this.session?.mode === 'quick-practice' && (visibleFlights[0]?.trajectory.intent.source.z ?? 0) < 0);
-      if (this.showBallTrail && ballActive) {
+      if (this.ballTrail.visible) {
         for (let index = 9; index >= 0; index -= 1) {
           const trailPosition = sampleTrajectoryAt(visibleFlights[0]!.trajectory, Math.max(0, cycleTime - index * 0.018), false);
           this.trailPositions.setXYZ(9 - index, trailPosition.x, trailPosition.y, trailPosition.z);
@@ -937,7 +942,7 @@ export class TennisScene {
       this.applyCamera();
     } else if (this.cameraMotion) {
       const delay = this.cameraMotion.delay ?? 0;
-      const currentContact = this.session ? [...this.session.repetitions].reverse().find(repetition => repetition.startTime <= this.elapsed)?.startTime ?? 3 : 3;
+      const currentContact = practiceRepetition && practiceRepetition.startTime <= this.elapsed ? practiceRepetition.startTime : 3;
       const raw = Math.min(1, Math.max(0, (this.elapsed - currentContact - delay) / Math.max(0.001, this.cameraMotion.duration)));
       const alpha = raw * raw * (3 - 2 * raw);
       const from = this.cameraMotion.from;

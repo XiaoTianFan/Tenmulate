@@ -780,25 +780,36 @@ export const sampleTrajectoryAt = (
 ): Vec3 => {
   const samples = trajectory.samples;
   if (samples.length === 0) return trajectory.intent.source;
+  if (samples.length === 1) return samples[0]!.position;
   const duration = samples[samples.length - 1]?.time ?? 0;
   const wrapped = duration > 0
-    ? loop
+    ? loop && (time < 0 || time >= duration)
       ? ((time % duration) + duration) % duration
       : Math.min(Math.max(time, 0), duration)
     : 0;
 
-  for (let index = 1; index < samples.length; index += 1) {
-    const right = samples[index];
-    const left = samples[index - 1];
-    if (!left || !right || wrapped > right.time) continue;
-    const span = right.time - left.time;
-    const alpha = span <= 0 ? 0 : (wrapped - left.time) / span;
-    return vec3(
-      left.position.x + (right.position.x - left.position.x) * alpha,
-      left.position.y + (right.position.y - left.position.y) * alpha,
-      left.position.z + (right.position.z - left.position.z) * alpha,
-    );
+  let low = 0, high = samples.length - 1;
+  while (high - low > 1) {
+    const middle = (low + high) >>> 1;
+    if (samples[middle]!.time < wrapped) low = middle;
+    else high = middle;
   }
-
-  return samples[samples.length - 1]?.position ?? trajectory.intent.source;
+  type Anchor = Pick<FlightSample, 'time' | 'position'>;
+  let left: Anchor = samples[low]!, right: Anchor = samples[high]!;
+  // Stored samples include exact racket handoffs. Only split inside a span:
+  // a 240 Hz impact can sit between two 60 Hz positions above the court.
+  if (wrapped === left.time) return left.position;
+  if (wrapped === right.time) return right.position;
+  for (const event of trajectory.events) {
+    if ((event.type !== 'bounce' && event.type !== 'second-bounce') || event.time <= left.time || event.time >= right.time) continue;
+    if (event.time <= wrapped) left = event;
+    else right = event;
+  }
+  const span = right.time - left.time;
+  const alpha = span <= 0 ? 0 : (wrapped - left.time) / span;
+  return vec3(
+    left.position.x + (right.position.x - left.position.x) * alpha,
+    left.position.y + (right.position.y - left.position.y) * alpha,
+    left.position.z + (right.position.z - left.position.z) * alpha,
+  );
 };

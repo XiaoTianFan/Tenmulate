@@ -1,7 +1,54 @@
 import { describe, expect, it } from 'vitest';
 import { COURT } from '../src/domain/court';
-import { POST_BOUNCE_SIMULATION_SECONDS, aimDirectionToCourtPoint, netHeightAt, resolveTrajectory } from '../src/engine/trajectory/physics';
+import { POST_BOUNCE_SIMULATION_SECONDS, aimDirectionToCourtPoint, netHeightAt, resolveTrajectory, sampleTrajectoryAt } from '../src/engine/trajectory/physics';
 import { PRACTICE_SHOT_PROFILES, legalServeTarget, practiceLandingTarget, spinRateForPracticeShot } from '../src/engine/trajectory/practiceProfiles';
+
+describe('playback between stored flight samples', () => {
+  const flight = resolveTrajectory({
+    source: { x: 0, y: 1.15, z: COURT.halfLength - .65 }, target: { x: -2.35, z: -8.9 },
+    launchSpeedKmh: 78, spin: 'topspin', surface: 'hard',
+  });
+
+  it('reaches both solved bounce locations on their exact audio clocks and rises after each', () => {
+    const impacts = flight.events.filter(e => e.type === 'bounce' || e.type === 'second-bounce');
+    expect(impacts).toHaveLength(2);
+    for (const { time, position } of impacts) {
+      expect(sampleTrajectoryAt(flight, time, false)).toEqual(position);
+      expect(sampleTrajectoryAt(flight, time)).toEqual(position);
+      expect(sampleTrajectoryAt(flight, time - .001, false).y).toBeGreaterThan(COURT.ballRadius);
+      expect(sampleTrajectoryAt(flight, time + .001, false).y).toBeGreaterThan(COURT.ballRadius);
+    }
+  });
+
+  const start = { ...flight.samples[0]!, time: 0, position: { x: 0, y: 1, z: 4 } };
+  const end = { ...start, time: 1, position: { x: 8, y: 1, z: -4 } };
+  const first = { type: 'bounce' as const, time: .25, position: { x: 1, y: COURT.ballRadius, z: 1 }, speedKmh: 70 };
+  const second = { ...first, type: 'second-bounce' as const, time: .75, position: { x: 5, y: COURT.ballRadius, z: -3 } };
+  const crossing = { ...first, type: 'receiver-plane' as const, position: end.position };
+  const sparse = { ...flight, samples: [start, end], events: [crossing, first, second] };
+
+  it('brackets the nearest impacts even with multiple events and a coincident receiver crossing', () => {
+    expect(sampleTrajectoryAt(sparse, .125).x).toBe(.5);
+    expect(sampleTrajectoryAt(sparse, .25)).toEqual(first.position);
+    expect(sampleTrajectoryAt(sparse, .5).x).toBe(3);
+    expect(sampleTrajectoryAt(sparse, .875).x).toBe(6.5);
+    const hit = { ...end, time: first.time };
+    const trimmed = { ...sparse, samples: [start, hit] };
+    expect(sampleTrajectoryAt(trimmed, first.time, false)).toEqual(hit.position);
+    expect(sampleTrajectoryAt(trimmed, 2, false)).toEqual(hit.position);
+  });
+
+  it('keeps non-impact interpolation, looping, clamping and sparse bounds intact', () => {
+    const volley = { ...sparse, events: [crossing] };
+    expect(sampleTrajectoryAt(volley, .25)).toEqual({ x: 2, y: 1, z: 2 });
+    expect(sampleTrajectoryAt(volley, 1.25)).toEqual(sampleTrajectoryAt(volley, -.75));
+    expect(sampleTrajectoryAt(volley, -1, false)).toEqual(start.position);
+    expect(sampleTrajectoryAt(volley, 1, false)).toEqual(end.position);
+    expect(sampleTrajectoryAt(volley, 1)).toEqual(start.position);
+    expect(sampleTrajectoryAt({ ...volley, samples: [start] }, 1)).toEqual(start.position);
+    expect(sampleTrajectoryAt({ ...volley, samples: [] }, 1)).toEqual(flight.intent.source);
+  });
+});
 
 describe('fixed-step trajectory solver', () => {
   it('clears the net and lands near the authored target', () => {
