@@ -95,7 +95,19 @@ export default defineConfig({
     port: 4173,
   },
   build: {
-    rolldownOptions: { input: { app: 'index.html', venueReview: 'venue-review.html' } },
+    rolldownOptions: {
+      input: { app: 'index.html', venueReview: 'venue-review.html' },
+      // Keep the large, stable Three modules independently cacheable
+      // when stroke, venue and session code changes between releases.
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'three-core', test: /[\\/]three[\\/]build[\\/]three\.core\.js$/ },
+            { name: 'three-webgl', test: /[\\/]three[\\/]build[\\/]three\.module\.js$/, includeDependenciesRecursively: false },
+          ],
+        },
+      },
+    },
     target: 'es2022',
     sourcemap: true,
     chunkSizeWarningLimit: 550,
