@@ -1,8 +1,8 @@
 {
-  "id": "quaternius-articulated-mannequin-v1",
-  "url": "/assets/opponents/quaternius-mannequin.glb",
+  "id": "tennis-athlete-v1",
+  "url": "/assets/opponents/tennis-athlete-v1.glb",
   "nominalHeightMeters": 1.88,
   "license": "CC0-1.0",
-  "sourceUrl": "https://quaternius.itch.io/universal-animation-library",
-  "sha256": "2bb334ab39970c8b1eae2a3cfb793513c3cf07b7b61bc0c88fff1b736cd0d850"
+  "sourceUrl": "https://quaternius.com/packs/universalbasecharacters.html",
+  "sha256": "7ed66ba14b28da089ebb7d56b919a95f1084fbaaef9166f4828b3979d073cd1b"
 }

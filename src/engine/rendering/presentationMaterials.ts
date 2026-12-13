@@ -61,24 +61,9 @@ export const createOpponentOutlineClone = (
   return outline;
 };
 
-// The active carrier is authored in metres in a T pose. Tailor the kit in
-// bind space once, so the existing skin weights carry every panel through IK.
+// The active mesh already contains tailored seams, hems and shoe thickness.
+// Keep its authored bind positions and bounds intact through every load.
 export function fitPracticeKit(mesh: THREE.SkinnedMesh) {
-  const { position, normal } = mesh.geometry.attributes;
-  if (!position || !normal) return;
-  for (let i = 0; i < position.count; i++) {
-    const x = Math.abs(position.getX(i)), y = position.getY(i);
-    let thickness = 0;
-    if (y > .023 && y < .115) thickness = .006;
-    else if (y > .59 && y < 1.02) thickness = .018;
-    else if (y >= 1.02 && y < 1.585 && x < .36) thickness = .014 + .005 * Math.sin(51 * y + 15 * x + 4 * position.getZ(i));
-    if (thickness) position.setXYZ(i, position.getX(i) + normal.getX(i) * thickness,
-      y + normal.getY(i) * thickness, position.getZ(i) + normal.getZ(i) * thickness);
-  }
-  position.needsUpdate = true;
-  mesh.geometry.computeBoundingSphere();
-  mesh.geometry.computeBoundingBox();
-
   for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
     if (material instanceof THREE.MeshStandardMaterial) shadePracticeKit(material);
   }

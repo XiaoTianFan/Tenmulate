@@ -166,6 +166,16 @@ after blending, world travel and IK. Runtime checks complement rendered review.
 Only the active opponent bundle is precached; detailed attribution belongs in
 [asset attribution](asset-attribution.md), not a duplicate asset-hash ledger.
 
+The character builder reads the pinned base mesh, reference skeleton and motion
+library listed in the [model provenance](../public/assets/opponents/tennis-athlete-v1.manifest.json).
+Run `python scripts/characters/build_athlete.py` with NumPy 2 and the locked npm
+dependencies to check the fit. Add `--install` to write the static character,
+hashed bundle and active manifests. The builder maps joints by name, checks
+inverse binds, subdivides long edges, turns fabric edges back to the skin
+and fits the grip to the octagonal handle. It changes finger rotations on
+the existing keys, preserving wrist tracks, racket sockets and stroke timing.
+The browser needs no Python, mesh decoding extension or character texture.
+
 Each stroke records its horizontal racket-face normal at authored contact as
 `launchDirectionLocal`. `motionEvent` mirrors that axis with handedness and aligns
 it with the resolved flight's initial velocity, including wind/spin compensation.
@@ -280,9 +290,11 @@ Ball orientation is sampled from absolute flight age. The renderer estimates
 incoming velocity from the last flight sample and impact speed, then applies
 the court impulse model at each bounce. The cached spin phases preserve seam
 orientation through contact and seeks. Felt, recessed seams and ink share one
-texture. The opponent's kit follows its existing skin weights, with silhouette
-shading in the body pass. The head details and racket strings each use a single
-rigid mesh attached to their respective animated parts.
+texture. The opponent uses one skinned draw for the body, eyes and kit. The
+head joint carries the cap and eyes. Elbows and knees share vertices across
+the bend. Linear vertex colors, a panel identifier and local seam distance
+drive the material in bind coordinates. Screen derivatives soften distant
+details. The string bed stays rigid on the racket.
 
 Auto starts with performance assets for narrow windows and coarse touch devices.
 That path and manual Performance cap the drawing buffer at 1.25 million pixels,

@@ -1,0 +1,30 @@
+{
+  "id": "tennis-athlete-v1",
+  "url": "/assets/opponents/tennis-athlete-v1.glb",
+  "nominalHeightMeters": 1.88,
+  "license": "CC0-1.0",
+  "sourceUrl": "https://quaternius.com/packs/universalbasecharacters.html",
+  "sha256": "7ed66ba14b28da089ebb7d56b919a95f1084fbaaef9166f4828b3979d073cd1b",
+  "bytes": 1078632,
+  "vertices": 18020,
+  "triangles": 31946,
+  "skinJoints": 65,
+  "maximumSkinInfluences": 4,
+  "inputs": {
+    "geometry": "quaternius-neutral-male.glb",
+    "skeleton": "quaternius-mannequin.glb",
+    "animation": "tennis-local-v1.64f3bc37161d.glb"
+  },
+  "inputSha256": {
+    "quaternius-neutral-male.glb": "7cea6c92d2f78b07096948f0270bb4db7340505d27da6ffa52e292da858b33c4",
+    "quaternius-mannequin.glb": "2bb334ab39970c8b1eae2a3cfb793513c3cf07b7b61bc0c88fff1b736cd0d850",
+    "tennis-local-v1.64f3bc37161d.glb": "64f3bc37161dfc2fcf536e80a6e39465792bdc6a822dd26493d04d2ab2bd3eaf"
+  },
+  "notices": [
+    "LICENSE.quaternius-neutral-male.txt",
+    "LICENSE.quaternius-mannequin.txt"
+  ],
+  "builder": "scripts/characters/build_athlete.py",
+  "geometry": "Refitted Quaternius body, neutral face, shaped clothing, cap and shoes. One skinned primitive with panel and seam coordinates.",
+  "motion": "Fitted finger curl on the existing key times. Body, racket and contact tracks retained."
+}

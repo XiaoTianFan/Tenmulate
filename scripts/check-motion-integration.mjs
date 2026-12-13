@@ -19,7 +19,12 @@ assert.equal(manifest.assetSha256, motion.sha256, 'Published provenance hash');
 assert.equal(manifest.bytes, motion.bytes, 'Published provenance size');
 assert.equal(manifest.partialReviewOnly, false, 'Partial review builds cannot ship');
 assert.equal(manifest.carrierSha256, carrier.sha256, 'Motion uses the active model');
-assert.equal(digest(await fs.readFile(path.join(root, 'public', carrier.url.slice(1)))), carrier.sha256);
+const model = await fs.readFile(path.join(root, 'public', carrier.url.slice(1)));
+assert.equal(digest(model), carrier.sha256);
+const provenance = await json('public' + carrier.url.replace(/\.glb$/, '.manifest.json'));
+assert.equal(provenance.sha256, carrier.sha256, 'Active model provenance');
+assert.equal(provenance.bytes, model.length, 'Active model size');
+assert.equal(provenance.inputSha256[provenance.inputs.animation], manifest.motionSourceSha256);
 assert.equal(manifest.nominalHeightMeters, carrier.nominalHeightMeters);
 assert.equal(manifest.displayScale, motion.scale);
 assert.equal(-manifest.bindMinY * manifest.displayScale, motion.floorOffset);
@@ -30,7 +35,15 @@ const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString
 assert.deepEqual(gltf.animations.map(({ name }) => name).sort(), Object.keys(motion.clips).sort());
 assert.deepEqual(Object.keys(manifest.clips).sort(), Object.keys(motion.clips).sort());
 assert.ok(gltf.nodes.some(({ name }) => name === 'RacketContact'), 'Racket contact node');
-assert.ok(gltf.meshes.some(({ primitives }) => primitives.some(({ attributes }) => 'COLOR_0' in attributes)), 'Articulated panel/joint colors');
+const body = gltf.nodes.find(node => node.name === 'NeutralOpponentBody');
+const { primitives } = gltf.meshes[body.mesh];
+assert.equal(primitives.length, 1, 'One skinned body draw including the face and kit');
+const { attributes, indices } = primitives[0];
+assert.equal(gltf.skins[body.skin].joints.length, provenance.skinJoints);
+assert.equal(gltf.accessors[indices].count, provenance.triangles * 3);
+for (const key of ['POSITION', 'NORMAL', 'COLOR_0', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0']) {
+  assert.equal(gltf.accessors[attributes[key]]?.count, provenance.vertices, key + ' vertex count');
+}
 for (const [name, clip] of Object.entries(motion.clips)) {
   for (const [key, value] of Object.entries(clip)) assert.deepEqual(value, manifest.clips[name][key], `${name}.${key}`);
 }

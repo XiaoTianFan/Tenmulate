@@ -3,12 +3,12 @@
   "skeleton": "quaternius-neutral-male-v1",
   "fps": 120,
   "blenderVersion": "5.2.1 LTS",
-  "carrierSha256": "2bb334ab39970c8b1eae2a3cfb793513c3cf07b7b61bc0c88fff1b736cd0d850",
+  "carrierSha256": "7ed66ba14b28da089ebb7d56b919a95f1084fbaaef9166f4828b3979d073cd1b",
   "recipeSha256": "6cf481ea6cc9cc71c546ee6da70edce8dbfda2af6a01b42b71c2c2de24c712cb",
   "visualReferenceConfigSha256": "8828ca6897290b793a4aa9786debf826b66cfd46e5653c98971c30a1478c0caa",
   "segmentationSha256": "479df4f8a0a25fa038de69a4c89f3c0924d91ffaea48642cd0ca71eb8f215366",
   "authoringMode": "visual-reference-led bounded joint-space authoring; extracted poses are not production inputs",
-  "carrierLicense": "Quaternius Universal Animation Library segmented mannequin and Universal Base Characters tennis skeleton; CC0. See frontend LICENSE.quaternius-mannequin.txt.",
+  "carrierLicense": "CC0. See tennis-athlete-v1.manifest.json and both Quaternius notices.",
   "rootPolicy": "in-place carrier; pelvis stroke displacement baked; world root travel owned by session timeline",
   "provenance": "Visual reference-led authoring with bounded anatomical joint-space fitting. No extracted pose data drives animation. Independent source takes are phase aligned. Generic gait and slices are authored.",
   "nominalHeightMeters": 1.88,
@@ -7712,7 +7712,7 @@
         0.9690832495689392,
         0.42865803837776184
       ],
-      "provenance": "Authored technique; see docs/motion-revision-4.md. No Djokovic capture attribution.",
+      "provenance": "Authored tennis technique. No individual player capture was used.",
       "strikingFaceSign": -1,
       "preparedEntry": {
         "time": 0.65,
@@ -9059,7 +9059,7 @@
         1.1610369682312012,
         0.5729524493217468
       ],
-      "provenance": "Authored technique; see docs/motion-revision-4.md. No Djokovic capture attribution.",
+      "provenance": "Authored tennis technique. No individual player capture was used.",
       "strikingFaceSign": 1,
       "preparedEntry": {
         "time": 0.65,
@@ -12719,9 +12719,10 @@
       ]
     }
   },
-  "assetSha256": "64f3bc37161dfc2fcf536e80a6e39465792bdc6a822dd26493d04d2ab2bd3eaf",
-  "bytes": 3198012,
+  "assetSha256": "3061c2d24cfe2eb4447ee8f90e5ad991ad85d4324c91adfb931bbdc53faa3d97",
+  "bytes": 3693844,
   "bindHeightMeters": 1.876899687432556,
   "displayScale": 1.0016518264605205,
-  "bindMinY": -0.016621360618849113
+  "bindMinY": -0.016621360618849113,
+  "motionSourceSha256": "64f3bc37161dfc2fcf536e80a6e39465792bdc6a822dd26493d04d2ab2bd3eaf"
 }

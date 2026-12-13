@@ -21,7 +21,7 @@ import { servicePlatform, serviceSteps } from './serviceSteps';
 import { StrokeBody } from './strokeBody';
 import { restTracks, strokeTracks } from './strokeTracks';
 import { OpponentLegs } from './opponentLegs';
-import { attachHeadDetails, followBall } from './opponentHead';
+import { followBall } from './opponentHead';
 
 export type OpponentLoadReport = Readonly<{
   sourceHeightMeters: number;
@@ -189,6 +189,7 @@ export class OpponentRig {
       }
     }
     model.name = 'neutral-opponent-model';
+    const fitted = url === OPPONENT_MOTION.url || url === OPPONENT_ASSET.url;
     model.traverse((object) => {
       if (object.name === 'Eyes' || object.name === 'Eyebrows') object.visible = false;
       if (object instanceof THREE.Mesh || object instanceof THREE.SkinnedMesh) {
@@ -197,7 +198,7 @@ export class OpponentRig {
         if (object instanceof THREE.SkinnedMesh && !articulatedColors) for (const material of sourceMaterials) {
           if (material !== this.neutralMaterial) material.dispose();
         }
-        if (url === OPPONENT_MOTION.url && object instanceof THREE.SkinnedMesh && articulatedColors) {
+        if (fitted && object instanceof THREE.SkinnedMesh && articulatedColors) {
           fitPracticeKit(object);
         }
         if (object instanceof THREE.SkinnedMesh && !articulatedColors) object.material = this.neutralMaterial;
@@ -208,7 +209,6 @@ export class OpponentRig {
     });
     model.updateMatrixWorld(true);
     const body = model.getObjectByName('NeutralOpponentBody') ?? model;
-    if (url === OPPONENT_MOTION.url && body instanceof THREE.SkinnedMesh) attachHeadDetails(body);
     const sourceBounds = new THREE.Box3().setFromObject(body);
     const sourceHeight = sourceBounds.max.y - sourceBounds.min.y;
     if (!Number.isFinite(sourceHeight) || sourceHeight <= 0.01) {
@@ -228,7 +228,7 @@ export class OpponentRig {
 
     // The kit shades its silhouette in the body pass, avoiding a second
     // skinned draw. Unclothed legacy carriers retain the inverted hull.
-    if (url !== OPPONENT_MOTION.url) {
+    if (!fitted) {
       this.outlineMaterial = createOpponentOutlineMaterial(scale, gltf.animations.length ? .012 : undefined);
       const outlinedMeshes: THREE.Mesh[] = [];
       model.traverse(object => {

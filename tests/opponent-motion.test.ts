@@ -194,7 +194,7 @@ describe('local motion asset and shared contact clock', () => {
     expect(colors).toBeDefined();
     const material=body.material as THREE.MeshStandardMaterial;
     expect(material.vertexColors).toBe(true);
-    expect(material.name).toBe('NeutralMannequin');
+    expect(material.name).toBe('TennisKit');
     const weights=body.geometry.attributes.skinWeight!;
     const joints=body.geometry.attributes.skinIndex!;
     for(let i=0;i<weights.count;i++){

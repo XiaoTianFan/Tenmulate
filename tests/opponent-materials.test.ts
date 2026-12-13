@@ -13,14 +13,15 @@ function standardShader(material: THREE.MeshStandardMaterial) {
   return shader;
 }
 
-it('smooths joint lighting before skinning and filters kit relief on the posed surface', () => {
+it('preserves the fitted skin and its normals, filtering kit relief on the posed surface', () => {
   const body = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
-  fitPracticeKit(body);
   const fitted = body.geometry.attributes.position.array.slice();
+  const normals = body.geometry.attributes.normal.array.slice();
+  fitPracticeKit(body);
   const shader = standardShader(body.material);
-  expect(shader.vertexShader).toContain('objectNormal = mix');
-  expect(shader.vertexShader.indexOf('objectNormal = mix'))
-    .toBeLessThan(shader.vertexShader.indexOf('#include <skinnormal_vertex>'));
+  expect(shader.vertexShader).not.toContain('objectNormal = mix');
+  expect(shader.vertexShader).toContain('panelUV = uv');
+  expect(body.geometry.attributes.normal.array).toEqual(normals);
   expect(shader.vertexShader).toContain('restPoint = position');
   expect(shader.vertexShader).not.toContain('transformed');
   expect(shader.fragmentShader).toContain('fwidth(restPoint)');

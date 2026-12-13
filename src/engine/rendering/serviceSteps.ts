@@ -43,7 +43,9 @@ export function serviceSteps(sample: MotionSample, supports: ReadonlyMap<string,
   const across = Math.sin(event.yaw) * (event.hand === 'left' ? 1 : -1);
   const down = -Math.cos(event.yaw);
   const margin = event.root.z - COURT.halfLength - .019;
-  const setback = event.tossEnabled ? THREE.MathUtils.clamp(.366 * down + .32 * across - margin, 0, .125) : 0;
+  // Envelope of the rounded toe box through heel lift, in the stance frame.
+  const toeReach = .388 * down + .284 * across;
+  const setback = event.tossEnabled ? THREE.MathUtils.clamp(toeReach - margin, 0, .16) : 0;
   const inverse = new THREE.Matrix4().copy(model.matrixWorld).invert();
   const orientation = (ankle: THREE.Object3D) => {
     const rotation = new THREE.Quaternion();

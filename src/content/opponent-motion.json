@@ -1,8 +1,8 @@
 {
   "id": "tennis-local-v1",
-  "url": "/assets/opponents/tennis-local-v1.64f3bc37161d.glb",
-  "sha256": "64f3bc37161dfc2fcf536e80a6e39465792bdc6a822dd26493d04d2ab2bd3eaf",
-  "bytes": 3198012,
+  "url": "/assets/opponents/tennis-local-v1.3061c2d24cfe.glb",
+  "sha256": "3061c2d24cfe2eb4447ee8f90e5ad991ad85d4324c91adfb931bbdc53faa3d97",
+  "bytes": 3693844,
   "skeleton": "quaternius-neutral-male-v1",
   "scale": 1.0016518264605205,
   "floorOffset": 0.01664881622212918,

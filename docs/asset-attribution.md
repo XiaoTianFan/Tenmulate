@@ -35,14 +35,18 @@ research fixtures are shipped.
 
 ## Opponent
 
-The articulated mannequin is based on Quaternius's CC0
-[Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html).
-The skeleton source comes from the CC0
+The practice opponent uses the continuous body, eye geometry and skeleton
+from Quaternius's CC0
 [Universal Base Characters Kit](https://quaternius.com/packs/universalbasecharacters.html).
-The original base character is a source carrier, not the current displayed model.
-The tennis motion library is visual-reference-led authored animation, not extracted
-player motion capture. Model licensing does not imply rights to source footage.
+The rig also retains the alignment of the CC0
+[Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)
+mannequin. Tenmulate reshapes the body and face, weights the neck independently
+of the shoulders, and adds a fitted shirt, shorts, cap, wristbands, socks and
+shoes. The practice partner has a generic face and unbranded kit. Tennis
+animations use authored joint motion informed by visual references. Source
+footage has separate rights and is excluded from the model.
 
+- [Model provenance and source checksums](../public/assets/opponents/tennis-athlete-v1.manifest.json)
 - [Mannequin notice](../public/assets/opponents/LICENSE.quaternius-mannequin.txt)
 - [Base-character notice](../public/assets/opponents/LICENSE.quaternius-neutral-male.txt)
 - [Character source record](../scripts/characters/source.json)
@@ -81,7 +85,7 @@ Indoor venues use authored scenes and generated material maps. Active venue
 manifests and delivery assets retain their source metadata.
 
 The court galleries, footwork sequence and replays in `docs/images/` show
-the app's own renderer and mannequin. The extra railings, glass, flags,
+the app's own renderer and practice opponent. The extra railings, glass, flags,
 court equipment, surface detail and display artwork are generated in code.
 The documentation images and videos are separate from the offline app cache.
 
