@@ -45,7 +45,7 @@ describe('local motion asset and shared contact clock', () => {
     }
     rig.dispose();
   });
-  it('takes two clear running steps without a shuffle, limb stretch or grip drift on short urgent routes', async () => {
+  it('makes a low lateral push and catch without crossing, limb stretch or grip drift on short urgent routes', async () => {
     const rig = await loadRig();
     const point = (name: string) => rig.group.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
     const floor = .087 * OPPONENT_MOTION.scale + OPPONENT_MOTION.floorOffset;
@@ -59,6 +59,9 @@ describe('local motion asset and shared contact clock', () => {
         const pose = sampleTravel(leg, Math.min(leg.end, frame / 240), hand);
         rig.sampleMotion(pose);
         const feet = [point('foot_l'), point('foot_r')];
+        const span = (feet[1]!.x - feet[0]!.x) * (hand === 'right' ? 1 : -1);
+        expect(span).toBeGreaterThan(.46);
+        expect(span).toBeLessThan(1.13);
         feet.forEach((p,i)=>{
           liftPeaks[i]=Math.max(liftPeaks[i]!,p.y-floor);
           const up=p.y>floor+.025;
@@ -81,8 +84,9 @@ describe('local motion asset and shared contact clock', () => {
         const grip = rig.getRacketSocket('right')!.matrixWorld.clone();
         rig.sampleMotion(pose); expect(rig.getRacketSocket('right')!.matrixWorld.elements).toEqual(grip.elements);
       }
-      // This rejects the prior running-clip label with only ~5–8 cm of heel lift.
-      expect(liftPeaks.every(height=>height>.14)).toBe(true);
+      // A quick chasse clears both soles without bringing the knees up
+      // to the height of an open-court sprint.
+      expect(liftPeaks.every(height=>height>.045 && height<.09)).toBe(true);
       expect(liftoffs).toEqual([1,1]);
     }
     rig.dispose();

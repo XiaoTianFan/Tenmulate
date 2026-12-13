@@ -2,7 +2,8 @@ import library from '../../content/opponent-motion.json';
 import type { MotionEvent, MotionSample, MotionLayers, StrokeId } from './opponentTimeline';
 import { movementRelease, overheadEntry, type RecoveryPlan } from './opponentRecovery';
 import { contactOffset, sampleShotStance } from './opponentStance';
-import { ease, mix, pivotSupport, readySupport } from './opponentFootwork';
+import { ease, mix } from './opponentSteps';
+import { pivotSupport, readySupport } from './opponentFootwork';
 
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 // Calibrated on the delivered clips' shoulder lines. Skip the backhand's

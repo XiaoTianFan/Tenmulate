@@ -9,6 +9,12 @@ export type TravelLeg = Readonly<{
   fromYaw: number; toYaw: number; stage: MovementStage;
   crossover?: boolean; clip?: MotionId; arrival?: MotionEvent; departure?: MotionEvent;
   ramp?: number;
+  /** Land the split on the first support of this approach. */
+  launch?: boolean;
+  /** Fraction of available time for the first push on a slower reply. */
+  gather?: number;
+  /** When the split interrupts recovery the centre of mass keeps moving. */
+  splitLanding?: number;
   /** Only chasing an overhead from the forecourt permits a turn away. */
   chaseLob?: boolean;
 }>;
@@ -19,8 +25,8 @@ export type RecoveryPlan = Readonly<{
 }>;
 
 export const SPLIT_SECONDS = .6;
-export const RECEIVE_REACTION_SECONDS = .15;
-export const RECEIVE_SPLIT_SECONDS = .32;
+export const RECEIVE_REACTION_SECONDS = .125;
+export const RECEIVE_SPLIT_SECONDS = .17 + RECEIVE_REACTION_SECONDS;
 
 export const horizontalDistance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 const between = (a: Vec3, b: Vec3, t: number) => t >= 1 ? b : t <= 0 ? a
@@ -108,17 +114,21 @@ function receive(previous: MotionEvent, next: MotionEvent, arrival: MotionEvent 
   const { center, splitStart, splitEnd } = receivingBase(previous, cue);
   const recover = leg(previous.root, center, previous.yaw, Math.PI, rate, 'recover', start,
     undefined, start < previous.end ? .4 / Math.min(1.5, rate) : 0);
-  const recovery = { ...recover, departure: start < previous.end ? previous : undefined, end: Math.min(recover.end, splitStart) };
+  // A player still covering the angle can split on the move. Take the
+  // last fraction of the route in flight, independent of the next side.
+  const moving = recover.end > splitStart - .22 && horizontalDistance(previous.root, center) > .42;
+  const recovery = { ...recover, departure: start < previous.end ? previous : undefined,
+    end: moving ? splitStart : Math.min(recover.end, splitStart),
+    splitLanding: moving ? splitEnd : undefined };
   const approach = leg(center, next.root, Math.PI, next.yaw, approachRate, 'approach', splitEnd, arrival);
   const turnTime = (next.clip.endsWith('volley') ? .21 : .33) / next.rate;
   const earliest = splitEnd + Math.max(duration(approach), turnTime);
   const end = Math.max(earliest, next.start);
-  // Cover most of a long approach early; for a body ball, stay balanced
-  // and reserve a short adjustment near the bounce. The swing has its own clock.
+  // Never put a wait between the split and the first push. Loose time
+  // belongs between the initial move and the smaller spacing adjustment.
   const move = duration(approach);
   const room = end - splitEnd;
-  const extra = Math.max(0, Math.min(room - move, .38 * move, .42));
-  const approachStart = end - move - extra;
+  const gather = room > 1.31 * move && room - move > .25 ? Math.max(.3, .88 * move / room) : undefined;
 
   // A few interceptions (notably serve-and-volley) require continuing an
   // attack. Only allow this route if even a maximum-effort split cannot reach
@@ -142,7 +152,7 @@ function receive(previous: MotionEvent, next: MotionEvent, arrival: MotionEvent 
   }
   return {
     kind: 'recovery', reception: 'react', center, splitStart, splitEnd, recover: recovery,
-    approach: { ...approach, start: approachStart, end }, end, requiredDuration: earliest - start,
+    approach: { ...approach, launch: true, gather, end }, end, requiredDuration: earliest - start,
   };
 }
 
@@ -173,7 +183,11 @@ export function planRecovery(previous: MotionEvent, next?: MotionEvent): Recover
   }
   const end = Math.max(start + requiredDuration, next?.start ?? 0, next ? 0 : previous.end);
   const splitEnd = end - (approach ? duration(approach) : 0);
+  // The reset interval also covers unlinked demonstration feeds. Don't
+  // bounce in place on the way to serve or stretch a hop to a whole second.
+  const moving = approach && horizontalDistance(center, approach.to) >= .015;
+  const split = moving && !next?.tossEnabled ? Math.min(.39, splitSeconds) : 0;
   return { kind: 'recovery', center, requiredDuration, end, recover,
-    splitStart: next ? splitEnd - splitSeconds : splitEnd, splitEnd,
-    approach: approach && ending(approach, end) };
+    splitStart: splitEnd - split, splitEnd,
+    approach: approach && { ...ending(approach, end), launch: !!split } };
 }

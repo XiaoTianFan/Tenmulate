@@ -82,6 +82,10 @@ export class OpponentRig {
   private joints: PoseJoints | null = null;
   private bakedCorrections: { bone: THREE.Object3D; position: THREE.Vector3; quaternion: THREE.Quaternion }[] = [];
   private readonly readyHips = new THREE.Quaternion();
+  private readonly turnBasis = new THREE.Matrix3();
+  private readonly turnAxis = new THREE.Vector3();
+  private readonly turnRotation = new THREE.Quaternion();
+  private readonly elbowAngles = new THREE.Euler();
   private strokeBody: StrokeBody | null = null;
   private legs: OpponentLegs | null = null;
   private readonly bindRotations = new Map<string, THREE.Quaternion>();
@@ -297,7 +301,7 @@ export class OpponentRig {
       const legs = this.legActions.get(name)!;
       legs.enabled = action.enabled = true;
       legs.weight = action.weight = 1;
-      const capture = (key: string, time: number) => {
+      const capture = (key: string, time: number, grounded = false) => {
         legs.time = action.time = time;
         this.mixer!.update(0); this.group.updateMatrixWorld(true);
         const foot = (side: 'l' | 'r') => this.model!.getObjectByName(`foot_${side}`)!;
@@ -308,7 +312,23 @@ export class OpponentRig {
             .decompose(new THREE.Vector3(), q, new THREE.Vector3());
           return q;
         };
-        this.stanceSupports.set(key, { feet: { left: point('l'), right: point('r') }, rotations: { left: rotation('l'), right: rotation('r') } });
+        const left = point('l'), right = point('r');
+        if (grounded) {
+          // A small heel lift held for the whole stroke leaves the shoe
+          // hovering. Project the stance onto the soles while preserving
+          // its centre, foot line and calibrated hip-to-hip support span.
+          const width = left.distanceTo(right);
+          const floor = .087 * OPPONENT_MOTION.scale + OPPONENT_MOTION.floorOffset + .0015;
+          left.y = Math.min(left.y, floor);
+          right.y = Math.min(right.y, floor);
+          const spread = Math.sqrt(width * width - (left.y - right.y) ** 2);
+          const axis = right.clone().sub(left).setY(0);
+          const extra = (spread - axis.length()) * .5;
+          axis.normalize();
+          left.addScaledVector(axis, -extra);
+          right.addScaledVector(axis, extra);
+        }
+        this.stanceSupports.set(key, { feet: { left, right }, rotations: { left: rotation('l'), right: rotation('r') } });
       };
       if (name === 'ready') {
         capture(name, 0);
@@ -329,7 +349,7 @@ export class OpponentRig {
           }
           capture('release-' + name, metadata.contact + supportSeconds(name));
         } else {
-          capture(name, metadata.contact);
+          capture(name, metadata.contact, true);
           const position = (key: string) => this.group.worldToLocal(this.model!.getObjectByName(key)!.getWorldPosition(new THREE.Vector3()));
           const frame = new THREE.Matrix4().copy(this.group.matrixWorld).invert().multiply(this.model.getObjectByName('TennisRacket')!.matrixWorld);
           const axis = new THREE.Vector3(0, 0, 1).transformDirection(frame);
@@ -399,6 +419,18 @@ export class OpponentRig {
     }
   }
 
+  /** Transform a court-space rotation axis through the actual parent
+   * basis. getWorldQuaternion drops reflections and can tip a left-handed
+   * player's torso away from a diagonal push. The model is uniformly
+   * scaled, with the reflection on the group's X axis only. */
+  private turnInCourt(bone: THREE.Object3D, x: number, y: number, z: number, angle: number) {
+    const parent = bone.parent!;
+    parent.updateWorldMatrix(true, false);
+    this.turnBasis.setFromMatrix4(parent.matrixWorld).transpose();
+    this.turnAxis.set(x, y, z).applyMatrix3(this.turnBasis).normalize();
+    bone.quaternion.premultiply(this.turnRotation.setFromAxisAngle(this.turnAxis, angle * this.group.scale.x));
+  }
+
   /** Sample the same absolute time as ball physics, including backwards seeks. */
   sampleMotion(sample: MotionSample, focus?: BallFocus): void {
     const joints = this.joints;
@@ -431,30 +463,24 @@ export class OpponentRig {
     // adjacent keys of a single action. Project all poses onto the same
     // flexion and forearm roll coordinates, including the approach seam.
     for (const elbow of [joints.lowerarm_l, joints.lowerarm_r]) {
-      const angles = new THREE.Euler().setFromQuaternion(elbow.quaternion, 'XYZ');
+      const angles = this.elbowAngles.setFromQuaternion(elbow.quaternion, 'XYZ');
       angles.x = THREE.MathUtils.clamp(angles.x, 0, THREE.MathUtils.degToRad(150));
       angles.y = THREE.MathUtils.clamp(angles.y, -THREE.MathUtils.degToRad(88), THREE.MathUtils.degToRad(88));
       angles.z = 0;
       elbow.quaternion.setFromEuler(angles);
     }
+    this.strokeBody?.steer(sample, this.readyHips);
     const transfer = this.strokeBody?.apply(sample);
     if (sample.travelLean && sample.movement) {
       // Push-off and braking tilt the torso while retaining the gait's pelvis
       // and planted-leg geometry. Stroke samples never receive this overlay.
-      const pelvis = joints.spine_01;
       const heading = sample.movement.heading;
-      const axis = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading))
-        .applyQuaternion(pelvis.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
-      pelvis.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, sample.travelLean));
+      this.turnInCourt(joints.spine_01, Math.cos(heading), 0, -Math.sin(heading), sample.travelLean);
     }
     if (sample.lookYaw) {
       // Split the counter-turn over the neck and head, respecting the mirrored rig.
-      const turn = sample.lookYaw * (sample.hand === 'left' ? -1 : 1);
-      for (const [name, weight] of [['neck_01', .4], ['Head', .6]] as const) {
-        const bone = joints[name];
-        const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
-        bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, turn * weight));
-      }
+      this.turnInCourt(joints.neck_01, 0, 1, 0, .4 * sample.lookYaw);
+      this.turnInCourt(joints.Head, 0, 1, 0, .6 * sample.lookYaw);
     }
     updateLegMatrices(joints);
     const left = location(joints.foot_l);
@@ -522,9 +548,10 @@ export class OpponentRig {
     } else if ((fixed || sample.footTargets) && travelFootWeight > 1e-7) {
       const support = (side: OpponentHand, ankle: THREE.Vector3) => fixed
         ? stepSupport(this.stanceSupports, sample, side)
-        : { point: ankle.lerp(new THREE.Vector3().copy(sample.footTargets![side]), travelFootWeight), rotation: undefined };
+        : { point: ankle.lerp(new THREE.Vector3().copy(sample.footTargets![side]), travelFootWeight), rotation: undefined, yaw: sample.yaw };
       const targets = { left: support('left', left), right: support('right', right) };
-      if (fixed) clearPassingFeet(sample.steps!, targets.left.point, targets.right.point);
+      const leftHip = location(joints.thigh_l), rightHip = location(joints.thigh_r);
+      if (fixed) clearPassingFeet(fixed, targets.left, targets.right, leftHip, rightHip);
       // Lower the hips just enough that both authored stride anchors are reachable.
       // This avoids stretching the legs or allowing a planted ankle to slide.
       const compression = sample.steps?.compression ?? 0;
@@ -533,7 +560,7 @@ export class OpponentRig {
       // sudden 4 mm of extra flex can move a nearly straight knee 2 cm.
       const reserve = .006 - .004 * stanceWeight + .48 * Math.max(0, compression);
       for (const [side, target] of [['l', targets.left.point], ['r', targets.right.point]] as const) {
-        const hip = location(joints[`thigh_${side}`]);
+        const hip = side === 'l' ? leftHip : rightHip;
         const knee = location(joints[`calf_${side}`]);
         const ankle = location(joints[`foot_${side}`]);
         const reach = hip.distanceTo(knee) + knee.distanceTo(ankle) - reserve;
@@ -548,9 +575,10 @@ export class OpponentRig {
       }
       const authored = overlay && !this.stanceSupports.has(stroke);
       const ready = sample.layers.find(l => l.clip === 'ready' || l.clip === 'split-step')?.weight ?? 0;
-      const kneeWeight = fixed ? (1 - ready ** 3) * (authored ? 1 - overlay.support : 1) : 0;
+      const kneeWeight = fixed ? Math.max(1 - ready ** 3, fixed.open ?? 0) * (authored ? 1 - overlay.support : 1) : 0;
       const useAuthoredBend = travelFootWeight < 1 || !!authored || (!!fixed && ready > 0);
-      this.legs!.plant(targets.left, targets.right, useAuthoredBend, kneeWeight);
+      const stride = fixed ? THREE.MathUtils.smoothstep(Math.max(fixed.left.lift, fixed.right.lift), 0, .35) : 0;
+      this.legs!.plant(targets.left, targets.right, useAuthoredBend, kneeWeight, stride);
     }
     const service = serviceSteps(sample, this.stanceSupports, joints, this.model, this.group);
     if (service) this.legs!.plant(service.left, service.right, true, service.kneeGuide);

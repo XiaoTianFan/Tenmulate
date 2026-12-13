@@ -87,14 +87,22 @@ describe('shared opponent stroke selection and economical footwork', () => {
     expect(pose.layers.find(l => l.clip === 'run-forward')!.weight).toBeGreaterThan(.95);
   });
 
-  it('holds a nearby neutral position and spends spare receiving time ready before a concise approach', () => {
+  it('holds a nearby neutral position until the read, then opens and makes a small final adjustment', () => {
     const a = { ...motionEvent(base), root: { x: .4, y: 0, z: 13.4 }, recoveryPolicy: 'auto' as const };
     const b = { ...a, index: 1, root: { x: .65, y: 0, z: 13.4 }, start: 9, end: 11, contactTime: 9.5,
       incomingContact: { releaseTime: 6, contactTime: 9.5, phase: 'descent' as const } };
     const plan = planRecovery(a, b);
     expect(plan.recover.from).toEqual(plan.recover.to);
-    expect(plan.approach!.start).toBeGreaterThan(plan.splitEnd + 1);
-    expect(plan.approach!.end).toBe(9);
-    expect(plan.approach!.end - plan.approach!.start).toBeLessThan(1);
+    const leg = plan.approach!;
+    expect(leg.start).toBe(plan.splitEnd);
+    expect(leg.end).toBe(9);
+    const open = sampleTravel(leg, leg.start + .4, 'right');
+    const fine = sampleTravel(leg, leg.end - .6, 'right');
+    expect(open.movement!.pattern).toBe('adjust');
+    expect(open.root.x).toBeGreaterThan(.45);
+    expect(fine.root.x).toBeGreaterThan(open.root.x);
+    expect(fine.root.x).toBeLessThan(b.root.x);
+    expect(fine.movement!.speed).toBeLessThan(open.movement!.speed);
+    expect(sampleTravel(leg, leg.end, 'right').root.x).toBeCloseTo(b.root.x, 8);
   });
 });

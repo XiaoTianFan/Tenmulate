@@ -1,11 +1,13 @@
 import library from '../../content/opponent-motion.json';
 import type { Vec3 } from '../../domain/vector';
 import type { MotionEvent, MotionId, MotionSample } from './opponentTimeline';
-import { ease, mix, point, yawMix, footwork, pivotSupport, readyAnchor, readySupport, travelCurve } from './opponentFootwork';
+import { ease, mix, point, yawMix, readyAnchor } from './opponentSteps';
+import { footwork, pivotSupport, splitSupport, travelCurve } from './opponentFootwork';
 export { travelCurve } from './opponentFootwork';
 import { prepareStroke } from './opponentTransition';
+import { afterContact } from './runningContact';
 import { MAX_OPPONENT_SPEED, MAX_TRAVEL_ACCELERATION } from './courtTravel';
-import { horizontalDistance, SPLIT_SECONDS, type TravelLeg, type MovementStage, type RecoveryPlan } from './opponentRecovery';
+import { horizontalDistance, type TravelLeg, type MovementStage, type RecoveryPlan } from './opponentRecovery';
 export { MAX_OPPONENT_SPEED, MAX_TRAVEL_ACCELERATION } from './courtTravel';
 export * from './opponentRecovery';
 
@@ -15,12 +17,9 @@ export function travelDuration(from:Vec3,to:Vec3,pace=MAX_OPPONENT_SPEED,acceler
   const d=horizontalDistance(from,to);
   return d<.015?0:Math.max(.3,d/(.7*pace),Math.sqrt(Math.PI*d/(1.4*.26*acceleration)));
 }
-function rest(root:Vec3,yaw:number,hand:'left'|'right',stage:MovementStage,time=0,split=false):MotionSample {
-  const airborne = clamp((time / SPLIT_SECONDS - .22) / .52);
-  const lift = .064 * Math.sin(Math.PI * airborne);
+function rest(root:Vec3,yaw:number,hand:'left'|'right',stage:MovementStage):MotionSample {
   return {root,yaw,hand,event:null,verticalCorrection:0,toss:null,movement:{stage,speed:0,distance:0,phase:0,heading:yaw},
-    steps: split ? readySupport(root, yaw, hand, lift) : undefined,
-    layers:[{clip:split?'split-step':'ready',time:split?clamp(time/SPLIT_SECONDS)*library.clips['split-step'].duration:0,weight:1}]};
+    layers:[{clip:'ready',time:0,weight:1}]};
 }
 
 function arrivalRest(leg:TravelLeg,hand:'left'|'right'):MotionSample {
@@ -108,17 +107,25 @@ function runningSplit(sample: MotionSample, phase: number): MotionSample {
   };
 }
 
-export function sampleRecovery(plan:RecoveryPlan,time:number,hand:'left'|'right'):MotionSample {
+export function sampleRecovery(plan:RecoveryPlan,time:number,hand:'left'|'right',previous?:TravelLeg):MotionSample {
   if(time<plan.recover.start)return rest(plan.recover.from,plan.recover.fromYaw,hand,'ready');
-  if (time < plan.recover.end) {
-    const travel = sampleTravel(plan.recover, time, hand);
+  const recovery = afterContact(plan, previous);
+  if (time < recovery.end) {
+    const travel = sampleTravel(recovery, time, hand);
     const span = plan.splitEnd - plan.splitStart;
     return plan.reception === 'continue' && span > .16 && time > plan.splitStart && time < plan.splitEnd
       ? runningSplit(travel, (time - plan.splitStart) / span) : travel;
   }
   if(plan.kind==='direct')return arrivalRest(plan.recover,hand);
   if(time<plan.splitStart)return rest(plan.center,plan.recover.toYaw,hand,'ready');
-  if(time<plan.splitEnd)return rest(plan.center,plan.recover.toYaw,hand,'split',(time-plan.splitStart)*SPLIT_SECONDS/(plan.splitEnd-plan.splitStart),true);
+  if (time < plan.splitEnd && plan.approach?.launch) {
+    const phase = (time - plan.splitStart) / (plan.splitEnd - plan.splitStart);
+    return {
+      hand, event: null, verticalCorrection: 0, toss: null, yaw: recovery.toYaw,
+      layers: [{ clip: 'split-step', time: phase * library.clips['split-step'].duration, weight: 1 }],
+      ...splitSupport(recovery, plan.approach, hand, time, phase),
+    };
+  }
   if(plan.approach&&time<plan.approach.start)return rest(plan.center,plan.approach.fromYaw,hand,'ready');
   if(plan.approach&&time<plan.approach.end)return sampleTravel(plan.approach,time,hand);
   return plan.approach?arrivalRest(plan.approach,hand):rest(plan.center,Math.PI,hand,'ready');

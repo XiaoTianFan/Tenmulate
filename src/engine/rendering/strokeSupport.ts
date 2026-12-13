@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import library from '../../content/opponent-motion.json';
-import { readyAnchor, type StepSupport } from '../session/opponentFootwork';
+import { readyAnchor, type StepSupport } from '../session/opponentSteps';
 import { supportSeconds } from '../session/opponentRecovery';
 import type { MotionSample } from '../session/opponentTimeline';
 import { rotateStanceSupport, stanceAngle, stanceFootStep, type StanceSupport } from './stanceTargets';
@@ -12,6 +12,7 @@ export type FootSupport = Readonly<{
 
 export type Reach = Readonly<{ axis: THREE.Vector3; arm: THREE.Vector3 }>;
 const up = new THREE.Vector3(0, 1, 0);
+const across = new THREE.Vector3(1, 0, 0);
 const turn = (angle: number) => new THREE.Quaternion().setFromAxisAngle(up, angle);
 
 /** Step into a high backhand, hold the whole base through contact, then
@@ -81,7 +82,9 @@ export function stepSupport(supports: ReadonlyMap<string, FootSupport>, sample: 
   const steps = sample.steps!, step = steps[side];
   const point = new THREE.Vector3().copy(step.point);
   const sign = sample.hand === 'left' ? -1 : 1;
-  const rotation = turn((step.yaw - sample.yaw) * sign).multiply(supports.get('ready')!.rotations[side]);
+  const rotation = turn((step.yaw - sample.yaw) * sign);
+  if (step.roll) rotation.multiply(new THREE.Quaternion().setFromAxisAngle(across, step.roll));
+  rotation.multiply(supports.get('ready')!.rotations[side]);
   for (const [event, weight, phase] of [[steps.departure, step.takeoff, 'release'], [steps.arrival, step.landing, 'entry']] as const) {
     if (!event || weight <= 0) continue;
     const support = supports.get(event.stance ? event.clip : phase + '-' + event.clip);
@@ -92,26 +95,51 @@ export function stepSupport(supports: ReadonlyMap<string, FootSupport>, sample: 
     offset.add(event.root).sub(readyAnchor(event.root, event.yaw, event.hand, side));
     point.addScaledVector(offset, weight);
     const footTurn = event.stance ? (angle - stanceAngle(support.feet)) * .5 : 0;
-    const yaw = (event.yaw - sample.yaw) * sign + footTurn;
+    // A drop step under a lob already carries the change of direction.
+    // Release the calibrated toe angle in that moving frame. Blending
+    // back to the court-facing shoe can cross the 180° slerp boundary.
+    const reference = phase === 'release' && sample.movement?.pattern === 'lob-chase' ? step.yaw : event.yaw;
+    const yaw = (reference - sample.yaw) * sign + footTurn;
     rotation.slerp(turn(yaw).multiply(support.rotations[side]), weight);
   }
-  return { point, rotation };
+  // The foot-to-toe vector lies along local +Y. Use its fitted direction,
+  // including the pivot into the stroke, for toe-to-heel clearance.
+  const { x, y, z, w } = rotation;
+  const yaw = sample.yaw + sign * Math.atan2(x * y - z * w, y * z + x * w);
+  return { point, rotation, yaw, open: (steps.open ?? 0) * (side === 'left' ? 1 : -1) };
 }
 
-/** Separate passing shoes along the intended crossing lane. Only displace
- * airborne feet. A planted shoe remains fixed even when the other steps over. */
-export function clearPassingFeet(steps: StepSupport, left: THREE.Vector3, right: THREE.Vector3) {
+/** Separate swing shoes across the actual hips. A coiled runner can
+ * already face the stroke during the last stride. Only a connecting
+ * crossover temporarily needs the second lane in front of or behind the
+ * planted foot. Never move the ground support to make room. */
+type Shoe = Readonly<{ point: THREE.Vector3; yaw: number }>;
+export function clearPassingFeet(steps: StepSupport, left: Shoe, right: Shoe,
+  leftHip: THREE.Vector3, rightHip: THREE.Vector3) {
+  const x = right.point.x - left.point.x, z = right.point.z - left.point.z;
+  const radius2 = x * x + z * z;
+  if (radius2 >= .81) return;
+  const low = steps.lane?.cross ? .145 : .057;
+  const high = steps.lane?.cross ? .44 : .39;
+  const l = THREE.MathUtils.smoothstep(steps.left.lift, low, high);
+  const r = THREE.MathUtils.smoothstep(steps.right.lift, low, high);
+  if (!l && !r) return;
+  const hx = rightHip.x - leftHip.x, hz = rightHip.z - leftHip.z;
+  const across = Math.atan2(hz, hx);
   const lane = steps.lane;
-  if (!lane) return;
-  const x = right.x - left.x, z = right.z - left.z;
-  const along = Math.abs(x * lane.z - z * lane.x);
-  const gap = x * lane.x + z * lane.z;
-  if (along >= .48 || gap >= .215) return;
-  const l = THREE.MathUtils.smoothstep(steps.left.lift, .07, .45);
-  const r = THREE.MathUtils.smoothstep(steps.right.lift, .07, .45);
-  const offset = (.215 - gap) * (1 - THREE.MathUtils.smoothstep(along, .14, .48)) / Math.max(1, l + r);
-  left.x -= l * lane.x * offset;
-  left.z -= l * lane.z * offset;
-  right.x += r * lane.x * offset;
-  right.z += r * lane.z * offset;
+  const angle = lane?.cross ? across + lane.cross * Math.atan2(hx * lane.z - hz * lane.x, hx * lane.x + hz * lane.z)
+    : across;
+  const a = Math.cos(angle), b = Math.sin(angle);
+  const along = Math.abs(x * b - z * a);
+  const gap = x * a + z * b;
+  // Toe-to-heel passes use more space than side-by-side shoes.
+  const facing = (yaw: number) => Math.sin(yaw) * a + Math.cos(yaw) * b;
+  const clearance = .213 + .139 * Math.max(0, facing(left.yaw), -facing(right.yaw));
+  if (along >= .78 || gap >= clearance) return;
+  const fade = (1 - THREE.MathUtils.smoothstep(along, .26, .78)) * (1 - THREE.MathUtils.smoothstep(radius2, .36, .81));
+  const offset = (clearance - gap) * fade / Math.max(1, l + r);
+  left.point.x -= l * a * offset;
+  left.point.z -= l * b * offset;
+  right.point.x += r * a * offset;
+  right.point.z += r * b * offset;
 }

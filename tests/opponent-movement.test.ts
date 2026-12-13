@@ -5,6 +5,20 @@ import { planRecovery, recoveryCenter, sampleTravel, sampleMovementDrill, MOVEME
 
 const rep=(x:number,index=0,hand:'left'|'right'='right',z=12.8)=>({index,startTime:3+index*10,shot:{...SHOTS[0]!,family:'groundstroke' as const,stroke:(x>0?'forehand':'backhand') as 'forehand'|'backhand',opponentHand:hand,source:{x,y:1.1,z},target:{x:0,z:-9}}});
 describe('court recovery and distance-driven footwork',()=>{
+  it('stays grounded before the opening feed, a stationary repeat and the service toss', () => {
+    const first = motionEvent(rep(1));
+    const previous = { ...first, home: first.root };
+    for (const family of ['groundstroke', 'serve'] as const) {
+      const repeat = rep(1, 1);
+      const next = motionEvent({ ...repeat, shot: { ...repeat.shot, family } });
+      const plan = planRecovery(previous, next);
+      expect(plan.splitEnd).toEqual(plan.splitStart);
+      for (const t of [.48, .31, .15]) {
+        expect(sampleOpponentTimeline([next], next.start - t)!.layers[0]!.clip).toBe('ready');
+        expect(sampleOpponentTimeline([previous, next], plan.splitEnd - t)!.layers[0]!.clip).toBe('ready');
+      }
+    }
+  });
   it('reserves an in-place turn when a stroke finishes at its recovery center',()=>{
     const event=motionEvent(rep(0));
     const center={x:event.root.x+.005,y:0,z:event.root.z};

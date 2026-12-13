@@ -24,12 +24,11 @@ function hipLead(t: number, forehand: boolean) {
     * (1 - .27 * smooth(t, .003, .127) - .73 * smooth(t, .171, .357));
 }
 
-/** The root has stopped, but the outside leg still has to absorb the run.
- * Express the route in the unmirrored hitting frame. These two pulses fit
- * inside the shortest volley support and have zero slope at contact. */
+/** For a planted stroke the outside leg still absorbs residual momentum.
+ * A running contact already carries this movement on its own clock. */
 function braking(sample: MotionSample, t: number) {
   const leg = sample.approach;
-  if (!leg || t <= -.17 || t >= .17) return;
+  if (sample.movement || !leg || t <= -.17 || t >= .17) return;
   const dx = leg.to.x - leg.from.x, dz = leg.to.z - leg.from.z;
   const distance = Math.hypot(dx, dz);
   const effort = smooth(distance, .4, 3.8) * smooth(distance / Math.max(.01, leg.end - leg.start), .65, 3.6);
@@ -73,6 +72,20 @@ export class StrokeBody {
     hips.rotateOnWorldAxis(this.vertical, angle);
     hips.position.add(offset.sub(spine.position.clone().applyQuaternion(hips.quaternion)));
     spine.quaternion.premultiply(hips.quaternion.clone().invert().multiply(before));
+  }
+
+  /** Steer the pelvis under the independently coiled trunk. Extract the
+   * current twist relative to ready, leaving the authored tilt and roll
+   * intact. Limit the extra separation on an inside-out approach. */
+  steer(sample: MotionSample, ready: THREE.Quaternion) {
+    const intent = sample.steps?.hip;
+    if (!intent?.weight) return;
+    const v = this.vertical;
+    const q = this.hips.quaternion.clone().multiply(ready.clone().invert());
+    const twist = 2 * Math.atan2(v.x * q.x + v.y * q.y + v.z * q.z, q.w);
+    const target = (intent.yaw - sample.yaw) * (sample.hand === 'right' ? 1 : -1);
+    const delta = Math.atan2(Math.sin(target - twist), Math.cos(target - twist));
+    this.pivot(THREE.MathUtils.clamp(delta * intent.weight, -.78, .78));
   }
 
   apply(sample: MotionSample): Transfer | undefined {
@@ -180,7 +193,8 @@ export class StrokeBody {
     // step through the shot, open ones push more across the court. The IK
     // pass below keeps the feet on their existing anchors while the hips move.
     const plant = volley ? bell(t, -.424, -.139, 0) : bell(t, -.543, -.193, 0);
-    const shift = drive * support * room;
+    const inStride = sample.event && sample.movement ? bell(t, -.145, 0, .194) : 0;
+    const shift = drive * support * room * (1 - .84 * inStride);
     const sink = plant * support * (1 - .57 * low);
     return {
       x: side * (.014 + .046 * open) * shift + .035 * (brake?.x ?? 0),

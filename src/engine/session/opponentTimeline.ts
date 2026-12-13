@@ -1,7 +1,8 @@
-import { movementRelease, overheadEntry, planRecovery, sampleRecovery } from './opponentMovement';
+import { movementRelease, overheadEntry, planRecovery, sampleRecovery, sampleTravel } from './opponentMovement';
+import { runningContact } from './runningContact';
 import type { MovementStage, RecoveryPlan } from './opponentMovement';
-import type { TravelLeg } from './opponentRecovery';
-import type { StepPattern, StepSupport } from './opponentFootwork';
+import { RECEIVE_REACTION_SECONDS, type TravelLeg } from './opponentRecovery';
+import type { StepPattern, StepSupport } from './opponentSteps';
 import { prepareOverhead, sampleTransition } from './opponentTransition';
 import { reachableDistance } from './courtTravel';
 export { MAX_OPPONENT_SPEED } from './opponentMovement';
@@ -174,7 +175,7 @@ function previewStart(next: MotionEvent): MotionEvent {
   const start = next.incomingContact!.releaseTime;
   const center = { x: 0, y: 0, z: Math.max(3, Math.min(13, next.root.z)) };
   const d = Math.hypot(next.root.x - center.x, next.root.z - center.z);
-  const available = next.start - start - .15;
+  const available = next.start - start - RECEIVE_REACTION_SECONDS;
   const fraction = d ? Math.min(1, reachableDistance(available, next.movementRate ?? 1) / d) : 0;
   const root = { x: mix(next.root.x, center.x, fraction), y: 0, z: mix(next.root.z, center.z, fraction) };
   const opening = { ...next, root, home: root, yaw: Math.PI, end: 0, tossEnabled: false };
@@ -220,16 +221,33 @@ export const sampleOpponentTimeline = (events: readonly MotionEvent[], time: num
     // The binary search changes sides at contact. Use the same approach
     // before and after the strike, including on a direct seek to the finish.
     const approach = approachTo(event, events[event === next ? lo - 1 : lo - 2]);
-    return { root: event.root, yaw: event.yaw, hand: event.hand, event, verticalCorrection, approach,
-      layers: [{ clip: event.clip, time: localTime, weight: 1 }], stance: sampleShotStance(event, localTime), toss };
+    // On a stretch the hands have joined the authored swing while the
+    // feet are still on the approach clock. Use that clock past impact.
+    // Older compiled drills can hand the arms off a fraction before
+    // their final plant. Complete any reachable step under the swing.
+    const finishingStep = approach?.launch && time < approach.end && approach.end <= event.contactTime;
+    const strike: MotionSample = {
+      root: event.root, yaw: event.yaw, hand: event.hand, event, verticalCorrection, approach,
+      layers: [{ clip: event.clip, time: localTime, weight: 1 }], stance: sampleShotStance(event, localTime), toss,
+    };
+    if (!approach || (!finishingStep && !runningContact(approach))) return strike;
+    const travel = sampleTravel(approach, time, event.hand);
+    // Keep the authored pelvis translation and racket path. Only the
+    // continuing foot plants and court translation carry through impact.
+    return { ...strike, root: time === event.contactTime ? event.root : travel.root,
+      yaw: finishingStep ? travel.yaw : event.yaw, movement: travel.movement,
+      steps: travel.steps, footTargets: travel.footTargets };
   }
   if (previous || next?.home || next?.incomingContact) {
     const from = previous ?? previewStart(next);
     const plan = transition(from, next);
-    const base = sampleRecovery(plan, time, next?.hand ?? previous.hand);
+    const incoming = previous?.incomingContact && time < Math.max(plan.splitEnd, plan.recover.end)
+      ? approachTo(previous, events[lo - 2]) : undefined;
+    const base = sampleRecovery(plan, time, next?.hand ?? previous.hand, incoming);
     return sampleTransition(base, plan, previous, next, time);
   }
-  const splitStart = next.start - .6;
+  // An isolated opening feed has no read, travel or push-off to support.
+  // Stay on the ready feet until the actual preparation or service toss.
   return { root: next.root, yaw: next.yaw, hand: next.hand, event: null, verticalCorrection: 0, toss: null,
-    layers: [{ clip: time >= splitStart ? 'split-step' : 'ready', time: time >= splitStart ? time - splitStart : 0, weight: 1 }] };
+    layers: [{ clip: 'ready', time: 0, weight: 1 }] };
 };

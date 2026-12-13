@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PLAYER_DRILLS } from '../src/content/playerDrills';
+import { ballDefaults, farZone, receivingZone } from '../src/content/playerShots';
 import { SHOTS } from '../src/content/bundled';
 import { OpponentRig } from '../src/engine/rendering/OpponentRig';
 import { compileSession, type SessionSettings } from '../src/engine/session/compileSession';
@@ -158,9 +159,26 @@ describe('rendered receiving and recovery poses', () => {
       const moving = poseAt(events, plan.recover.start + .19);
       expect(moving.upperBody?.phase).toBe('finish');
       expect(moving.movement!.speed).toBeGreaterThan(.3);
+      // A mirror reverses rotation sense. The world-space push-off
+      // must still tilt the shoulders in the direction of acceleration.
+      const heading = moving.movement!.heading;
+      const axis = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
+      const trunk = () => point('neck_01').sub(point('spine_01'));
+      rig.sampleMotion({ ...moving, travelLean: 0 });
+      const upright = trunk();
+      for (const angle of [.14, -.11]) {
+        rig.sampleMotion({ ...moving, travelLean: angle });
+        expect(trunk().distanceTo(upright.clone().applyAxisAngle(axis, angle))).toBeLessThan(1e-6);
+      }
       expect(horizontalDistance(moving.root, a.root)).toBeGreaterThan(.03);
       expect(poseAt(events, incoming.releaseTime).movement!.stage).toBe('split');
       expect(Math.min(point('foot_l').y, point('foot_r').y)).toBeGreaterThan(.14);
+      expect(plan.splitEnd - incoming.releaseTime).toBeCloseTo(.125, 6);
+      expect(plan.approach!.start).toBe(plan.splitEnd);
+      poseAt(events, plan.splitEnd);
+      expect(point('foot_l').distanceTo(point('foot_r'))).toBeGreaterThan(.67);
+      expect(point('calf_l').distanceTo(point('calf_r'))).toBeGreaterThan(.48);
+      expect(poseAt(events, plan.splitEnd + .1).movement!.speed).toBeGreaterThan(.22);
       // Inspect the shoulder line of the real skinned character, not a clip label.
       for (const time of [incoming.netTime!, incoming.bounceTime!, b.start - 1e-5]) {
         const pose = poseAt(events, time);
@@ -192,6 +210,43 @@ describe('rendered receiving and recovery poses', () => {
       expect(receivingFocus(poseAt(events, b.contactTime + .27), b.contactTime + .27)).toBeUndefined();
       rig.sampleMotion(hit, receivingFocus(hit, b.contactTime));
       expect(point('RacketContact').distanceTo(b.source)).toBeLessThan(.002);
+      if (i === 1) {
+        expect(hit.movement).toBeUndefined();
+        expect(poseAt(events, b.contactTime + .15).root).toEqual(b.root);
+        continue;
+      }
+      // A push from the first shot, a moving split, then a running save.
+      // Check the rendered hips and shoes as well as the scalar route.
+      expect(plan.recover.splitLanding).toBe(plan.splitEnd);
+      expect(poseAt(events, incoming.releaseTime).movement!.speed).toBeGreaterThan(.15);
+      const mid = poseAt(events, (plan.splitEnd + b.start) / 2);
+      expect(mid.movement?.pattern).toBe('run');
+      const hips = point('thigh_r').sub(point('thigh_l'));
+      expect(Math.abs(hips.z)).toBeGreaterThan(1.4 * Math.abs(hips.x));
+      const front = poseAt(events, b.start);
+      expect(front.movement!.speed).toBeGreaterThan(1.5);
+      expect(horizontalDistance(front.root, b.root)).toBeGreaterThan(.3);
+      expect(hit.root).toEqual(b.root);
+      expect(hit.movement!.speed).toBeGreaterThan(1.4);
+      poseAt(events, b.contactTime);
+      expect(point('foot_l').distanceTo(point('foot_r'))).toBeGreaterThan(.8);
+      const after = poseAt(events, b.contactTime + .14);
+      expect(after.movement!.speed).toBeLessThan(hit.movement!.speed);
+      expect(after.movement!.speed).toBeGreaterThan(.4);
+      expect(horizontalDistance(after.root, b.root)).toBeGreaterThan(.14);
+      const stop = poseAt(events, movementRelease(b));
+      expect(stop.movement!.speed).toBeCloseTo(0, 6);
+      const push = poseAt(events, movementRelease(b) + .15);
+      expect(push.movement!.stage).toBe('recover');
+      expect(horizontalDistance(push.root, b.root)).toBeLessThan(horizontalDistance(stop.root, b.root));
+      // Recovery covers the extra carry. Keep it within the same physical
+      // limits as the outward run even at the fastest movement setting.
+      const fast = [...events.slice(0, i), { ...b, movementRate: 3 }];
+      for (let t = movementRelease(b) + .01; t < movementRelease(b) + 1.5; t += .0125) {
+        const motion = sampleOpponentTimeline(fast, t)!.movement!;
+        expect(motion.speed).toBeLessThanOrEqual(MAX_OPPONENT_SPEED + 1e-7);
+        expect(Math.abs(motion.acceleration ?? 0)).toBeLessThanOrEqual(MAX_TRAVEL_ACCELERATION + 1e-7);
+      }
     }
 
     const names = ['pelvis', 'calf_l', 'calf_r', 'foot_l', 'foot_r', 'hand_r', 'RacketContact'];
@@ -220,7 +275,7 @@ describe('rendered receiving and recovery poses', () => {
     expect(kneeGap).toBeGreaterThan(.105);
     for (let i = 0; i < events.length - 1; i++) {
       const a = events[i]!, b = events[i + 1]!, p = planRecovery(a, b);
-      for (const t of [movementRelease(a), p.recover.end, p.splitStart, p.splitEnd, p.approach!.start, b.start]) {
+      for (const t of [movementRelease(a), p.recover.end, p.splitStart, p.splitEnd, b.start, b.contactTime, movementRelease(b)]) {
         const before = snapshot(t - 1e-6), after = snapshot(t + 1e-6);
         expect(Math.max(...before.map((v, j) => v.distanceTo(after[j]!)))).toBeLessThan(.0005);
       }
@@ -228,6 +283,86 @@ describe('rendered receiving and recovery poses', () => {
       snapshot(b.contactTime); snapshot(a.start);
       snapshot(b.incomingContact!.netTime!).forEach((v, j) => expect(v.distanceTo(coil[j]!)).toBeLessThan(1e-7));
     }
+  });
+
+  it.each(['right', 'left'] as const)('opens and unwinds a lob chase without crossing the legs or snapping the hips (%s)', hand => {
+    const x = hand === 'right' ? 1 : -1;
+    const near = stroke(0, x, 4);
+    const a = motionEvent({ ...near, shot: { ...near.shot, opponentHand: hand } });
+    for (const side of ['backhand', 'forehand'] as const) {
+      const far = stroke(1, x);
+      const meta = OPPONENT_MOTION.clips[side === 'backhand' ? 'backhand-overhead' : 'serve'];
+      const y = meta.contactLocal[1] * OPPONENT_MOTION.scale + OPPONENT_MOTION.floorOffset;
+      const reply: MotionRepetition = {
+        ...far, startTime: 9.16, incomingContact: { ...far.incomingContact!, fromLob: true, contactTime: 9.16 },
+        shot: { ...far.shot, family: 'overhead', stroke: side, opponentHand: hand, source: { ...far.shot.source, y } },
+      };
+      // Translate the shot as a whole, preserving the authored face and contact.
+      const { root } = motionEvent(reply);
+      const place = <T extends { x: number; z: number }>(p: T) => ({ ...p, x: p.x - root.x, z: p.z + 16 - root.z });
+      const b = motionEvent({ ...reply, shot: { ...reply.shot, source: place(reply.shot.source), target: place(reply.shot.target) } });
+      const events = [a, b];
+      const approach = planRecovery(a, b).approach!;
+      const midway = poseAt(events, (approach.start + approach.end) / 2);
+      expect(midway.movement?.pattern).toBe('lob-chase');
+      expect(Math.cos(midway.yaw)).toBeGreaterThan(0);
+      const hz = 120;
+      let gap = Infinity, kneeGap = Infinity, speed = 0, turn = 0;
+      let last: { l: THREE.Vector3; r: THREE.Vector3; yaw: number } | undefined;
+      for (let i = Math.ceil((approach.start - b.contactTime) * hz); i <= 0; i++) {
+        poseAt(events, b.contactTime + i / hz);
+        const l = point('foot_l'), r = point('foot_r'), hips = point('thigh_r').sub(point('thigh_l'));
+        const yaw = Math.atan2(-hips.z, hips.x);
+        gap = Math.min(gap, l.distanceTo(r));
+        kneeGap = Math.min(kneeGap, point('calf_l').distanceTo(point('calf_r')));
+        if (last) {
+          speed = Math.max(speed, hz * l.distanceTo(last.l), hz * r.distanceTo(last.r));
+          const delta = yaw - last.yaw;
+          turn = Math.max(turn, hz * Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))));
+        }
+        last = { l, r, yaw };
+      }
+      expect(point('RacketContact').distanceTo(b.source)).toBeLessThan(.002);
+      expect(gap).toBeGreaterThan(.2);
+      expect(kneeGap).toBeGreaterThan(.16);
+      expect(speed).toBeLessThan(16);
+      expect(turn).toBeLessThan(THREE.MathUtils.degToRad(550));
+    }
+  });
+
+  it.each([[-2, 9], [0, 10]])('turns through a short overhead without a knee flip (lob to %i, %i)', (x, z) => {
+    const drill = PLAYER_DRILLS.find(d => d.id === 'custom-starter')!;
+    const body = drill.events[0]!, position = { x: 1, z: 4 };
+    const next = { ...body, id: 'next', ball: { ...body.ball, variationPercent: 0 } };
+    const lob = { ...body, ball: { ...ballDefaults('lob'), variationPercent: 0 }, landingZone: farZone(x, z, .6, .6),
+      opponentReturn: { ball: { ...ballDefaults('overhead'), variationPercent: 0 },
+      landingZone: receivingZone(next.camera, next.ball.family, next.ball, { x, z: z + 3 }) } };
+    const launch = { ...drill.launch, position, landingZone: receivingZone(lob.camera, 'lob', lob.ball, position) };
+    const session = compileSession({ ...drill, launch, events: [lob, next] }, { ...settings, repetitions: 2, variationPercent: 0 });
+    expect(session.planningIssues).toEqual([]);
+    const events = session.repetitions.map(motionEvent), reply = events[1]!;
+    const route = planRecovery(events[0]!, reply);
+    // A faster lob can require a direct chase with no separate recovery.
+    const leg = route.approach ?? route.recover;
+    expect(leg.chaseLob).toBe(true);
+    expect(leg.to.z - leg.from.z).toBeLessThan(7);
+    const hz = 480;
+    let gap = Infinity, shoeGap = Infinity, kneeSpeed = 0;
+    let previous: THREE.Vector3[] | undefined;
+    for (let i = Math.ceil((leg.start - reply.contactTime) * hz); i <= 0; ++i) {
+      poseAt(events, reply.contactTime + i / hz);
+      const knees = [point('calf_l'), point('calf_r')];
+      gap = Math.min(gap, knees[0].distanceTo(knees[1]));
+      shoeGap = Math.min(shoeGap, point('foot_l').distanceTo(point('foot_r')));
+      if (previous) {
+        for (const j of [0, 1]) kneeSpeed = Math.max(kneeSpeed, hz * knees[j].distanceTo(previous[j]));
+      }
+      previous = knees;
+    }
+    expect(gap).toBeGreaterThan(.16);
+    expect(shoeGap).toBeGreaterThan(.20);
+    expect(kneeSpeed).toBeLessThan(17);
+    expect(point('RacketContact').distanceTo(reply.source)).toBeLessThan(.002);
   });
 
   it('reaches a low ball with rigid legs, a stable grip and the same contact normal', () => {
