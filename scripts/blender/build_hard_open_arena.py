@@ -276,7 +276,9 @@ for tier, (offset, rows, base, rise) in enumerate(tiers):
             tunnel = tier == 1 and row < 4 and sec in (3, 11, 19, 27)
             if not tunnel:
                 strip(treads,d,d+B['rowDepth'],h,start=start,end=end)
-                strip(risers,d,d,h-rise,h,start=start,end=end)
+                # The concourse fascia already closes the front of the upper bowl.
+                if tier != 1 or row != 0:
+                    strip(risers,d,d,h-rise,h,start=start,end=end)
             circumference = path(d+.41)[1][-1]
             section_length = circumference/B['sections']
             num = max(0, int((section_length-1.35)/B['seatSpacing']))

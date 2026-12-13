@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshGPUInstancing } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { dressStands } from '../src/engine/rendering/standMaterials';
 import { VENUE_IDS, normalizeEnvironmentConfiguration } from '../src/domain/environment';
 import { COURT_ASSET_ANCHORS, selectVenueVariant } from '../src/engine/rendering/VenueAssetManager';
 import { occupiedSeatIndices, validateSeatPlacements } from '../src/engine/rendering/AudienceSystem';
@@ -34,6 +36,32 @@ describe('all six shipped Blender venue variants', () => {
       measured.push(triangles);
       expect(nodes.filter(n=>n.getExtras().surfaceRole==='court')).toHaveLength(1);
       expect(nodes.filter(n=>n.getExtras().surfaceRole==='runoff')).toHaveLength(1);
+      if (id === 'hard-open-arena') {
+        // Decode both quantized exports as the renderer does. The first
+        // exposed riser starts a full row behind the glazed concourse.
+        const node = nodes.find(n => n.getName() === 'Tier 2 riser faces')!;
+        const primitive = node.getMesh()!.listPrimitives()[0]!;
+        const positions = primitive.getAttribute('POSITION')!;
+        const geometry = new THREE.BufferGeometry();
+        const vertices = new THREE.BufferAttribute(new Float32Array(positions.getCount() * 3), 3);
+        const xyz: number[] = [];
+        for (let i = 0; i < vertices.count; i++) {
+          positions.getElement(i, xyz);
+          vertices.setXYZ(i, xyz[0]!, xyz[1]!, xyz[2]!);
+        }
+        geometry.setAttribute('position', vertices);
+        geometry.setIndex(Array.from(primitive.getIndices()!.getArray()!));
+        const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial());
+        mesh.name = node.getName().replaceAll(' ', '_');
+        mesh.matrixWorld.fromArray(node.getWorldMatrix());
+        dressStands(mesh, id);
+        const p = new THREE.Vector3();
+        let lowest = Infinity;
+        for (const i of geometry.index!.array) {
+          lowest = Math.min(lowest, p.fromBufferAttribute(vertices, i).applyMatrix4(mesh.matrixWorld).y);
+        }
+        expect(lowest).toBeCloseTo(13.8, 2);
+      }
       if (mode==='performance') {
         expect(doc.getRoot().listExtensionsUsed().some(e=>e.extensionName==='KHR_materials_transmission')).toBe(false);
         const net = nodes.find(n=>n.getExtras().role==='performance-net')!;

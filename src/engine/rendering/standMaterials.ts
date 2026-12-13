@@ -86,14 +86,29 @@ function dressTier(mesh: THREE.Mesh, material: THREE.MeshStandardMaterial, bowl:
   const rgb = new Uint8Array(p.count * 3);
   const v = new THREE.Vector3();
   const first = tier.base - tier.rise;
+  // The original hard-court exports close the front of the upper tier twice.
+  // Keep the continuous glazed fascia. The buried riser fights it for depth
+  // even with a still camera. Work in metres after GLB dequantization.
+  const buried = riser && index === 1 && bowl === bowls['hard-open-arena']
+    ? new Uint8Array(p.count) : undefined;
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld);
     const row = (v.y - first) / tier.rise;
+    if (buried && row < .5) buried[i] = 1;
     const edge = Math.min(.5, Math.abs(row - Math.round(row))) * 2;
     const shade = step ? 1 - edge * .72 : riser ? .75 : row < 1.1 ? .48 : .81;
     for (let c = 0; c < 3; c++) {
       rgb[3 * i + c] = Math.round(255 * shade * (baked ? baked.getComponent(i, c) : 1));
     }
+  }
+  if (buried && geometry.index) {
+    const indices = geometry.index.array;
+    const visible: number[] = [];
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+      if (!buried[a] && !buried[b] && !buried[c]) visible.push(a, b, c);
+    }
+    if (visible.length !== indices.length) geometry.setIndex(visible);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
   material.vertexColors = true;
