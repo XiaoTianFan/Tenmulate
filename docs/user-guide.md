@@ -38,8 +38,8 @@ The camera keeps your chosen field of view throughout.
 
 **Camera motion** starts at **25%** for a gentle shift. Adjust it in the
 upper left of the player view or in **Settings** during a set. At **0%** the
-camera stays at your starting view. **100%** gives the full movement shown
-in the clip below. Quick Practice and Drills share this setting while the app
+camera stays at your starting view. **100%** gives the full movement.
+Quick Practice and Drills share this setting while the app
 is open. Changing it keeps the set running. Your device's **Reduce Motion**
 setting temporarily fixes the view at 0%.
 
@@ -47,11 +47,12 @@ Very close balls, high lobs and tight zoom can put one subject outside the
 frame. A wider perspective gives the camera more room. A missed ball can
 continue behind you while the view stays on court.
 
-[Watch Rally, Overhead and Corner switch at normal speed](images/practice-camera.mp4).
-Compare the first two [player-view frames](images/practice-camera.jpg).
-The far baseline shifts as you move into position for the bounce and hit.
-In the third frame, look for the high lob above the scoreboard and the
-opponent below it.
+[Compare 25% and 100% in the same three exchanges](images/practice-camera.mp4).
+The top view uses 25%. The lower view follows farther as the ball approaches.
+If a high lob leaves the top of the frame too early, try increasing camera
+motion. In the [player-view frames](images/practice-camera.jpg), look for
+the lob above the scoreboard, then compare the ball's position at the
+same instant in Quick Rally.
 
 ### Read the court
 
@@ -163,17 +164,22 @@ the rise, while a short ball can come closer on the way down. Choose
 timing. Your own contact setting is independent. Half-volleys stay on the
 rise. Saved timing choices carry over.
 
+Between volleys, Automatic can place a natural reply a little closer to
+your side of the target zone. This can save the opponent a long retreat
+while giving you time to reach the next ball.
+
 With **Stroke side** set to **Automatic**, a ball near the body can leave time
 to move around it for a forehand. A fixed forehand or backhand in a drill keeps
 that choice through preparation and contact.
 
-[Watch the exchange at full speed and half speed](images/crosscourt-recovery.mp4).
-The last clip shows a shorter lateral adjustment in a rally. Read these
-close-ups from left to right. The top row shows the forehand and recovery,
-the middle row shows the split landing and push, and the bottom row shows the
-run and backhand contact. The close camera is for this illustration.
+[Watch three distances at normal speed and half speed](images/crosscourt-recovery.mp4).
+The distance in each row runs from the split landing to the opponent's
+hitting position. The left frame shows preparation and the right frame
+shows impact. The first two examples use Automatic in Quick Rally.
+The last uses Early descent in Corner switch to show a running save.
+The close camera is for this illustration.
 
-![Corner switch with the split step leading into a running backhand](images/crosscourt-footwork.jpg)
+![Close forehand, lateral adjustment and running backhand](images/crosscourt-footwork.jpg)
 
 [Compare eight strokes at half speed](images/stroke-sequence.mp4).
 Watch which foot takes the weight on the hard-court drives, clay slices,

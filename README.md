@@ -28,17 +28,18 @@ Simplified Chinese; your own content stays in the language you wrote it.
 
 ## Movement and court views
 
-[Watch Rally, Overhead and Corner switch from the player's view](docs/images/practice-camera.mp4).
-Follow the ball from the opponent's preparation through your contact and
-recovery. The [camera guide](docs/user-guide.md#set-your-view) shows how to
-adjust the movement, and the [close-ups](docs/images/practice-partner.jpg)
-show the ready position and both groundstrokes.
+[Compare camera motion at 25% and 100%](docs/images/practice-camera.mp4).
+The top view uses the default 25% setting. Both views follow the same rally,
+lob and corner switch. The [camera guide](docs/user-guide.md#set-your-view)
+explains how to adjust tracking. See the [practice partner](docs/images/practice-partner.jpg)
+in the ready position and on both groundstrokes.
 
-[Watch Corner switch at normal speed and half speed](docs/images/crosscourt-recovery.mp4).
-Follow the split step into the first push, then watch the opponent brake
-after a running backhand. The last sequence shows a short lateral adjustment.
+[Watch three distances at normal speed and half speed](docs/images/crosscourt-recovery.mp4).
+The distances below measure travel from the split landing to the hitting
+position. Watch how a weight shift becomes a side step and then a run as
+the ball gets farther away.
 
-![Forehand, recovery, split landing, push, run and backhand](docs/images/crosscourt-footwork.jpg)
+![A close forehand, a side step and a running backhand, each shown in preparation and at contact](docs/images/crosscourt-footwork.jpg)
 
 The stadium views use **Quality** with full stands and elevated cameras.
 In the [interactive viewer](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=clay-sunset-arena&quality=performance&audience=full&camera=corner),

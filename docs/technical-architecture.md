@@ -65,18 +65,20 @@ route that would force a faster turn costs extra. The requested interval
 helps choose between similar routes. Explicit phases still filter the flight,
 and a half-volley must rise.
 
-When players cross between volleys, a reply to the edge of a zone can
-force the opponent to retreat just to leave time for the crossing. Automatic
-timing can try one nearby aim for the preferred stance in a natural exchange.
-It can move up to 35 cm within the zone and must save about a step after
-checking the next volley and camera route. A failed link can also try the
-centre and inside of that zone before refitting the player's pace and spin.
-For the inside target the first launch that connects both shots is enough.
-Its contacts still compete on comfort and distance. The original target
-retains the full search if the inside route fails. The selected flight
-determines the real clock.
+When the player moves across the court between volleys, a reply to the
+edge of a zone can force the opponent to retreat to give the player time.
+For natural shots with automatic timing, the planner can test one nearby
+aim for the preferred stance. The adjustment can move the target up to
+35 cm within the zone. It must save about a step after accounting for the
+next volley and the camera route.
 
-In a single-shot editor preview, the point’s opening position stands in for
+If no shot connects, the planner tries the centre and inside of the zone
+before adjusting the player's pace and spin. For the inside target it takes
+the first launch that connects both shots and ranks the possible contacts
+by comfort and distance. If that fails, the planner searches all launch
+options for the original target. The selected flight sets the timing.
+
+In a single-shot editor preview, the point's opening position stands in for
 the previous recovery. The planner and playback share this origin. When the
 available flight time is too short, the preview moves the starting stance
 towards the chosen contact just far enough to keep the approach reachable.
@@ -182,7 +184,8 @@ Natural rally shots check the landing rectangle during the speed and spin
 search. Their 18 cm tolerance around the sampled aim can extend beyond the
 rectangle, so the solver, drill compiler and Quick Rally also apply the same
 4 cm margin at the zone edges.
-The hot first-flight inverse probe keeps its integration state in scalar locals
+
+The inverse solver for the first flight stores its state in local variables
 using the same fixed step, drag, spin decay and lift equations as the sampled
 forward model. It preserves the search order and physical acceptance checks.
 Natural and exact parameter modes retain distinct constraints. Player and
