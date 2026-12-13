@@ -58,6 +58,15 @@ forehand around a body ball needs time and space. Explicit stroke selections
 take priority. The chosen stroke fixes the contact offset, approach destination
 and upper-body clip for the whole exchange.
 
+Automatic opponent timing considers legal samples across the first rebound.
+Quick Rally and player drills compare the horizontal move from the recovered
+position to the hips implied by the racket offset. A deep knee drop or a
+route that would force a faster turn costs extra. The requested interval
+helps choose between similar routes. Explicit phases still filter the flight,
+and a half-volley must rise. For consecutive net volleys, a failed automatic
+link can try a more central reply within the authored zone before refitting
+the player's pace and spin. The selected flight determines the real clock.
+
 `opponentRecovery.ts` estimates where the receiver will meet the previous
 shot by extending its bearing beyond the bounce. It bisects a range of reply
 angles, blends recovery depth between the net and baseline and limits the move

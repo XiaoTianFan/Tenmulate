@@ -86,7 +86,7 @@ export function DrillShotControls({ event, drill, camera, onChange, onCameraChan
     </details>
     <details className="editor-section return-shot-section" open><summary data-section-key="Opponent return · yellow zone">{t("Opponent return · yellow zone")}</summary>
       <BallIdentity ball={event.opponentReturn.ball} label={t("Opponent return")} onChange={ball => onChange({ opponentReturn: { ...event.opponentReturn, ball } })}/>
-      <ContactTimingControl family={event.opponentReturn.ball.family} value={event.opponentReturn.ball.contactTiming} label={t("Opponent contact timing")} onChange={contactTiming => onChange({ opponentReturn: { ...event.opponentReturn, ball: { ...event.opponentReturn.ball, contactTiming } } })}/>
+      <ContactTimingControl opponent family={event.opponentReturn.ball.family} value={event.opponentReturn.ball.contactTiming} label={t("Opponent contact timing")} onChange={contactTiming => onChange({ opponentReturn: { ...event.opponentReturn, ball: { ...event.opponentReturn.ball, contactTiming } } })}/>
       <BallParameters ball={event.opponentReturn.ball} prefix={t("Return ")} onChange={ball => onChange({ opponentReturn: { ...event.opponentReturn, ball } })}/>
       {nextEvent ? <button type="button" className="secondary-button full-width" onClick={() => onChange({ opponentReturn: { ...event.opponentReturn, landingZone: receivingZone(nextEvent.camera, nextEvent.ball.family, nextEvent.ball, {
         x: (event.landingZone.minX + event.landingZone.maxX) / 2,

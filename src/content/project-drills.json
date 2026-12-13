@@ -80,7 +80,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": 2.3555002935719704,
@@ -136,7 +136,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -3.6805337598074948,
@@ -192,7 +192,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": 2.3555002935719704,
@@ -251,7 +251,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -3.6805337598074948,
@@ -349,7 +349,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": 2.1573304157549233,
@@ -405,7 +405,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -3.3573304157549235,
@@ -526,7 +526,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -3.66700679363509,
@@ -582,7 +582,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -3.0745092740917,
@@ -641,7 +641,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": 1.4770013200225858,
@@ -736,7 +736,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -1.9447028423772612,
@@ -804,7 +804,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": 2.668561130277127,
@@ -860,7 +860,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": 1.8000000000000003,
@@ -955,7 +955,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": 1.4963289688764987,
@@ -1011,7 +1011,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -1.9398636267426541,
@@ -1067,7 +1067,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -3.0000000000000004,
@@ -1162,7 +1162,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -3.0000000000000004,
@@ -1218,7 +1218,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": 1.8000000000000003,
@@ -1274,7 +1274,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -2.565903307888041,
@@ -1369,7 +1369,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": 2.0418947368421057,
@@ -1425,7 +1425,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -1.3985263157894736,
@@ -1481,7 +1481,7 @@
               "bounceFactor": 1,
               "trajectoryMode": "natural",
               "serveRhythm": "normal",
-              "contactTiming": "descent"
+              "contactTiming": "auto"
             },
             "landingZone": {
               "minX": -2.814925373134329,

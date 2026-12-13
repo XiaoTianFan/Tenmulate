@@ -42,6 +42,20 @@ describe('player-owned drill clock and physical handoffs', () => {
       }
     }
   });
+  it('keeps both close volleys connected inside the authored return zone', () => {
+    const drill = PLAYER_DRILLS.find(d => d.id === 'net-overhead')!;
+    const session = compileSession(drill, { ...settings, seed: '52614', repetitions: drill.events.length });
+    expect(session.planningIssues).toEqual([]);
+    expect(session.playerEvents).toHaveLength(drill.events.length);
+    const response = session.repetitions[session.playerEvents![0]!.responseIndex!]!;
+    const zone = drill.events[0]!.opponentReturn.landingZone;
+    expect(response.trajectory.intent.landingZone).toEqual(zone);
+    expect(response.shot.target.x).toBeGreaterThanOrEqual(zone.minX);
+    expect(response.shot.target.x).toBeLessThanOrEqual(zone.maxX);
+    expect(response.shot.target.z).toBeGreaterThanOrEqual(zone.minZ);
+    expect(response.shot.target.z).toBeLessThanOrEqual(zone.maxZ);
+    expect(response.reachability.contact!.bounced).toBe(false);
+  });
   it('connects the default player pattern with continuous contacts and one opening', () => {
     const drill = PLAYER_DRILLS[0]!, session = compileSession(drill, settings);
     expect(session.planningIssues).toEqual([]);
@@ -56,13 +70,16 @@ describe('player-owned drill clock and physical handoffs', () => {
       expect(event.startTime).toBeCloseTo(incoming.startTime + contact.time, 8);
       if (event.responseIndex === undefined) continue;
       const response = session.repetitions[event.responseIndex]!;
-      expect(event.opponentContactPhase).toBe('descent');
+      expect(event.event.opponentReturn.ball.contactTiming).toBe('auto');
       expect(response.shot.source.y).toBeGreaterThanOrEqual(.65);
       const playerFlight = session.scheduledFlights!.find(f => f.owner === 'player' && f.eventIndex === event.index)!;
       expect(playerFlight.trajectory.samples.at(-1)!.position).toEqual(response.shot.source);
       expect(playerFlight.endTime).toBeCloseTo(response.startTime, 8);
-      expect(response.incomingContact).toMatchObject({ releaseTime: event.startTime, contactTime: response.startTime, phase: 'descent' });
-      expect(response.incomingContact!.apexTime).toBeLessThan(response.startTime);
+      const phase = bounceContactPhase(playerFlight.trajectory.samples.at(-1)!);
+      expect(event.opponentContactPhase).toBe(phase);
+      expect(response.incomingContact).toMatchObject({ releaseTime: event.startTime, contactTime: response.startTime, phase });
+      if (phase === 'descent') expect(response.incomingContact!.apexTime).toBeLessThan(response.startTime);
+      if (phase === 'rise') expect(response.incomingContact!.apexTime).toBeGreaterThan(response.startTime);
     }
     for (let i = 1; i < session.repetitions.length; i++) {
       const a = session.repetitions[i - 1]!, b = session.repetitions[i]!;

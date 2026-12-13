@@ -1,7 +1,7 @@
 import type { StrokeChoice, StrokeSide } from '../../content/types';
 import { motionEvent, withPreparedApproach, type MotionRepetition } from './opponentTimeline';
-import { horizontalDistance, planRecovery, receivingBase } from './opponentRecovery';
-import { groundedOpponentShot } from './opponentContact';
+import { horizontalDistance, movementRelease, planRecovery, receivingBase } from './opponentRecovery';
+import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
 
 /** Choose from the position at which the opponent will read the reply. Using
  * the last contact as the reference rewarded over-running an easy forehand to
@@ -41,4 +41,25 @@ export function opponentStrokeOptions<T extends MotionRepetition>(previous: Moti
 export function resolveOpponentStroke<T extends MotionRepetition>(previous: MotionRepetition | null, draft: T,
   choice: StrokeChoice = 'auto'): T {
   return opponentStrokeOptions(previous, draft, choice)[0]!.repetition;
+}
+
+/** Compare real intercepts in metres of footwork. The racket can be nearly a
+ * metre to either side of the hips, so measuring to the ball would mis-rank
+ * even a stationary forehand. Use the player's preferred clocks here. The
+ * interval solver still has the last word on whether a link is possible. */
+export function opponentContactEffort(previous: MotionRepetition | null, next: MotionRepetition): number {
+  const event = motionEvent(next);
+  const height = opponentContactCeiling({ ...next.shot, stroke: next.shot.stroke ?? 'forehand' });
+  // Allow a comfortable strike zone before charging for a deep knee drop.
+  const low = Math.max(0, height - event.source.y - .12);
+  const posture = 6 * low * low;
+  if (!previous) return posture + (next.home ? horizontalDistance(next.home, event.root) : 0);
+  const before = motionEvent(previous);
+  const plan = planRecovery(before, event);
+  const leg = plan.approach ?? plan.recover;
+  const spare = event.start - (movementRelease(before) + plan.requiredDuration);
+  // A few more centimetres are worth it to finish the unit turn at normal
+  // speed. Extra time beyond a small settling margin carries no reward.
+  const pressure = 2.4 * Math.max(0, -spare) + .6 * Math.max(0, .16 - Math.max(0, spare));
+  return horizontalDistance(leg.from, event.root) + posture + pressure;
 }

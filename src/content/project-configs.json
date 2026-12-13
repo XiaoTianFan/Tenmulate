@@ -40,7 +40,7 @@
         "contactTiming": "descent",
         "spinRateRpm": 600
       },
-      "opponentContactTiming": "descent",
+      "opponentContactTiming": "auto",
       "landingDepthM": 9.925564585312655,
       "aimDirectionDeg": 0.407555950686526,
       "opponentPosition": {
@@ -114,7 +114,7 @@
         "contactTiming": "descent",
         "spinRateRpm": 600
       },
-      "opponentContactTiming": "descent",
+      "opponentContactTiming": "auto",
       "landingDepthM": 5.55,
       "aimDirectionDeg": 10.496091406548217,
       "opponentPosition": {

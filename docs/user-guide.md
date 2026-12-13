@@ -153,6 +153,14 @@ then brake and turn back toward the court. A retreat usually keeps the player
 facing the net. A deep lob past a player in the forecourt can require turning
 away to chase it.
 
+The opponent's **Contact timing** defaults to **Automatic** in Quick Rally
+and new drill responses. The opponent looks for a comfortable strike that
+needs little movement from the split step. A deep ball may be easier on
+the rise, while a short ball can come closer on the way down. Choose
+**On the rise**, **At the apex** or **Early descent** to practise a specific
+timing. Your own contact setting is independent. Half-volleys stay on the
+rise. Saved timing choices carry over.
+
 With **Stroke side** set to **Automatic**, a ball near the body can leave time
 to move around it for a forehand. A fixed forehand or backhand in a drill keeps
 that choice through preparation and contact.

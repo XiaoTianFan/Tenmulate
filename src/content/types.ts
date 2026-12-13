@@ -9,6 +9,7 @@ export type StrokeSide = 'forehand' | 'backhand';
 export type StrokeChoice = StrokeSide | 'auto';
 export type ServeRhythm = 'normal' | 'compact';
 export type ContactTiming = 'rise' | 'apex' | 'descent';
+export type OpponentContactTiming = ContactTiming | 'auto';
 export type ShotFamily = 'groundstroke' | 'serve' | 'approach' | 'volley' | 'half-volley' | 'lob' | 'overhead' | 'drop-shot';
 export type ReturnShotType = 'groundstroke' | 'drop-shot' | 'volley' | 'overhead' | 'lob';
 export type ReturnShotConfiguration = Readonly<{
@@ -104,8 +105,8 @@ export type SavedShotV1 = Readonly<{id:string;name:string;event:DrillEventV1}>;
 /** Canonical drill authoring. V1 remains the legacy import/Quick Practice contract. */
 export type RallyShotFamily = Exclude<ShotFamily, 'serve'>;
 export type DrillBall<Side extends StrokeChoice = StrokeSide> = Readonly<{
-  /** When this hitter meets the incoming bounce; absent legacy values mean early descent. */
-  contactTiming?: ContactTiming;
+  /** Only the opponent can choose a phase. Missing legacy values mean early descent. */
+  contactTiming?: 'auto' extends Side ? OpponentContactTiming : ContactTiming;
   family: ShotFamily;
   stroke: Side;
   hand: OpponentHand;

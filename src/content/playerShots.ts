@@ -17,10 +17,12 @@ export const ballDefaults = (family: ShotFamily = 'groundstroke'): DrillBall => 
     spinRateRpm: profile[1]!, netClearanceM: profile[2]!, variationPercent: 8,
     bounceFactor: 1, trajectoryMode: 'natural', serveRhythm: 'normal', contactTiming: family === 'half-volley' ? 'rise' : 'descent' };
 };
+const timingFor = <Side extends StrokeChoice>(ball: DrillBall<Side>) =>
+  ball.contactTiming === 'auto' ? ball.contactTiming : normalizeContactTiming(ball.contactTiming);
 export const changeBallFamily = <Side extends StrokeChoice>(ball: DrillBall<Side>, family: ShotFamily): DrillBall<Side> => ({
-  ...ballDefaults(family), hand: ball.hand, stroke: ball.stroke, variationPercent: ball.variationPercent, contactTiming: normalizeContactTiming(ball.contactTiming),
+  ...ballDefaults(family), hand: ball.hand, stroke: ball.stroke, variationPercent: ball.variationPercent, contactTiming: timingFor(ball),
 });
-export const normalizeDrillBall = <Side extends StrokeChoice>(ball: DrillBall<Side>): DrillBall<Side> => ({ ...ball, spin: normalizeShotSpin(ball.family, ball.spin), contactTiming: normalizeContactTiming(ball.contactTiming) });
+export const normalizeDrillBall = <Side extends StrokeChoice>(ball: DrillBall<Side>): DrillBall<Side> => ({ ...ball, spin: normalizeShotSpin(ball.family, ball.spin), contactTiming: timingFor(ball) });
 export const farZone = (x: number, z: number, width = 1.6, depth = 2): LandingZone => {
   const near = resolveLandingZone({ x: -x, z: -z }, { width, depth }, 'groundstroke', { x: 0 });
   return { minX: 0 - near.maxX, maxX: 0 - near.minX, minZ: 0 - near.maxZ, maxZ: 0 - near.minZ };
@@ -86,7 +88,7 @@ export const PLAYER_SHOTS: readonly PlayerShotPreset[] = specs.map(([id, name, f
   return { id, name, event: { id: `preset-${id}`, presetId: id, label: name, cue: name.toUpperCase(), camera,
     ball: id === 'slice-low-right' ? { ...ball, spin: 'slice', spinRateRpm: 1253 }
       : id.startsWith('short-angle') ? { ...ball, paceKmh: 60, netClearanceM: .85 } : ball,
-    landingZone: farZone(targetX, targetZ), opponentReturn: { ball: { ...ballDefaults(), stroke: 'auto' }, landingZone: receivingZone(camera, family, ball) } } };
+    landingZone: farZone(targetX, targetZ), opponentReturn: { ball: { ...ballDefaults(), contactTiming: 'auto' as const, stroke: 'auto' }, landingZone: receivingZone(camera, family, ball) } } };
 });
 export const PLAYER_SHOT_BY_ID = new Map(PLAYER_SHOTS.map(shot => [shot.id, shot]));
 export function newPlayerEvent(presetId = PLAYER_SHOTS[0]!.id): PlayerShotEventV2 {
@@ -104,7 +106,7 @@ export function createPlayerShot(name: string, hand: 'right' | 'left', family: R
   return { schemaVersion: 2 as const, id, name: name.trim(), playerHand: hand, event: {
     id: `preset-${id}`, presetId: id, label: name.trim(), cue: name.trim().toUpperCase(), camera, ball,
     landingZone: farZone(0, family === 'drop-shot' ? 2.8 : 8.5),
-    opponentReturn: { ball: { ...ballDefaults(), stroke: 'auto' as const }, landingZone: receivingZone(camera, family, ball) },
+    opponentReturn: { ball: { ...ballDefaults(), contactTiming: 'auto' as const, stroke: 'auto' as const }, landingZone: receivingZone(camera, family, ball) },
     intervalSeconds: 5, rhythmPercent: 100, movementPercent: 100,
   } };
 }

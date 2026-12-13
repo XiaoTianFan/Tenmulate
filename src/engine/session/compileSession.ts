@@ -1,4 +1,4 @@
-import { resolveOpponentStroke } from './opponentStroke';
+import { opponentContactEffort, resolveOpponentStroke } from './opponentStroke';
 import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
 import { resolveOpponentOpening } from './opponentOpening';
 import { QUICK_PRACTICE_VIEWS } from '../../domain/practiceViews';
@@ -7,7 +7,7 @@ import { practiceReturnType, resolvePracticeReturn, type PracticeReturn } from '
 import { movementRelease, planRecovery } from './opponentMovement';
 import { acceptsPlayerReturn, automaticReturnShots, defaultReturnShot, resolveReturnShot } from './returnShot';
 import { normalizeShotSpin } from '../../domain/shotKinds';
-import type { ContactTiming, ReturnShotConfiguration } from '../../content/types';
+import type { OpponentContactTiming, ReturnShotConfiguration } from '../../content/types';
 import type { DrillDefinition, DrillEventV1, ShotDefinitionV1 } from '../../content/types';
 import { compilePlayerDrill, type CompiledPlayerEvent, type ScheduledDrillFlight, type DrillPlanningIssue } from './compilePlayerDrill';
 import { SHOT_BY_ID, drillShotPace } from '../../content/bundled';
@@ -77,7 +77,7 @@ export type SessionSettings = Readonly<{
   returnReceiverSide?: ReturnReceiverSide;
   windVelocity?: Vec3;
   /** Quick Rally connects each player response to the next opponent hit. */
-  rally?: Readonly<{ landingZone: LandingZone; shot: ReturnShotConfiguration; opponentContactTiming?: ContactTiming;
+  rally?: Readonly<{ landingZone: LandingZone; shot: ReturnShotConfiguration; opponentContactTiming?: OpponentContactTiming;
     playerShotPolicy?: 'automatic' | 'configured' }>;
   practiceReturn?: PracticeReturn;
 }>;
@@ -105,7 +105,7 @@ export type CompiledSession = Readonly<{
   /** Prepared off-thread so mounting a rally never performs a seam solve. */
   previewNext?: Readonly<{ last: CompiledRepetition; next: CompiledSession }>;
   solverVersion: 'ball-v12-opening-serve-pace';
-  plannerVersion: 'gameplay-opponent-footwork-v19' | 'gameplay-player-drills-v24';
+  plannerVersion: 'gameplay-opponent-footwork-v20' | 'gameplay-player-drills-v25';
   contentVersion: '2026.09.09';
   drill: DrillDefinition;
   settings: SessionSettings;
@@ -348,7 +348,7 @@ export const compileSession = (
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
     return {
-      solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-opponent-footwork-v19', contentVersion: '2026.09.09',
+      solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-opponent-footwork-v20', contentVersion: '2026.09.09',
       drill, settings: { ...settings, rhythmPercent, shotIntervalSeconds: interval, movementPercent: movementRate * 100, mode },
       repetitions: [...repetitions], restPeriods: [...restPeriods],
       duration: last ? Math.max(planRecovery(motionEvent(last)).end + .15,
@@ -395,18 +395,18 @@ export const compileSession = (
         ? settings.practiceStroke === 'forehand' || settings.practiceStroke === 'backhand' ? settings.practiceStroke : 'auto'
         : authored.stroke ?? template.stroke ?? (template.backhandStyle ? 'backhand' : 'auto');
       const contactCeiling = opponentContactCeiling({ ...draft.shot, stroke: strokeChoice });
-      let candidates = returnPlanCandidates(previous.trajectory, draft.shot.family, previous.returnLandingZone, target, requestedGap, previous.returnShot, settings.rally?.opponentContactTiming, undefined, contactCeiling);
+      const contactTiming = settings.rally?.opponentContactTiming ?? 'auto';
       let returnConfiguration = previous.returnShot;
       // Reject unsupported heights and travel budgets cheaply before fitting
       // outgoing physics and checking the full shared rhythm solver.
-      const choose = (c: (typeof candidates)[number], a = schedulingPrevious, desired = draft, trajectory?: ResolvedTrajectory) => resolveOpponentStroke(a, { ...desired,
+      const choose = (c: ReturnCandidate, a = schedulingPrevious, desired = draft, trajectory?: ResolvedTrajectory) => resolveOpponentStroke(a, { ...desired,
         // A provisional intercept has a new source (and sometimes target).
         // Its old opening flight cannot supply this return's launch direction.
         trajectory,
         startTime: a.startTime + c.gap, shot: { ...desired.shot, source: c.source },
         incomingContact: incomingContact(c.rally.trajectory, c.contact, a.startTime + c.rally.contactTime) },
         strokeChoice);
-      const canMeet = (c: (typeof candidates)[number], desired = draft) => {
+      const canMeet = (c: ReturnCandidate, desired = draft) => {
         const a = { ...schedulingPrevious, motionRate: 3, movementRate: 3 };
         const b = withPreparedApproach(a, { ...choose(c, a, desired), motionRate: 3, movementRate: 3 });
         const event = motionEvent(b), travel = mode === 'drill' ? cameraTravelSeconds(a.camera, b.camera, 3) : 0;
@@ -415,7 +415,7 @@ export const compileSession = (
       };
       // A contact is usable only when the next outgoing flight is legal too.
       // Keep failed random targets local to this search, preserving both zones.
-      const outgoing = new Map<ReturnCandidate, { trajectory: ResolvedTrajectory; draft: CompiledRepetition }>();
+      const outgoing = new WeakMap<ReturnCandidate, { trajectory: ResolvedTrajectory; draft: CompiledRepetition }>();
       let varyOutgoing = false;
       const canConnect = (c: ReturnCandidate) => {
         if (!rally) return canMeet(c);
@@ -436,17 +436,21 @@ export const compileSession = (
         }
         return false;
       };
+      const search = (point: typeof target, accepts?: typeof canConnect, allContacts = false) =>
+        returnPlanCandidates(previous.trajectory, draft.shot.family, previous.returnLandingZone, point,
+          requestedGap, returnConfiguration, contactTiming, { contactCeiling, accepts, allContacts,
+            effort: contactTiming === 'auto' ? c => opponentContactEffort(schedulingPrevious, choose(c)) : undefined });
+      let candidates = search(target);
       let candidate = candidates.find(canConnect);
       if (!candidate) {
-        candidates = returnPlanCandidates(previous.trajectory, draft.shot.family, previous.returnLandingZone, target, requestedGap, previous.returnShot, settings.rally?.opponentContactTiming, canConnect, contactCeiling);
+        candidates = search(target, canConnect);
         candidate = candidates[0];
       }
       if (rally && !candidate) {
         for (const broadenOutgoing of [false, true]) {
           varyOutgoing = broadenOutgoing;
           for (const alternative of rallyZoneTargets(previous.returnLandingZone, target)) {
-            candidates = returnPlanCandidates(previous.trajectory, draft.shot.family, previous.returnLandingZone, alternative,
-              requestedGap, previous.returnShot, settings.rally?.opponentContactTiming, canConnect, contactCeiling, true);
+            candidates = search(alternative, canConnect, true);
             candidate = candidates[0];
             if (candidate) break;
           }
@@ -458,8 +462,7 @@ export const compileSession = (
           if (!acceptsPlayerReturn(previous.trajectory, alternativeShot)) continue;
           returnConfiguration = alternativeShot;
           for (const alternative of rallyZoneTargets(previous.returnLandingZone, target)) {
-            candidates = returnPlanCandidates(previous.trajectory, draft.shot.family, previous.returnLandingZone, alternative,
-              requestedGap, alternativeShot, settings.rally.opponentContactTiming, canConnect, contactCeiling, true);
+            candidates = search(alternative, canConnect, true);
             candidate = candidates[0];
             if (candidate) break;
           }

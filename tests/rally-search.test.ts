@@ -57,8 +57,8 @@ it('searches the remaining real player contact samples when preferred contacts a
   const triedTimes = new Set(preferred.map(c => c.rally.contactTime));
   expect(triedTimes.size).toBeGreaterThan(0);
   const accepts = (c: typeof preferred[number]) => !triedTimes.has(c.rally.contactTime);
-  expect(returnPlanCandidates(incoming, 'groundstroke', zone, target, 3.5, settings.rally!.shot, 'descent', accepts)).toHaveLength(0);
-  const recovered = returnPlanCandidates(incoming, 'groundstroke', zone, target, 3.5, settings.rally!.shot, 'descent', accepts, Infinity, true);
+  expect(returnPlanCandidates(incoming, 'groundstroke', zone, target, 3.5, settings.rally!.shot, 'descent', { accepts })).toHaveLength(0);
+  const recovered = returnPlanCandidates(incoming, 'groundstroke', zone, target, 3.5, settings.rally!.shot, 'descent', { accepts, allContacts: true });
   expect(recovered.length).toBeGreaterThan(0);
   expect(recovered.every(accepts)).toBe(true);
   expect(recovered.every(c => incoming.samples.some(s => s.time === c.rally.contactTime))).toBe(true);

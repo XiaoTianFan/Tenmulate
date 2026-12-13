@@ -20,7 +20,10 @@ class MemoryStorage {
 
 describe('local application data', () => {
   beforeEach(() => vi.stubGlobal('localStorage', new MemoryStorage()));
-  it('defaults both contact timings to descent and preserves explicit independent choices', () => {
+  it('starts new practice with automatic opponent timing and retains legacy contact preferences', () => {
+    expect(loadAppData().preferences).toMatchObject({ opponentContactTiming: 'auto', rallyShot: { contactTiming: 'descent' } });
+    saveAppData({ ...DEFAULT_APP_DATA, preferences: DEFAULT_PREFERENCES });
+    expect(loadAppData().preferences.opponentContactTiming).toBe('auto');
     for (const value of [undefined, 'invalid', null, ['rise']]) {
       localStorage.setItem('tenmulate.appData.v2', JSON.stringify({ schemaVersion: 2, preferences: {
         opponentContactTiming: value, rallyShot: { ...DEFAULT_PREFERENCES.rallyShot, contactTiming: value },

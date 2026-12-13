@@ -26,7 +26,7 @@ export function validatePracticeConfig(value: unknown): PracticePreferencesV1 {
   const enums: Record<string, readonly unknown[]> = { sessionCategory: PRACTICE_CATEGORIES, surface: ['hard', 'clay', 'grass'],
     shotType: ['groundstroke', 'serve', 'volley', 'lob', 'overhead', 'drop-shot'], spin: ['flat', 'topspin', 'slice', 'kick', 'sidespin'],
     practiceStroke: ['auto', 'forehand', 'backhand'], trajectoryMode: ['natural', 'exact'], returnTargetMode: ['pattern', 'custom'],
-    opponentHand: ['left', 'right'], serveRhythm: ['normal', 'compact'], opponentContactTiming: ['rise', 'apex', 'descent'], quality: ['auto', 'performance', 'quality'] };
+    opponentHand: ['left', 'right'], serveRhythm: ['normal', 'compact'], opponentContactTiming: ['auto', 'rise', 'apex', 'descent'], quality: ['auto', 'performance', 'quality'] };
   for (const [key, choices] of Object.entries(enums)) if (!choices.includes(v[key])) throw new Error(`Invalid configuration ${key}.`);
   if (typeof v.trajectoryEnabled !== 'boolean' || !number(v.launchSpeedKmh, 20, 260) || !number(v.interval, 1, 30)
     || !number(v.repetitions, 1, 1000) || !number(v.variation, 0, 100) || !number(v.spinRateRpm, 0, 6000)

@@ -1,4 +1,4 @@
-import { resolveOpponentStroke } from './opponentStroke';
+import { opponentContactEffort, resolveOpponentStroke } from './opponentStroke';
 import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
 import { resolveOpponentOpening } from './opponentOpening';
 import type { OpponentBall, DrillDefinitionV2, OpeningFeed, PlayerShotEventV2, ShotDefinitionV1 } from '../../content/types';
@@ -6,7 +6,7 @@ import type { CompiledRepetition, CompiledSession, SessionSettings } from './com
 import type { Vec3 } from '../../domain/vector';
 import type { CameraConfiguration } from '../rendering/TennisScene';
 import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
-import { sampleLandingZone, sampleParameter, type LandingZone } from '../trajectory/landingZone';
+import { landingZoneCenter, sampleLandingZone, sampleParameter, type LandingZone } from '../trajectory/landingZone';
 import { createSeededRandom } from '../random/seeded';
 import { cameraTravelSeconds, DEFAULT_DRILL_CAMERA, type CameraTransition } from './cameraTimeline';
 import { planTennisCamera, TENNIS_CAMERA, type TennisCameraExchange } from './tennisCamera';
@@ -75,20 +75,22 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
   const fitIncoming = (source: Vec3, ball: OpponentBall, zone: LandingZone, target: { x: number; z: number }, receiver?: PlayerShotEventV2, desired?: number,
     canReceive?: (contact: FlightSample) => boolean, preferHeight = true): IncomingFit => {
     let best: IncomingFit | undefined;
-    const receivingContacts = (flight: ResolvedTrajectory) => receiver ? playerContacts(flight, receiver).filter(contact => !canReceive || canReceive(contact)) : [];
+    const receivingContacts = (flight: ResolvedTrajectory) => receiver ? playerContacts(flight, receiver) : [];
+    const reachable = (contact: FlightSample) => !canReceive || canReceive(contact);
     const netReceiver = receiver && ['volley', 'half-volley'].includes(receiver.ball.family);
     const matchesHeight = (contact: FlightSample) => !netReceiver || Math.abs(contact.position.y - playerContactHeight(receiver!)) <= .15;
     for (const factor of ball.trajectoryMode === 'exact' || ['groundstroke', 'approach', 'half-volley'].includes(ball.family) ? [1] : [1, .85, 1.15]) {
       let trajectory = resolve(source, ball, zone, target, ball.paceKmh * factor,
-        receiver ? flight => receivingContacts(flight).length > 0 : undefined);
-      if (preferHeight && netReceiver && ball.trajectoryMode === 'natural' && !receivingContacts(trajectory).some(matchesHeight)) {
+        receiver ? flight => receivingContacts(flight).some(reachable) : undefined);
+      let eligible = receiver && landsInZone(trajectory) ? receivingContacts(trajectory).filter(reachable) : [];
+      // A height-constrained search is a subset of the same physical search.
+      // Only refine a connection that actually reaches the player's racket.
+      if (preferHeight && netReceiver && ball.trajectoryMode === 'natural' && eligible.length && !eligible.some(matchesHeight)) {
         const preferred = resolve(source, ball, zone, target, ball.paceKmh * factor,
-          flight => receivingContacts(flight).some(matchesHeight));
-        // Eye height is a preference, not permission to discard an otherwise
-        // playable feed when no physical contact reaches that height.
-        if (landsInZone(preferred) && receivingContacts(preferred).some(matchesHeight)) trajectory = preferred;
+          flight => receivingContacts(flight).some(c => matchesHeight(c) && reachable(c)));
+        const playable = landsInZone(preferred) ? receivingContacts(preferred).filter(reachable) : [];
+        if (playable.some(matchesHeight)) { trajectory = preferred; eligible = playable; }
       }
-      const eligible = receiver && landsInZone(trajectory) ? receivingContacts(trajectory) : [];
       const comfortable = eligible.filter(matchesHeight), contacts = comfortable.length ? comfortable : eligible;
       const preference = receiver ? bounceContactPreference(trajectory, receiver.ball.family, receiver.ball.contactTiming) : null;
       const scoreContact = (contact: FlightSample) => (desired === undefined ? 0 : Math.abs(contact.time - desired))
@@ -204,9 +206,9 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
         continues ? flight => opponentContacts(flight, event.opponentReturn.ball).length > 0 : undefined);
       shotPreview = { player: playerFlight };
       const playerTime = 3;
+      const feed = drill.events.slice(0, index + 1).reverse().find(candidate => candidate.openingFeed)?.openingFeed ?? drill.launch;
       if (!continues) {
         // A winner keeps its complete flight and never schedules a return swing.
-        const feed = drill.events.slice(0, index + 1).reverse().find(candidate => candidate.openingFeed)?.openingFeed ?? drill.launch;
         opponentIdle = { ...feed.position, hand: feed.ball.hand };
         addFlight('player', 'player', index, playerTime, playerFlight);
         if (!landsInZone(playerFlight)) issues.push({ index, phase: 'player', message: 'The player ball cannot reach its landing zone with these settings.' });
@@ -214,21 +216,31 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
         const response = event.opponentReturn, replyBall = sampleBall(response.ball, 'response', index);
         const replyTarget = sampleZone(response.landingZone, 'response', index);
         const preference = bounceContactPreference(playerFlight, replyBall.family, replyBall.contactTiming);
-        const rank = (contact: FlightSample) => bounceContactCost(contact, preference)
-          + Math.abs(contact.position.y - contactHeight(replyBall.family)) * .4;
-        const contacts = landsInZone(playerFlight) ? [...opponentContacts(playerFlight, replyBall)].sort((a, b) => rank(a) - rank(b)) : [];
+        // A single-shot preview has no preceding recovery. Compare each stance
+        // from the point's opening position, without adding a new opening ball.
+        const home = { ...feed.position, y: 0 };
+        const automatic = replyBall.contactTiming === 'auto' && replyBall.family !== 'half-volley';
+        const contacts = landsInZone(playerFlight) ? opponentContacts(playerFlight, replyBall) : [];
+        const ranked = contacts.map(contact => {
+          const shot = shotDefinition(contact.position, replyBall, replyTarget, `${event.label} — opponent return`);
+          const draft = resolveOpponentStroke(null, { index: 0, shot, home, startTime: playerTime + contact.time,
+            incomingContact: incomingContact(playerFlight, contact, playerTime) }, replyBall.stroke);
+          const score = automatic ? opponentContactEffort(null, draft) : bounceContactCost(contact, preference)
+            + Math.abs(contact.position.y - contactHeight(replyBall.family)) * .4;
+          return { contact, score };
+        }).sort((a, b) => a.score - b.score);
         let reply: { contact: FlightSample; trajectory: ResolvedTrajectory } | undefined;
-        for (const contact of contacts.slice(0, 8)) {
+        for (const { contact } of ranked.slice(0, 8)) {
           const fit = fitIncoming(contact.position, replyBall, response.landingZone, replyTarget);
           if (landsInZone(fit.trajectory)) { reply = { contact, trajectory: fit.trajectory }; break; }
         }
         addFlight('player', 'player', index, playerTime, playerFlight, reply?.contact);
         if (reply) {
           const time = playerTime + reply.contact.time;
-          repetitions.push(resolveOpponentStroke(null, {
-            ...repetition(shotDefinition(reply.contact.position, replyBall, replyTarget, `${event.label} — opponent return`), reply.trajectory, time, event),
-            incomingContact: incomingContact(playerFlight, reply.contact, playerTime),
-          }, replyBall.stroke));
+          const draft = { ...repetition(shotDefinition(reply.contact.position, replyBall, replyTarget, `${event.label} — opponent return`), reply.trajectory, time, event),
+            incomingContact: incomingContact(playerFlight, reply.contact, playerTime) };
+          const { shot } = resolveOpponentStroke(null, { ...draft, home }, replyBall.stroke);
+          repetitions.push({ ...draft, shot });
           addFlight('opponent', 'response', index, time, reply.trajectory);
           shotPreview = { player: playerFlight, opponent: reply.trajectory };
         } else issues.push({ index, phase: landsInZone(playerFlight) ? 'response' : 'player', message: landsInZone(playerFlight)
@@ -240,7 +252,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
 
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
-    return { solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-player-drills-v24', contentVersion: '2026.09.09',
+    return { solverVersion: 'ball-v12-opening-serve-pace', plannerVersion: 'gameplay-player-drills-v25', contentVersion: '2026.09.09',
       drill, settings: { ...settings, mode: 'drill', rhythmPercent: rhythm, movementPercent: movement, shotIntervalSeconds: interval, workBlockSize: workBlock },
       mode: 'drill', repetitions: [...repetitions], restPeriods: [...restPeriods], duration: Math.max(endTime, last ? planRecovery(motionEvent(last)).end + .15 : 3),
       motionTimingAdjusted, rhythmPercent: rhythm, cameraTimeline: { initial: initialCamera ?? DEFAULT_DRILL_CAMERA,
@@ -286,16 +298,20 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     const response = event.opponentReturn, replyBall = sampleBall(response.ball, 'response', index);
     const replyTarget = sampleZone(response.landingZone, 'response', index);
     const previous = repetitions.at(-1)!;
-    const reachableOpponentContacts = (flight: ResolvedTrajectory) => opponentContacts(flight, replyBall).filter(contact => {
-      const time = playerTime + contact.time;
-      const shot = shotDefinition(contact.position, replyBall, replyTarget, `${event.label} — opponent return`);
-      const ceiling = resolveOpponentStroke({ ...previous, motionRate: 3, movementRate: 3 },
-        { ...previous, trajectory: undefined, index: repetitions.length, shot, startTime: time, motionRate: 3, movementRate: 3,
-          incomingContact: incomingContact(flight, contact, playerTime) }, replyBall.stroke);
-      return groundedOpponentShot(ceiling.shot) && minimumMotionGap({ ...previous, motionRate: 3, movementRate: 3 }, ceiling) <= time - previous.startTime + 1e-8;
-    });
+    const fastest = { ...previous, motionRate: 3, movementRate: 3 };
+    const approach = (flight: ResolvedTrajectory, contact: FlightSample, fast: boolean, aim: typeof replyTarget) => {
+      const shot = shotDefinition(contact.position, replyBall, aim, `${event.label} — opponent return`);
+      return resolveOpponentStroke(fast ? fastest : previous, { index: repetitions.length, shot,
+        startTime: playerTime + contact.time, incomingContact: incomingContact(flight, contact, playerTime),
+        motionRate: fast ? 3 : normalizeRhythm(event.rhythmPercent ?? rhythm) / 100,
+        movementRate: fast ? 3 : normalizeRhythm(event.movementPercent ?? movement) / 100 }, replyBall.stroke);
+    };
+    const canMeet = (flight: ResolvedTrajectory, contact: FlightSample, aim = replyTarget) => {
+      const ceiling = approach(flight, contact, true, aim);
+      return groundedOpponentShot(ceiling.shot) && minimumMotionGap(fastest, ceiling) <= ceiling.startTime - previous.startTime + 1e-8;
+    };
     let playerFlight = resolve(current.contact.position, ball, event.landingZone, target, ball.paceKmh,
-      continues ? flight => reachableOpponentContacts(flight).length > 0 : undefined);
+      continues ? flight => opponentContacts(flight, replyBall).some(contact => canMeet(flight, contact)) : undefined);
     playerEvents.push({ index, event, contactCamera, setIndex, startTime: playerTime, incomingIndex, trajectory: playerFlight });
     if (!landsInZone(playerFlight)) {
       addFlight('player', 'player', index, playerTime, playerFlight);
@@ -310,39 +326,67 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
       end: opponentTime + nextContact.time, from: contactCamera, to: playerContactCamera(next, nextContact.position), playerTarget: target,
       currentFamily: event.ball.family, nextFamily: next.ball.family, opponentFamily: replyBall.family,
       movementRate: normalizeRhythm(next.movementPercent ?? movement) / 100, configuration: event.cameraTransition });
-    const fitResponse = (flight: ResolvedTrajectory, feasibilityOnly = false) => {
+    const fitResponse = (flight: ResolvedTrajectory, aim = replyTarget, feasibilityOnly = false) => {
       // Filter motion feasibility before reducing the physics search. A short
       // legal window near the end of a bounce must not disappear in downsampling.
-      const eligible = reachableOpponentContacts(flight);
+      const eligible = opponentContacts(flight, replyBall).filter(contact => canMeet(flight, contact, aim));
       const desired = requested / 2;
       const preference = bounceContactPreference(flight, replyBall.family, replyBall.contactTiming);
-      const rank = (c: FlightSample) => bounceContactCost(c, preference) + Math.abs(c.time - desired) * .25 + Math.abs(c.position.y - contactHeight(replyBall.family)) * .4;
-      const ranked = [...eligible].sort((a, b) => rank(a) - rank(b));
+      const automatic = replyBall.contactTiming === 'auto' && replyBall.family !== 'half-volley';
+      const ranked = eligible.map(contact => {
+        const effort = automatic ? opponentContactEffort(previous, approach(flight, contact, false, aim))
+          : bounceContactCost(contact, preference) + Math.abs(contact.position.y - contactHeight(replyBall.family)) * .4;
+        return { contact, score: effort + Math.abs(contact.time - desired) * .25 };
+      }).sort((a, b) => a.score - b.score).map(r => r.contact);
+      // Reserve the best route before spacing out the more expensive flight
+      // fits. Keep the ends of the window in case the next feed needs them.
       const selected: FlightSample[] = [];
-      for (const c of [eligible.at(-1), eligible[0], ...ranked]) if (c && selected.length < 8 && selected.every(s => Math.abs(s.time - c.time) > .07)) selected.push(c);
+      for (const c of [automatic && ranked[0], eligible.at(-1), eligible[0], ...ranked]) {
+        if (c && selected.length < 8 && selected.every(s => Math.abs(s.time - c.time) > .07)) selected.push(c);
+      }
       let best: { contact: FlightSample; fit: IncomingFit; rep: CompiledRepetition; score: number } | undefined;
       for (const contact of selected) {
         const time = playerTime + contact.time;
-        const draftShot = shotDefinition(contact.position, replyBall, replyTarget, `${event.label} — opponent return`);
-        const fit = fitIncoming(contact.position, replyBall, response.landingZone, replyTarget, receiver, requested - contact.time,
+        const draftShot = shotDefinition(contact.position, replyBall, aim, `${event.label} — opponent return`);
+        const fit = fitIncoming(contact.position, replyBall, response.landingZone, aim, receiver, requested - contact.time,
           sample => cameraPlan(time, sample).feasible, !feasibilityOnly);
         if (!landsInZone(fit.trajectory) || receiver && !fit.contact) continue;
         const total = contact.time + (fit.contact?.time ?? 0);
         const postureCost = Math.max(0, contactHeight(replyBall.family) - contact.position.y) ** 2 * 8;
-        const score = (receiver ? Math.abs(total - requested) + fit.score * .1 : Math.abs(contact.time - desired)) + postureCost + bounceContactCost(contact, preference);
-        if (!best || score < best.score) best = { contact, fit, rep: resolveOpponentStroke(previous, { ...repetition(draftShot, fit.trajectory, time, event),
-          incomingContact: incomingContact(flight, contact, playerTime) }, replyBall.stroke), score };
+        const rep = resolveOpponentStroke(previous, { ...repetition(draftShot, fit.trajectory, time, event),
+          incomingContact: incomingContact(flight, contact, playerTime) }, replyBall.stroke);
+        // Wind and spin can turn the final launch away from the draft target.
+        // Recheck the resulting stance before making this intercept immutable.
+        if (minimumMotionGap(fastest, { ...rep, movementRate: 3, motionRate: 3 }) > time - previous.startTime + 1e-8) continue;
+        const timingCost = receiver ? Math.abs(total - requested) + fit.score * .1 : Math.abs(contact.time - desired);
+        const score = automatic ? opponentContactEffort(previous, rep) + .2 * timingCost
+          : timingCost + postureCost + bounceContactCost(contact, preference);
+        if (!best || score < best.score) best = { contact, fit, rep, score };
         if (feasibilityOnly) break;
       }
       return best;
     };
     let best = fitResponse(playerFlight);
     if (!best && ball.trajectoryMode === 'natural' && ['volley', 'half-volley'].includes(ball.family)) {
-      // A flatter volley shortens the exchange. If its first fit cannot feed the
-      // next player, select physical speed/spin candidates with that whole link
-      // in view; do not slow the clock or lift the ball after it has been hit.
+      // Two close volleys may leave too little time to cross for a reply
+      // aimed at the far edge of its zone. Try the centre and inside lane
+      // before running another speed/spin search over the player's shot.
+      if (replyBall.contactTiming === 'auto' && replyBall.trajectoryMode === 'natural'
+        && receiver && ['volley', 'half-volley'].includes(receiver.ball.family)) {
+        const zone = response.landingZone, center = landingZoneCenter(zone);
+        const side = Math.sign(current.contact.position.x - center.x);
+        const inside = { ...center, x: center.x + side * .42 * (zone.maxX - zone.minX) };
+        for (const aim of [center, inside]) {
+          if (aim.x === replyTarget.x && aim.z === replyTarget.z) continue;
+          best = fitResponse(playerFlight, aim);
+          if (best || inside.x === center.x) break;
+        }
+      }
+    }
+    if (!best && ball.trajectoryMode === 'natural' && ['volley', 'half-volley'].includes(ball.family)) {
+      // Fit the entire link without slowing the clock or lifting the ball.
       playerFlight = resolve(current.contact.position, ball, event.landingZone, target, ball.paceKmh,
-        flight => !!fitResponse(flight, true));
+        flight => !!fitResponse(flight, replyTarget, true));
       best = fitResponse(playerFlight);
       playerEvents[index] = { ...playerEvents[index]!, trajectory: playerFlight };
     }

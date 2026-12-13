@@ -4,8 +4,8 @@ import { writeBrowserData } from './savePolicy';
 import { normalizeLandingZone, type LandingZone, type LandingZoneSize } from '../engine/trajectory/landingZone';
 import { DEFAULT_RETURN_LANDING_ZONE, isReturnLandingZone } from '../engine/session/returnLandingZone';
 import { defaultReturnShot, normalizeReturnShot } from '../engine/session/returnShot';
-import type { ContactTiming, ReturnShotConfiguration } from '../content/types';
-import { normalizeContactTiming } from '../engine/session/bounceContact';
+import type { OpponentContactTiming, ReturnShotConfiguration } from '../content/types';
+import { normalizeOpponentContactTiming } from '../engine/session/bounceContact';
 import { DEFAULT_BALL_FOCUS, normalizeBallFocus, type BallFocusSettings } from '../engine/rendering/ballFocus';
 import type { CameraConfiguration } from '../engine/rendering/TennisScene';
 import type { QualityMode } from '../engine/rendering/TennisScene';
@@ -92,7 +92,7 @@ export type PracticePreferencesV1 = Readonly<{
   landingZone: LandingZoneSize;
   rallyLandingZone: LandingZone;
   rallyShot: ReturnShotConfiguration;
-  opponentContactTiming: ContactTiming;
+  opponentContactTiming: OpponentContactTiming;
   aimDirectionDeg: number;
   opponentPosition: Readonly<{ x: number; z: number }>;
   camera: CameraConfiguration;
@@ -110,7 +110,7 @@ export const DEFAULT_PREFERENCES: PracticePreferencesV1 = {
   opponentHand: 'right', serveRhythm: 'normal', landingDepthM: 8.5,
   landingZone: { width: 1.6, depth: 2 },
   rallyLandingZone: DEFAULT_RETURN_LANDING_ZONE, rallyShot: defaultReturnShot('groundstroke'),
-  opponentContactTiming: 'descent',
+  opponentContactTiming: 'auto',
   aimDirectionDeg: 0, opponentPosition: DEFAULT_RALLY_OPPONENT_POSITION,
   camera: { eyeHeight: 1.7, behindBaseline: 1.5, lateral: 0, yaw: 0, pitch: -1.7, fov: 70 },
   environment: DEFAULT_ENVIRONMENT, quality: 'auto', screenWidthCm: 120, screenHeightCm: 67.5, viewDistanceCm: 250,
@@ -258,7 +258,8 @@ export const loadAppData = (): AppDataV2 => {
       landingZone: normalizeLandingZone(candidate.landingZone, shotType),
       rallyLandingZone: isReturnLandingZone(candidate.rallyLandingZone) ? candidate.rallyLandingZone : DEFAULT_RETURN_LANDING_ZONE,
       rallyShot: normalizeReturnShot(candidate.rallyShot),
-      opponentContactTiming: normalizeContactTiming(candidate.opponentContactTiming),
+      opponentContactTiming: isRecord(parsed.preferences)
+        ? normalizeOpponentContactTiming(candidate.opponentContactTiming) : DEFAULT_PREFERENCES.opponentContactTiming,
       landingDepthM: typeof candidate.landingDepthM === 'number'
         ? Math.min(depthRange.max, Math.max(depthRange.min, candidate.landingDepthM))
         : shotProfile.defaultLandingDepthM,

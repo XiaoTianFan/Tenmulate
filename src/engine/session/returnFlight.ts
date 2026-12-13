@@ -1,5 +1,5 @@
 import { COURT } from '../../domain/court';
-import type { ContactTiming, ReturnShotConfiguration, ShotFamily } from '../../content/types';
+import type { OpponentContactTiming, ReturnShotConfiguration, ShotFamily } from '../../content/types';
 import type { Vec3 } from '../../domain/vector';
 import type { LandingZone } from '../trajectory/landingZone';
 import { netHeightAt, type FlightSample, type ResolvedTrajectory } from '../trajectory/physics';
@@ -41,8 +41,10 @@ function returnFlight(incoming: ResolvedTrajectory, contact: FlightSample, targe
 /** Bounded flight search. The compiler checks opponent/camera feasibility before
  * accepting a contact. The sampled bounce target stays fixed across candidates. */
 export function returnPlanCandidates(incoming: ResolvedTrajectory, family: ShotFamily, zone: LandingZone,
-  target: { x: number; z: number }, preferredGap: number, configuration?: ReturnShotConfiguration, opponentTiming: ContactTiming = 'descent',
-  accepts?: (candidate: ReturnCandidate) => boolean, contactCeiling = Infinity, allContacts = false): ReturnCandidate[] {
+  target: { x: number; z: number }, preferredGap: number, configuration?: ReturnShotConfiguration, opponentTiming: OpponentContactTiming = 'descent',
+  search: { accepts?: (candidate: ReturnCandidate) => boolean; contactCeiling?: number; allContacts?: boolean;
+    effort?: (candidate: ReturnCandidate) => number } = {}): ReturnCandidate[] {
+  const { accepts, contactCeiling = Infinity, allContacts, effort } = search;
   if (family === 'serve') return [];
   // A return landing must intersect the opponent's playable court. Avoid a
   // costly candidate scan for an explicitly impossible zone.
@@ -61,8 +63,7 @@ export function returnPlanCandidates(incoming: ResolvedTrajectory, family: ShotF
   if (Math.abs(contacts[0]!.time - selected[0]!.time) > .1) selected.push(contacts[0]!);
   if (allContacts) selected.push(...ranked.filter(contact => !selected.includes(contact)));
   const preferred = shot.paceKmh ?? profile.pace;
-  const results: ReturnCandidate[] = [];
-  const preferences = new Map<ResolvedTrajectory, ReturnType<typeof bounceContactPreference>>();
+  const results: { candidate: ReturnCandidate; score: number }[] = [];
   for (const contact of selected) {
     const candidatesForFlight = (flight: ResolvedTrajectory): ReturnCandidate[] => {
       if (flight.solution?.status === 'unreachable') return [];
@@ -96,26 +97,37 @@ export function returnPlanCandidates(incoming: ResolvedTrajectory, family: ShotF
           rally: { contactTime: contact.time, duration: sample.time, contactErrorM: 0,
             speedRatio: flight.resolved.launchSpeedKmh / preferred,
             trajectory: flight } };
-      }).filter(c => !accepts || accepts(c));
+      });
     };
     // Timing selects a real intercept; it cannot lower the requested launch
     // energy again and turn a groundstroke into a lob just to fill an interval.
     for (const factor of shot.type === 'groundstroke' ? [1] : [1, .8, 1.2]) {
-      const flight = returnFlight(incoming, contact, target, zone, preferred * factor, shot, f => candidatesForFlight(f).length > 0);
-      preferences.set(flight, bounceContactPreference(flight, family, opponentTiming));
-      results.push(...candidatesForFlight(flight));
+      const flight = returnFlight(incoming, contact, target, zone, preferred * factor, shot, f => {
+        const candidates = candidatesForFlight(f);
+        return accepts ? candidates.some(accepts) : candidates.length > 0;
+      });
+      const preference = bounceContactPreference(flight, family, opponentTiming);
+      // Evaluate the body route once per intercept, never inside a sort comparator.
+      const ranked = candidatesForFlight(flight).map(candidate => {
+        const score = Math.abs(candidate.gap - preferredGap) * .2 + Math.abs(1 - candidate.rally.speedRatio) * .12
+          + (playerCosts.get(candidate.rally.contactTime) ?? 0)
+          + bounceContactCost(candidate.contact, preference)
+          + (effort ? effort(candidate)
+            : Math.abs(candidate.source.y - (family === 'overhead' ? 2.3 : family === 'half-volley' ? .5 : 1.05)) * .04);
+        return { candidate, score };
+      });
+      if (!accepts) results.push(...ranked);
+      else {
+        // The full-link fallback can require a physics solve per contact.
+        const best = ranked.sort((a, b) => a.score - b.score).find(r => accepts(r.candidate));
+        if (best) results.push(best);
+      }
     }
     // The complete fallback scans every legal simulation sample if necessary,
     // stopping as soon as a flight satisfies the caller's full link contract.
     if (allContacts && results.length) break;
   }
-  return results.sort((a, b) => {
-    const score = (c: ReturnCandidate) => Math.abs(c.gap - preferredGap) * .2 + Math.abs(1 - c.rally.speedRatio) * .12
-      + (playerCosts.get(c.rally.contactTime) ?? 0)
-      + bounceContactCost(c.contact, preferences.get(c.rally.trajectory) ?? null)
-      + Math.abs(c.source.y - (family === 'overhead' ? 2.3 : family === 'half-volley' ? .5 : 1.05)) * .04;
-    return score(a) - score(b);
-  });
+  return results.sort((a, b) => a.score - b.score).map(r => r.candidate);
 }
 
 /** Trim only the accepted flight. Candidate scans share immutable simulation data. */

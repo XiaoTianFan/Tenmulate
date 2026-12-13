@@ -64,7 +64,7 @@ describe('shared opponent stroke selection and economical footwork', () => {
     expect(session.planningIssues ?? []).toEqual([]);
     expect(session.repetitions.slice(1).map(r => r.shot.stroke)).toEqual(hand === 'right'
       ? ['forehand', 'backhand'] : ['backhand', 'forehand']);
-    expect(session.repetitions.slice(1).every(r => r.incomingContact?.phase === 'descent')).toBe(true);
+    expect(session.repetitions.slice(1).map(r => r.incomingContact?.phase)).toEqual(['descent', 'rise']);
   });
 
   it.each(['left', 'right'] as const)('uses finite small adjustments in every direction and running for urgent long travel (%s)', hand => {

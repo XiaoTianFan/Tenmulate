@@ -1,4 +1,4 @@
-import type { ContactTiming, OpponentBall, ShotDefinitionV1, ShotFamily } from '../../content/types';
+import type { OpponentContactTiming, OpponentBall, ShotDefinitionV1, ShotFamily } from '../../content/types';
 import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
 import { bounceContactPreference, contactsForTiming } from './bounceContact';
 import { motionClip, rotateMotionPoint, strokeForShot } from './opponentTimeline';
@@ -22,10 +22,10 @@ export const groundedOpponentShot = (shot: ShotDefinitionV1): boolean =>
  * too high, wait along the same physical flight for a descending contact instead
  * of lifting the model. The caller still enforces family, court and bounce limits. */
 export function groundedOpponentContacts(flight: ResolvedTrajectory, family: ShotFamily,
-  contacts: readonly FlightSample[], timing: ContactTiming | undefined, ceiling: number): FlightSample[] {
+  contacts: readonly FlightSample[], timing: OpponentContactTiming | undefined, ceiling: number): FlightSample[] {
   const requested = contactsForTiming(flight, family, contacts, timing);
   const grounded = requested.filter(sample => sample.position.y <= ceiling + 1e-7);
-  if (grounded.length) return grounded;
+  if (grounded.length || timing === 'auto') return grounded;
   // A half-volley remains a rising, post-bounce shot.
   if (family === 'half-volley') return [];
   const after = requested[0]?.time ?? bounceContactPreference(flight, family, timing)?.time;

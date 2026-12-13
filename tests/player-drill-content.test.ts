@@ -16,6 +16,8 @@ describe('player-first authoring and role migration', () => {
         expect(event.landingZone.minZ).toBeGreaterThan(0);
         expect(event.opponentReturn.landingZone.maxZ).toBeLessThan(0);
         expect(event.ball.family).not.toBe('serve');
+        expect(event.ball.contactTiming).not.toBe('auto');
+        expect(event.opponentReturn.ball.contactTiming).toBe('auto');
       }
     }
   });
@@ -79,6 +81,7 @@ describe('player-first authoring and role migration', () => {
       { ...event, ball: { ...event.ball, spin: 'kick' } },
       { ...event, ball: { ...event.ball, paceKmh: Infinity } },
       { ...event, ball: { ...event.ball, contactTiming: 'random' } },
+      { ...event, ball: { ...event.ball, contactTiming: 'auto' } },
       { ...event, opponentReturn: { ...event.opponentReturn, ball: { ...event.opponentReturn.ball, contactTiming: ['rise'] } } },
       { ...event, opponentReturn: { ...event.opponentReturn, position: { x: 0, z: 12 } } },
       { ...event, landingZone: event.opponentReturn.landingZone },

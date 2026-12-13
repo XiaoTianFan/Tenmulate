@@ -1,4 +1,4 @@
-import type { ContactTiming, ShotFamily } from '../../content/types';
+import type { ContactTiming, OpponentContactTiming, ShotFamily } from '../../content/types';
 import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
 
 export type BounceContactPhase = 'rise' | 'apex' | 'descent' | 'air';
@@ -43,12 +43,14 @@ export function incomingContact(flight: ResolvedTrajectory, contact: FlightSampl
 }
 
 export const normalizeContactTiming = (value: unknown): ContactTiming => value === 'rise' || value === 'apex' ? value : 'descent';
+export const normalizeOpponentContactTiming = (value: unknown): OpponentContactTiming =>
+  value === 'auto' ? 'auto' : normalizeContactTiming(value);
 export const usesBounceContact = (family: ShotFamily): boolean => !['serve', 'volley', 'overhead'].includes(family);
 
 /** Prefer the configured phase, defaulting to early descent. Times come
  * from the actual first bounce, before the second bounce; no flight is retimed. */
-export function bounceContactPreference(flight: ResolvedTrajectory, family: ShotFamily, timing: ContactTiming = 'descent'): BounceContactPreference | null {
-  if (!usesBounceContact(family)) return null;
+export function bounceContactPreference(flight: ResolvedTrajectory, family: ShotFamily, timing: OpponentContactTiming = 'descent'): BounceContactPreference | null {
+  if (!usesBounceContact(family) || (timing === 'auto' && family !== 'half-volley')) return null;
   const { bounce, apex } = flightTimes(flight);
   if (bounce === undefined || apex === undefined) return null;
   const rise = apex - bounce;
@@ -60,11 +62,12 @@ export function bounceContactPreference(flight: ResolvedTrajectory, family: Shot
 /** Phase is a contact constraint; interval fitting cannot switch to an early
  * rebound to meet a short requested interval. Family-specific eligibility is
  * still enforced by the caller (half volleys have a fixed rising contact). */
-export function contactsForTiming(flight: ResolvedTrajectory, family: ShotFamily, contacts: readonly FlightSample[], timing: ContactTiming = 'descent'): FlightSample[] {
+export function contactsForTiming(flight: ResolvedTrajectory, family: ShotFamily, contacts: readonly FlightSample[], timing: OpponentContactTiming = 'descent'): FlightSample[] {
   if (!usesBounceContact(family)) return [...contacts];
   const phase = family === 'half-volley' ? 'rise' : timing;
   const { end } = flightTimes(flight);
-  return contacts.filter(sample => sample.time < end && bounceContactPhase(sample) === phase);
+  return contacts.filter(sample => sample.time < end
+    && (phase === 'auto' ? sample.bounced : bounceContactPhase(sample) === phase));
 }
 export const bounceContactCost = (sample: FlightSample, preference: BounceContactPreference | null): number =>
   preference ? Math.abs(sample.time - preference.time) * 3 : 0;
