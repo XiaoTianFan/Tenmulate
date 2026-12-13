@@ -10,9 +10,9 @@ clear space to move and swing safely.
 
 ## What you can practice
 
-- **Quick Practice:** Rally, Return, Volley and Overhead describe the shot you
-  want to play. Configure the opponent's incoming ball, camera and landing zones;
-  Reset config restores the selected mode's defaults.
+- **Quick Practice** lets you rehearse Rally, Return, Volley and Overhead.
+  Choose a starting view and landing zones. The preview and timed set follow
+  the incoming ball and the opponent. Set **Camera motion** to 0% for a fixed view.
 - **Drills:** rehearse combinations of your shots, opponent returns and camera
   movement, with configurable repetitions and rest.
 - **Editor:** open or create a drill from the library, arrange reusable shots,
@@ -27,6 +27,12 @@ support the rehearsal. The interface and built-in content support English and
 Simplified Chinese; your own content stays in the language you wrote it.
 
 ## Movement and court views
+
+[Watch Rally, Overhead and Corner switch from the player's view](docs/images/practice-camera.mp4).
+Follow the ball from the opponent's preparation through your contact and
+recovery. The [camera guide](docs/user-guide.md#set-your-view) shows how to
+adjust the movement, and the [close-ups](docs/images/practice-partner.jpg)
+show the ready position and both groundstrokes.
 
 [Watch Corner switch at normal speed and half speed](docs/images/crosscourt-recovery.mp4).
 Follow the split step into the first push, then watch the opponent brake

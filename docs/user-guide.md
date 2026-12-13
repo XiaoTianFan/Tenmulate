@@ -26,9 +26,9 @@ to you. Rally, Return, Volley and Overhead each have their own starting setup.
 
 ### Set your view
 
-Choose a starting point under **Camera positions** below the preview or place the blue camera in
-**Top-down court**. This sets your starting position. Use **Perspectives** to
-choose your viewing direction and zoom.
+Choose a starting point under **Camera positions** below the preview or place
+the blue camera in **Top-down court**. Use **Perspectives** to choose your
+viewing direction and zoom.
 
 The continuous preview and timed set both follow each shot. Watch the opponent
 prepare, then pick up the flight and bounce. The view shifts toward the contact
@@ -36,15 +36,22 @@ area, holds through the hit and returns toward your starting position. A short
 volley can cut that recovery short. On a lob, the view steps back and tilts up.
 The camera keeps your chosen field of view throughout.
 
-Adjust **Camera motion** in the upper left of the player view. At **0%** the camera stays
-at your starting view. Try **50%** for gentler movement or **100%** for full
-tracking. You can change the same setting in **Settings** during a set without
-restarting. It applies to Quick Practice and Drills while the app is open.
-Your device's **Reduce Motion** setting temporarily fixes the view at 0%.
+Adjust **Camera motion** in the upper left of the player view. Try **50%**
+for gentler movement or **100%** for full tracking. At **0%** the camera
+stays at your starting view. You can also adjust it in **Settings** during
+a set without restarting. Quick Practice and Drills share this setting while
+the app is open. Your device's **Reduce Motion** setting temporarily fixes the
+view at 0%.
 
 Very close balls, high lobs and tight zoom can put one subject outside the
 frame. A wider perspective gives the camera more room. A missed ball can
 continue behind you while the view stays on court.
+
+[Watch Rally, Overhead and Corner switch at normal speed](images/practice-camera.mp4).
+Compare the first two [player-view frames](images/practice-camera.jpg).
+The far baseline shifts as you move into position for the bounce and hit.
+In the third frame, look for the high lob above the scoreboard and the
+opponent below it.
 
 ### Read the court
 
@@ -118,6 +125,13 @@ repetitions. One repetition includes every authored player shot. The final ball
 finishes before rest; there is no extra rest after the last repetition.
 
 ### Reading the opponent
+
+Watch the turn of the shoulders relative to the head. The opponent can turn
+the torso to prepare a stroke while keeping the head directed toward the
+incoming ball. These close-ups show the ready position above a forehand and
+a two-handed backhand at contact.
+
+![A ready stance and both groundstrokes on court](images/practice-partner.jpg)
 
 Try **Drills → Corner switch → Run drill**. On a tablet, scroll the drill
 details past **Practice set** to find **Run drill**. To follow the clip below,
