@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { COURT, type SurfaceId } from '../../domain/court';
 import type { SceneMaterialBundle } from './sceneMaterials';
 import { installFilteredNet } from './filteredNet';
+import { dressCourtFixtures } from './courtFixtures';
 
 export const AUTHORED_VENUES = {
   'hard-open-arena': { surface: 'hard' },
@@ -283,6 +284,7 @@ export class VenueAssetManager {
         }
       });
       installFilteredNet(parsed);
+      dressCourtFixtures(parsed, this.venueId);
       const fixtures: THREE.Object3D[] = [];
       parsed.traverse(object => { if (object.userData.role === 'venue-light') fixtures.push(object); });
       // Legacy hard-arena anchors describe only two sides; preserve its four fixtures.

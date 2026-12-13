@@ -1,12 +1,19 @@
 import * as THREE from 'three';
 import { COURT, type SurfaceId } from '../../domain/court';
+import { COURT_PAINT_GLSL } from './courtPaint';
+import { NET_SUN_GLSL } from './filteredNet';
 
-// Pack two independent grain fields and two court-wide masks into one atlas.
-// Only the grain tiles. Rubber transfer and sliding marks have unique positions
-// across both halves of the court and continue onto the apron.
+// The first two channels tile at grain scale. The other two are in absolute
+// court coordinates so the marks continue from the court onto the apron.
 const pixelsPerMetre = 24;
 const width = 16 * pixelsPerMetre;
 const height = 32 * pixelsPerMetre;
+// Reserve half the vertical texels for the two busiest four-metre bands.
+// The central 20 m occupy 16 atlas metres, each baseline uses 8. This keeps
+// slide ridges distinct at a low angle without another texture or sampler.
+const across = 14;
+const packZ = (z: number) => .8 * z + 1.2 * (z - THREE.MathUtils.clamp(z, -10, 10));
+const unpackZ = (v: number) => .5 * v + .75 * THREE.MathUtils.clamp(v, -8, 8);
 
 export function createSurfaceAtlas() {
   let state = 955;
@@ -21,31 +28,44 @@ export function createSurfaceAtlas() {
     data[i + 2] = 128;
   }
 
-  // Short paired pivots and longer lateral slides. A displaced lip of loose
-  // material follows each slide. Accumulated traffic thins the grass sward.
-  for (let i = 0; i < 560; i++) {
-    const nearBaseline = i < 400;
-    const x = (random() + random() - 1) * 5.9;
-    const z = (i % 2 ? 1 : -1) * (nearBaseline
-      ? COURT.halfLength + .36 + (random() + random() - 1) * 1.65
-      : 1 + random() * 9.5);
-    const angle = (random() - .5) * (nearBaseline ? 1.3 : 3);
+  // Lateral braking at the baseline, shorter pivots in the service boxes
+  // and a few approach steps. Blue records the signed displacement of loose
+  // material at either edge of a slide. Alpha records repeated compression.
+  for (let i = 0; i < 680; i++) {
+    const baseline = i < 460, approach = i >= 590;
+    const x = (random() + random() - 1) * (approach ? 2.5 : 6.35);
+    const z = (i % 2 ? 1 : -1) * (baseline
+      ? COURT.halfLength + .33 + (random() + random() - 1) * 1.84
+      : approach ? COURT.serviceLineFromNet + (random() + random() - 1) * 2.2 : 1 + random() * 9.7);
+    const angle = baseline
+      ? (random() - .5) * .93 - Math.sign(x * z) * .13
+      : (random() - .5) * 3.14;
     const c = Math.cos(angle), s = Math.sin(angle);
-    const length = (.09 + .52 * random() ** 3) * pixelsPerMetre;
-    const breadth = (.04 + .06 * random()) * pixelsPerMetre;
-    const ox = x * pixelsPerMetre + width / 2, oy = z * pixelsPerMetre + height / 2;
-    const reach = Math.ceil(length + 2 * breadth);
-    const strength = 24 + random() * 80;
-    for (let y = Math.floor(oy) - reach; y <= oy + reach; y++) {
-      for (let u = Math.floor(ox) - reach; u <= ox + reach; u++) {
-        const a = ((u - ox) * c + (y - oy) * s) / length;
-        const b = ((y - oy) * c - (u - ox) * s) / breadth - .4 * a * a;
-        const r = a * a + b * b;
-        if (r > 3) continue;
+    const length = (.078 + (approach ? .14 : .67) * random() ** 3.6) * pixelsPerMetre;
+    const breadth = (.046 + .037 * random()) * pixelsPerMetre;
+    const bend = (random() - .5) * Math.min(1.7, length / breadth * .46);
+    const rx = (length * Math.abs(c) + 3 * breadth * Math.abs(s)) / pixelsPerMetre;
+    const rz = (length * Math.abs(s) + 3 * breadth * Math.abs(c)) / pixelsPerMetre;
+    const left = Math.max(3, Math.floor(((x - rx) / across + .5) * width));
+    const right = Math.min(width - 3, Math.ceil(((x + rx) / across + .5) * width));
+    const bottom = Math.max(3, Math.floor(packZ(z - rz) * pixelsPerMetre + height / 2));
+    const top = Math.min(height - 3, Math.ceil(packZ(z + rz) * pixelsPerMetre + height / 2));
+    const strength = (22 + random() * 85) * (approach ? .52 : 1);
+    for (let y = bottom; y < top; y++) {
+      const dy = (unpackZ((y + .5 - height / 2) / pixelsPerMetre) - z) * pixelsPerMetre;
+      for (let u = left; u < right; u++) {
+        const dx = (((u + .5) / width - .5) * across - x) * pixelsPerMetre;
+        const a = (dx * c + dy * s) / length;
+        if (Math.abs(a) > 1) continue;
+        const b = (dy * c - dx * s) / breadth - bend * a * a;
+        const d = Math.abs(b);
+        if (d > 2.) continue;
         const offset = (y * width + u) * 4;
-        const scuff = r < 1 ? r - 1 : .45 * (1 - Math.abs(2 - r));
-        data[offset + 2] += scuff * strength;
-        data[offset + 3] += (1 - r / 3) * strength;
+        const pressure = strength * (1 - a * a) * (.76 + .48 * data[offset + 1]! / 255);
+        const lip = Math.max(0, 1 - Math.abs(d - 1.24) * 1.5);
+        const slide = Math.max(0, 1 - d * d);
+        data[offset + 2] += (.62 * lip - slide) * pressure;
+        data[offset + 3] += (1 - d * .5) * pressure;
       }
     }
   }
@@ -79,28 +99,65 @@ function acquireAtlas(material: THREE.Material) {
 
 const treatment: Record<SurfaceId, string> = {
   grass: `
-    // Worn turf reveals straw and finally the soil below it.
-    float thinning = smoothstep(.22, .98, traffic + .39 * footfall + .18 * grit.x);
-    diffuseColor.rgb *= vec3(.81,.91,.79) * (1. + .55 * grit.x + .24 * turf);
-    vec3 worn = mix(vec3(.47,.32,.093), vec3(.24,.137,.061), footfall);
-    diffuseColor.rgb = mix(diffuseColor.rgb, worn, thinning * .87);
-    diffuseColor.rgb *= 1. + .23 * skid;
-    float rake = .18;
+    // Opposite mowing passes lay the blades in alternating directions.
+    // Reverse the nap on the return view without replacing the authored map.
+    float along = dot(normalize(vViewPosition), viewMatrix[2].xyz);
+    float lean = clamp(1. - diffuseColor.g / lawnMean, -.25, .25);
+    diffuseColor.rgb *= 1. + lean * (.13 + 1.57 * smoothstep(-.44, .98, along));
+    // Thin the leaf tips first. Compressed clippings and exposed soil are
+    // concentrated under the feet, not spread evenly across the whole band.
+    vec2 approach = vec2(courtPoint.x * .85, courtAbs.y - ${COURT.serviceLineFromNet});
+    float steps = .335 * (1. - smoothstep(.0, 1.18, dot(approach, approach)));
+    float thinning = smoothstep(.33, .95, traffic * .90 + steps + .58 * footfall + .32 * grit.y);
+    float earth = smoothstep(.31, 1.08, footfall + .27 * traffic + .47 * turf);
+    vec3 worn = mix(vec3(.491,.35,.117), vec3(.222,.124,.058), earth);
+    diffuseColor.rgb *= vec3(.962,1.025,.69);
+    diffuseColor.rgb = mix(diffuseColor.rgb, worn, thinning * .89);
+    diffuseColor.rgb *= 1. + .65 * grit.x + .26 * turf + .14 * skid;
+    vec3 chalk = vec3(.79,.80,.68) * (1. + .24 * grit.x - .13 * footfall);
+    float rake = .25;
     float polish = .06;`,
   clay: `
-    // Coarse brick dust piles up beside burnished slide tracks.
+    // Long drag-mat grain interrupted by burnished slides and raised dust.
     float drag = texture2D(courtAtlas, courtPoint * vec2(.008,.14)).r - .5;
-    diffuseColor.rgb *= vec3(1.12,1.05,.96) * (1. + .47 * grit.x + .17 * drag + .17 * turf);
-    diffuseColor.rgb *= (1. + .52 * skid + .14 * traffic);
-    float rake = .14;
+    float dust = max(0., skid) * (1. + .66 * drag + .26 * grit.y) + .15 * traffic * (1. - .61 * footfall);
+    diffuseColor.rgb *= vec3(1.035,.753,.791) * (1. + .53 * grit.x + .22 * drag + .17 * turf);
+    diffuseColor.rgb *= 1. + .41 * min(0., skid) + .123 * traffic - .10 * footfall;
+    diffuseColor.rgb += vec3(.298,.139,.068) * dust;
+    vec3 chalk = mix(vec3(.82,.79,.685), diffuseColor.rgb, .045 + .24 * footfall + .32 * dust);
+    float rake = .18;
     float polish = .12;`,
   hard: `
-    // Acrylic aggregate scatters grazing light. Rubber scuffs dull the blue.
-    diffuseColor.rgb *= 1. + .34 * grit.x + .115 * turf + .14 * min(0., skid);
-    diffuseColor.rgb *= mix(vec3(1.), vec3(1.27,1.14,1.05), traffic);
-    float rake = .085;
-    float polish = .17;`,
+    // A fine silica tooth, abraded high-traffic areas and dark rubber transfer.
+    diffuseColor.rgb *= 1. + .37 * grit.x + .105 * turf + .22 * min(0., skid);
+    diffuseColor.rgb += (.010 + .007 * turf) * traffic + .006 * footfall;
+    vec3 chalk = vec3(.84,.855,.82) * (1. + .10 * grit.x - .075 * footfall);
+    float rake = .12;
+    float polish = .13;`,
 };
+
+// The 256 px delivery maps have essentially uniform acrylic and clay
+// pigment and roughness. Read their final mip once per slab vertex instead
+// of filtering up to four maps per fragment. Grain and wear still come from
+// the shared atlas. Keep the full albedo on grass for its mowing pattern.
+function compactFinish(shader: { vertexShader: string; fragmentShader: string }, grass: boolean) {
+  shader.vertexShader = `varying vec4 slabFinish;
+    ${grass ? '' : 'uniform sampler2D map;'}
+    #ifdef USE_ROUGHNESSMAP
+      uniform sampler2D roughnessMap;
+    #endif
+    ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      slabFinish = vec4(1.);
+      ${grass ? '' : 'slabFinish.rgb = textureLod(map, vec2(.5), 8.).rgb;'}
+      #ifdef USE_ROUGHNESSMAP
+        slabFinish.a = textureLod(roughnessMap, vec2(.5), 8.).g;
+      #endif`);
+  shader.fragmentShader = 'varying vec4 slabFinish;\n' + shader.fragmentShader
+    .replace('#include <map_fragment>', grass ? '#include <map_fragment>' : 'diffuseColor.rgb *= slabFinish.rgb;')
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * slabFinish.a;')
+    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness;')
+    .replace('#include <normal_fragment_maps>', '');
+}
 
 type Override = { colorA: { value: THREE.Color }; colorB: { value: THREE.Color }; wetness: { value: number } };
 
@@ -110,12 +167,24 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
   if (material.userData.courtDetail === surface) return;
   const atlasTexture = material.userData.courtDetail ? atlas! : acquireAtlas(material);
   material.userData.courtDetail = surface;
-  if (material.map) material.map.anisotropy = 4;
+  const compact = !override && material.map?.width === 256 && material.map.height === 256;
+  if (material.map && (!compact || surface === 'grass')) material.map.anisotropy = 4;
   const stripes = override && surface === 'grass'
-    ? 'diffuseColor.rgb *= .82 + .34 * step(.5, fract(courtPoint.x / 2.2));' : '';
-  material.customProgramCacheKey = () => 'court-surface-v2-' + surface + (override ? '-alternative' : '');
+    ? `float lawnMean = .5 * (courtColorA.g + courtColorB.g);
+       float lane = abs(fract(courtPoint.x / 2.74) - .5);
+       float edge = max(.001, fwidth(courtPoint.x) / 5.48);
+       diffuseColor.rgb *= .82 + .36 * smoothstep(.25 - edge, .25 + edge, lane);` : '';
+  material.customProgramCacheKey = () => 'court-surface-v3-' + surface + (override ? '-alternative' : compact ? '-compact' : '');
   material.onBeforeCompile = shader => {
     shader.uniforms.courtAtlas = { value: atlasTexture };
+    if (surface === 'grass' && !override) {
+      // Authored turf has a fixed green reflectance. Surface overrides
+      // share their uniform set across cached programs and compute the
+      // mean from the live court or runoff palette in the shader.
+      const green = material.name === 'Original striped ryegrass' ? .231
+        : material.name === 'Textured grass runoff' ? .150 : .188;
+      shader.uniforms.lawnMean = { value: green };
+    }
     if (override) Object.assign(shader.uniforms, {
       courtColorA: override.colorA, courtColorB: override.colorB, courtRain: override.wetness,
     });
@@ -123,35 +192,51 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
       '#include <begin_vertex>\ncourtPoint = (modelMatrix * vec4(position, 1.)).xz;');
     shader.fragmentShader = `varying vec2 courtPoint;
       uniform sampler2D courtAtlas;
+      ${surface === 'grass' && !override ? 'uniform float lawnMean;' : ''}
+      ${COURT_PAINT_GLSL}
       ${override ? 'uniform vec3 courtColorA, courtColorB; uniform float courtRain;' : ''}
       ` + shader.fragmentShader
+      .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${NET_SUN_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        vec2 grit = texture2D(courtAtlas, courtPoint * vec2(.28,.14)).rg - .5;
+        vec2 grit = texture2D(courtAtlas, courtPoint * ${surface === 'grass' ? 'vec2(.46,.106)' : 'vec2(.46,.23)'}).rg - .5;
         vec2 coarse = texture2D(courtAtlas, courtPoint * vec2(.015,.0075)).rg - .5;
-        vec4 printMap = texture2D(courtAtlas, clamp(courtPoint / vec2(16.,32.) + .5, .002, .998));
-        float skid = 2. * printMap.b - 1.;
+        float packedZ = .8 * courtPoint.y + 1.2 * (courtPoint.y - clamp(courtPoint.y, -10., 10.));
+        vec2 tracks = vec2(courtPoint.x / ${across}., packedZ / 32.) + .5;
+        vec4 printMap = texture2D(courtAtlas, clamp(tracks, .003, .997), -.32);
+        float skid = 2. * (printMap.b - .50196);
         float footfall = printMap.a;
         float turf = coarse.x + .55 * (printMap.r - .5);
         vec2 courtAbs = abs(courtPoint);
-        vec2 offset = vec2(courtPoint.x * .19, (courtAbs.y - 12.22) * .76);
-        float traffic = (1. - smoothstep(.0, 1.4, dot(offset,offset))) * (.73 + .43 * turf + .21 * coarse.y);
-        ${override ? 'diffuseColor.rgb = mix(courtColorA, courtColorB, .48 + .22 * turf);' : ''}
+        vec2 offset = vec2(courtPoint.x * .194, (courtAbs.y - 12.20) * .993);
+        float traffic = (1. - smoothstep(.0, 1.42, dot(offset,offset))) * (.77 + .52 * turf + .26 * coarse.y);
+        ${override ? 'diffuseColor.rgb = mix(courtColorA, courtColorB, .48 + .095 * turf);' : ''}
         ${stripes}
         ${treatment[surface]}
-        // Light occlusion beneath the net, at post bases and near sideboards.
-        vec2 post = courtAbs - vec2(6.399,0.);
-        float occlusion = .33 * max(0., 1. - dot(post,post) * 7.);
-        occlusion += .095 * (1. - smoothstep(.0,.44,courtAbs.y)) * (1. - smoothstep(6.,6.5,courtAbs.x));
-        occlusion += .28 * smoothstep(7.4,11.,max(courtAbs.x,courtAbs.y - 8.));
-        diffuseColor.rgb *= 1. - occlusion;
-        float rainFilm = ${override ? 'courtRain' : '1. - smoothstep(.38,.89,roughness)'};
-        diffuseColor.rgb *= 1. - rainFilm * (.12 + .07 * coarse.y);`)
+        float paint = courtMarking(courtPoint);
+        diffuseColor.rgb = mix(diffuseColor.rgb, chalk, paint);
+        // Gentle bounce falloff. Local occlusion at equipment feet and wall
+        // joints is batched separately so openings do not get a dark fringe.
+        float shade = .10 * smoothstep(8.5,12.,max(courtAbs.x,courtAbs.y - 9.));
+        shade += .085 * (1. - smoothstep(.0,.36,courtAbs.y)) * (1. - smoothstep(6.,6.5,courtAbs.x));
+        float rainFilm = ${override ? 'courtRain' : surface === 'clay'
+          ? 'clamp((.98 - roughness) / .26, 0., 1.)' : 'clamp((.90 - roughness) * 2., 0., 1.)'};
+        rainFilm *= clamp(.94 + .38 * turf - .24 * coarse.y, .62, 1.24);
+        diffuseColor.rgb *= (1. - shade) * (1. - rainFilm * (${surface === 'clay' ? '.25' : '.15'} + .08 * coarse.y));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + .17 * grit.y + .09 * turf
-          - polish * (traffic + .3 * footfall) - rainFilm * ${override ? '.46' : '.07'}, .23, 1.);`)
+        float buff = polish * (.72 * traffic + .3 * footfall) + .065 * paint;
+        roughnessFactor = clamp(roughnessFactor + .16 * grit.y + .087 * turf
+          - buff - rainFilm * ${override ? (surface === 'clay' ? '.30' : '.49') : '.07'}, .25, 1.);`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        ${surface === 'clay' ? `
+          // Dry brick dust scatters broad white highlights, while compacted
+          // tracks, wet areas and the line tapes retain a stronger reflection.
+          float gloss = .31 + .69 * min(1., paint + rainFilm + .21 * footfall);
+          reflectedLight.directSpecular *= gloss;
+          reflectedLight.indirectSpecular *= gloss;` : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 slope = grit + .13 * coarse;
-        normal = normalize(normal + mat3(viewMatrix) * vec3(slope.x,0.,slope.y) * rake);`);
+        normal = normalize(normal + mat3(viewMatrix) * vec3(slope.x,0.,slope.y) * rake * (1. - .33 * paint));`);
+    if (compact) compactFinish(shader, surface === 'grass');
   };
   material.needsUpdate = true;
 }

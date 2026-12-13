@@ -1,27 +1,29 @@
 import * as THREE from 'three';
 import { COURT } from '../../domain/court';
-import type { SceneMaterialLibrary } from './sceneMaterials';
-import { box, markShadows } from './scenePrimitives';
+import { FixtureBatch } from './fixtureBatch';
 
-// Temporary gameplay launcher only. Venue equipment is now Blender-authored.
-export const createBallMachine = (materials: SceneMaterialLibrary): THREE.Group => {
+/** Shown while the opponent loads. Keep the outlet on the shot's X/Z anchor
+ * and the carriage behind it, with two tyres and a pair of grounded feet. */
+export const createBallMachine = (): THREE.Group => {
   const group = new THREE.Group();
   group.name = 'temporary-ball-machine';
-  const accent = new THREE.MeshStandardMaterial({ color: 0xf2df21, roughness: 0.55 });
-  group.add(box(0.72, 0.76, 0.55, materials.darkMetal, 0, 0.66, 0));
-  group.add(box(0.5, 0.12, 0.58, accent, 0, 1.04, 0));
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.45, 24), materials.darkMetal);
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 1.18, -0.22);
-  group.add(barrel);
-  for (const x of [-0.34, 0.34]) {
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.11, 20), materials.darkWall);
-    tire.rotation.z = Math.PI / 2;
-    tire.position.set(x, 0.28, 0.08);
-    group.add(tire);
+  const batch = new FixtureBatch();
+  const frame = 0x324451, dark = 0x182126, trim = 0xe7d537;
+  batch.box([0, .74, .414], [.60, 1.01, .58], frame);
+  batch.box([0, 1.276, .414], [.65, .087, .61], trim);
+  batch.box([0, 1.323, .414], [.56, .021, .52], dark);
+  batch.rod([0, 1.18, .012], [0, 1.18, .14], .12, dark, 'coated');
+  batch.rod([0, 1.18, 0], [0, 1.18, .013], .084, 0x080d11, 'fabric');
+  for (const y of [.38, .429, .478]) batch.box([0, y, .12], [.41, .022, .014], dark);
+  const axle = .15 * Math.cos(Math.PI / 10);
+  batch.rod([-.35, axle, .292], [.35, axle, .292], .041, frame);
+  for (const side of [-1, 1]) {
+    batch.box([side * .249, .21, .292], [.065, .151, .11], dark);
+    batch.rod([side * .304, axle, .292], [side * .38, axle, .292], .15, dark, 'fabric');
+    batch.rod([side * .378, axle, .292], [side * .39, axle, .292], .072, 0x7a8b95);
+    batch.box([side * .248, .12, .629], [.072, .24, .079], dark);
   }
-  group.position.set(0, 0, COURT.halfLength - 0.45);
-  group.rotation.y = Math.PI;
-  markShadows(group);
+  batch.addTo(group, 'Ball machine carriage');
+  group.position.set(0, 0, COURT.halfLength - .45);
   return group;
 };

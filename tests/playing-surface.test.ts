@@ -26,17 +26,24 @@ it('shares one atlas across surface changes and releases it with the last materi
   const bundle = createSceneMaterialBundle('grass');
   const native = new THREE.MeshStandardMaterial();
   dressSurface(native, 'hard');
-  const atlasOf = (material: THREE.MeshStandardMaterial) => {
+  const palette = (material: THREE.MeshStandardMaterial) => {
     const shader = { vertexShader: '', fragmentShader: '', uniforms: {} as Record<string, THREE.IUniform> };
     material.onBeforeCompile(shader as never, {} as never);
-    return shader.uniforms.courtAtlas.value as THREE.DataTexture;
+    return shader.uniforms;
   };
+  const atlasOf = (material: THREE.MeshStandardMaterial) => palette(material).courtAtlas.value as THREE.DataTexture;
   const atlas = atlasOf(native), dispose = vi.spyOn(atlas, 'dispose');
   const key = bundle.materials.court.customProgramCacheKey();
+  const first = palette(bundle.materials.court);
   applyCourtSurface(bundle, 'clay');
   expect(bundle.materials.court.customProgramCacheKey()).not.toBe(key);
+  expect(Object.keys(palette(bundle.materials.court))).toEqual(Object.keys(first));
   expect(atlasOf(bundle.materials.court)).toBe(atlas);
   expect(atlasOf(bundle.materials.runoff)).toBe(atlas);
+  applyCourtSurface(bundle, 'grass');
+  expect(bundle.materials.court.customProgramCacheKey()).toBe(key);
+  expect(palette(bundle.materials.court).courtColorA).toBe(first.courtColorA);
+  expect(palette(bundle.materials.runoff).courtColorA).not.toBe(first.courtColorA);
   for (const material of Object.values(bundle.materials)) material.dispose();
   expect(dispose).not.toHaveBeenCalled();
   native.dispose();

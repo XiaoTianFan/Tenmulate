@@ -16,8 +16,6 @@ export type ProceduralMaterial = THREE.MeshStandardMaterial & {
 export type SceneMaterialLibrary = Readonly<{
   court: ProceduralMaterial;
   runoff: ProceduralMaterial;
-  darkMetal: THREE.MeshStandardMaterial;
-  darkWall: THREE.MeshStandardMaterial;
 }>;
 
 export type SceneMaterialBundle = Readonly<{
@@ -44,8 +42,6 @@ export function createSceneMaterialBundle(surface: SurfaceId): SceneMaterialBund
   const materials = {
     court: overrideMaterial(),
     runoff: overrideMaterial(),
-    darkMetal: new THREE.MeshStandardMaterial({ color: 0x25343c, roughness: .38, metalness: .72 }),
-    darkWall: new THREE.MeshStandardMaterial({ color: 0x242d2e, roughness: .82 }),
   };
   const bundle = { textures: [], materials };
   applyCourtSurface(bundle, surface);
