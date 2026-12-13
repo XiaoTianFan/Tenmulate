@@ -1289,6 +1289,213 @@
       "defaultRhythmPercent": 100,
       "defaultMovementPercent": 100,
       "defaultRepetitions": 3
+    },
+    {
+      "schemaVersion": 2,
+      "id": "baseline-corner-switch",
+      "title": "Corner switch",
+      "description": "Move between your forehand and backhand corners, then play through the middle.",
+      "category": "Quick Rally",
+      "launch": {
+        "position": {
+          "x": 0,
+          "z": 12.4
+        },
+        "ball": {
+          "family": "groundstroke",
+          "stroke": "forehand",
+          "hand": "right",
+          "paceKmh": 70,
+          "spin": "topspin",
+          "spinRateRpm": 600,
+          "netClearanceM": 0.25,
+          "variationPercent": 0,
+          "bounceFactor": 1,
+          "trajectoryMode": "natural",
+          "serveRhythm": "normal",
+          "contactTiming": "descent"
+        },
+        "landingZone": {
+          "minX": -2.8222222222222224,
+          "maxX": -1.6222222222222222,
+          "minZ": -8.299999999999999,
+          "maxZ": -6.8999999999999995
+        }
+      },
+      "events": [
+        {
+          "id": "baseline-corner-switch-shot-1",
+          "presetId": "fh-cross-deep",
+          "label": "Forehand crosscourt deep",
+          "cue": "FOREHAND CROSSCOURT DEEP",
+          "camera": {
+            "eyeHeight": 1.7,
+            "behindBaseline": 0.21499999999999986,
+            "lateral": -2.2,
+            "yaw": 0,
+            "pitch": -1.7,
+            "fov": 70
+          },
+          "ball": {
+            "family": "groundstroke",
+            "stroke": "forehand",
+            "hand": "right",
+            "paceKmh": 70,
+            "spin": "topspin",
+            "spinRateRpm": 600,
+            "netClearanceM": 0.25,
+            "variationPercent": 8,
+            "bounceFactor": 1,
+            "trajectoryMode": "natural",
+            "serveRhythm": "normal",
+            "contactTiming": "descent"
+          },
+          "landingZone": {
+            "minX": 1.8,
+            "maxX": 3.4000000000000004,
+            "minZ": 8.3,
+            "maxZ": 10.3
+          },
+          "opponentReturn": {
+            "ball": {
+              "family": "groundstroke",
+              "stroke": "auto",
+              "hand": "right",
+              "paceKmh": 70,
+              "spin": "topspin",
+              "spinRateRpm": 600,
+              "netClearanceM": 0.25,
+              "variationPercent": 8,
+              "bounceFactor": 1,
+              "trajectoryMode": "natural",
+              "serveRhythm": "normal",
+              "contactTiming": "descent"
+            },
+            "landingZone": {
+              "minX": 2.0418947368421057,
+              "maxX": 3.241894736842106,
+              "minZ": -8.299999999999999,
+              "maxZ": -6.8999999999999995
+            }
+          }
+        },
+        {
+          "id": "baseline-corner-switch-shot-2",
+          "presetId": "bh-cross-deep",
+          "label": "Backhand crosscourt deep",
+          "cue": "BACKHAND CROSSCOURT DEEP",
+          "camera": {
+            "eyeHeight": 1.7,
+            "behindBaseline": 0.21499999999999986,
+            "lateral": 2.2,
+            "yaw": 0,
+            "pitch": -1.7,
+            "fov": 70
+          },
+          "ball": {
+            "family": "groundstroke",
+            "stroke": "backhand",
+            "hand": "right",
+            "paceKmh": 70,
+            "spin": "topspin",
+            "spinRateRpm": 600,
+            "netClearanceM": 0.25,
+            "variationPercent": 8,
+            "bounceFactor": 1,
+            "trajectoryMode": "natural",
+            "serveRhythm": "normal",
+            "contactTiming": "descent"
+          },
+          "landingZone": {
+            "minX": -3.4000000000000004,
+            "maxX": -1.8,
+            "minZ": 8.3,
+            "maxZ": 10.3
+          },
+          "opponentReturn": {
+            "ball": {
+              "family": "groundstroke",
+              "stroke": "auto",
+              "hand": "right",
+              "paceKmh": 70,
+              "spin": "topspin",
+              "spinRateRpm": 600,
+              "netClearanceM": 0.25,
+              "variationPercent": 8,
+              "bounceFactor": 1,
+              "trajectoryMode": "natural",
+              "serveRhythm": "normal",
+              "contactTiming": "descent"
+            },
+            "landingZone": {
+              "minX": -1.3985263157894736,
+              "maxX": -0.19852631578947366,
+              "minZ": -8.299999999999999,
+              "maxZ": -6.8999999999999995
+            }
+          }
+        },
+        {
+          "id": "baseline-corner-switch-shot-3",
+          "presetId": "body-neutral",
+          "label": "Neutral ball through the middle",
+          "cue": "NEUTRAL BALL THROUGH THE MIDDLE",
+          "camera": {
+            "eyeHeight": 1.7,
+            "behindBaseline": 0.21499999999999986,
+            "lateral": 0,
+            "yaw": 0,
+            "pitch": -1.7,
+            "fov": 70
+          },
+          "ball": {
+            "family": "groundstroke",
+            "stroke": "forehand",
+            "hand": "right",
+            "paceKmh": 70,
+            "spin": "topspin",
+            "spinRateRpm": 600,
+            "netClearanceM": 0.25,
+            "variationPercent": 8,
+            "bounceFactor": 1,
+            "trajectoryMode": "natural",
+            "serveRhythm": "normal",
+            "contactTiming": "descent"
+          },
+          "landingZone": {
+            "minX": -0.8,
+            "maxX": 0.8,
+            "minZ": 8,
+            "maxZ": 10
+          },
+          "opponentReturn": {
+            "ball": {
+              "family": "groundstroke",
+              "stroke": "auto",
+              "hand": "right",
+              "paceKmh": 70,
+              "spin": "topspin",
+              "spinRateRpm": 600,
+              "netClearanceM": 0.25,
+              "variationPercent": 8,
+              "bounceFactor": 1,
+              "trajectoryMode": "natural",
+              "serveRhythm": "normal",
+              "contactTiming": "descent"
+            },
+            "landingZone": {
+              "minX": -2.814925373134329,
+              "maxX": -1.6149253731343287,
+              "minZ": -8.299999999999999,
+              "maxZ": -6.8999999999999995
+            }
+          }
+        }
+      ],
+      "defaultInterval": 5,
+      "defaultRhythmPercent": 100,
+      "defaultMovementPercent": 100,
+      "defaultRepetitions": 3
     }
   ]
 }
