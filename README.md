@@ -34,10 +34,11 @@ lob and corner switch. The [camera guide](docs/user-guide.md#set-your-view)
 explains how to adjust tracking. See the [practice partner](docs/images/practice-partner.jpg)
 in the ready position and on both groundstrokes.
 
-[Watch three distances at normal speed and half speed](docs/images/crosscourt-recovery.mp4).
+[Watch the footwork at normal speed and half speed](docs/images/crosscourt-recovery.mp4).
 The distances below measure travel from the split landing to the hitting
 position. Watch how a weight shift becomes a side step and then a run as
-the ball gets farther away.
+the ball gets farther away. The [low-ball close-ups](docs/user-guide.md#reading-a-low-ball)
+show how the last step changes with contact height.
 
 ![A close forehand, a side step and a running backhand, each shown in preparation and at contact](docs/images/crosscourt-footwork.jpg)
 

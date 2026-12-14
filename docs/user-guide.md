@@ -64,10 +64,10 @@ return never shows its own trajectory line.
 
 Across Quick Practice, Drills and Editor, the opponent turns its preparation and
 racket contact toward the ball's launch direction. Groundstrokes, slices and
-volleys also vary foot placement between open, semi-open and closed stances;
-serves retain their own toss and jump. Read these as approximate directional cues
-alongside the racket and ball. In real tennis, several stances can produce either
-a down-the-line or cross-court shot.
+volleys also vary foot placement with the direction of travel and the time
+left to plant. Serves keep their own toss and jump. Read the feet alongside
+the racket and ball. Several stances can produce either a down-the-line or
+cross-court shot.
 
 **Reset config**, above Save config, restores the current mode's defaults:
 camera, both zones, opponent, shot settings, timing, practice set and display/
@@ -127,24 +127,24 @@ finishes before rest; there is no extra rest after the last repetition.
 
 ### Reading the opponent
 
-Watch the turn of the shoulders relative to the head. The opponent can turn
-the torso to prepare a stroke while keeping the head directed toward the
-incoming ball. These close-ups show the ready position above a forehand and
-a two-handed backhand at contact.
+At the ready, the opponent holds the racket upright with the strings
+facing sideways. The lower frames show a forehand and a two-handed
+backhand at contact.
 
 ![A ready stance and both groundstrokes on court](images/practice-partner.jpg)
 
-Try **Drills → Corner switch → Run drill**. On a tablet, scroll the drill
-details past **Practice set** to find **Run drill**. To follow the clip below,
-choose **Right-handed** on hard court, set **Shot interval** to 5 s and
-leave **Stroke rhythm** and **Movement pace** at 100%. Watch the opponent
-push back toward the middle while finishing the swing. A wide placement
-shifts the recovery position toward the middle of the angles you could play
-next. A short ball can keep the opponent up near the net.
+Open **Drills → Corner switch**. Choose **Right-handed** on hard court,
+set **Shot interval** to 5 s and leave **Stroke rhythm** and
+**Movement pace** at 100%. Tap **Run drill**. On a tablet, scroll past
+**Practice set** to find it.
 
-Watch the split step around your simulated contact. The opponent can land
-while still recovering, load the outside leg and push into the next move.
-Look for the shoulder turn as the ball crosses the net. The feet can still
+Watch the opponent push back toward the middle while finishing the swing.
+After a wide shot the opponent moves toward the middle of your possible
+return angles. A short ball can keep the opponent up near the net.
+
+Look for the split step around your simulated contact. The opponent
+can land while recovering, load the outside leg and push into the next move.
+The shoulders turn as the ball crosses the net. The feet can still
 adjust for the bounce while the upper body stays coiled. On a fast exchange
 near the net the turn can finish just after the crossing.
 
@@ -164,22 +164,57 @@ the rise, while a short ball can come closer on the way down. Choose
 timing. Your own contact setting is independent. Half-volleys stay on the
 rise. Saved timing choices carry over.
 
-Between volleys, Automatic can place a natural reply a little closer to
-your side of the target zone. This can save the opponent a long retreat
-while giving you time to reach the next ball.
+In drills, choosing **Natural target** for your shot and **Automatic**
+timing for the opponent lets the ball take a higher arc to the same
+landing spot. This can save a long chase for a very low ball. Between
+volleys, the opponent can aim closer to your side of the target zone
+to give you time to reach the next ball.
 
 With **Stroke side** set to **Automatic**, a ball near the body can leave time
 to move around it for a forehand. A fixed forehand or backhand in a drill keeps
 that choice through preparation and contact.
 
-[Watch three distances at normal speed and half speed](images/crosscourt-recovery.mp4).
-The distance in each row runs from the split landing to the opponent's
-hitting position. The left frame shows preparation and the right frame
-shows impact. The first two examples use Automatic in Quick Rally.
-The last uses Early descent in Corner switch to show a running save.
-The close camera is for this illustration.
+### Choosing a stance
+
+Watch which foot takes the last step. On a wide or rushed return the
+opponent can brake on the outside leg and keep the feet more parallel
+to the baseline. With time to spare the other foot can come forward into
+a more closed stance. On a diagonal approach the last running step can
+do both jobs.
+
+[Watch the footwork at normal speed and half speed](images/crosscourt-recovery.mp4).
+Each distance below runs from the split landing to the hitting position.
+Compare preparation on the left with impact on the right. The first two
+examples use Automatic in Quick Rally. The last uses Early descent in
+Corner switch. The close camera is for these illustrations.
 
 ![Close forehand, lateral adjustment and running backhand](images/crosscourt-footwork.jpg)
+
+In all three forehands below, the ball is 1.09 m high at impact.
+Compare the same instant from the front and from above. The distance
+shows how far the opponent had to move after the split. The angle
+measures the line between the ankles against the baseline. The feet
+are farther apart in depth as the player steps forward.
+
+![Three forehands with open, semi-open and step-in stances](images/forehand-stances.jpg)
+
+### Reading a low ball
+
+Compare the close forehand above with the running forehand below. At hip
+height the opponent can lower the racket with a small forward lean. When
+the ball stays close to the ground, the legs bend as the last step lands.
+Watch the space between the shoes as the player brakes, swings and starts
+to recover. The labels give time relative to contact.
+
+![Running forehand from the last stride through contact and recovery](images/running-forehand.jpg)
+
+The same player can meet the ball at different heights. Compare the
+racket path before contact, at impact and in the finish. The height in
+each row measures the ball's centre above the court at impact.
+
+![Four low returns with different foot placements and finishes](images/stance-and-height.jpg)
+
+### Comparing strokes
 
 [Compare eight strokes at half speed](images/stroke-sequence.mp4).
 Watch which foot takes the weight on the hard-court drives, clay slices,
