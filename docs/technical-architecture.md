@@ -49,14 +49,22 @@ Standalone Quick Rally responses are solved only at set endings or failed links;
 connected exchanges supply their own return. Seeded target draws retain their
 original order even when a discarded standalone solve is skipped.
 
-For connected exchanges, `incomingContact` records release, net crossing,
-bounce, rebound apex and intercept on the session clock. Relative times are
-cached per immutable flight before trimming. Both automatic stroke candidates
-start from the same estimated receiving position. `opponentStroke.ts` compares
-grounded reach, time, travel and the cost of crossing the contact lane. A
-forehand around a body ball needs time and space. Explicit stroke selections
-take priority. The chosen stroke fixes the contact offset, approach destination
-and upper-body clip for the whole exchange.
+For connected exchanges, `incomingContact` records the release, net
+crossing, bounce, rebound apex and intercept on the session clock. The
+relative times and the ball position at the net are cached per immutable
+flight before trimming. For automatic drives, `opponentStroke.ts` measures
+lateral displacement from the achievable recovery position in the
+opponent's handed frame. Beyond 32 cm to the forehand or 50 cm to the
+backhand the wing is fixed. In between, both candidates compete on
+grounded reach, time, travel and the cost of crossing the contact lane.
+A forehand around a body ball needs time and space. The chosen stroke
+fixes the contact offset, approach destination and clip for the exchange.
+
+For a prescribed wing, `practiceLaneX` carries the centre of the authored
+feed zone. Recovery can use that known lane to make space before the
+split, subject to the same travel budget and any fixed home position.
+It cannot use the sampled bounce or the eventual point of contact to
+anticipate an automatic return.
 
 Automatic opponent timing considers legal samples across the first rebound.
 Quick Rally and player drills compare the horizontal move from the recovered
@@ -67,12 +75,19 @@ or swing. The requested interval helps choose between similar routes.
 The radial distance from either starting position to the possible contact
 circle bounds the effort before solving another outgoing flight.
 
-Quick Rally and drills share height limits. The lower bounds are 35 cm
-for groundstrokes, 25 cm for drop shots and half-volleys, and 65 cm for
-volleys. A half-volley must rise and prefers the 65–80 cm window if
-available. In a drill, a long chase to a low ball can trigger a comparison
-with a higher natural arc to the same landing. This comparison requires
-automatic timing. Explicit phases still filter the flight.
+The legal minimum is 35 cm for groundstrokes, 25 cm for drop shots and
+half-volleys, and 65 cm for volleys. A half-volley must rise and prefers
+the 65–80 cm window. For groundstroke and approach drives the compiler
+first looks for a playable link at or above 65 cm. A natural incoming
+flight can take a higher arc to the same target. On a long chase, the
+drill planner also compares the cost of moving to that higher strike.
+
+A ball that stays low can still be played. With automatic timing and a
+natural reply, `defensiveSpin` changes a pickup below the drive window
+to a slice at 1,100 rpm. The stroke choice, contact offset, outgoing
+flight and next player's reception use the same spin. Exact replies and
+explicit timing retain their prescribed spin. The ball always follows
+the solved flight through contact.
 
 When the player moves across the court between volleys, a reply to the
 edge of a zone can force the opponent to retreat to give the player time.
@@ -198,7 +213,9 @@ validate the actual bounce against the configured zone.
 
 The inverse solver for the first flight stores its state in local variables
 using the same fixed step, drag, spin decay and lift equations as the sampled
-forward model. It preserves the search order and physical acceptance checks.
+forward model. The net crossing and bounce come from a single simulation
+per launch angle. Natural rally shots reuse the winning flight for heading
+correction and scoring. Wind requires a separate flight after aiming.
 Natural and exact parameter modes retain distinct constraints. Player and
 opponent balls use the same court-bounce response. Bounce factor is a practice
 adjustment, not a ball-pressure measurement or a fixed rebound-height ratio.
@@ -297,6 +314,9 @@ available time, bounce phase, spin, height and stance. It advances the hips
 on a drive about the base of the spine so the racket stays on its path.
 The same approach leg supplies distance, direction and mean speed on both
 sides of contact. The torso transfer fades to zero at the calibrated strike.
+When the scheduler speeds up a drive, the shoulders begin to open
+earlier and keep turning into extension. The correction passes through
+zero at impact and provides extra rim clearance on a low forehand.
 The finish varies with the height of the ball relative to the authored
 contact. On a low drive the racket clears the court before following a
 lower arc across the body. The two-handed finish keeps both hands together
@@ -306,8 +326,10 @@ that instant. The travel curve reaches the original position at strike time
 with positive velocity, then brakes during the follow-through. Recovery begins
 from the actual stop. A settled shot retains its stationary contact. Neither
 choice changes the ball flight or requires a previous rendered frame.
-The head blends the incoming and intercept sight lines, briefly holds the
-contact area, then turns back into play.
+The chest turns toward the selected side in preparation. The head
+tracks the incoming ball separately. If the live ball is unavailable,
+the net crossing and intercept still give the rig a sight line. The
+head briefly holds the contact area before turning back into play.
 
 ### Foot placement and serves
 
@@ -338,8 +360,15 @@ After scheduling, `arrivalStance.ts` fits the preferred foot line to the
 time left after reading the ball, the last stride and the intended shot.
 A wide cut, retreat or turn against the run favours an open stance. An
 advancing stride can provide the front plant even without an extra beat.
-The fitted angle travels with the arrival event through preparation,
-impact and release. An in-place turn releases one shoe at a time.
+With time for a further step or a compatible forward stride, the front
+foot can pass across the rear foot's downcourt line. The signed ankle
+line is measured from the baseline toward the net in the stroke's
+handed frame. Below 25° is open, below 50° is semi-open, up to 90° is
+a step-in, and beyond 90° is closed. The fitted angle travels with the
+arrival event through preparation, impact and release. An in-place turn
+releases one shoe at a time. On a change of racket hand between shots
+the recovery keeps its original handed frame until the split. The rig
+switches support in the air, preserving the physical left and right feet.
 
 `strokeSupport.ts` steers each lifted shoe along the run, then out into
 the planted stance as the player brakes. Clearance accounts for shoe
@@ -352,13 +381,18 @@ collapse and separates the knees while preserving both ankle targets.
 
 `contactOffset` loads a low shot during the last placement. A running
 strike uses the braking foot because the second foot can still be airborne.
-`strokeReach.ts` fits the remaining reach once per event, using the
-racket normal as the rotation axis at contact. A hip hinge, a shoulder
-turn and a horizontal shift keep the strings on the ball with the same
-launch axis. The two-handed turn uses the line joining the shoulder joints.
-On a low slice the hand tips the head underneath the handle. On a low
-two-handed backhand the feet set a little farther from the ball and both
-hands clear the outside knee on the same arc.
+The trunk keeps part of the hip hinge through the finish and rises as
+the support releases. Relative turn between the shoe line and the hips
+is limited through both the plant and the first recovery step.
+
+`strokeReach.ts` fits reach once per event. Rotating about the racket
+normal keeps the launch direction fixed. For a low two-handed backhand,
+the player steps closer, lowers the hands and tips the racket. With the
+grip offset known, each shoulder-to-wrist distance constrains the
+hitting wrist to a sphere. `pairedReach.ts` uses their intersection to
+place both wrists on one arc, keeping the original elbow bends and
+hand spacing. On a low slice the hitting hand tips the head below the
+handle and the other arm can open for balance.
 The rig restores the uncorrected pose before each absolute sample so paused
 frames, seeks and rhythm changes cannot accumulate joint or foot offsets.
 

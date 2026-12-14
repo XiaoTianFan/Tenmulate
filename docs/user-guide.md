@@ -164,55 +164,65 @@ the rise, while a short ball can come closer on the way down. Choose
 timing. Your own contact setting is independent. Half-volleys stay on the
 rise. Saved timing choices carry over.
 
-In drills, choosing **Natural target** for your shot and **Automatic**
-timing for the opponent lets the ball take a higher arc to the same
-landing spot. This can save a long chase for a very low ball. Between
-volleys, the opponent can aim closer to your side of the target zone
-to give you time to reach the next ball.
+For a flat or topspin drive, the opponent looks for the ball at least
+65 cm above the court. A **Natural target** shot can take a higher arc
+to the same landing spot. If a skid still leaves only a low pickup,
+an opponent using **Automatic** timing and **Natural target** can cut
+a slice instead. The outgoing ball carries backspin. Choosing a specific
+timing or an exact trajectory for the reply keeps the requested spin.
+Between volleys the opponent can aim closer to your side of the target
+zone to give you time to reach the next ball.
 
-With **Stroke side** set to **Automatic**, a ball near the body can leave time
-to move around it for a forehand. A fixed forehand or backhand in a drill keeps
-that choice through preparation and contact.
+With **Stroke side** set to **Automatic**, the opponent reads the ball
+from the recovery position. A ball clearly to one side commits the
+opponent to that wing. A body ball can leave time to make space for a
+forehand. If you prescribe a forehand or backhand, the opponent uses the
+known feed zone to start making room during recovery.
 
 ### Choosing a stance
 
-Watch which foot takes the last step. On a wide or rushed return the
-opponent can brake on the outside leg and keep the feet more parallel
-to the baseline. With time to spare the other foot can come forward into
-a more closed stance. On a diagonal approach the last running step can
-do both jobs.
+Watch the last step. On a wide or rushed return the opponent can brake
+on the outside leg with the feet nearly parallel to the baseline. On
+an approach, the last running stride can carry the front foot toward
+the net. With enough time and space that foot can step across the line
+through the rear ankle into a closed stance.
 
-[Watch the footwork at normal speed and half speed](images/crosscourt-recovery.mp4).
-Each distance below runs from the split landing to the hitting position.
-Compare preparation on the left with impact on the right. The first two
-examples use Automatic in Quick Rally. The last uses Early descent in
-Corner switch. The close camera is for these illustrations.
+[Watch seven returns and recovery sequences at normal speed and half speed](images/crosscourt-recovery.mp4).
+The distances measure travel from split landing to the hitting position.
+At 0:37, watch the green front foot in the overhead view as the
+opponent steps across on a forehand. The inset tracks both ankles and
+shows the angle of the stance at the plant.
 
-![Close forehand, lateral adjustment and running backhand](images/crosscourt-footwork.jpg)
+The close camera is for these illustrations. In the three examples below,
+read the shoulders and racket during preparation on the left, then check
+the feet at impact on the right. All three use automatic stroke selection.
 
-In all three forehands below, the ball is 1.09 m high at impact.
-Compare the same instant from the front and from above. The distance
-shows how far the opponent had to move after the split. The angle
-measures the line between the ankles against the baseline. The feet
-are farther apart in depth as the player steps forward.
+![A close forehand, a forehand adjustment and a running backhand](images/crosscourt-footwork.jpg)
 
-![Three forehands with open, semi-open and step-in stances](images/forehand-stances.jpg)
+These four right-handed forehands meet the ball at the same height,
+1.09 m to the nearest centimetre. The angle measures the line between
+the ankles relative to the baseline. At 90° the feet line up toward the
+net. In the last row, the left foot lands 72 cm ahead of the right and
+11 cm across it. The diagram uses the ankle positions at impact.
+
+![Open, semi-open, step-in and closed forehands with a plan view of each stance](images/forehand-stances.jpg)
 
 ### Reading a low ball
 
-Compare the close forehand above with the running forehand below. At hip
-height the opponent can lower the racket with a small forward lean. When
-the ball stays close to the ground, the legs bend as the last step lands.
-Watch the space between the shoes as the player brakes, swings and starts
-to recover. The labels give time relative to contact.
+On the run the chest can turn toward the sideline while the head tracks
+the ball. In this 3.06 m forehand the opponent is still moving at about
+2 m/s at impact. The outside leg absorbs the remaining speed before
+the push back into court. Times below are relative to contact.
 
-![Running forehand from the last stride through contact and recovery](images/running-forehand.jpg)
+![Running forehand from the first strides through contact and recovery](images/running-forehand.jpg)
 
-The same player can meet the ball at different heights. Compare the
-racket path before contact, at impact and in the finish. The height in
-each row measures the ball's centre above the court at impact.
+For a lower backhand, the hands lower the racket and the legs take
+the load during the final step. The trunk stays inclined through the
+first part of the follow-through, then rises as the front foot releases.
+Compare the two-handed drives with the one-handed pickup on the last row.
+The height measures the ball's centre above the court at impact.
 
-![Four low returns with different foot placements and finishes](images/stance-and-height.jpg)
+![Two backhand drives and a low slice during the plant, at impact and in the finish](images/stance-and-height.jpg)
 
 ### Comparing strokes
 

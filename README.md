@@ -34,13 +34,13 @@ lob and corner switch. The [camera guide](docs/user-guide.md#set-your-view)
 explains how to adjust tracking. See the [practice partner](docs/images/practice-partner.jpg)
 in the ready position and on both groundstrokes.
 
-[Watch the footwork at normal speed and half speed](docs/images/crosscourt-recovery.mp4).
+[Watch seven sequences at normal speed and half speed](docs/images/crosscourt-recovery.mp4).
 The distances below measure travel from the split landing to the hitting
-position. Watch how a weight shift becomes a side step and then a run as
-the ball gets farther away. The [low-ball close-ups](docs/user-guide.md#reading-a-low-ball)
-show how the last step changes with contact height.
+position. Compare the [four forehand stances](docs/user-guide.md#choosing-a-stance)
+at the same contact height or see how the opponent [plays a low backhand](docs/user-guide.md#reading-a-low-ball)
+when the bounce stays below the knees.
 
-![A close forehand, a side step and a running backhand, each shown in preparation and at contact](docs/images/crosscourt-footwork.jpg)
+![A weight shift, a forehand adjustment and a running backhand, each shown in preparation and at contact](docs/images/crosscourt-footwork.jpg)
 
 The stadium views use **Quality** with full stands and elevated cameras.
 In the [interactive viewer](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=clay-sunset-arena&quality=performance&audience=full&camera=corner),
