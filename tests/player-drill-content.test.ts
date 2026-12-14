@@ -21,6 +21,20 @@ describe('player-first authoring and role migration', () => {
       }
     }
   });
+  it('round-trips both full singles halves and rejects a net crossing or a full-court serve', () => {
+    const drill = PLAYER_DRILLS.find(d => d.launch.ball.family === 'groundstroke')!;
+    const near = { minX: -4.115, maxX: 4.115, minZ: -11.885, maxZ: 0 };
+    const far = { ...near, minZ: 0, maxZ: 11.885 };
+    const full = { ...drill, launch: { ...drill.launch, landingZone: near },
+      events: drill.events.map(e => ({ ...e, landingZone: far, opponentReturn: { ...e.opponentReturn, landingZone: near } })) };
+    expect(parsePlayerDrillJson(JSON.stringify(full))).toEqual(full);
+    const serve = PLAYER_DRILLS.find(d => d.launch.ball.family === 'serve')!.launch;
+    expect(validatePlayerDrill({ ...full, launch: { ...serve, landingZone: near } }).valid).toBe(false);
+    const edited = structuredClone(full);
+    edited.events[0]!.landingZone.minZ = -.01;
+    expect(validatePlayerDrill(edited).valid).toBe(false);
+  });
+
   it('defines crosscourt and line placement from the player camera', () => {
     for (const side of ['fh', 'bh']) {
       const cross = PLAYER_SHOT_BY_ID.get(`${side}-cross-deep`)!.event;

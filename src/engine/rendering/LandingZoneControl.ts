@@ -16,7 +16,7 @@ export class LandingZoneControl {
   }));
   private readonly outline = new THREE.LineLoop(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)),
     new THREE.LineBasicMaterial({ color: 0xffe924, transparent: true, opacity: .8, toneMapped: false }));
-  private readonly bounceMarker = new THREE.Mesh(new THREE.TorusGeometry(.075, .015, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+  private readonly bounceMarker = new THREE.Mesh(new THREE.TorusGeometry(.075, .015, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, depthWrite: false }));
   private readonly grips = new THREE.Group();
   private readonly raycaster = new THREE.Raycaster();
   private readonly ndc = new THREE.Vector2();
@@ -31,8 +31,8 @@ export class LandingZoneControl {
   private onChange: ((zone: LandingZone) => void) | null = null;
   private onDraft: ((zone: LandingZone | null) => void) | null = null;
   private bounceZone: LandingZone | null = null;
-  private hasBounce = false;
-  private showBounce: boolean;
+  private bouncePoint: { x: number; z: number } | null = null;
+  private markerOnly = false;
   private pointer: { x: number; y: number; radius: number } | null = null;
   private hovered: ZoneHandle | null = null;
   private selected = false;
@@ -41,12 +41,13 @@ export class LandingZoneControl {
   private drag: { start: THREE.Vector3; zone: LandingZone; limits: LandingZone; handle: ZoneHandle; clientX: number; clientY: number; moved: boolean } | null = null;
 
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly canvas: HTMLCanvasElement,
-    private readonly options: { color?: number; name?: string; showBounce?: boolean; sharedCursor?: boolean } = {}) {
-    this.showBounce = options.showBounce !== false;
+    private readonly options: { color?: number; name?: string; sharedCursor?: boolean } = {}) {
+    this.bounceMarker.visible = false;
     this.root.name = 'LandingZone'; this.root.visible = false;
     this.fill.name = 'LandingZoneArea'; this.fill.rotation.x = -Math.PI / 2;
     this.outline.name = 'LandingZoneBoundary';
     this.bounceMarker.name = 'ActualBounce'; this.bounceMarker.rotation.x = -Math.PI / 2;
+    this.bounceMarker.scale.z = .5;
     this.grips.name = 'LandingZoneResizeGrips';
     const geometry = new THREE.BoxGeometry(.07, .015, .07);
     for (const handle of HANDLES) {
@@ -67,18 +68,23 @@ export class LandingZoneControl {
   /** A new compiled session acknowledges the one completed edit. */
   acceptModel(): void { this.pending = false; }
   setDraftListener(listener: ((zone: LandingZone | null) => void) | null): void { this.onDraft = listener; }
-  setBounce(point: Readonly<{ x: number; z: number }> | null, zone = this.canonicalZone): void {
-    this.hasBounce = !!point; this.bounceZone = zone;
-    if (point) this.bounceMarker.position.set(point.x, .04, point.z);
+  setBounce(point: Readonly<{ x: number; z: number }> | null, zone = this.canonicalZone, opacity = 1): void {
+    this.bounceMarker.material.opacity = opacity;
+    this.bounceZone = zone;
+    if (!point) this.bouncePoint = null;
+    else if (point.x !== this.bouncePoint?.x || point.z !== this.bouncePoint.z) {
+      this.bouncePoint = { x: point.x, z: point.z };
+      this.bounceMarker.position.set(point.x, .012, point.z);
+    }
   }
-  setBounceVisible(visible: boolean): void { this.showBounce = visible; }
-  setVisible(visible: boolean): void {
-    this.visible = visible;
+  setVisible(visible: boolean, keepBounce = false): void {
+    this.markerOnly = !visible && keepBounce;
+    this.fill.visible = this.outline.visible = this.visible = visible;
     if (!visible) { this.end(false); this.leave(); }
     this.root.visible = visible && !!this.zone;
   }
   get displayedBounce(): { x: number; z: number } | null {
-    return this.root.visible && this.bounceMarker.visible ? { x: this.bounceMarker.position.x, z: this.bounceMarker.position.z } : null;
+    return this.root.visible && this.bounceMarker.visible ? this.bouncePoint : null;
   }
 
   setZone(zone: LandingZone | null, limits = this.limits): void {
@@ -111,9 +117,10 @@ export class LandingZoneControl {
     }
     this.fill.material.opacity = this.drag ? .3 : this.hovered || this.selected ? .23 : .13;
     this.outline.material.opacity = this.drag || this.hovered || this.selected ? 1 : .8;
-    this.grips.visible = !!this.onChange && (!!this.hovered || !!this.drag || this.selected);
-    const matches = this.zone && this.bounceZone && (['minX', 'maxX', 'minZ', 'maxZ'] as const).every(key => Math.abs(this.zone![key] - this.bounceZone![key]) < 1e-7);
-    this.bounceMarker.visible = this.showBounce && this.hasBounce && !!matches && !this.drag && !this.pending;
+    this.grips.visible = this.visible && !!this.onChange && (!!this.hovered || !!this.drag || this.selected);
+    const matches = !!this.bouncePoint && this.zone && this.bounceZone && (['minX', 'maxX', 'minZ', 'maxZ'] as const).every(key => Math.abs(this.zone![key] - this.bounceZone![key]) < 1e-7);
+    this.bounceMarker.visible = !!this.bouncePoint && (this.markerOnly || !!matches) && !this.drag && !this.pending;
+    this.root.visible = this.markerOnly ? this.bounceMarker.visible : this.visible && !!this.zone;
     const active = this.drag?.handle ?? this.hovered;
     for (const grip of this.grips.children as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>[]) {
       const h = grip.userData.handle as ZoneHandle, selected = active?.x === h.x && active.z === h.z;
@@ -140,7 +147,7 @@ export class LandingZoneControl {
   }
 
   screenPoints(): Record<string, Readonly<{ x: number; y: number; z: number }>> {
-    if (!this.zone || !this.root.visible) return {};
+    if (!this.zone || !this.visible) return {};
     const z = this.zone, c = landingZoneCenter(z);
     return { center: this.project(c.x, c.z), nearLeft: this.project(z.minX, z.minZ), nearRight: this.project(z.maxX, z.minZ),
       farRight: this.project(z.maxX, z.maxZ), farLeft: this.project(z.minX, z.maxZ), near: this.project(c.x, z.minZ),
@@ -154,10 +161,12 @@ export class LandingZoneControl {
   }
 
   private hit(clientX: number, clientY: number, radius: number): ZoneHandle | null {
-    if (!this.zone || !this.root.visible || !this.onChange || this.pending) return null;
+    if (!this.zone || !this.visible || !this.onChange || this.pending) return null;
     const b = this.canvas.getBoundingClientRect(), x = clientX - b.left, y = clientY - b.top;
     if (x < 0 || y < 0 || x > b.width || y > b.height) return null;
     const point = this.ray(clientX, clientY).intersectPlane(this.plane, this.intersection), zone = this.zone;
+    // When both rectangles reach the net, let the side touched own the shared edge.
+    if (point && ((this.limits.minZ === 0 && point.z < -1e-6) || (this.limits.maxZ === 0 && point.z > 1e-6))) return null;
     const inside = !!point && point.x >= zone.minX && point.x <= zone.maxX && point.z >= zone.minZ && point.z <= zone.maxZ;
     // Preserve a move region even when the zone projects smaller than a touch target.
     const insetX = (zone.maxX - zone.minX) / 4, insetZ = (zone.maxZ - zone.minZ) / 4;
@@ -212,7 +221,7 @@ export class LandingZoneControl {
   }
 
   key(key: string): boolean {
-    if (!this.zone || !this.root.visible || !this.onChange || this.drag || this.pending) return false;
+    if (!this.zone || !this.visible || !this.onChange || this.drag || this.pending) return false;
     if (key === 'Enter' || key === ' ') { this.selected = true; this.update(); return true; }
     if (!this.selected) return false;
     if (key === 'Escape') { this.leave(); return true; }

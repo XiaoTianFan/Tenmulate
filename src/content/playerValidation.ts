@@ -30,10 +30,12 @@ function ball(v: unknown, role: 'launch' | 'rally', path: string, errors: string
 }
 function zone(v: unknown, side: 'near' | 'far', path: string, errors: string[]) {
   if (!object(v, 'minX maxX minZ maxZ', path, errors)) return;
-  const { minX, maxX, minZ, maxZ } = v, bound = COURT.singlesWidth / 2 - .12;
+  const { minX, maxX, minZ, maxZ } = v, bound = COURT.singlesWidth / 2;
   if (![minX, maxX].every(n => range(n, -bound, bound))
-    || ![minZ, maxZ].every(n => range(n, side === 'far' ? .12 : -COURT.halfLength + .12, side === 'far' ? COURT.halfLength - .12 : -.12))
-    || !range(Number(maxX) - Number(minX), .2, 6) || !range(Number(maxZ) - Number(minZ), .2, 6)) errors.push(`${path} must be a 0.2–6 m rectangle on the ${side} singles court.`);
+    || ![minZ, maxZ].every(n => range(n, side === 'far' ? 0 : -COURT.halfLength, side === 'far' ? COURT.halfLength : 0))
+    || !range(Number(maxX) - Number(minX), .2, COURT.singlesWidth) || !range(Number(maxZ) - Number(minZ), .2, COURT.halfLength)) {
+    errors.push(`${path} must be at least 0.2 m in each dimension and inside the ${side} singles half-court.`);
+  }
 }
 function response(v: unknown, launch: boolean, path: string, errors: string[]) {
   if (!object(v, launch ? 'ball landingZone position' : 'ball landingZone', path, errors)) return;
@@ -48,7 +50,9 @@ function response(v: unknown, launch: boolean, path: string, errors: string[]) {
       const z = v.landingZone, x = Number(v.position.x);
       const wrongBox = x < 0 ? Number(z.minX) < .12 : x > 0 ? Number(z.maxX) > -.12
         : Number(z.minX) < .12 && Number(z.maxX) > -.12;
-      if (Number(z.minZ) < -COURT.serviceLineFromNet + .12 - 1e-8 || wrongBox) errors.push(`${path} serve landing zone must be in the diagonal service box.`);
+      if (Number(z.minZ) < -COURT.serviceLineFromNet + .12 - 1e-8 || Number(z.maxZ) > -.12 + 1e-8
+        || Math.max(Math.abs(Number(z.minX)), Math.abs(Number(z.maxX))) > COURT.singlesWidth / 2 - .12 + 1e-8
+        || wrongBox) errors.push(`${path} serve landing zone must be in the diagonal service box.`);
     }
   }
 }

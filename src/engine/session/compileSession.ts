@@ -15,7 +15,7 @@ import type { SurfaceId } from '../../domain/court';
 import type { OpponentHand, ServeRhythm } from '../../content/types';
 import type { ResolvedTrajectory } from '../trajectory/physics';
 import { aimDirectionToCourtPoint, defaultSpinRateRpm, resolveTrajectory, type SpinKind } from '../trajectory/physics';
-import { normalizeLandingZone, resolveLandingZone, sampleLandingZone, sampleParameter, type LandingZone, type LandingZoneSize } from '../trajectory/landingZone';
+import { landingZoneCenter, normalizeLandingZone, resolveLandingZone, sampleLandingZone, sampleParameter, type LandingZone, type LandingZoneSize } from '../trajectory/landingZone';
 import { createSeededRandom } from '../random/seeded';
 import { minimumMotionGap, motionEvent, strokeForShot, withPreparedApproach } from './opponentTimeline';
 import type { MotionRepetition } from './opponentTimeline';
@@ -422,10 +422,8 @@ export const compileSession = (
       // Keep failed random targets local to this search, preserving both zones.
       const outgoing = new WeakMap<ReturnCandidate, { trajectory: ResolvedTrajectory; draft: CompiledRepetition }>();
       let varyOutgoing = false;
-      const canConnect = (c: ReturnCandidate) => {
-        if (!rally) return canMeet(c);
-        const intent = draft.trajectory.intent;
-        const targets = varyOutgoing && intent.landingZone ? rallyZoneTargets(intent.landingZone, draft.shot.target) : [draft.shot.target];
+      const intent = draft.trajectory.intent;
+      const connectTo = (c: ReturnCandidate, targets: Iterable<typeof draft.shot.target>) => {
         for (const target of targets) {
           const desired = { ...draft, shot: { ...draft.shot, target } };
           if (!canMeet(c, desired)) continue;
@@ -441,12 +439,27 @@ export const compileSession = (
         }
         return false;
       };
+      const canConnect = (c: ReturnCandidate) => !rally ? canMeet(c) : connectTo(c,
+        varyOutgoing && intent.landingZone ? rallyZoneTargets(intent.landingZone, draft.shot.target) : [draft.shot.target]);
       const search = (point: typeof target, accepts?: typeof canConnect, allContacts = false) =>
         returnPlanCandidates(previous.trajectory, draft.shot.family, previous.returnLandingZone, point,
           requestedGap, returnConfiguration, contactTiming, { contactCeiling, driveFloor, accepts, allContacts,
             effort: contactTiming === 'auto' ? c => opponentContactEffort(schedulingPrevious, choose(c)) : undefined });
       let candidates = search(target);
       let candidate = candidates.find(canConnect);
+      // A draw near the net can be playable from the opening position but
+      // impossible at the next intercept. Try the same line at mid-depth
+      // before fitting every contact and pace against that one random draw.
+      if (!candidate && rally && settings.rally?.playerShotPolicy === 'automatic' && intent.landingZone) {
+        const center = landingZoneCenter(intent.landingZone);
+        const alternatives = [{ x: draft.shot.target.x, z: center.z }, center];
+        const tryInside = (c: ReturnCandidate) => connectTo(c, alternatives);
+        candidate = candidates.find(tryInside);
+        if (!candidate) {
+          candidates = search(landingZoneCenter(previous.returnLandingZone));
+          candidate = candidates.find(canConnect) ?? candidates.find(tryInside);
+        }
+      }
       if (!candidate) {
         candidates = search(target, canConnect);
         candidate = candidates[0];

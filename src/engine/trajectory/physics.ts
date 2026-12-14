@@ -321,8 +321,12 @@ const firstFlight = (intent: ShotIntent, initialVelocity: Vec3): Readonly<{
   return { bounce: { time: 5, position: vec3(px, py, pz), velocity: vec3(vx, vy, vz), bounced: false }, netCrossing };
 };
 
+// A short crosscourt target from near the net can be well beyond 35 degrees.
+// Keep the velocity directed into the opposite half, including solver corrections.
+export const clampCourtAim = (degrees: number) => Math.min(89, Math.max(-89, degrees));
+
 const directedProbe = (intent: ShotIntent, stopAtTarget = false) => {
-  const direction = Math.min(35, Math.max(-35, intent.aimDirectionDeg ?? 0)) * Math.PI / 180;
+  const direction = clampCourtAim(intent.aimDirectionDeg ?? 0) * Math.PI / 180;
   const speed = Math.max(8, intent.launchSpeedKmh / 3.6);
   const shotType = trajectoryShotType(intent);
   const defaultClearance = shotType === 'lob' ? 1.2 : shotType === 'serve' || shotType === 'volley' ? 0.08 : 0.12;
@@ -461,7 +465,7 @@ export const aimDirectionToCourtPoint = (
   point: Readonly<{ x: number; z: number }>,
 ): number => {
   const direction = Math.atan2(point.x - source.x, source.z - point.z) * 180 / Math.PI;
-  return Math.min(35, Math.max(-35, direction));
+  return clampCourtAim(direction);
 };
 
 export const netHeightAt = (x: number): number => {

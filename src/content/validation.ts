@@ -1,5 +1,5 @@
 import { SHOT_BY_ID } from './bundled';
-import { OPPONENT_POSITION_LIMITS } from '../domain/court';
+import { COURT, OPPONENT_POSITION_LIMITS } from '../domain/court';
 import type { DrillDefinitionV1, DrillEventV1, SavedShotV1, SessionCategory } from './types';
 import { SHOT_CAMERA_RANGES } from '../engine/session/cameraTimeline';
 import { RETURN_ZONE_RANGES } from '../engine/session/returnZone';
@@ -79,13 +79,14 @@ const validateEvent = (value: unknown, index: number, errors: string[]): value i
     errors.push(`Event ${index + 1} return shot type, spin or spin rate is invalid.`);
   }
   if (value.returnLandingZone !== undefined && !isReturnLandingZone(value.returnLandingZone)) {
-    errors.push(`Event ${index + 1} return landing zone must be a 0.2–6 m rectangle on the far singles court.`);
+    errors.push(`Event ${index + 1} return landing zone must be at least 0.2 m in each dimension and inside the far singles half-court.`);
   }
   if (zone !== undefined && (!isRecord(zone)
     || Object.keys(zone).some(key => key !== 'width' && key !== 'depth')
     || !['width', 'depth'].every(key => typeof zone[key] === 'number'
-      && Number.isFinite(zone[key]) && zone[key] >= .2 && zone[key] <= 6))) {
-    errors.push(`Event ${index + 1} landing zone dimensions must be 0.2–6 m.`);
+      && Number.isFinite(zone[key]) && zone[key] >= .2 - 1e-8
+      && zone[key] <= (key === 'width' ? COURT.singlesWidth : COURT.halfLength)))) {
+    errors.push(`Event ${index + 1} landing zone width must be 0.2–${COURT.singlesWidth} m and depth 0.2–${COURT.halfLength} m.`);
   }
   if (value.variationPercent !== undefined && (typeof value.variationPercent !== 'number' || !Number.isFinite(value.variationPercent)
     || value.variationPercent < 0 || value.variationPercent > 25)) errors.push(`Event ${index + 1} speed and spin variation must be 0–25%.`);

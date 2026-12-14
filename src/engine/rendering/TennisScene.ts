@@ -32,7 +32,7 @@ import { cameraExchangeAt, tennisCameraPhase } from '../session/tennisCamera';
 import { RETURN_LANDING_LIMITS } from '../session/returnLandingZone';
 import { planRecovery } from '../session/opponentMovement';
 import { ContinuousPracticePreview } from '../session/practicePreview';
-import { lastLaunchSpeed, lastStarted, sessionFlights } from '../session/sessionFlights';
+import { bounceMarkerAt, lastLaunchSpeed, lastStarted, sessionBounceMarker, sessionFlights } from '../session/sessionFlights';
 import type { CompiledRepetition } from '../session/compileSession';
 import { LandingZoneControl } from './LandingZoneControl';
 import { OpponentPositionControl } from './OpponentPositionControl';
@@ -292,7 +292,7 @@ export class TennisScene {
     this.scene.add(this.playerCameraControl.root);
     this.opponentPositionControl = new OpponentPositionControl(this.camera, canvas);
     this.scene.add(this.opponentPositionControl.root);
-    this.returnLandingZoneControl = new LandingZoneControl(this.camera, canvas, { color: 0x48b8ff, name: 'ReturnLandingZone', showBounce: false, sharedCursor: true });
+    this.returnLandingZoneControl = new LandingZoneControl(this.camera, canvas, { color: 0x48b8ff, name: 'ReturnLandingZone', sharedCursor: true });
     this.scene.add(this.returnLandingZoneControl.root);
     this.playerPreviewLine.visible = false;
     this.scene.add(this.playerPreviewLine);
@@ -378,7 +378,6 @@ export class TennisScene {
       this.landingZoneControl.setZone(trajectory.intent.landingZone ?? null,
         landingZoneLimits(trajectory.intent.shotType ?? trajectory.intent.family ?? 'groundstroke', trajectory.intent.source));
     }
-    this.updateBounceMarkers();
     this.linePath = trajectoryPath(trajectory);
     this.trajectoryLine.geometry.dispose();
     this.trajectoryLine.geometry = trajectoryGeometry(this.linePath);
@@ -449,7 +448,7 @@ export class TennisScene {
   }
 
   setOpponentLandingZoneVisible(visible: boolean): void {
-    this.landingZoneControl.setVisible(visible);
+    this.landingZoneControl.setVisible(visible, true);
     this.canvas.dataset.opponentLandingZoneVisible = String(visible);
   }
 
@@ -464,13 +463,26 @@ export class TennisScene {
     this.ballMaterial.emissiveIntensity = presentation.emissiveIntensity;
   }
 
-  private updateBounceMarkers(): void {
-    const preview = this.session?.shotPreview;
-    const near = preview ? preview.opponent : this.lineTrajectory && this.lineTrajectory.intent.source.z >= 0 ? this.lineTrajectory : null;
-    const far = preview?.player;
-    this.landingZoneControl.setBounce(this.shotPreviewPending ? null : near?.events.find(event => event.type === 'bounce')?.position ?? null, near?.intent.landingZone ?? null);
-    this.returnLandingZoneControl.setBounceVisible(!!preview && !this.shotPreviewPending);
-    this.returnLandingZoneControl.setBounce(this.shotPreviewPending ? null : far?.events.find(event => event.type === 'bounce')?.position ?? null, far?.intent.landingZone ?? null);
+  private lastNearBounce?: LandingZoneControl['displayedBounce'];
+  private lastFarBounce?: LandingZoneControl['displayedBounce'];
+
+  private updateBounceMarkers(rep: CompiledRepetition | undefined, previewStart: number): void {
+    const { session, elapsed, trajectory } = this;
+    const hidden = this.shotPreviewPending || this.motionPreview || !trajectory;
+    const near = hidden ? null : session ? sessionBounceMarker(session, elapsed, rep)
+      : trajectory.intent.source.z >= 0 ? bounceMarkerAt(trajectory, previewStart, elapsed) : null;
+    const far = !hidden && session?.shotPreview?.player
+      ? sessionBounceMarker(session, elapsed, rep, 'player') : null;
+    this.landingZoneControl.setBounce(near?.point ?? null, near?.zone, near?.opacity);
+    this.returnLandingZoneControl.setBounce(far?.point ?? null, far?.zone, far?.opacity);
+    this.landingZoneControl.update();
+    this.returnLandingZoneControl.update();
+    const actual = this.landingZoneControl.displayedBounce;
+    const player = this.returnLandingZoneControl.displayedBounce;
+    if (actual !== this.lastNearBounce) this.canvas.dataset.actualBounce = JSON.stringify(actual);
+    if (player !== this.lastFarBounce) this.canvas.dataset.playerBounce = JSON.stringify(player);
+    this.lastNearBounce = actual;
+    this.lastFarBounce = player;
   }
 
   setShotPreviewPending(pending: boolean): void {
@@ -478,7 +490,6 @@ export class TennisScene {
     this.trajectoryLine.visible = this.trajectoryVisible && !pending && !(this.session?.mode === 'quick-practice' && (this.lineTrajectory?.intent.source.z ?? 0) < 0);
     this.playerPreviewLine.visible = this.session?.mode !== 'quick-practice' && this.trajectoryVisible && !pending && !!this.session?.shotPreview?.player && !!this.session.shotPreview.opponent;
     this.canvas.dataset.trajectoryVisible = String(this.trajectoryLine.visible);
-    this.updateBounceMarkers();
     this.canvas.dataset.shotPreviewPending = String(pending);
   }
 
@@ -882,6 +893,7 @@ export class TennisScene {
     this.profiler?.mark('environment');
     let opponentRoot: MotionSample['root'] | undefined;
     let practiceRepetition: CompiledRepetition | undefined;
+    let previewStart = 3;
     let cameraTimeline = this.session?.cameraTimeline;
     let feedBounce: SpatialCue | undefined;
     const audioFlights: { trajectory: ResolvedTrajectory; time: number }[] = [];
@@ -914,6 +926,7 @@ export class TennisScene {
       } else if (this.previewEvent) {
         const { interval, loop, single } = this.feedSequence ??= this.planFeed(this.previewEvent, duration);
         const cycle = this.loopTrajectory ? Math.max(0, Math.floor((this.elapsed - 3) / interval)) : 0;
+        previewStart += cycle * interval;
         events = this.loopTrajectory ? loop : single;
         if (cycle > 0) motionTime = this.elapsed - (cycle - 1) * interval;
         const first = this.loopTrajectory ? Math.max(0, cycle - Math.ceil(duration / interval)) : 0;
@@ -1017,8 +1030,7 @@ export class TennisScene {
     }
     this.onPreviewAudioFrame?.(this.elapsed, audioFlights, this.cameraConfiguration, feedBounce);
     this.audience.update(this.elapsed);
-    this.landingZoneControl.update();
-    this.returnLandingZoneControl.update();
+    this.updateBounceMarkers(practiceRepetition, previewStart);
     this.playerCameraControl.update();
     const cameraScreen = JSON.stringify(this.playerCameraControl.screenPoints());
     if (this.canvas.dataset.playerCameraScreen !== cameraScreen) this.canvas.dataset.playerCameraScreen = cameraScreen;
@@ -1038,8 +1050,6 @@ export class TennisScene {
       if (this.profiler) this.canvas.dataset.rendererProfile = JSON.stringify(this.getRendererProfile());
       this.canvas.dataset.landingZone=JSON.stringify(this.lineTrajectory?.intent.landingZone??null);
       this.canvas.dataset.landingTarget=JSON.stringify(this.lineTrajectory?.intent.target??null);
-      this.canvas.dataset.actualBounce=JSON.stringify(this.landingZoneControl.displayedBounce);
-      this.canvas.dataset.playerBounce=JSON.stringify(this.returnLandingZoneControl.displayedBounce);
       this.canvas.dataset.shotPreview=JSON.stringify(this.session?.shotPreview ? Object.fromEntries(Object.entries(this.session.shotPreview).map(([role, flight]) => [role, { source: flight.intent.source, target: flight.intent.target, zone: flight.intent.landingZone, bounce: flight.events.find(event => event.type === 'bounce')?.position, resolved: flight.resolved }])) : null);
       this.canvas.dataset.landingZoneScreen=JSON.stringify(this.landingZoneControl.screenPoints());
       this.canvas.dataset.returnLandingZoneScreen=JSON.stringify(this.returnLandingZoneControl.screenPoints());

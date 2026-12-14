@@ -5,13 +5,33 @@ import { compileSession, type SessionSettings } from '../src/engine/session/comp
 import { landsInZone, resolveCourtFlight } from '../src/engine/session/courtFlight';
 import { createSeededRandom } from '../src/engine/random/seeded';
 import { defaultLandingZone, resolveLandingZone, sampleLandingZone } from '../src/engine/trajectory/landingZone';
-import { PRACTICE_SHOT_PROFILES } from '../src/engine/trajectory/practiceProfiles';
+import { aimDirectionToCourtPoint } from '../src/engine/trajectory/physics';
+import { practiceLandingTarget, PRACTICE_SHOT_PROFILES } from '../src/engine/trajectory/practiceProfiles';
 
 const settings: SessionSettings = {repetitions:12,shotIntervalSeconds:5,rhythmPercent:100,movementPercent:100,
   variationPercent:8,timingVariationPercent:0,launchSpeedKmh:70,spin:'preset',surface:'hard',seed:'zone-test',
   opponentHand:'right',workBlockSize:50,restSeconds:0,serveRhythm:'preset',trajectoryMode:'natural'};
 
 describe('uniform landing zones', () => {
+  it('keeps a full-width, full-depth practice zone even with an off-centre saved aim', () => {
+    const session = compileSession(DRILLS[0]!, { ...settings, repetitions: 1, practiceShotType: 'groundstroke',
+      landingZone: { width: 8.23, depth: 11.885 }, aimDirectionDeg: 8, landingDepthM: 9 });
+    expect(session.repetitions[0]!.trajectory.intent.landingZone)
+      .toEqual({ minX: -4.115, maxX: 4.115, minZ: -11.885, maxZ: 0 });
+  });
+
+  it('preserves even tiny corner zones when a net player aims across the court', () => {
+    const source = { x: -3, z: 1 };
+    for (const z of [-.1, -11.785]) {
+      const target = { x: 4.015, z };
+      const center = practiceLandingTarget(source, aimDirectionToCourtPoint(source, target), -z);
+      const zone = resolveLandingZone(center, { width: .2, depth: .2 }, 'volley', source);
+      expect(zone.maxX).toBeCloseTo(4.115, 8);
+      expect(zone.minZ).toBeCloseTo(z - .1, 8);
+      expect(zone.maxZ).toBeCloseTo(z + .1, 8);
+    }
+  });
+
   it('fits a separate point without counting its bounce as a hit inside the original zone', () => {
     for (const side of [-1, 1]) {
       const zone = { minX: -.8, maxX: .8, minZ: side * 10 - 1, maxZ: side * 10 + 1 };
@@ -97,7 +117,7 @@ describe('uniform landing zones', () => {
     const event={id:'event',shotId:SHOTS[0]!.id,landingZone:{width:2.3,depth:1.4},variationPercent:15};
     const drill={...DRILLS[0]!,events:[event],shotIds:[event.shotId]};
     expect(parseDrillJson(JSON.stringify(drill)).events![0]).toEqual(event);
-    for(const size of [0,-1,6.1,NaN,Infinity,'2'])expect(validateDrill({...drill,events:[{...event,landingZone:{width:size,depth:1}}]}).valid).toBe(false);
+    for(const size of [0,-1,8.24,NaN,Infinity,'2'])expect(validateDrill({...drill,events:[{...event,landingZone:{width:size,depth:1}}]}).valid).toBe(false);
     for(const variation of [-1,26,NaN,Infinity])expect(validateDrill({...drill,events:[{...event,variationPercent:variation}]}).valid).toBe(false);
     expect(defaultLandingZone('serve')).toEqual({width:.9,depth:1.2});
   });

@@ -23,6 +23,23 @@ const settings: SessionSettings = {
 };
 const drill = DRILL_BY_CATEGORY.get('Quick Rally')!;
 
+it('links a short draw while dragging both rally targets to the lines', () => {
+  const landingZone = { ...settings.rally!.landingZone, minX: -4.115, minZ: 0 };
+  const session = compileSession(drill, { ...settings, repetitions: 3, shotIntervalSeconds: 5.8,
+    opponentPosition: { x: -.054755194377431746, z: 13.213614122075729 },
+    landingZone: { width: 8.23, depth: 11.885 }, practiceReturn: { type: 'groundstroke', landingZone },
+    rally: { landingZone, shot: { ...defaultReturnShot('groundstroke'), spinRateRpm: 600 },
+      opponentContactTiming: 'auto', playerShotPolicy: 'automatic' } });
+  expect(session.planningIssues ?? []).toEqual([]);
+  expect(session.repetitions).toHaveLength(3);
+  for (const rep of session.repetitions.slice(0, -1)) {
+    expect(rep.returnStatus).toBe('linked');
+    expect(rep.rallyReturn!.trajectory.intent.landingZone).toEqual(landingZone);
+    expect(landsInZone(rep.rallyReturn!.trajectory)).toBe(true);
+  }
+  expect(landsInZone(session.repetitions[2]!.trajectory)).toBe(true);
+}, 15_000);
+
 describe.sequential('reported deep-zone rally across consecutive randomized batches', () => {
   let session: ReturnType<typeof compileSession>;
   beforeAll(() => {

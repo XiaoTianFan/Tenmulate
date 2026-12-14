@@ -185,6 +185,13 @@ describe('local application data', () => {
     expect(loadAppData().preferences.opponentPosition).toEqual({ x: -1.25, z: 12.235 });
   });
 
+  it('reloads both full singles half-courts in the same practice setup', () => {
+    const landingZone = { width: 8.23, depth: 11.885 };
+    const rallyLandingZone = { minX: -4.115, maxX: 4.115, minZ: 0, maxZ: 11.885 };
+    saveAppData({ ...DEFAULT_APP_DATA, preferences: { ...DEFAULT_PREFERENCES, landingZone, rallyLandingZone } });
+    expect(loadAppData().preferences).toMatchObject({ landingZone, rallyLandingZone });
+  });
+
   it('migrates overhead practice to a bounded lob profile with independent landing depth', () => {
     localStorage.setItem('tenmulate.appData.v2', JSON.stringify({
       schemaVersion: 1,
@@ -196,7 +203,7 @@ describe('local application data', () => {
       spin: 'topspin',
       launchSpeedKmh: 105,
       spinRateRpm: 1199,
-      landingDepthM: 11.635,
+      landingDepthM: 11.785,
     });
   });
 

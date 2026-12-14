@@ -19,9 +19,10 @@ export const defaultLandingZone = (family?: string): LandingZoneSize =>
 
 export function normalizeLandingZone(value: unknown, family?: string): LandingZoneSize {
   const size = value as Partial<LandingZoneSize> | null, fallback = defaultLandingZone(family);
-  const dimension = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value)
-    ? Math.max(.2, Math.min(6, value)) : fallback;
-  return { width: dimension(size?.width, fallback.width), depth: dimension(size?.depth, fallback.depth) };
+  const dimension = (value: unknown, fallback: number, max: number) => typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(.2, Math.min(max, value)) : fallback;
+  return { width: dimension(size?.width, fallback.width, COURT.singlesWidth),
+    depth: dimension(size?.depth, fallback.depth, COURT.halfLength) };
 }
 
 /** Intersect the rectangle BEFORE sampling, preserving uniform area density even
@@ -29,18 +30,21 @@ export function normalizeLandingZone(value: unknown, family?: string): LandingZo
 export function resolveLandingZone(center: Readonly<{ x: number; z: number }>, size: LandingZoneSize,
   family: string, source: Readonly<{ x: number }>): LandingZone {
   const limits = landingZoneLimits(family, source);
-  const x = Math.max(limits.minX, Math.min(limits.maxX, center.x));
-  const z = Math.max(limits.minZ, Math.min(limits.maxZ, center.z));
+  // A full span stays pinned to both lines even when the saved aim is off-centre.
+  const x = size.width >= COURT.singlesWidth && family !== 'serve' ? 0
+    : Math.max(limits.minX, Math.min(limits.maxX, center.x));
+  const z = size.depth >= COURT.halfLength && family !== 'serve' ? -COURT.halfLength / 2
+    : Math.max(limits.minZ, Math.min(limits.maxZ, center.z));
   return { minX: Math.max(limits.minX, x - size.width / 2), maxX: Math.min(limits.maxX, x + size.width / 2),
     minZ: Math.max(limits.minZ, z - size.depth / 2), maxZ: Math.min(limits.maxZ, z + size.depth / 2) };
 }
 
 export function landingZoneLimits(family: string, source: Readonly<{ x: number }>): LandingZone {
-  const margin = .12, side = COURT.singlesWidth / 2 - margin;
-  const serve = family === 'serve';
-  return { minX: serve && source.x < 0 ? margin : -side,
-    maxX: serve && source.x >= 0 ? -margin : side,
-    minZ: -(serve ? COURT.serviceLineFromNet : COURT.halfLength) + margin, maxZ: -margin };
+  const halfWidth = COURT.singlesWidth / 2;
+  if (family !== 'serve') return { minX: -halfWidth, maxX: halfWidth, minZ: -COURT.halfLength, maxZ: 0 };
+  const margin = .12, side = halfWidth - margin;
+  return { minX: source.x < 0 ? margin : -side, maxX: source.x < 0 ? side : -margin,
+    minZ: -COURT.serviceLineFromNet + margin, maxZ: -margin };
 }
 
 export type ZoneHandle = Readonly<{ x: -1 | 0 | 1; z: -1 | 0 | 1 }>;
@@ -54,10 +58,10 @@ export function editLandingZone(zone: LandingZone, handle: ZoneHandle, dx: numbe
     return { minX: zone.minX + dx, maxX: zone.maxX + dx, minZ: zone.minZ + dz, maxZ: zone.maxZ + dz };
   }
   return {
-    minX: handle.x === -1 ? clamp(zone.minX + dx, Math.max(limits.minX, zone.maxX - 6), zone.maxX - .2) : zone.minX,
-    maxX: handle.x === 1 ? clamp(zone.maxX + dx, zone.minX + .2, Math.min(limits.maxX, zone.minX + 6)) : zone.maxX,
-    minZ: handle.z === -1 ? clamp(zone.minZ + dz, Math.max(limits.minZ, zone.maxZ - 6), zone.maxZ - .2) : zone.minZ,
-    maxZ: handle.z === 1 ? clamp(zone.maxZ + dz, zone.minZ + .2, Math.min(limits.maxZ, zone.minZ + 6)) : zone.maxZ,
+    minX: handle.x === -1 ? clamp(zone.minX + dx, limits.minX, zone.maxX - .2) : zone.minX,
+    maxX: handle.x === 1 ? clamp(zone.maxX + dx, zone.minX + .2, limits.maxX) : zone.maxX,
+    minZ: handle.z === -1 ? clamp(zone.minZ + dz, limits.minZ, zone.maxZ - .2) : zone.minZ,
+    maxZ: handle.z === 1 ? clamp(zone.maxZ + dz, zone.minZ + .2, limits.maxZ) : zone.maxZ,
   };
 }
 

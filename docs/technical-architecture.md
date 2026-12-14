@@ -37,6 +37,12 @@ The top-down player-camera marker follows the same commit-on-release contract.
 It edits the authored position and yaw, independently of the temporary overhead
 view; it preserves eye height, pitch and field of view.
 
+The two editable rectangles can each occupy a full singles half-court.
+At the net, the pointer's court position separates overlapping resize handles.
+The white ring samples the first bounce on the simulation clock. A scheduled
+intercept cuts off any later predicted impact. The ring holds for 400 ms and
+fades over 200 ms, independently of trajectory lines and target visibility.
+
 ## Session planning
 
 Quick Practice compiles incoming feeds and illustrative returns. Player-first

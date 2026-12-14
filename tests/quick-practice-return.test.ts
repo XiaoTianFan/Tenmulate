@@ -5,7 +5,7 @@ import { QUICK_PRACTICE_VIEWS, OVERHEAD_PRACTICE_OPPONENT } from '../src/domain/
 import { COURT } from '../src/domain/court';
 import { returnServerPosition } from '../src/domain/returnPractice';
 import { compileSession } from '../src/engine/session/compileSession';
-import { sessionFlights } from '../src/engine/session/sessionFlights';
+import { sessionBounceMarker, sessionFlights } from '../src/engine/session/sessionFlights';
 import { compilePracticePreview, preparePreviewBatch, ContinuousPracticePreview } from '../src/engine/session/practicePreview';
 import { sampleCameraTimeline, scaleCameraTimeline } from '../src/engine/session/cameraTimeline';
 import { landsInZone } from '../src/engine/session/courtFlight';
@@ -39,6 +39,12 @@ it.each(modes)('animates every $category return from a physical contact through 
       const contact = rep.trajectory.samples.find(sample => sample.time === response.contactTime)!;
       expect(response.trajectory.intent.source).toEqual(contact.position);
       expect(contact.bounced).toBe(mode.type === 'groundstroke');
+      const impact = rep.trajectory.events.find(event => event.type === 'bounce');
+      if (impact) {
+        const time = rep.startTime + impact.time;
+        expect(sessionBounceMarker(session, time - .001, rep)).toBeNull();
+        expect(sessionBounceMarker(session, time, rep)?.point ?? null).toEqual(contact.bounced ? impact.position : null);
+      }
       if (mode.type === 'overhead') expect(contact.velocity.y).toBeLessThan(0);
       const start = rep.startTime + response.contactTime;
       expect(sessionFlights(session, start - .001)[0]!.phase).toBe('outgoing');

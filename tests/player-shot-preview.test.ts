@@ -8,6 +8,7 @@ import { motionEvent, sampleOpponentTimeline } from '../src/engine/session/oppon
 import { landsInZone, playerContactAnchor } from '../src/engine/session/courtFlight';
 import { playerDrillForHand } from '../src/content/playerHandedness';
 import type { DrillDefinitionV2 } from '../src/content/types';
+import { sessionBounceMarker } from '../src/engine/session/sessionFlights';
 import { sessionCues } from '../src/engine/audio/sessionCues';
 
 const original = PLAYER_DRILLS.find(drill => drill.id === 'tactical-pattern')!;
@@ -15,6 +16,26 @@ function preview(drill = original, index = 0, surface: 'hard' | 'clay' = 'hard',
   return compilePlayerDrill(drill, { ...defaultDrillSettings(drill), surface, repetitions: drill.events.length, restSeconds: 0 },
     { eventId: drill.events[index]!.id, opening });
 }
+it('reveals each mark at the first bounce, fades it on the simulation clock and rewinds cleanly', () => {
+  const session = preview();
+  expect(session.scheduledFlights!.map(f => f.owner)).toEqual(['player', 'opponent']);
+  for (const flight of session.scheduledFlights!) {
+    const bounce = flight.trajectory.events.find(event => event.type === 'bounce')!;
+    const at = (time: number) => sessionBounceMarker(session, time, undefined, flight.owner);
+    const impact = flight.startTime + bounce.time;
+    expect(at(flight.startTime)).toBeNull();
+    expect(at(impact - .001)).toBeNull();
+    expect(at(impact)).toMatchObject({ point: bounce.position, opacity: 1 });
+    expect(at(impact + .5)?.opacity).toBeCloseTo(.5);
+    expect(at(impact + .6)).toBeNull();
+    expect(at(impact - .1)).toBeNull();
+    const cut = (endTime: number) => sessionBounceMarker({ ...session, scheduledFlights: [{ ...flight, endTime }] },
+      impact + .1, undefined, flight.owner);
+    expect(cut(impact - .01)).toBeNull();
+    expect(cut(impact + .01)?.point).toEqual(bounce.position);
+  }
+});
+
 const edit = () => structuredClone(original) as { -readonly [K in keyof DrillDefinitionV2]: DrillDefinitionV2[K] } & { events: Array<DrillDefinitionV2['events'][number]> };
 
 describe('selected shot physics independent of sequence validation', () => {

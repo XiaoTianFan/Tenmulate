@@ -23,6 +23,36 @@ export function lastStarted<T extends { startTime: number }>(entries: readonly T
   return entries[after(entries, time) - 1];
 }
 
+const markerDuration = .6, markerFade = .2;
+
+/** Sample an actual first impact on the simulation clock. Keep the mark for
+ * 400 ms, then fade for 200 ms. A volley can cut off the predicted bounce. */
+export function bounceMarkerAt(trajectory: ResolvedTrajectory, start: number, time: number, end = Infinity) {
+  const bounce = trajectory.events.find(event => event.type === 'bounce');
+  if (!bounce) return null;
+  const impact = start + bounce.time;
+  if (impact > end + 1e-8 || time < impact || time >= impact + markerDuration) return null;
+  return { point: bounce.position, zone: trajectory.intent.landingZone ?? null,
+    opacity: Math.min(1, (impact + markerDuration - time) / markerFade) };
+}
+
+/** A mark can outlive a short hop into a half-volley. Look back to the
+ * launch, independent of the trajectory line or currently visible ball. */
+export function sessionBounceMarker(session: CompiledSession, time: number, rep: CompiledRepetition | undefined,
+  owner: ScheduledDrillFlight['owner'] = 'opponent') {
+  const flights = session.scheduledFlights;
+  if (flights) {
+    for (let i = after(flights, time) - 1; i >= 0; i--) {
+      const flight = flights[i]!;
+      if (flight.endTime + markerDuration <= time) break;
+      if (flight.owner === owner) return bounceMarkerAt(flight.trajectory, flight.startTime, time, flight.endTime);
+    }
+    return null;
+  }
+  if (!rep || owner !== 'opponent') return null;
+  return bounceMarkerAt(rep.trajectory, rep.startTime, time, outgoingFlightEnd(session, rep));
+}
+
 /** The stadium board holds the resolved launch pace, including the
  * player-side reply, until another ball leaves the strings. */
 export function lastLaunchSpeed(session: CompiledSession, time: number, repetition?: CompiledRepetition) {

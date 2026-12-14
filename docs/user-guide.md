@@ -65,7 +65,18 @@ same instant in Quick Rally.
 ### Read the court
 
 The yellow zone is the incoming ball's landing area. The blue zone is the target
-for your illustrative return. Blue stays visible during playback; yellow hides.
+for your illustrative return. In Quick Practice and the drill editor, either
+zone can span its [entire singles half-court](images/landing-zones.jpg)
+(8.23 m wide by 11.885 m deep).
+Drag opposite corners out to the singles sidelines, net and baseline. If both
+zones meet at the net, start the drag just inside the colour you want to resize.
+Serves stay in the diagonal service box.
+
+During playback the blue target stays visible and the yellow target hides.
+A [white ring](images/bounce-marker.jpg) appears where the incoming ball
+first bounces. It fades out within 0.6 seconds. If you volley the ball before
+it lands, no ring appears.
+
 **Trajectory** controls the incoming flight line independently of those zones.
 Top-down editing shows incoming trajectories; the illustrative Quick Practice
 return never shows its own trajectory line.

@@ -31,6 +31,20 @@ describe('landing-zone edit gestures', () => {
     expect(control.displayedBounce).toBeNull();
   });
 
+  it('can show the fading impact alone in timed practice without exposing or enabling the target', () => {
+    const { control, project } = setup();
+    control.setVisible(false, true);
+    control.setBounce({ x: 0, z: -8 }, null, .5);
+    control.update();
+    expect(control.displayedBounce).toEqual({ x: 0, z: -8 });
+    expect(control.root.getObjectByName('LandingZoneArea')!.visible).toBe(false);
+    expect((control.root.getObjectByName('ActualBounce') as THREE.Mesh).material).toMatchObject({ opacity: .5 });
+    const p = project(0, -8);
+    expect(control.begin(p.x, p.y)).toBe(false);
+    control.setBounce(null); control.update();
+    expect(control.root.visible).toBe(false);
+  });
+
   it('publishes transient zone drafts without committing a drill, and clears the draft on cancel', () => {
     const { control, changes, project } = setup(), drafts: Array<LandingZone | null> = [];
     control.setDraftListener(zone => drafts.push(zone));
@@ -98,9 +112,25 @@ describe('landing-zone edit gestures', () => {
     const crossing = editLandingZone(zone, { x: -1, z: -1 }, 20, 20, limits);
     expect(crossing.maxX - crossing.minX).toBeCloseTo(.2); expect(crossing.maxZ - crossing.minZ).toBeCloseTo(.2);
     const expanded = editLandingZone(zone, { x: 1, z: 1 }, 20, 20, limits);
-    expect(expanded.maxX).toBeLessThanOrEqual(limits.maxX); expect(expanded.maxZ - expanded.minZ).toBeLessThanOrEqual(6);
+    expect(expanded.maxX).toBe(limits.maxX); expect(expanded.maxZ).toBe(0);
+    expect(editLandingZone(expanded, { x: -1, z: -1 }, -20, -20, limits))
+      .toEqual({ minX: -4.115, maxX: 4.115, minZ: -11.885, maxZ: 0 });
     const moved = editLandingZone(zone, { x: 0, z: 0 }, 200, -200, limits);
     expect(moved.maxX).toBe(limits.maxX); expect(moved.minZ).toBe(limits.minZ); expect(moved.maxZ - moved.minZ).toBe(2);
+  });
+
+  it('resizes either side of the net when the touch targets overlap', () => {
+    const { control, project } = setup([0, 16, -10]);
+    const near = landingZoneLimits('groundstroke', { x: 0 });
+    const far = { ...near, minZ: 0, maxZ: -near.minZ };
+    const a = project(0, -.08), b = project(0, .08);
+    control.setZone(far, far);
+    expect(control.begin(a.x, a.y, true)).toBe(false);
+    expect(control.begin(b.x, b.y, true)).toBe(true);
+    control.end(false);
+    control.setZone(near, near);
+    expect(control.begin(b.x, b.y, true)).toBe(false);
+    expect(control.begin(a.x, a.y, true)).toBe(true);
   });
 
   it('supports camera-relative keyboard movement after selection', () => {

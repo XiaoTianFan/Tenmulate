@@ -65,6 +65,11 @@ describe('opponent-side return landing zones', () => {
       expect(isReturnLandingZone(zone)).toBe(false);
       expect(validateDrill({ ...drill(), events: [{ ...event, returnLandingZone: zone }] }).valid).toBe(false);
     }
+    const full = editLandingZone(editLandingZone(left, { x: -1, z: -1 }, -20, -20, RETURN_LANDING_LIMITS),
+      { x: 1, z: 1 }, 20, 20, RETURN_LANDING_LIMITS);
+    expect(full).toEqual({ minX: -4.115, maxX: 4.115, minZ: 0, maxZ: 11.885 });
+    const both = { ...event, landingZone: { width: 8.23, depth: 11.885 }, returnLandingZone: full };
+    expect(parseDrillJson(JSON.stringify({ ...drill(), events: [both] })).events![0]).toEqual(both);
     const resized = editLandingZone(DEFAULT_RETURN_LANDING_ZONE, { x: 1, z: 1 }, 100, 100, RETURN_LANDING_LIMITS);
     expect(isReturnLandingZone(resized)).toBe(true);
     expect(resized.minX).toBe(DEFAULT_RETURN_LANDING_ZONE.minX);
