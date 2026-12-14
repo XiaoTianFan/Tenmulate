@@ -321,7 +321,7 @@ const firstFlight = (intent: ShotIntent, initialVelocity: Vec3): Readonly<{
   return { bounce: { time: 5, position: vec3(px, py, pz), velocity: vec3(vx, vy, vz), bounced: false }, netCrossing };
 };
 
-const directedVelocity = (intent: ShotIntent, stopAtTarget = false): Vec3 => {
+const directedProbe = (intent: ShotIntent, stopAtTarget = false) => {
   const direction = Math.min(35, Math.max(-35, intent.aimDirectionDeg ?? 0)) * Math.PI / 180;
   const speed = Math.max(8, intent.launchSpeedKmh / 3.6);
   const shotType = trajectoryShotType(intent);
@@ -333,26 +333,20 @@ const directedVelocity = (intent: ShotIntent, stopAtTarget = false): Vec3 => {
   const calmIntent = { ...intent, windVelocity: undefined };
   const sampleCount = 32;
   const angleStep = (maximumAngle - minimumAngle) / sampleCount;
-  type Candidate = Readonly<{ angle: number; velocity: Vec3; score: number; bounceZ: number }>;
+  // Check depth and net clearance on the same probe. Carry the winning
+  // flight out to the rally solver so an angled pickup does not need a
+  // second integration just to find where that very same ball bounced.
+  const probe = (angle: number) => {
+    const velocity = velocityForDirectionAndAngle(speed, direction, angle);
+    const flight = firstFlight(calmIntent, velocity);
+    const { bounce, netCrossing: net } = flight;
+    const score = Math.hypot(bounce.position.x - intent.target.x, bounce.position.z - intent.target.z);
+    const clears = !!net && net.time < bounce.time && net.position.y >= netHeightAt(net.position.x) + clearance;
+    return { angle, velocity, score, bounceZ: bounce.position.z, flight, clears };
+  };
+  type Candidate = ReturnType<typeof probe>;
   let best: Candidate | null = null;
   let fallback: Candidate | null = null;
-  const flights = new Map<number, ReturnType<typeof firstFlight>>();
-
-  const candidateAt = (angle: number, requireNetClearance: boolean): Candidate | null => {
-    const velocity = velocityForDirectionAndAngle(speed, direction, angle);
-    const flight = flights.get(angle) ?? firstFlight(calmIntent, velocity);
-    flights.set(angle,flight);
-    const { bounce, netCrossing } = flight;
-    const score = Math.hypot(bounce.position.x - intent.target.x, bounce.position.z - intent.target.z);
-    if (!fallback || bounce.position.z < fallback.bounceZ) {
-      fallback = { angle, velocity, score, bounceZ: bounce.position.z };
-    }
-    if (!requireNetClearance) return { angle, velocity, score, bounceZ: bounce.position.z };
-    const crossing = netCrossing;
-    if (!crossing || crossing.time >= bounce.time) return null;
-    if (crossing.position.y < netHeightAt(crossing.position.x) + clearance) return null;
-    return { angle, velocity, score, bounceZ: bounce.position.z };
-  };
 
   const prefer = (candidate: Candidate, current: Candidate | null): boolean => {
     if (!current || candidate.score < current.score - 0.001) return true;
@@ -364,32 +358,35 @@ const directedVelocity = (intent: ShotIntent, stopAtTarget = false): Vec3 => {
   let previousDepth = Infinity;
   for (let index = 0; index <= sampleCount; index += 1) {
     const angle = minimumAngle + angleStep * index;
-    const raw = candidateAt(angle, false)!;
+    const raw = probe(angle);
+    if (!fallback || raw.bounceZ < fallback.bounceZ) fallback = raw;
     if (shotType !== 'lob' && raw.bounceZ > previousDepth + .015) break;
     previousDepth = raw.bounceZ;
-    const candidate = candidateAt(angle, true);
-    if (candidate && prefer(candidate, best)) best = candidate;
+    if (!raw.clears) continue;
+    if (prefer(raw, best)) best = raw;
     // The groundstroke inverse search only needs the first range root. Its
     // local refinement brackets this crossing without scanning the whole arc.
-    if (stopAtTarget && candidate && raw.bounceZ < intent.target.z - .04) break;
+    if (stopAtTarget && raw.bounceZ < intent.target.z - .04) break;
   }
 
-  if (!best) return (fallback as Candidate | null)?.velocity ?? velocityForDirectionAndAngle(speed, direction, maximumAngle);
+  if (!best) return fallback!;
 
   let lowerAngle = Math.max(minimumAngle, best.angle - angleStep);
   let upperAngle = Math.min(maximumAngle, best.angle + angleStep);
   for (let iteration = 0; iteration < (stopAtTarget ? 8 : 14); iteration += 1) {
     const lowerThird = lowerAngle + (upperAngle - lowerAngle) / 3;
     const upperThird = upperAngle - (upperAngle - lowerAngle) / 3;
-    const lowerCandidate = candidateAt(lowerThird, true);
-    const upperCandidate = candidateAt(upperThird, true);
-    if (lowerCandidate && prefer(lowerCandidate, best)) best = lowerCandidate;
-    if (upperCandidate && prefer(upperCandidate, best)) best = upperCandidate;
-    if (!upperCandidate || (lowerCandidate && lowerCandidate.score <= upperCandidate.score)) upperAngle = upperThird;
+    const lowerCandidate = probe(lowerThird);
+    const upperCandidate = probe(upperThird);
+    if (lowerCandidate.clears && prefer(lowerCandidate, best)) best = lowerCandidate;
+    if (upperCandidate.clears && prefer(upperCandidate, best)) best = upperCandidate;
+    if (!upperCandidate.clears || (lowerCandidate.clears && lowerCandidate.score <= upperCandidate.score)) upperAngle = upperThird;
     else lowerAngle = lowerThird;
   }
-  return best.velocity;
+  return best;
 };
+
+const directedVelocity = (intent: ShotIntent) => directedProbe(intent).velocity;
 
 const velocityForDirectionAndAngle = (speed: number, direction: number, angle: number): Vec3 => {
   const horizontalSpeed = speed * Math.cos(angle);
@@ -530,17 +527,20 @@ const resolveNaturalRallyShot = (intent: ShotIntent, search: RallySearch, accept
   function evaluateUncached(speed: number, spin: number) {
     const candidateIntent = { ...intent, launchSpeedKmh: speed, spinRateRpm: spin,
       aimDirectionDeg: aimDirectionToCourtPoint(intent.source, intent.target) };
-    let velocity = directedVelocity(candidateIntent, true);
+    let probe = directedProbe(candidateIntent, true);
     for (let i = 0; i < 3; i++) {
-      const bounce = firstBounce(candidateIntent, velocity);
+      const { bounce } = probe.flight;
       if (Math.abs(bounce.position.x - intent.target.x) < .02) break;
       candidateIntent.aimDirectionDeg += Math.atan2(intent.target.x - bounce.position.x,
         Math.max(2, intent.source.z - intent.target.z)) * 180 / Math.PI;
-      velocity = directedVelocity(candidateIntent, true);
+      probe = directedProbe(candidateIntent, true);
     }
-    // Probe only the first flight during search; build the full sampled/rebound
-    // trajectory once, after selection. Wind remains a physical disturbance.
-    const { bounce, netCrossing: net } = firstFlight(candidateIntent, velocity);
+    // Aim still-air shots against the target. Only wind requires a
+    // separate first-flight simulation for the actual playing conditions.
+    const { velocity } = probe;
+    const wind = candidateIntent.windVelocity;
+    const { bounce, netCrossing: net } = wind && (wind.x || wind.y || wind.z)
+      ? firstFlight(candidateIntent, velocity) : probe.flight;
     const error = Math.hypot(bounce.position.x - intent.target.x, bounce.position.z - intent.target.z);
     const clearance = net ? net.position.y - netHeightAt(net.position.x) : -Infinity;
     const legal = bounce.bounced && !!net && net.time < bounce.time && clearance >= minimumClearance - .015
