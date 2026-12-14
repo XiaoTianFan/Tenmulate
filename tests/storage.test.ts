@@ -105,13 +105,13 @@ describe('local application data', () => {
   it('uses the reference Rally ball settings for a clean application', () => {
     expect(DEFAULT_PREFERENCES).toMatchObject({
       sessionCategory: 'Quick Rally',
-      trajectoryEnabled: true,
+      trajectoryEnabled: false,
       shotType: 'groundstroke',
       launchSpeedKmh: 70,
       spin: 'topspin',
       spinRateRpm: 1103,
       landingDepthM: 8.5,
-      interval: 5,
+      interval: 5.8,
       movementPercent:100,practiceStroke:'auto',trajectoryMode:'natural',
     });
     localStorage.setItem('tenmulate.appData.v2', JSON.stringify({schemaVersion: 1,

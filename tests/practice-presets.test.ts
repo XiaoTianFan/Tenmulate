@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DRILL_BY_CATEGORY } from '../src/content/bundled';
+import { practiceDefaults } from '../src/app/practiceDefaults';
 import { PRACTICE_PRESETS } from '../src/components/SetupScreen';
 import { DEFAULT_RALLY_OPPONENT_POSITION } from '../src/domain/court';
 import { RETURN_SERVE_PATTERN, returnServeTarget, returnServerPosition } from '../src/domain/returnPractice';
@@ -11,6 +12,11 @@ import { practiceLandingTarget } from '../src/engine/trajectory/practiceProfiles
 import { resolveLandingZone } from '../src/engine/trajectory/landingZone';
 
 describe('Quick Practice setup presets', () => {
+  it.each(PRACTICE_PRESETS)('starts $label with a hidden trajectory and a 5.8 s interval', ({ category }) => {
+    const { practiceConfigs } = validateProjectConfigs(bundledConfigs);
+    expect(practiceDefaults(category, practiceConfigs)).toMatchObject({ interval: 5.8, trajectoryEnabled: false });
+  });
+
   it('ships an independent 170 km/h Return with a wide legal service-box zone', () => {
     const config = validateProjectConfigs(bundledConfigs).practiceConfigs['Return Practice']!;
     expect(config).toMatchObject({ shotType: 'serve', spin: 'flat', launchSpeedKmh: 170,

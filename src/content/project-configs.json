@@ -4,9 +4,9 @@
     "Quick Rally": {
       "seed": "18427",
       "sessionCategory": "Quick Rally",
-      "trajectoryEnabled": true,
+      "trajectoryEnabled": false,
       "launchSpeedKmh": 70,
-      "interval": 4.7,
+      "interval": 5.8,
       "rhythmPercent": 100,
       "movementPercent": 100,
       "practiceStroke": "auto",
@@ -78,9 +78,9 @@
     "Return Practice": {
       "seed": "18427",
       "sessionCategory": "Return Practice",
-      "trajectoryEnabled": true,
+      "trajectoryEnabled": false,
       "launchSpeedKmh": 170,
-      "interval": 4.7,
+      "interval": 5.8,
       "rhythmPercent": 100,
       "movementPercent": 100,
       "practiceStroke": "auto",
