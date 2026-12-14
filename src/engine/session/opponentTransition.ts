@@ -73,7 +73,7 @@ export function prepareStroke(base: MotionSample, event: MotionEvent, localTime:
     legLayers: weight === support ? layers : blend(base.layers, event, localTime, support),
     upperBody: { event, clip: event.clip, phase: 'prepare', weight, time: localTime, support },
     stance: sampleShotStance(event, localTime, support),
-    verticalCorrection: contactOffset(event, localTime) * support,
+    verticalCorrection: contactOffset(event, localTime, support, steps),
     footTargetWeight: 1 - support,
     travelLean: (base.travelLean ?? 0) * (1 - .7 * weight) * (1 - support),
     lookYaw: (base.lookYaw ?? 0) * (1 - weight),

@@ -2,6 +2,8 @@ import library from '../../content/opponent-motion.json';
 import type { MotionEvent, MotionSample, StrokeId } from './opponentTimeline';
 import type { Vec3 } from '../../domain/vector';
 import { movementRelease } from './opponentRecovery';
+import { contactReach } from './contactHeight';
+import type { StepSupport } from './opponentSteps';
 
 const radians = Math.PI / 180;
 const ease = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
@@ -27,9 +29,9 @@ export function planShotStance(clip: StrokeId, source: Vec3, launch: Pick<Vec3, 
     kind: closure < 25 ? 'open' : closure < 50 ? 'semi-open' : 'closed' };
 }
 
-/** Use one height envelope from the first preparation frame to the
- * last follow-through frame, including the ball's release during a serve. */
-export function contactOffset(event: MotionEvent, localTime: number): number {
+/** Vertical work of the legs. The hand and spine have an independent
+ * reach clock. Serves keep their authored toss and jump correction. */
+export function contactOffset(event: MotionEvent, localTime: number, support = 1, steps?: StepSupport): number {
   const clip = library.clips[event.clip];
   const height = clip.contactLocal[1] * library.scale + library.floorOffset;
   const offset = event.source.y - height;
@@ -43,9 +45,34 @@ export function contactOffset(event: MotionEvent, localTime: number): number {
     // centred on impact would pull the pelvis down twice in mid-air.
     const span = t < 0 ? .405 : event.clip === 'serve-compact' ? .282 : .376;
     const flight = Math.max(0, 1 - (t / span) ** 2) ** 2;
-    return jump * flight + (offset - jump) * envelope;
+    return (jump * flight + (offset - jump) * envelope) * support;
   }
-  return offset * envelope;
+  if (!event.stance || offset >= 0) return offset * envelope * support;
+  const { legs } = contactReach(event.clip, event.source.y);
+  let load = support;
+  if (!event.entryTime) {
+    // On a fixed feed the second foot is stepping through during the
+    // last 60% of stance formation.
+    const stance = ease(localTime / Math.max(.01, clip.contact - .14));
+    load = ease((stance - .34) / .56);
+  } else if (localTime < clip.contact && steps?.arrival?.stance) {
+    const { left, right } = steps;
+    if (steps.arrival.stance.offset) {
+      // The braking shoe takes the load while the other is still in
+      // flight. Waiting for both would put the lunge *after* impact.
+      const catchFoot = Math.max(left.landing, right.landing);
+      const through = ease(1 + (localTime - clip.contact) / .34);
+      load = ease((.56 * catchFoot + .44 * through - .07) / .83);
+    } else {
+      const finalStep = Math.min(left.landing, right.landing);
+      // Both inputs are already eased. A second ease would concentrate
+      // the whole knee drop into a few frames on a short pivot.
+      const plant = .7 * support + .3 * finalStep;
+      load = plant + .55 * plant * (1 - plant);
+    }
+  }
+  const rise = ease((localTime - clip.contact) / (event.clip.endsWith('volley') ? .29 : .39));
+  return -legs * load * (1 - rise);
 }
 
 /** Shared by the moving preparation and stroke sampler, so entry/exit and

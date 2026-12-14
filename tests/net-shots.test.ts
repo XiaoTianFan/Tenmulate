@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ballDefaults, openingFor, PLAYER_SHOT_BY_ID } from '../src/content/playerShots';
 import { defaultDrillSettings } from '../src/app/defaults';
 import type { DrillDefinitionV2 } from '../src/content/types';
+import { motionEvent, minimumMotionGap } from '../src/engine/session/opponentTimeline';
+import { horizontalDistance, receivingBase } from '../src/engine/session/opponentRecovery';
 import { compilePlayerDrill } from '../src/engine/session/compilePlayerDrill';
 import { PLAYER_DRILLS } from '../src/content/playerDrills';
 import { landsInZone, playerContactAnchor, resolveCourtFlight, rotateCourtFlight } from '../src/engine/session/courtFlight';
@@ -67,6 +69,38 @@ describe('direct volley and half-volley flights', () => {
     expect(landsInZone(high)).toBe(true);
     expect(clearance(high)).toBeGreaterThanOrEqual(.985);
     expect(ballDefaults('half-volley').netClearanceM).toBe(.12);
+  });
+
+  it('plays a skidding return below thigh level on the measured bounce', () => {
+    const source = PLAYER_DRILLS.find(d => d.id === 'net-half-volley')!;
+    const first = source.events[0]!;
+    const drill = { ...source, events: [
+      { ...first, ball: { ...first.ball, bounceFactor: .6 } }, source.events[1]!,
+    ] };
+    const game = compilePlayerDrill(drill, { ...defaultDrillSettings(drill), seed: '18427', repetitions: 2 });
+    expect(game.planningIssues).toEqual([]);
+    const [a, b] = game.repetitions;
+    const arc = game.scheduledFlights!.find(f => f.owner === 'player')!;
+    const contact = arc.trajectory.samples.at(-1)!;
+    expect(contact.bounced).toBe(true);
+    expect(contact.position.y).toBeGreaterThanOrEqual(.35);
+    expect(contact.position.y).toBeLessThan(.5);
+    expect(contact.position).toEqual(b!.shot.source);
+    expect(arc.endTime).toBeCloseTo(b!.startTime, 8);
+    expect(minimumMotionGap(a!, b!)).toBeLessThanOrEqual(b!.startTime - a!.startTime + 1e-7);
+    expect(landsInZone(b!.trajectory)).toBe(true);
+  });
+
+  it('avoids a long retreat for a low volley reply when a comfortable route also connects', () => {
+    const drill = PLAYER_DRILLS.find(d => d.id === 'tactical-approach-close')!;
+    const game = compilePlayerDrill(drill, { ...defaultDrillSettings(drill), seed: '54078', repetitions: 3 });
+    expect(game.planningIssues).toEqual([]);
+    const [, before, after] = game.repetitions.map(motionEvent);
+    const origin = receivingBase(before!, after!.incomingContact!.releaseTime).center;
+    expect(horizontalDistance(origin, after!.root)).toBeLessThan(2.6);
+    expect(after!.source.y).toBeGreaterThan(.75);
+    expect(after!.rate).toBe(1);
+    expect(landsInZone(game.playerEvents![1]!.trajectory)).toBe(true);
   });
 
   it('connects an opponent half-volley at a real low rising bounce contact', () => {

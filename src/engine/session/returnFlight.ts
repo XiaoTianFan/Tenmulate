@@ -3,7 +3,7 @@ import type { OpponentContactTiming, ReturnShotConfiguration, ShotFamily } from 
 import type { Vec3 } from '../../domain/vector';
 import { bounceInLandingZone, type LandingZone } from '../trajectory/landingZone';
 import { netHeightAt, type FlightSample, type ResolvedTrajectory } from '../trajectory/physics';
-import { resolveCourtFlight } from './courtFlight';
+import { familyContact, resolveCourtFlight } from './courtFlight';
 import { resolveReturnShot, RETURN_SHOT_PROFILES, returnShotContacts } from './returnShot';
 import { bounceContactCost, bounceContactPreference, contactsForTiming } from './bounceContact';
 import { CONTACT_COURT_LIMITS } from './playerCoverage';
@@ -75,9 +75,7 @@ export function returnPlanCandidates(incoming: ResolvedTrajectory, family: ShotF
       const end = flight.events.find(e => e.type === 'second-bounce')?.time ?? Infinity;
       const eligible = (s: FlightSample) => s.time > net.time && s.time < end && s.position.z > .3
         && s.position.z <= CONTACT_COURT_LIMITS.halfLength && Math.abs(s.position.x) <= CONTACT_COURT_LIMITS.halfWidth
-        && (family === 'volley' ? !s.bounced && s.position.z < COURT.serviceLineFromNet && s.position.y >= .65 && s.position.y <= 1.75
-          : family === 'overhead' ? !s.bounced && s.position.y >= 1.8 && s.position.y <= 2.65
-          : s.bounced && s.position.y >= (family === 'half-volley' ? .25 : .65) && s.position.y <= (family === 'half-volley' ? .8 : 1.5));
+        && familyContact(s, family) && (family !== 'volley' || s.position.z < COURT.serviceLineFromNet);
       const samples = flight.samples.filter(eligible);
       // Include the precise requested clock when it lies inside a legal segment.
       const desired = preferredGap - contact.time;

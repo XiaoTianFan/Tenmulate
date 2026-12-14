@@ -40,7 +40,7 @@ export function landsInZone(flight: ResolvedTrajectory): boolean {
   return !!net && net.position.y >= netHeightAt(net.position.x) + COURT.ballRadius && !!bounce && !!zone
     && bounceInLandingZone(zone, bounce.position);
 }
-function familyContact(sample: FlightSample, family: ShotFamily, player = false): boolean {
+export function familyContact(sample: FlightSample, family: ShotFamily, player = false): boolean {
   const height = sample.position.y;
   return family === 'volley' ? !sample.bounced && height >= .65 && height <= (player ? 2.05 : 1.75)
     : family === 'overhead' ? !sample.bounced && height >= 1.8 && height <= 2.65
@@ -83,10 +83,14 @@ export function playerContactCamera(event: Pick<PlayerShotEventV2, 'camera' | 'b
     behindBaseline: event.camera.behindBaseline - (contact.z - anchor.z) };
 }
 export function opponentContacts(flight: ResolvedTrajectory, ball: OpponentBall): readonly FlightSample[] {
-  // The visible opponent uses a real clip and rigid legs. A late ankle-height
-  // contact would lower its pelvis through the court just to extend the interval.
-  const minimumHeight = ball.family === 'overhead' ? 2.2 : ball.family === 'volley' ? 1.1 : .65;
   const contacts = legalReturnContacts(flight, 'opponent').filter(sample =>
-    familyContact(sample, ball.family) && sample.position.y >= minimumHeight);
-  return groundedOpponentContacts(flight, ball.family, contacts, ball.contactTiming, opponentContactCeiling(ball));
+    familyContact(sample, ball.family) && (ball.family !== 'overhead' || sample.position.y >= 2.2));
+  const grounded = groundedOpponentContacts(flight, ball.family, contacts, ball.contactTiming, opponentContactCeiling(ball));
+  // Use the rising thigh-high window when possible. On a skidding
+  // half-volley the entire rising arc can be below it.
+  if (ball.family === 'half-volley') {
+    const comfortable = grounded.filter(sample => sample.position.y >= .65);
+    if (comfortable.length) return comfortable;
+  }
+  return grounded;
 }

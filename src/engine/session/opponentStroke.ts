@@ -1,7 +1,11 @@
-import type { StrokeChoice, StrokeSide } from '../../content/types';
-import { motionEvent, withPreparedApproach, type MotionRepetition } from './opponentTimeline';
-import { horizontalDistance, movementRelease, planRecovery, receivingBase } from './opponentRecovery';
-import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
+import type { OpponentBall, StrokeChoice, StrokeSide } from '../../content/types';
+import type { Vec3 } from '../../domain/vector';
+import { motionEvent, motionClip, rotateMotionPoint, withPreparedApproach, type MotionRepetition, type StrokeId } from './opponentTimeline';
+import { horizontalDistance, movementRelease, recoveryTiming, receivingBase } from './opponentRecovery';
+import { groundedOpponentShot, opponentClips } from './opponentContact';
+import { contactReach } from './contactHeight';
+import { courtTravel } from './courtTravel';
+import { RHYTHM_RANGE } from './rhythm';
 
 /** Choose from the position at which the opponent will read the reply. Using
  * the last contact as the reference rewarded over-running an easy forehand to
@@ -21,7 +25,7 @@ export function opponentStrokeOptions<T extends MotionRepetition>(previous: Moti
     const origin = base ?? { x: 0, y: 0, z: event.root.z };
     const travel = horizontalDistance(origin, event.root);
     const b = motionEvent({ ...repetition, motionRate: 3, movementRate: 3 });
-    const route = fastest ? planRecovery(fastest, b) : undefined;
+    const route = fastest ? recoveryTiming(fastest, b) : undefined;
     const deficit = route ? Math.max(0, route.end - b.start) : 0;
     // A forehand run-around is useful on a body ball with time to spare.
     // Crossing the entire contact lane, especially to hit a backhand, is
@@ -43,26 +47,65 @@ export function resolveOpponentStroke<T extends MotionRepetition>(previous: Moti
   return opponentStrokeOptions(previous, draft, choice)[0]!.repetition;
 }
 
+function postureCost(clip: StrokeId, height: number) {
+  const { legs, swing } = contactReach(clip, height);
+  if (clip.startsWith('serve') || clip === 'backhand-overhead') return 6 * Math.max(0, legs + swing - .12) ** 2;
+  return 1.35 * legs + 6 * legs ** 2 + 4.25 * Math.max(0, swing - .24) ** 2;
+}
+
+/** A launch can rotate the racket offset, but cannot change its length.
+ * Bound the price from below for either hand and either recovery route
+ * before fitting a second full ball flight. All timing costs are nonnegative. */
+export function minimumContactEffort(previous: MotionRepetition, releaseTime: number, ball: OpponentBall) {
+  const before = motionEvent(previous);
+  const base = receivingBase(before, releaseTime).center;
+  const strokes = opponentClips(ball).map(clip => {
+    const local = rotateMotionPoint(motionClip(clip).contactLocal!, 0, 'right');
+    return { clip, reach: Math.hypot(local.x, local.z) };
+  });
+  return (source: Vec3) => {
+    const direct = horizontalDistance(before.root, source), recovered = horizontalDistance(base, source);
+    let bound = Infinity;
+    for (const { clip, reach } of strokes) {
+      const travel = Math.min(Math.abs(direct - reach), Math.abs(recovered - reach));
+      bound = Math.min(bound, travel + postureCost(clip, source.y));
+    }
+    return bound;
+  };
+}
+
 /** Compare real intercepts in metres of footwork. The racket can be nearly a
  * metre to either side of the hips, so measuring to the ball would mis-rank
  * even a stationary forehand. Use the player's preferred clocks here. The
  * interval solver still has the last word on whether a link is possible. */
 export function opponentContactEffort(previous: MotionRepetition | null, next: MotionRepetition): number {
   const event = motionEvent(next);
-  const height = opponentContactCeiling({ ...next.shot, stroke: next.shot.stroke ?? 'forehand' });
-  // Allow a comfortable strike zone before charging for a deep knee drop.
-  const low = Math.max(0, height - event.source.y - .12);
-  const posture = 6 * low * low;
+  // Price the flexion the character will actually need. Lowering the
+  // swing to hip height costs little. A deep lunge or reaching the end
+  // of the arm's comfortable range can justify another spacing step.
+  const posture = postureCost(event.clip, event.source.y);
   if (!previous) {
     const origin = next.previewOrigin ?? next.home;
     return posture + (origin ? horizontalDistance(origin, event.root) : 0);
   }
   const before = motionEvent(previous);
-  const plan = planRecovery(before, event);
+  const plan = recoveryTiming(before, event);
   const leg = plan.approach ?? plan.recover;
   const spare = event.start - (movementRelease(before) + plan.requiredDuration);
   // A few more centimetres are worth it to finish the unit turn at normal
   // speed. Extra time beyond a small settling margin carries no reward.
   const pressure = 2.4 * Math.max(0, -spare) + .6 * Math.max(0, .16 - Math.max(0, spare));
-  return horizontalDistance(leg.from, event.root) + posture + pressure;
+  const distance = horizontalDistance(leg.from, event.root);
+  // Even the quickest legal footwork can leave too little time for the
+  // selected swing. Estimate the same log-rate change as the interval
+  // solver without running a full search for each point on the bounce.
+  const window = event.contactTime - event.start;
+  let tempoCost = 0;
+  if (spare < 0 && event.stance && window > 0) {
+    const fastest = RHYTHM_RANGE.max / 100;
+    const left = event.contactTime - leg.start - courtTravel(distance, fastest).duration;
+    const tempo = Math.max(1, Math.min(fastest / event.rate, window / Math.max(.001, left)));
+    tempoCost = 3.5 * Math.log(tempo) ** 2;
+  }
+  return distance + posture + pressure + tempoCost;
 }

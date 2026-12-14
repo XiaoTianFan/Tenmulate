@@ -100,6 +100,115 @@ describe('composed strokes on the delivered skeleton', () => {
     }
   });
 
+  it.each(hands)('rests on edge, then changes grip without lifting the face skyward (%s)', hand => {
+    const face = () => new THREE.Vector3(0, 0, 1).transformDirection(node('TennisRacket').matrixWorld);
+    for (const clip of clips) {
+      const e = stroke(clip, hand);
+      pose(e, e.start - e.contactTime - .1);
+      expect(Math.abs(face().y)).toBeLessThan(.01);
+      const guide = grip('index_01_l');
+      expect(Math.hypot(guide.x, guide.z)).toBeLessThan(.045);
+      expect(guide.y).toBeGreaterThan(.17);
+      if (!e.stance) continue;
+      let upward = 0, drift = 0;
+      for (let f = 0; f < 35; f++) {
+        pose(e, e.start - e.contactTime + f / 120);
+        upward = Math.max(upward, face().y);
+        const finger = grip('index_01_l');
+        if (clip === 'backhand-slice') drift = Math.max(drift, Math.hypot(finger.x, finger.z));
+      }
+      expect(upward).toBeLessThan(.38);
+      expect(drift).toBeLessThan(.05);
+    }
+  });
+
+  it.each(hands)('keeps each knee over its own toe as a stationary feed turns (%s)', hand => {
+    for (const clip of clips) {
+      const e = stroke(clip, hand);
+      if (!e.stance) continue;
+      let worst = 0;
+      for (let f = 0; f < 48; ++f) {
+        pose(e, e.start - e.contactTime + f / 120);
+        for (const side of ['l', 'r']) {
+          const hip = position('thigh_' + side), foot = position('foot_' + side);
+          const axis = foot.clone().sub(hip).normalize();
+          const bend = position('calf_' + side).sub(hip).projectOnPlane(axis).setY(0);
+          const toe = position('ball_' + side).sub(foot).setY(0);
+          worst = Math.max(worst, bend.angleTo(toe));
+        }
+      }
+      expect(worst).toBeLessThan(THREE.MathUtils.degToRad(25));
+    }
+  });
+
+  it.each(hands)('moves the contact down the body and adapts the finish with a rigid grip (%s)', hand => {
+    for (const clip of ['forehand', 'backhand', 'forehand-slice', 'backhand-slice', 'forehand-volley', 'backhand-volley'] as const) {
+      const high = stroke(clip, hand);
+      const low = stroke(clip, hand, 1, (clip.endsWith('volley') ? .65 : .35) - high.source.y);
+      const face = () => new THREE.Vector3(0, 0, 1).transformDirection(node('TennisRacket').matrixWorld);
+      pose(high, 0);
+      const normal = face(), held = grip('hand_l');
+      const finish = (e: MotionEvent) => {
+        pose(e, clip.endsWith('volley') ? .23 : .34);
+        return position('hand_r').y - position('Head').y;
+      };
+      const highFinish = finish(high);
+      pose(low, 0);
+      expect(position('RacketContact').distanceTo(low.source)).toBeLessThan(.001);
+      expect(normal.angleTo(face())).toBeLessThan(.0001);
+      if (!clip.endsWith('volley')) expect(position('pelvis').y - low.source.y).toBeGreaterThan(.2);
+      if (clip === 'backhand') {
+        for (const t of [-.25, -.084, 0, .133, .334]) {
+          pose(low, t);
+          expect(grip('hand_l').distanceTo(held)).toBeLessThan(.0015);
+        }
+      }
+      expect(finish(low)).toBeLessThan(highFinish - .05);
+    }
+  });
+
+  it('keeps the rim above court through an ankle-height pickup, including the dip before impact', () => {
+    for (const clip of ['forehand', 'backhand', 'forehand-slice', 'backhand-slice'] as const) {
+      const e = stroke(clip, 'right', 1, .25 - stroke(clip).source.y);
+      let lowest = Infinity;
+      for (let tick = -32; tick <= 32; tick++) {
+        pose(e, tick / 240);
+        // Project the outer ellipse and bumper onto the court normal.
+        const frame = node('TennisRacket').matrixWorld;
+        const along = new THREE.Vector3(0, 1, 0).transformDirection(frame);
+        const across = new THREE.Vector3(1, 0, 0).transformDirection(frame);
+        const rim = Math.hypot(.166 * along.y, .128 * across.y) + .013;
+        lowest = Math.min(lowest, position('RacketContact').y - rim);
+      }
+      expect(lowest).toBeGreaterThan(.015);
+      expect(velocity(e).y * (clip.endsWith('slice') ? -1 : 1)).toBeGreaterThan(1);
+    }
+  });
+
+  it.each(hands)('clears the outside knee with the handle through a low pickup (%s)', hand => {
+    for (const clip of ['forehand-slice', 'backhand-slice', 'backhand'] as const) {
+      const leg = clip.startsWith('forehand') ? 'r' : 'l';
+      for (const height of [.25, .35]) {
+        const shot = stroke(clip, hand, 1, height - stroke(clip).source.y);
+        const event = { ...shot, stance: { ...shot.stance!, angle: 0 } };
+        let closest = Infinity;
+        for (let tick = -25; tick <= 20; tick++) {
+          pose(event, tick / 144);
+          // Work in grip space so the handle lies on the local Y axis.
+          const knee = grip('calf_' + leg), hip = grip('thigh_' + leg);
+          for (const u of [0, .15, .30]) {
+            const p = knee.clone().lerp(hip, u);
+            const along = THREE.MathUtils.clamp(p.y, -.07, .15);
+            closest = Math.min(closest, Math.hypot(p.x, p.y - along, p.z));
+          }
+        }
+        expect(closest).toBeGreaterThan(.09);
+        pose(event, 0);
+        expect(position('RacketContact').distanceTo(event.source)).toBeLessThan(.001);
+      }
+    }
+  });
+
   it.each(hands)('holds the second hand rigidly through a drive and releases it on a slice (%s)', hand => {
     const drive = stroke('backhand', hand);
     pose(drive, 0);

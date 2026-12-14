@@ -31,11 +31,21 @@ function choosePattern(leg: TravelLeg, d: number, lateral: number, forward: numb
   if (!leg.launch && speed < 1.06 && d > .78) return forward < -.5 ? 'backpedal' : 'walk';
   const sideways = lateral > .52 || (lateral > .36 && d < 1.85);
   if (forward < -.72 && (!sideways || d > 2.55)) return 'backpedal';
+  if (forward < -.4 && d > 2.35) return d < 3.45 ? 'shuffle' : 'backpedal';
   if (sideways) {
     if (d < .98 && speed > 1.84 && !leg.gather) return 'lateral-hop';
     if (d < 1.96 || speed < 2.1 || ((leg.gather || lateral <= .69) && d < 2.68)) return 'shuffle';
     if (d < 2.68 && lateral > .69) {
       // A single connecting step. Pick the free side of the coiled hips.
+      const release = leg.departure;
+      if (release?.stance) {
+        const side = (release.clip.startsWith('forehand') ? 1 : -1) * (release.hand === 'right' ? 1 : -1);
+        // The off foot of a closed drive occupies the forward lane.
+        // Recover behind it instead of swinging the rear leg through it.
+        if ((leg.to.x - leg.from.x) * side < 0 && forward < .33) return 'cross-back';
+        if (forward > -.32) return 'cross-front';
+      }
+      if (Math.abs(forward) > .36) return forward < 0 ? 'cross-back' : 'cross-front';
       const event = leg.arrival;
       if (event?.incomingContact && event.stance) {
         const sign = (event.clip.startsWith('forehand') ? 1 : -1) * (event.hand === 'right' ? 1 : -1);
@@ -90,7 +100,8 @@ function buildSteps(leg: TravelLeg, hand: Hand) {
     : ramp ? (u: number) => sampleCourtTravel(u, ramp, leg.launch) : travelCurve);
   const peaks = running ?? split ?? spacing ?? (ramp ? travelPeaks(d, duration, ramp) : undefined);
   const gait = solveLocomotion(d, duration, lateral, peaks);
-  const pattern = spacing && lateral > .52 ? d < .43 ? 'adjust' : 'shuffle'
+  const pattern = running && d > 2.38 && forward > -.72 ? 'run'
+    : spacing && lateral > .52 ? d < .43 ? 'adjust' : 'shuffle'
     : !gather && gait.shortRun > .5 && lateral > .66 && d < 1.02
     ? 'lateral-hop' : choosePattern(leg, d, lateral, forward, gait.peakSpeed);
   const cross = crossingStep(pattern);
@@ -98,27 +109,34 @@ function buildSteps(leg: TravelLeg, hand: Hand) {
   const direction = dx * mirror >= 0 ? 'right' : 'left';
   const adjustment: MotionId = lateral > Math.abs(forward) ? (direction === 'right' ? 'move-right' : 'move-left')
     : forward > 0 ? 'move-forward' : 'move-backward';
-  const turn = pattern === 'lob-chase' ? 2.35 : pattern === 'run' ? 1.29
-    : pattern === 'walk' ? .75 : cross ? .56 : sideStep ? .11 : .26;
+  const turn = pattern === 'lob-chase' ? 2.535 : pattern === 'run' ? 1.29
+    : pattern === 'walk' ? .75 : cross ? .74 : sideStep ? .11 : .26;
   // Shoulder rotation can be committed to the shot before the last
   // foot is set. Steer the belt line separately towards a long chase.
-  const face = pattern === 'cross-back' ? Math.PI + .46 * Math.sign(dx)
-    : pattern === 'backpedal' ? Math.PI + .31 * dx
+  const face = pattern === 'cross-back' ? Math.PI + .67 * Math.sign(dx)
+    : pattern === 'backpedal' ? Math.PI + (.31 + .56 * ease((lateral - .62) / .31)) * dx
     : Math.PI - Math.max(-turn, Math.min(turn, Math.atan2(dx, forward)));
   const pivot = leg.arrival?.incomingContact && !leg.chaseLob;
   const plantAt = (leg.end - leg.start) / duration;
-  // Turn over the drop step, not at a fixed fraction of a lob's flight.
+  // For a long run ending in a plant, turn into the sprint over the
+  // first stride and square up over the last. On a slow diagonal the
+  // same fraction of the whole route could span several steps.
+  const brakingTurn = pattern === 'run' && !running && leg.arrival?.stance
+    ? ease((d - 2.74) / 1.73) * ease((lateral - .47) / .33) : 0;
   // At either end of a sprint, distance grows roughly as time squared.
-  const pivotOver = (metres: number) => ease((Math.sqrt(Math.max(0, metres)) - .35) / 1.15);
-  const drive = pattern === 'lob-chase'
-    ? (_u: number, covered: number) => pivotOver(covered) * pivotOver(d - covered)
-    : (u: number) => ease(u / .31) * ease((plantAt - u) / .32);
+  const pivotOver = (metres: number, lead: number, span: number) => ease((Math.sqrt(Math.max(0, metres)) - lead) / span);
+  const drive = (u: number, covered: number) => {
+    if (pattern === 'lob-chase') return pivotOver(covered, .26, 1.24) * pivotOver(d - covered, .29, 1.36);
+    const clock = ease(u / .31) * ease((plantAt - u) / .32);
+    if (!brakingTurn) return clock;
+    return mix(clock, pivotOver(covered, 0, .97) * pivotOver(d - covered, 0, 1.33), brakingTurn);
+  };
   const facing = (u: number, weight: number) => {
     const base = yawMix(leg.fromYaw, leg.toYaw, ease(u / plantAt));
     return yawMix(base, face, weight * (pivot ? .105 : gait.headingWeight));
   };
   const steps = planSteps(leg, hand, { to, d, dx, dz, face, duration: spacing?.active ?? duration,
-    direction, pattern, gait, curve: spacing?.step ?? curve, running });
+    direction, pattern, gait, brakingTurn, curve: spacing?.step ?? curve, running });
   return { d, to, duration, heading, pattern, gait, adjustment, direction, cross, curve, facing,
     drive, face, steps, sideStep, split, running, spacing, lateral };
 }
@@ -176,7 +194,9 @@ export function splitSupport(recovery: TravelLeg, leg: TravelLeg, hand: Hand, ti
 export function pivotSupport(leg: Pick<TravelLeg, 'from' | 'to' | 'fromYaw' | 'toYaw' | 'arrival'>,
   hand: Hand, progress: number): StepSupport {
   const turn = Math.atan2(Math.sin(leg.toYaw - leg.fromYaw), Math.cos(leg.toYaw - leg.fromYaw));
-  const first = (turn > 0) === (hand === 'right') ? 'left' : 'right';
+  const first = (leg.arrival?.stance?.stepIn ?? 0) > .3
+    ? leg.arrival!.clip.startsWith('forehand') ? 'right' : 'left'
+    : (turn > 0) === (hand === 'right') ? 'left' : 'right';
   const placing = !!leg.arrival;
   const foot = (side: Hand): FootPose => {
     const from = readyAnchor(leg.from, leg.fromYaw, hand, side);
@@ -245,11 +265,22 @@ export function footwork(leg: TravelLeg, time: number, hand: Hand) {
   // the swing starts. Release the hip turn on the strike, not on entry.
   const remaining = reverse && route.running ? leg.arrival!.contactTime - time : 0;
   const retreat = .66 * ease(remaining / .29) * ease((time - leg.start) / .3);
-  // On an overhead chase, turn the target back with the body. Keeping it
-  // aimed at the fence through the return pivot can flip the shortest arc.
+  // On a running stroke the swing starts before the landing shoe
+  // passes the push foot. Keep the pelvis on course until that plant.
+  const landing = Math.max(left.landing, right.landing);
+  const cut = route.running && pattern === 'run' ? (1 - landing) * ease(covered / .93) : 0;
+  // On a lob chase turn the target back with the body. A fixed
+  // fence-facing target can reverse the pivot in a single frame.
   const hip = { yaw: pattern === 'lob-chase' ? yawMix(yaw, route.face, drive) : route.face,
-    weight: Math.max(retreat, drive * (shuffle ? .55 : reverse ? .82 : .92)) };
-  const lane = steps.lane && cross ? { ...steps.lane, cross } : steps.lane;
+    weight: Math.max(retreat, .84 * cut, .91 * cross, drive * (shuffle ? .55 : reverse ? .82 : .92)) };
+  // Steer the passing lane by the remaining metres. A slice can
+  // enter its swing with a complete running stride still to go.
+  const runway = d - covered - (route.running?.carry ?? 0);
+  const turning = route.running ? ease(covered / .82) * ease((runway - .47) / 1.09) : drive;
+  const line = yawMix(Math.PI, route.face, turning);
+  const side = hand === 'right' ? -1 : 1;
+  const lane = steps.lane && cross ? { ...steps.lane, cross }
+    : pattern === 'run' ? { x: side * Math.cos(line), z: -side * Math.sin(line) } : steps.lane;
   return {
     root: point(leg.from, route.to, curve.progress), yaw, layers,
     movement: { stage: leg.stage, speed, acceleration, distance: covered, phase, heading, pattern,

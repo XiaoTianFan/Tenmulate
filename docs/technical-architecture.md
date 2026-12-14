@@ -60,10 +60,19 @@ and upper-body clip for the whole exchange.
 
 Automatic opponent timing considers legal samples across the first rebound.
 Quick Rally and player drills compare the horizontal move from the recovered
-position to the hips implied by the racket offset. A deep knee drop or a
-route that would force a faster turn costs extra. The requested interval
-helps choose between similar routes. Explicit phases still filter the flight,
-and a half-volley must rise.
+position to the hips implied by the racket offset. `contactHeight.ts`
+splits the height difference into leg flexion and upper-body reach. The
+planner charges for each, along with the cost of speeding up the approach
+or swing. The requested interval helps choose between similar routes.
+The radial distance from either starting position to the possible contact
+circle bounds the effort before solving another outgoing flight.
+
+Quick Rally and drills share height limits. The lower bounds are 35 cm
+for groundstrokes, 25 cm for drop shots and half-volleys, and 65 cm for
+volleys. A half-volley must rise and prefers the 65–80 cm window if
+available. In a drill, a long chase to a low ball can trigger a comparison
+with a higher natural arc to the same landing. This comparison requires
+automatic timing. Explicit phases still filter the flight.
 
 When the player moves across the court between volleys, a reply to the
 edge of a zone can force the opponent to retreat to give the player time.
@@ -219,8 +228,10 @@ calibration; their observations do not validate every simulation setting.
   informed the delay from reading the ball to pushing off a staggered landing.
   [Stance under pressure](https://pmc.ncbi.nlm.nih.gov/articles/PMC7734511/) and
   [running forehands](https://pubmed.ncbi.nlm.nih.gov/32935627/) informed the
-  changes in hip opening and braking. Widths, step thresholds and carry
-  distances are animation choices for this rig.
+  changes in hip opening and braking. Tests of
+  [open and square stances on lateral and diagonal runs](https://pmc.ncbi.nlm.nih.gov/articles/PMC12194768/)
+  informed the distinction between a sideways cut and stepping into the court.
+  Widths, step thresholds and carry distances are animation choices for this rig.
 
 Coverage uses response delay, acceleration, speed and racket reach, constrained
 by legal contact height and bounce timing. Its numerical assumptions live in
@@ -271,9 +282,11 @@ same clock. The hitting arm passes through its calibrated source frame at zero.
 rotations on a common quaternion hemisphere and uses hinge and roll coordinates
 at the elbow. `backhandGrip.ts` fits the guide arm to the handle in chest space
 and releases it progressively. The slice uses a lighter hold near the throat
-that ends before extension. The original GLB tracks stay available for direct
-clip inspection. The mixer omits constant tracks only when they match the
-loaded rest transform across the library.
+that ends before extension. `readyGrip.ts` rolls the strings upright around
+the shaft and refits the hitting arm on cloned keys. Each clip blends out
+of that grip as it turns and recovers it when the hands meet. The original
+GLB tracks stay available for direct inspection. The mixer omits constant
+tracks only when they match the loaded rest transform across the library.
 
 `opponentTransition.ts` aligns the turn to the incoming flight, allowing a
 minimum turn time on very short flights. The preparation clock joins the
@@ -284,6 +297,10 @@ available time, bounce phase, spin, height and stance. It advances the hips
 on a drive about the base of the spine so the racket stays on its path.
 The same approach leg supplies distance, direction and mean speed on both
 sides of contact. The torso transfer fades to zero at the calibrated strike.
+The finish varies with the height of the ball relative to the authored
+contact. On a low drive the racket clears the court before following a
+lower arc across the body. The two-handed finish keeps both hands together
+until the guide hand releases.
 On a stretched return `runningContact.ts` keeps the lower body moving through
 that instant. The travel curve reaches the original position at strike time
 with positive velocity, then brakes during the follow-through. Recovery begins
@@ -308,22 +325,40 @@ draws up the trailing leg. Distance and pace control the number of pairs,
 reach and clearance. The solver lets the pelvis follow the midpoint of
 the feet slightly and eases into each leg's reach limit as support changes.
 A crossover connects steps on an intermediate route. A longer run turns
-the pelvis and alternates strides
-on two tracks. Retreats keep facing play, with an
-exception for chasing a deep lob or overhead from the forecourt. The first
-and last plants use the rig's actual release and entry supports. During transit
-only a lifted foot may move between its anchors.
+the pelvis and alternates strides on two tracks. For a long diagonal run
+ending in a plant, distance from each end of the route times the turn.
+A shorter penultimate stride leaves the outside shoe a clear path to brake.
+Ordinary retreats keep facing play and preserve lateral room across the
+court as well as across the direction of travel. A deep lob past a player
+in the forecourt uses a drop step and a second pivot under the ball.
+The first and last plants use the rig's actual release and entry supports.
 
-Groundstroke, slice and volley support lines vary continuously between open,
-semi-open and closed positions using launch bearing and contact side. A fixed
-feed steps onto the outside foot and then sets the other foot. An in-place
-turn releases one shoe at a time. These are illustrative direction cues.
-`sampleShotStance` uses source time through approach, impact and recovery.
-The rig adjusts hip height to keep both feet within reach. Rigid two-segment
-leg IK varies knee flexion with lateral span, foot lift and braking. It guides
-the thighs and knees past one another and limits ankle twist. For low balls,
-inclination about the racket normal shares the reach with knee flexion. A
-compensating translation preserves the racket's contact point and launch axis.
+`recoveryTiming` supplies the same movement budget to search and playback.
+After scheduling, `arrivalStance.ts` fits the preferred foot line to the
+time left after reading the ball, the last stride and the intended shot.
+A wide cut, retreat or turn against the run favours an open stance. An
+advancing stride can provide the front plant even without an extra beat.
+The fitted angle travels with the arrival event through preparation,
+impact and release. An in-place turn releases one shoe at a time.
+
+`strokeSupport.ts` steers each lifted shoe along the run, then out into
+the planted stance as the player brakes. Clearance accounts for shoe
+heading and the distance between the two feet along the direction of
+travel. A planted foot stays fixed. The pelvis turns independently of the
+coiled shoulders until the receiving leg can take the load.
+`opponentLegs.ts` solves two fixed segments for each leg. It projects
+the toe direction onto the knee's possible bend circle, limits inward
+collapse and separates the knees while preserving both ankle targets.
+
+`contactOffset` loads a low shot during the last placement. A running
+strike uses the braking foot because the second foot can still be airborne.
+`strokeReach.ts` fits the remaining reach once per event, using the
+racket normal as the rotation axis at contact. A hip hinge, a shoulder
+turn and a horizontal shift keep the strings on the ball with the same
+launch axis. The two-handed turn uses the line joining the shoulder joints.
+On a low slice the hand tips the head underneath the handle. On a low
+two-handed backhand the feet set a little farther from the ball and both
+hands clear the outside knee on the same arc.
 The rig restores the uncorrected pose before each absolute sample so paused
 frames, seeks and rhythm changes cannot accumulate joint or foot offsets.
 
@@ -343,6 +378,7 @@ The timing guides are animation choices informed by research on
 [forehand sequencing](https://pmc.ncbi.nlm.nih.gov/articles/PMC3761808/),
 [trunk coordination after different approach distances](https://pmc.ncbi.nlm.nih.gov/articles/PMC12664330/),
 [one- and two-handed backhands](https://pmc.ncbi.nlm.nih.gov/articles/PMC4306773/),
+[racket motion at different impact heights](https://pubmed.ncbi.nlm.nih.gov/36395321/),
 [volley mechanics](https://pmc.ncbi.nlm.nih.gov/articles/PMC13214886/) and
 [serve phases](https://pmc.ncbi.nlm.nih.gov/articles/PMC3445225/).
 They do not measure the user's technique or predict a player's shot.

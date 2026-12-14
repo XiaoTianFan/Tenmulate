@@ -1,4 +1,4 @@
-import { opponentContactEffort, resolveOpponentStroke } from './opponentStroke';
+import { minimumContactEffort, opponentContactEffort, resolveOpponentStroke } from './opponentStroke';
 import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
 import { resolveOpponentOpening } from './opponentOpening';
 import type { OpponentBall, DrillDefinitionV2, OpeningFeed, PlayerShotEventV2, ShotDefinitionV1 } from '../../content/types';
@@ -13,7 +13,7 @@ import { planTennisCamera, TENNIS_CAMERA, type TennisCameraExchange } from './te
 import { cameraPlayerPosition, type Reachability } from './playerCoverage';
 import { contactDistance, contactHeight, landsInZone, opponentContacts, playerContacts, playerFamilyContacts, playerContactAnchor, playerContactCamera, playerContactHeight, playerContactHeightCost, resolveCourtFlight, trimFlight } from './courtFlight';
 import { minimumMotionGap, motionEvent, withPreparedApproach } from './opponentTimeline';
-import { movementRelease, planRecovery } from './opponentMovement';
+import { movementRelease, recoveryTiming } from './opponentMovement';
 import { normalizeRhythm, normalizeShotInterval } from './rhythm';
 import { solveShotInterval } from './shotTiming';
 import { defaultReturnShot } from './returnShot';
@@ -166,7 +166,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     if (previous) {
       rep = withPreparedApproach(previous, { ...rep, startTime: time });
       const solved = solveShotInterval(previous, rep, time - previous.startTime);
-      const route = planRecovery(motionEvent(solved.previous), motionEvent(solved.next));
+      const route = recoveryTiming(motionEvent(solved.previous), motionEvent(solved.next));
       repetitions[previous.index] = { ...solved.previous, recoveryPolicy: route.kind === 'direct' ? 'direct' : 'recover' };
       time = previous.startTime + solved.gap; rep = solved.next;
     }
@@ -266,9 +266,9 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
 
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
-    return { solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-player-drills-v25', contentVersion: '2026.09.09',
+    return { solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-player-drills-v26', contentVersion: '2026.09.09',
       drill, settings: { ...settings, mode: 'drill', rhythmPercent: rhythm, movementPercent: movement, shotIntervalSeconds: interval, workBlockSize: workBlock },
-      mode: 'drill', repetitions: [...repetitions], restPeriods: [...restPeriods], duration: Math.max(endTime, last ? planRecovery(motionEvent(last)).end + .15 : 3),
+      mode: 'drill', repetitions: [...repetitions], restPeriods: [...restPeriods], duration: Math.max(endTime, last ? recoveryTiming(motionEvent(last)).end + .15 : 3),
       motionTimingAdjusted, rhythmPercent: rhythm, cameraTimeline: { initial: initialCamera ?? DEFAULT_DRILL_CAMERA,
         transitions: [...transitions], ...(!selection ? { tennis: { exchanges: [...cameraExchanges], motionScale: cameraScale } } : {}) },
       playerEvents: [...playerEvents], scheduledFlights: [...flights], planningIssues: [...issues],
@@ -344,13 +344,15 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     const volley = netShot && replyBall.contactTiming === 'auto' && replyBall.trajectoryMode === 'natural'
       && receiver && ['volley', 'half-volley'].includes(receiver.ball.family)
       ? volleyAims(response.landingZone, replyTarget, current.contact.position.x) : undefined;
-    const fitResponse = (flight: ResolvedTrajectory, aim = replyTarget, feasibilityOnly = false): ResponseFit | undefined => {
+    const automatic = replyBall.contactTiming === 'auto' && replyBall.family !== 'half-volley';
+    const lowerBound = automatic && minimumContactEffort(previous, playerTime, replyBall);
+    const fitResponse = (flight: ResolvedTrajectory, aim = replyTarget, feasibilityOnly = false, floor = 0): ResponseFit | undefined => {
       // Filter motion feasibility before reducing the physics search. A short
       // legal window near the end of a bounce must not disappear in downsampling.
-      const eligible = opponentContacts(flight, replyBall).filter(contact => canMeet(flight, contact, aim));
+      const eligible = opponentContacts(flight, replyBall).filter(contact =>
+        contact.position.y >= floor && canMeet(flight, contact, aim));
       const desired = requested / 2;
       const preference = bounceContactPreference(flight, replyBall.family, replyBall.contactTiming);
-      const automatic = replyBall.contactTiming === 'auto' && replyBall.family !== 'half-volley';
       const ranked = eligible.map(contact => {
         const effort = automatic ? opponentContactEffort(previous, approach(flight, contact, false, aim))
           : bounceContactCost(contact, preference) + Math.abs(contact.position.y - contactHeight(replyBall.family)) * .4;
@@ -382,6 +384,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
       };
       let best: ResponseFit | undefined;
       for (const contact of selected) {
+        if (best && lowerBound && lowerBound(contact.position) > best.score + 1e-7) continue;
         const option = fitContact(contact, aim);
         if (option && (!best || option.score < best.score)) best = option;
         if (feasibilityOnly && best) break;
@@ -402,16 +405,23 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
       return best;
     };
     let best = fitResponse(playerFlight);
-    if (!best && netShot) {
+    // An easy pickup can keep the original pace and bounce. A late
+    // ankle-height stretch can instead be the only contact on that
+    // flight. Before accepting a long chase in Natural mode, compare
+    // a higher arc to the same landing, including the next camera.
+    const comfortable = replyBall.family === 'volley' ? 1.1 : .65;
+    const longStretch = () => automatic && ball.trajectoryMode === 'natural' && best !== undefined
+      && best.contact.position.y < comfortable && opponentContactEffort(previous, best.rep) > 2.7;
+    if ((!best && netShot) || longStretch()) {
       // Keep the sampled landing and require a playable route all the
       // way to the next camera. Re-evaluate stance and height once the
       // player's launch has been selected.
-      const refit = (aim: typeof replyTarget, search: RallySearch) => {
+      const refit = (aim: typeof replyTarget, search: RallySearch, floor = 0) => {
         const alternate = resolve(current.contact!.position, ball, event.landingZone, target, ball.paceKmh,
-          flight => landsInZone(flight) && !!fitResponse(flight, aim, true), { search });
+          flight => landsInZone(flight) && !!fitResponse(flight, aim, true, floor), { search });
         if (!landsInZone(alternate)) return;
-        const link = fitResponse(alternate, aim);
-        if (!link) return;
+        const link = fitResponse(alternate, aim, false, floor);
+        if (!link || (best && link.score + .35 >= best.score)) return;
         best = link;
         playerFlight = alternate;
         playerEvents[index] = { ...playerEvents[index]!, trajectory: alternate };
@@ -421,13 +431,18 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
       // before searching the speed and spin of the player's volley.
       if (volley) {
         const { center, inside } = volley;
-        for (const aim of [center, inside]) {
-          if (aim.x === replyTarget.x && aim.z === replyTarget.z) continue;
-          best = fitResponse(playerFlight, aim);
-          if (best || inside.x === center.x) break;
+        if (!best) {
+          for (const aim of [center, inside]) {
+            if (aim.x === replyTarget.x && aim.z === replyTarget.z) continue;
+            best = fitResponse(playerFlight, aim);
+            if (best || inside.x === center.x) break;
+          }
         }
+        if (!best || longStretch()) refit(inside, 'first-playable', comfortable);
+        // The higher window is a preference. Keep a low volley in play
+        // if it is the only legal link to the next shot.
         if (!best) refit(inside, 'first-playable');
-      }
+      } else if (longStretch()) refit(replyTarget, 'best', comfortable);
       if (!best) refit(replyTarget, 'best');
     }
     if (!best) {
@@ -439,7 +454,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
       addFlight('player', 'player', index, playerTime, playerFlight);
       issues.push({ index, phase: 'response', message: `Shot ${index + 1}: the opponent needs more travel or preparation time for this return.` }); break;
     }
-    const route = planRecovery(motionEvent(solved.previous), motionEvent(solved.next));
+    const route = recoveryTiming(motionEvent(solved.previous), motionEvent(solved.next));
     repetitions[previous.index] = { ...solved.previous, recoveryPolicy: route.kind === 'direct' ? 'direct' : 'recover' };
     repetitions.push({ ...solved.next, startTime: best.rep.startTime });
     const actual = best.contact.time + (best.fit.contact?.time ?? best.fit.trajectory.samples.at(-1)!.time);

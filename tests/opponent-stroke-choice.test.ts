@@ -4,7 +4,7 @@ import { PLAYER_DRILLS } from '../src/content/playerDrills';
 import { validatePlayerDrill } from '../src/content/playerValidation';
 import { compileSession, type SessionSettings } from '../src/engine/session/compileSession';
 import { motionEvent, type MotionRepetition } from '../src/engine/session/opponentTimeline';
-import { resolveOpponentStroke } from '../src/engine/session/opponentStroke';
+import { minimumContactEffort, opponentContactEffort, resolveOpponentStroke } from '../src/engine/session/opponentStroke';
 import { planRecovery, sampleTravel, travelDuration } from '../src/engine/session/opponentMovement';
 import { defaultReturnShot } from '../src/engine/session/returnShot';
 import { DEFAULT_RETURN_LANDING_ZONE } from '../src/engine/session/returnLandingZone';
@@ -44,6 +44,23 @@ describe('shared opponent stroke selection and economical footwork', () => {
       const forced = compileSession(drill, { ...settings, practiceStroke: side });
       expect(forced.planningIssues ?? []).toEqual([]);
       expect(forced.repetitions.every(r => r.shot.stroke === side)).toBe(true);
+    }
+  });
+
+  it('bounds the effort of either racket side even when a new launch changes the bearing', () => {
+    const ball = PLAYER_DRILLS[0]!.events[0]!.opponentReturn.ball;
+    for (const hand of ['left', 'right'] as const) for (const stroke of ['auto', 'forehand', 'backhand'] as const) {
+      const a = { ...base, recoveryPolicy: 'auto' as const, shot: { ...base.shot, opponentHand: hand } };
+      for (const releaseTime of [3.2, 4.8]) {
+        const bound = minimumContactEffort(a, releaseTime, { ...ball, family: 'groundstroke', hand, stroke, spin: 'topspin' });
+        for (const x of [-3, 0, 3]) for (const y of [.35, .78, 1.07]) {
+          const source = { x, y, z: 12.4 };
+          const next = resolveOpponentStroke(a, { ...a, index: 1, startTime: 6,
+            shot: { ...a.shot, spin: 'topspin' as const, source, target: { x: -x, z: -7 } },
+            incomingContact: { releaseTime, contactTime: 6, phase: 'descent' as const } }, stroke);
+          expect(bound(source)).toBeLessThanOrEqual(opponentContactEffort(a, next) + 1e-7);
+        }
+      }
     }
   });
 

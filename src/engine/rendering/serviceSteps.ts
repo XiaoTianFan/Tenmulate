@@ -46,6 +46,11 @@ export function serviceSteps(sample: MotionSample, supports: ReadonlyMap<string,
   // Envelope of the rounded toe box through heel lift, in the stance frame.
   const toeReach = .388 * down + .284 * across;
   const setback = event.tossEnabled ? THREE.MathUtils.clamp(toeReach - margin, 0, .16) : 0;
+  // A lob chase comes off a wider base than the service jump. Keep
+  // a small fore-aft split through the airborne change of feet.
+  const scissor = event.tossEnabled === false
+    ? .034 * smooth(t, -.183, -.096) * (1 - smooth(t, .009, .136)) : 0;
+  const split = scissor ? new THREE.Vector3(0, 0, 1).applyQuaternion(group.quaternion) : undefined;
   const inverse = new THREE.Matrix4().copy(model.matrixWorld).invert();
   const orientation = (ankle: THREE.Object3D) => {
     const rotation = new THREE.Quaternion();
@@ -65,6 +70,7 @@ export function serviceSteps(sample: MotionSample, supports: ReadonlyMap<string,
       // horizontal position. Keep the airborne reach of higher serves.
       point.y += .033 * (1 - smooth(height, .036, .102)) * smooth(t, -.193, -.125)
         * (1 - smooth(t, .036, short ? .161 : .185));
+      if (split) point.addScaledVector(split, front ? scissor : -scissor);
       const unwind = airborne + (1 - airborne) * smooth(t, 0, short ? .148 : .181);
       if (!front) {
         const kick = unwind * smooth(t, -.123, short ? .156 : .202) * (1 - smooth(t, .263, release));

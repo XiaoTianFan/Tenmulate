@@ -1,7 +1,7 @@
 import { movementRelease, overheadEntry, planRecovery, sampleRecovery, sampleTravel } from './opponentMovement';
 import { runningContact } from './runningContact';
 import type { MovementStage, RecoveryPlan } from './opponentMovement';
-import { RECEIVE_REACTION_SECONDS, type TravelLeg } from './opponentRecovery';
+import { RECEIVE_REACTION_SECONDS, recoveryTiming, type TravelLeg } from './opponentRecovery';
 import type { StepPattern, StepSupport } from './opponentSteps';
 import { prepareOverhead, sampleTransition } from './opponentTransition';
 import { reachableDistance } from './courtTravel';
@@ -35,7 +35,11 @@ export type MotionEvent = Readonly<{
   home?: Vec3; recoveryPolicy?: 'home' | 'auto' | 'recover' | 'direct';
   tossEnabled?: boolean;
   incomingContact?: IncomingContact;
-  stance?: Readonly<{ angle: number; kind: 'open' | 'semi-open' | 'closed' }>;
+  stance?: Readonly<{ angle: number; kind: 'open' | 'semi-open' | 'closed';
+    /** Preserve the directional cue when fitting a timed, graded step. */
+    preferredAngle?: number; stepIn?: number;
+    /** Braking feet settle partway between impact and the end of the run. */
+    offset?: Pick<Vec3, 'x' | 'z'> }>;
 }>;
 export type MotionRepetition = Readonly<{ index: number; startTime: number; shot: ShotDefinitionV1;
   trajectory?: Pick<ResolvedTrajectory, 'launchVelocity'>;
@@ -91,13 +95,13 @@ export function withPreparedApproach<T extends MotionRepetition>(previous: Motio
   const event = motionEvent({ ...next, preparedApproach: false });
   if (!motionClip(event.clip).preparedEntry || (!previous && !next.home)) return { ...next, preparedApproach: false };
   const from = previous ? motionEvent(previous) : { ...event, root: next.home!, yaw: Math.PI, end: 0, recoveryPolicy: 'direct' as const };
-  const plan = planRecovery(from, event), leg = plan.kind === 'direct' ? plan.recover : plan.approach;
+  const plan = recoveryTiming(from, event), leg = plan.kind === 'direct' ? plan.recover : plan.approach;
   return { ...next, preparedApproach: !!leg && Math.hypot(leg.to.x - leg.from.x, leg.to.z - leg.from.z) > .05 };
 }
 
 export const minimumMotionGap = (previous: MotionRepetition, next: MotionRepetition): number => {
   const a = motionEvent(previous), b = motionEvent(next);
-  return movementRelease(a) - a.contactTime + b.contactTime - b.start + planRecovery(a,b).requiredDuration;
+  return movementRelease(a) - a.contactTime + b.contactTime - b.start + recoveryTiming(a, b).requiredDuration;
 };
 
 export type MotionLayers = readonly Readonly<{ clip: MotionId; time: number; weight: number }>[];
@@ -229,25 +233,28 @@ export const sampleOpponentTimeline = (events: readonly MotionEvent[], time: num
     // Older compiled drills can hand the arms off a fraction before
     // their final plant. Complete any reachable step under the swing.
     const finishingStep = approach?.launch && time < approach.end && approach.end <= event.contactTime;
+    const planted = approach?.arrival ?? event;
     const strike: MotionSample = {
-      root: event.root, yaw: event.yaw, hand: event.hand, event, verticalCorrection, approach,
-      layers: [{ clip: event.clip, time: localTime, weight: 1 }], stance: sampleShotStance(event, localTime), toss,
+      root: event.root, yaw: event.yaw, hand: event.hand, event: planted, verticalCorrection, approach,
+      layers: [{ clip: event.clip, time: localTime, weight: 1 }], stance: sampleShotStance(planted, localTime), toss,
     };
     if (!approach || (!finishingStep && !runningContact(approach))) return strike;
     const travel = sampleTravel(approach, time, event.hand);
     // Keep the authored pelvis translation and racket path. Only the
     // continuing foot plants and court translation carry through impact.
-    return { ...strike, root: time === event.contactTime ? event.root : travel.root,
+    return { ...strike, verticalCorrection: contactOffset(event, localTime, 1, travel.steps),
+      root: time === event.contactTime ? event.root : travel.root,
       yaw: finishingStep ? travel.yaw : event.yaw, movement: travel.movement,
       steps: travel.steps, footTargets: travel.footTargets };
   }
   if (previous || next?.home || next?.incomingContact) {
     const from = previous ?? previewStart(next);
     const plan = transition(from, next);
-    const incoming = previous?.incomingContact && time < Math.max(plan.splitEnd, plan.recover.end)
+    const incoming = previous?.entryTime && time < Math.max(previous.end, plan.splitEnd, plan.recover.end)
       ? approachTo(previous, events[lo - 2]) : undefined;
     const base = sampleRecovery(plan, time, next?.hand ?? previous.hand, incoming);
-    return sampleTransition(base, plan, previous, next, time);
+    const arrival = (plan.approach ?? plan.recover).arrival;
+    return sampleTransition(base, plan, incoming?.arrival ?? previous, arrival ?? next, time);
   }
   // An isolated opening feed has no read, travel or push-off to support.
   // Stay on the ready feet until the actual preparation or service toss.

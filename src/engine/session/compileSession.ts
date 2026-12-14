@@ -4,7 +4,7 @@ import { resolveOpponentOpening } from './opponentOpening';
 import { QUICK_PRACTICE_VIEWS } from '../../domain/practiceViews';
 import { practiceCameraTimeline } from './practiceCamera';
 import { practiceReturnType, resolvePracticeReturn, type PracticeReturn } from './practiceReturn';
-import { movementRelease, planRecovery } from './opponentMovement';
+import { movementRelease, recoveryTiming } from './opponentMovement';
 import { acceptsPlayerReturn, automaticReturnShots, defaultReturnShot, resolveReturnShot } from './returnShot';
 import { normalizeShotSpin } from '../../domain/shotKinds';
 import type { OpponentContactTiming, ReturnShotConfiguration } from '../../content/types';
@@ -105,7 +105,7 @@ export type CompiledSession = Readonly<{
   /** Prepared off-thread so mounting a rally never performs a seam solve. */
   previewNext?: Readonly<{ last: CompiledRepetition; next: CompiledSession }>;
   solverVersion: 'ball-v13-rally-zone';
-  plannerVersion: 'gameplay-opponent-footwork-v20' | 'gameplay-player-drills-v25';
+  plannerVersion: 'gameplay-opponent-footwork-v21' | 'gameplay-player-drills-v26';
   contentVersion: '2026.09.09';
   drill: DrillDefinition;
   settings: SessionSettings;
@@ -348,10 +348,10 @@ export const compileSession = (
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
     return {
-      solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-opponent-footwork-v20', contentVersion: '2026.09.09',
+      solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-opponent-footwork-v21', contentVersion: '2026.09.09',
       drill, settings: { ...settings, rhythmPercent, shotIntervalSeconds: interval, movementPercent: movementRate * 100, mode },
       repetitions: [...repetitions], restPeriods: [...restPeriods],
-      duration: last ? Math.max(planRecovery(motionEvent(last)).end + .15,
+      duration: last ? Math.max(recoveryTiming(motionEvent(last)).end + .15,
         last.startTime + (last.rallyReturn ? last.rallyReturn.contactTime + last.rallyReturn.duration : last.trajectory.samples.at(-1)?.time ?? 0)) : startTime,
       motionTimingAdjusted, rhythmPercent, mode,
       cameraTimeline: mode === 'quick-practice'
@@ -366,7 +366,7 @@ export const compileSession = (
   if (first?.home) {
     const event = motionEvent(first);
     const initial = { ...event, root: first.home, yaw: Math.PI, end: 0, recoveryPolicy: 'direct' as const };
-    repetitions[0] = { ...first, startTime: Math.max(3, planRecovery(initial,event).requiredDuration + event.contactTime-event.start) };
+    repetitions[0] = { ...first, startTime: Math.max(3, recoveryTiming(initial,event).requiredDuration + event.contactTime-event.start) };
   }
   for (let index = 1; index < totalCount; index += 1) {
     prepareThrough(index);
@@ -538,7 +538,7 @@ export const compileSession = (
     }
     // Lock the chosen route before playback; a longer solved return must not
     // silently switch direct travel back to a full recovery detour.
-    const route=planRecovery(motionEvent(schedulingPrevious),motionEvent(proposed));
+    const route=recoveryTiming(motionEvent(schedulingPrevious),motionEvent(proposed));
     repetitions[index-1]={...repetitions[index-1]!,motionRate:previous.motionRate,movementRate:previous.movementRate,
       timing:{requested:requestedGap,actual:gap,limited:!rest&&Math.abs(gap-requestedGap)>1/240+1e-7},
       recoveryPolicy:mode==='quick-practice'&&!rally?'home':!rest&&route.kind==='direct'?'direct':'recover'};

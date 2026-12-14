@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { OPPONENT_MOTION, isServeMotion, type MotionSample } from '../session/opponentTimeline';
+import { netHeading } from '../session/arrivalStance';
+import { backhandSpace, lowPickup } from './strokeReach';
 import { strokePhrases } from './strokePhrases';
+import { contactReach } from '../session/contactHeight';
 
 const smooth = THREE.MathUtils.smoothstep;
 const bell = (t: number, start: number, peak: number, end: number) =>
@@ -45,20 +48,29 @@ function braking(sample: MotionSample, t: number) {
 export class StrokeBody {
   private readonly hips: THREE.Object3D;
   private readonly vertical: THREE.Vector3;
+  private readonly belt = new THREE.Vector3();
+  private readonly shoulders = new THREE.Vector3();
+  private readonly axis = new THREE.Vector3();
+  private readonly before = new THREE.Quaternion();
+  private readonly inverse = new THREE.Quaternion();
   private readonly spine: THREE.Object3D;
   private readonly chest: THREE.Object3D;
-  private readonly arms: { upper: THREE.Object3D; axis: THREE.Vector3; up: THREE.Vector3 }[];
+  private readonly armLength: number;
+  private readonly arms: { upper: THREE.Object3D; axis: THREE.Vector3; up: THREE.Vector3; forward: THREE.Vector3 }[];
 
   constructor(model: THREE.Object3D) {
     this.hips = model.getObjectByName('pelvis')!;
     this.vertical = new THREE.Vector3(0, 1, 0).applyQuaternion(this.hips.parent!.quaternion.clone().invert());
     this.spine = model.getObjectByName('spine_01')!;
     this.chest = model.getObjectByName('spine_03')!;
+    this.armLength = (model.getObjectByName('lowerarm_r')!.position.length()
+      + model.getObjectByName('hand_r')!.position.length()) * OPPONENT_MOTION.scale;
     this.arms = ['r', 'l'].map(side => {
       const upper = model.getObjectByName('upperarm_' + side)!;
       const collar = upper.parent!.quaternion.clone().invert();
       return { upper, axis: new THREE.Vector3(1, 0, 0).applyQuaternion(collar),
-        up: new THREE.Vector3(0, 1, 0).applyQuaternion(collar) };
+        up: new THREE.Vector3(0, 1, 0).applyQuaternion(collar),
+        forward: new THREE.Vector3(0, 0, 1).applyQuaternion(collar) };
     });
   }
 
@@ -66,12 +78,12 @@ export class StrokeBody {
    * the model frame so the chest, hands and contact point stay on their arcs. */
   private pivot(angle: number) {
     if (!angle) return;
-    const { hips, spine } = this;
-    const before = hips.quaternion.clone();
-    const offset = spine.position.clone().applyQuaternion(before);
+    const { hips, spine, before, inverse } = this;
+    before.copy(hips.quaternion);
+    const offset = this.belt.copy(spine.position).applyQuaternion(before);
     hips.rotateOnWorldAxis(this.vertical, angle);
-    hips.position.add(offset.sub(spine.position.clone().applyQuaternion(hips.quaternion)));
-    spine.quaternion.premultiply(hips.quaternion.clone().invert().multiply(before));
+    hips.position.add(offset.sub(this.axis.copy(spine.position).applyQuaternion(hips.quaternion)));
+    spine.quaternion.premultiply(inverse.copy(hips.quaternion).invert().multiply(before));
   }
 
   /** Steer the pelvis under the independently coiled trunk. Extract the
@@ -79,13 +91,59 @@ export class StrokeBody {
    * intact. Limit the extra separation on an inside-out approach. */
   steer(sample: MotionSample, ready: THREE.Quaternion) {
     const intent = sample.steps?.hip;
-    if (!intent?.weight) return;
+    const event = sample.event ?? sample.upperBody?.event;
+    const fitted = event && event.stance?.stepIn !== undefined;
+    if (!intent?.weight && !fitted) return;
     const v = this.vertical;
-    const q = this.hips.quaternion.clone().multiply(ready.clone().invert());
+    const q = this.before.copy(this.hips.quaternion).multiply(this.inverse.copy(ready).invert());
     const twist = 2 * Math.atan2(v.x * q.x + v.y * q.y + v.z * q.z, q.w);
-    const target = (intent.yaw - sample.yaw) * (sample.hand === 'right' ? 1 : -1);
-    const delta = Math.atan2(Math.sin(target - twist), Math.cos(target - twist));
-    this.pivot(THREE.MathUtils.clamp(delta * intent.weight, -.78, .78));
+    const mirror = sample.hand === 'right' ? 1 : -1;
+    const shortest = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+    let pivot = 0;
+    if (fitted && event.stance) {
+      // Leave the trunk coiled while an open stance loads. Driving the
+      // pelvis all the way to the shoulder angle crosses the legs.
+      const layer = sample.layers[sample.layers.length - 1];
+      if (layer?.clip === event.clip) {
+        const neutral = shortest(Math.PI - sample.yaw) * mirror;
+        const base = shortest(event.yaw - sample.yaw) * mirror + event.stance.angle;
+        const reach = shortest(twist - base);
+        const allowance = .29 + .13 * Math.abs(shortest(base - neutral));
+        const side = event.clip.startsWith('forehand') ? -1 : 1;
+        const excess = reach * side - allowance;
+        const taper = Math.max(0, .32 - Math.abs(excess));
+        pivot = -side * .55 * (Math.max(0, excess) + taper * taper / 1.28) * layer.weight;
+      }
+    }
+    if (intent?.weight) {
+      const target = (intent.yaw - sample.yaw) * mirror;
+      pivot += shortest(target - twist - pivot) * intent.weight;
+    }
+    this.pivot(pivot);
+    if (event && (fitted || sample.movement?.pattern === 'lob-chase')) this.limitCoil(sample, event);
+  }
+
+  /** During a run around the ball or a chase under a lob, the belt
+   * cannot turn with the shoulders yet. Hold a partial unit turn until
+   * the last stride passes, then complete the coil as the feet brake. */
+  private limitCoil(sample: MotionSample, event: NonNullable<MotionSample['event']>) {
+    const layer = sample.layers[sample.layers.length - 1];
+    if (layer?.clip !== event.clip || !layer.weight) return;
+    const t = layer.time - OPPONENT_MOTION.clips[event.clip].contact;
+    if (t >= 0) return;
+    // X runs along both the hip and shoulder joints in the source rig.
+    const q = this.hips.quaternion, up = this.vertical;
+    const belt = this.belt.set(1, 0, 0).applyQuaternion(q).projectOnPlane(up);
+    const chest = this.shoulders.set(1, 0, 0).applyQuaternion(this.chest.quaternion)
+      .applyQuaternion(this.chest.parent!.quaternion).applyQuaternion(this.spine.quaternion)
+      .applyQuaternion(q).projectOnPlane(up);
+    const twist = Math.atan2(this.axis.crossVectors(belt, chest).dot(up), belt.dot(chest));
+    const excess = Math.abs(twist) - .82;
+    if (excess <= 0) return;
+    const relax = excess - .21 * Math.tanh(excess / .21);
+    const correction = -Math.sign(twist) * relax * (1 - smooth(t, -.14, 0)) * layer.weight;
+    this.axis.copy(up).applyQuaternion(this.inverse.copy(q).invert());
+    this.spine.rotateOnWorldAxis(this.axis, correction);
   }
 
   apply(sample: MotionSample): Transfer | undefined {
@@ -97,7 +155,7 @@ export class StrokeBody {
     if (!layer || layer.clip !== clip || !layer.weight) return;
     const meta = OPPONENT_MOTION.clips[clip];
     const t = layer.time - meta.contact;
-    if (t > .78) return;
+    if (t > .86) return;
 
     if (isServeMotion(clip)) {
       if (t > 0) {
@@ -118,7 +176,9 @@ export class StrokeBody {
     const height = event.source.y - (meta.contactLocal[1] * OPPONENT_MOTION.scale + OPPONENT_MOTION.floorOffset);
     const low = smooth(-height, .04, .42);
     const high = smooth(height, 0, .09);
-    const open = 1 - smooth(Math.abs(event.stance?.angle ?? 0), .08, 1);
+    // The timed step is relative to the net. A cross-court launch
+    // rotates the rig, even when the player's feet stay square.
+    const open = 1 - (event.stance?.stepIn ?? smooth(Math.abs(event.stance?.angle ?? 0), .08, 1));
     // Decision time is measured on the incoming ball. Outgoing ball pace
     // never controls the animation clock or the player's movement rate.
     const rush = incoming ? 1 - smooth(event.contactTime - incoming.releaseTime,
@@ -169,6 +229,42 @@ export class StrokeBody {
       this.pivot(side * (-.14 * wind + lead + .089 * bell(t, 0, .13, .35) * weight) * support);
     }
     if (Math.abs(t) < 1e-6) return;
+    if (!overhead && height < 0) {
+      const { swing, legs } = contactReach(clip, event.source.y);
+      // Measure contact below the player's natural strike zone *after*
+      // lowering the hips. A low pickup drives forward instead of taking
+      // the full shoulder-high wrap. Retain a higher arc for topspin.
+      const depth = Math.min(1.14, swing / this.armLength);
+      // Sustain the two-handed finish until the racket starts to come
+      // forward again. Releasing under a held wrap makes the hands bob.
+      const release = volley ? smooth(t, .285, .5)
+        : clip === 'backhand' ? smooth(t, .39, .86) : smooth(t, .38, .69);
+      const finish = smooth(t, .018, volley ? .2 : .175) * (1 - release) * weight * depth;
+      if (volley || slice) {
+        lift -= (volley ? .19 : .235) * finish;
+        // Carry the handle over the leg before settling into the finish.
+        if (clip === 'forehand-slice') lift += .268 * lowPickup(event) * bell(t, 0, .115, .26) * weight;
+      } else {
+        // Shorten the dip into a very low rising ball. Preserve a
+        // through velocity at contact and leave clearance under the rim.
+        lift -= (clip === 'backhand' ? .275 : .164) * smooth(legs, .09, .24) * through(t, .18, .079, .197) * weight;
+        lift -= (clip === 'forehand' ? .195 : .758) * (1.1 - .1 * spin) * finish;
+        if (clip === 'forehand') {
+          const arm = this.arms[0];
+          arm.upper.rotateOnWorldAxis(arm.forward, -.325 * finish);
+        } else {
+          // Keep both hands on the grip as they clear the knee. A
+          // cross-body drop needs room earlier than a straight pickup.
+          // Both corrections vanish at the calibrated impact frame.
+          const pickup = lowPickup(event);
+          const across = smooth(netHeading(event), -.16, .59) * (1 - smooth(event.source.y, .52, .87));
+          const clear = bell(t, -.25, -.07, 0) + .56 * bell(t, 0, .068, .16);
+          lift += (.31 * pickup * clear + .35 * (1 - .6 * pickup) * across * bell(t, -.266, -.102, -.006)) * weight;
+          // Carry the finish around the far shoulder with a small side bend.
+          bank += .175 * finish;
+        }
+      }
+    }
     this.spine.rotateY(turn * .56);
     this.spine.rotateX((.071 + .06 * low) * wind + .038 * wrap);
     if (brake) {
@@ -195,11 +291,17 @@ export class StrokeBody {
     const plant = volley ? bell(t, -.424, -.139, 0) : bell(t, -.543, -.193, 0);
     const inStride = sample.event && sample.movement ? bell(t, -.145, 0, .194) : 0;
     const shift = drive * support * room * (1 - .84 * inStride);
-    const sink = plant * support * (1 - .57 * low);
+    // The source already flexes both knees on the plant. Soften that
+    // flexion for a quiet adjustment. Do not add a second squat over
+    // the height correction and the braking load.
+    const settle = plant * support * (volley ? 0 : .024) * (1 - .54 * pressed);
+    // Bring the pelvis back over the deeper plant as the hands clear
+    // the front leg. A closed base otherwise locks the trailing knee.
+    const recenter = backhandSpace(event) * (.47 - .25 * open) * bell(t, .018, .242, .555) * support;
     return {
       x: side * (.014 + .046 * open) * shift + .035 * (brake?.x ?? 0),
-      y: -(volley ? .046 : .055) * sink - .024 * (brake?.load ?? 0),
-      z: ((volley ? .083 : .055) - .02 * open) * shift + .04 * (brake?.z ?? 0),
+      y: settle - .024 * (brake?.load ?? 0),
+      z: ((volley ? .083 : .055) - .02 * open) * shift + .04 * (brake?.z ?? 0) - recenter,
     };
   }
 }

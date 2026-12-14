@@ -3,16 +3,18 @@ import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
 import { bounceContactPreference, contactsForTiming } from './bounceContact';
 import { motionClip, rotateMotionPoint, strokeForShot } from './opponentTimeline';
 
-/** The authored racket anchor is reachable without raising the whole pelvis.
- * Lower contacts can use the existing crouch/foot IK; higher contacts must wait. */
-export function opponentContactCeiling(ball: Pick<OpponentBall, 'family' | 'spin' | 'stroke'>): number {
+type ContactBall = Pick<OpponentBall, 'family' | 'spin' | 'stroke'>;
+
+export function opponentClips(ball: ContactBall) {
   const sides = ball.stroke === 'auto' ? ['forehand', 'backhand'] as const : [ball.stroke];
+  return sides.map(stroke => strokeForShot({ ...ball, stroke, source: { x: 0, y: 0, z: 0 }, opponentHand: 'right' }, 0));
+}
+
+/** Lower contacts use the arm, trunk and final plant. Higher contacts must wait. */
+export function opponentContactCeiling(ball: ContactBall): number {
   // Automatic keeps its choice based on footwork. Wait until either side can
   // reach rather than forcing an awkward side solely for a taller racket anchor.
-  return Math.min(...sides.map(stroke => {
-    const clip = strokeForShot({ ...ball, stroke, source: { x: 0, y: 0, z: 0 }, opponentHand: 'right' }, 0);
-    return rotateMotionPoint(motionClip(clip).contactLocal!, 0, 'right').y;
-  }));
+  return Math.min(...opponentClips(ball).map(clip => rotateMotionPoint(motionClip(clip).contactLocal!, 0, 'right').y));
 }
 
 export const groundedOpponentShot = (shot: ShotDefinitionV1): boolean =>

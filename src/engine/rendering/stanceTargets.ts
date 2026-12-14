@@ -10,10 +10,10 @@ export function stanceAngle(support: StanceSupport): number {
   return Math.atan2(support.right.z - support.left.z, support.left.x - support.right.x);
 }
 
-/** Rotate the support base about its centre without changing its width/height. */
-export function rotateStanceSupport(support: StanceSupport, angle: number): StanceSupport {
+/** Rotate the support base and allow space in front of both knees. */
+export function rotateStanceSupport(support: StanceSupport, angle: number, setback = 0): StanceSupport {
   const width = Math.hypot(support.right.x - support.left.x, support.right.z - support.left.z);
-  const x = (support.left.x + support.right.x) / 2, z = (support.left.z + support.right.z) / 2;
+  const x = (support.left.x + support.right.x) / 2, z = (support.left.z + support.right.z) / 2 - setback;
   const dx = -Math.cos(angle) * width / 2, dz = Math.sin(angle) * width / 2;
   return {
     left: { x: x - dx, y: support.left.y, z: z - dz },

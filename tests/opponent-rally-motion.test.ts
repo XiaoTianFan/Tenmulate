@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { defaultDrillSettings } from '../src/app/defaults';
 import { PLAYER_DRILLS } from '../src/content/playerDrills';
 import { ballDefaults, farZone, receivingZone } from '../src/content/playerShots';
 import { SHOTS } from '../src/content/bundled';
@@ -154,6 +155,214 @@ describe('rendered receiving and recovery poses', () => {
     await rig.load();
   });
   afterAll(() => { rig.dispose(); vi.restoreAllMocks(); });
+
+  // Fix the launch bearing and ball height. Change only the approach
+  // vector and the time left after a minimum-duration push from the split.
+  function reception(clip: 'forehand' | 'backhand', hand: 'right' | 'left', dx: number, forward: number,
+    spare: number, height = .91) {
+    const side = (hand === 'right' ? 1 : -1) * (clip === 'forehand' ? 1 : -1);
+    const x = side * 1.92, time = 4;
+    const event = motionEvent({ index: 0, startTime: time,
+      incomingContact: { releaseTime: 1, contactTime: time, phase: 'descent' },
+      shot: { ...stroke(0, x).shot, stroke: clip, opponentHand: hand, source: { x, y: height, z: 11.8 }, target: { x, z: -9 } } });
+    const span = Math.max(.36, courtTravel(Math.hypot(dx, forward), 1).duration) + spare;
+    const releaseTime = event.start - span - .125;
+    return { ...event, previewOrigin: { x: event.root.x - side * dx, y: 0, z: event.root.z + forward },
+      incomingContact: { ...event.incomingContact!, releaseTime, netTime: releaseTime + .4 * (time - releaseTime) } };
+  }
+
+  it.each(['right', 'left'] as const)('buys a graded step with time or an advancing stride (%s)', hand => {
+    for (const clip of ['forehand', 'backhand'] as const) {
+      const read = (dx: number, forward: number, spare: number) => {
+        const event = reception(clip, hand, dx, forward, spare);
+        const hit = poseAt([event], event.contactTime);
+        const line = point('foot_r').sub(point('foot_l'));
+        const closure = Math.atan2(Math.abs(line.z), Math.abs(line.x));
+        const chosen = hit.event!.stance!;
+        expect(point('RacketContact').distanceTo(event.source)).toBeLessThan(.002);
+        expect(closure).toBeCloseTo(Math.abs(hit.stance!.angle - Math.atan2(
+          Math.sin(event.yaw), -Math.cos(event.yaw)) * (hand === 'right' ? 1 : -1)), 2);
+        // Seeking back into preparation must reuse the exact same decision.
+        const turn = poseAt([event], event.incomingContact.netTime);
+        expect(turn.upperBody!.event.stance).toEqual(chosen);
+        expect(poseAt([event], event.start).event!.stance).toEqual(chosen);
+        return { closure, chosen };
+      };
+      const rush = read(.828, 0, .028), adjust = read(.828, 0, .21), early = read(.828, 0, .49);
+      expect([rush, adjust, early].map(r => r.chosen.kind)).toEqual(['open', 'semi-open', 'closed']);
+      expect(adjust.closure).toBeGreaterThan(rush.closure + .22);
+      expect(early.closure).toBeGreaterThan(adjust.closure + .22);
+      expect(read(.13, 1.4, .04).closure).toBeGreaterThan(early.closure);
+      expect(read(.13, -1.4, .49).closure).toBeLessThan(adjust.closure);
+      const run = reception(clip, hand, 1.75, 2.88, 0);
+      const hit = poseAt([run], run.contactTime);
+      expect(hit.movement!.speed).toBeGreaterThan(1);
+      expect(hit.event!.stance!.kind).toBe('closed');
+      const { left, right } = hit.steps!;
+      const [front, rear] = clip === 'forehand' ? [left, right] : [right, left];
+      expect(front.landing).toBeGreaterThan(.9);
+      expect(rear.landing).toBeLessThan(.1);
+      expect(point('RacketContact').distanceTo(run.source)).toBeLessThan(.002);
+    }
+  });
+
+  it('plants the rear foot on a step in and opens the outside leg before a running strike', () => {
+    for (const clip of ['forehand', 'backhand'] as const) {
+      const short = reception(clip, 'right', .13, 1.4, .04, 1.075);
+      const wide = reception(clip, 'right', 2.96, -1.6, .01, 1.075);
+      const hz = 144;
+      // Allow brief flight between strides. On the short ball the
+      // back shoe should already be down as the other steps through.
+      poseAt([short], short.contactTime);
+      const floor = Math.min(point('foot_l').y, point('foot_r').y);
+      for (const e of [short, wide]) {
+        let airborne = 0, longest = 0, width = Infinity, across = Infinity;
+        for (let j = -hz; j <= 0; j++) {
+          const dt = j / hz;
+          poseAt([e], e.contactTime + dt);
+          const a = point('foot_l'), b = point('foot_r');
+          airborne = Math.min(a.y, b.y) > floor + .02 ? airborne + 1 : 0;
+          longest = Math.max(longest, airborne);
+          width = Math.min(width, horizontalDistance(a, b));
+          if (dt > -.465) across = Math.min(across, b.x - a.x);
+        }
+        expect(width).toBeGreaterThan(.38);
+        expect(longest / hz).toBeLessThan(e === short ? .085 : .105);
+        // A full stride can pass in depth. The last stride of the cut
+        // needs visible room across the court as the feet turn back.
+        expect(across).toBeGreaterThan(.12);
+      }
+    }
+  });
+
+  it('keeps a base across the hips on a drop step and when braking from a long diagonal run', () => {
+    // A slow change of direction with a quicker swing. A wide stride
+    // in depth can still have the ankles crossed relative to the hips.
+    for (const hand of ['left', 'right'] as const) for (const volley of [true, false]) {
+      const sign = hand === 'right' ? 1 : -1;
+      const e = motionEvent({
+        index: 0, startTime: 4, motionRate: 1.25, movementRate: .77,
+        incomingContact: { releaseTime: volley ? 2.2 : .81, netTime: volley ? 2.92 : 2.09,
+          phase: volley ? 'air' : 'descent', contactTime: 4 },
+        previewOrigin: volley ? { x: sign * .05, y: 0, z: 3.97 } : { x: -2.6 * sign, y: 0, z: 12.55 },
+        shot: { ...stroke(0, 0).shot, family: volley ? 'volley' : 'groundstroke',
+          stroke: 'backhand', opponentHand: hand,
+          source: volley ? { x: -1.02 * sign, y: 1.04, z: 4.3 } : { x: 2.54 * sign, y: .35, z: 14.1 },
+          target: volley ? { x: -2.58 * sign, z: -9.18 } : { x: -3.17 * sign, z: -7.92 } },
+      });
+      let gap = Infinity, across = Infinity, kneeWidth = Infinity;
+      for (let i = -144; i <= 0; ++i) {
+        poseAt([e], e.contactTime + i / 144);
+        const hips = point('thigh_r').sub(point('thigh_l')).setY(0).normalize();
+        const ankles = point('foot_r').sub(point('foot_l')).setY(0);
+        gap = Math.min(gap, ankles.length());
+        across = Math.min(across, ankles.dot(hips));
+        kneeWidth = Math.min(kneeWidth, point('calf_r').sub(point('calf_l')).dot(hips));
+      }
+      expect(gap).toBeGreaterThan(.41);
+      expect(across).toBeGreaterThan(volley ? .40 : .12);
+      expect(kneeWidth).toBeGreaterThan(.25);
+    }
+  });
+
+  it('takes a low pickup into the last step and never squats a beat after both shoes land', () => {
+    for (const clip of ['forehand', 'backhand'] as const) for (const spare of [.028, .49]) {
+      const low = reception(clip, 'right', .828, 0, spare, .35);
+      const near = reception(clip, 'right', .073, .06, .7);
+      poseAt([near], near.contactTime);
+      expect(Math.abs(point('pelvis').y - near.source.y)).toBeLessThan(.1);
+      const hip = (e: MotionEvent, t: number) => { poseAt([e], e.contactTime + t); return point('pelvis').y; };
+      const loaded = hip(near, -.3);
+      expect(loaded).toBeGreaterThan(.76);
+      const start = hip(low, -.72);
+      const last = poseAt([low], low.start - .013);
+      expect(Math.min(last.steps!.left.landing, last.steps!.right.landing)).toBeGreaterThan(.97);
+      const planted = point('pelvis').y;
+      expect(start - planted).toBeGreaterThan(.15);
+      for (let f = -30; f <= 0; f++) expect(hip(low, f / 120)).toBeGreaterThan(planted - .025);
+      expect(point('pelvis').y).toBeGreaterThan(low.source.y + .22);
+      expect(point('RacketContact').distanceTo(low.source)).toBeLessThan(.002);
+      expect(hip(low, .3)).toBeGreaterThan(planted + .15);
+    }
+  });
+
+  it.each(['right', 'left'] as const)('opens the rear shoe before stepping into a diagonal volley (%s)', hand => {
+    // The front shoe has farther to go. Leading with it pulls the hips
+    // down during the approach to a ball above the waist.
+    const side = hand === 'right' ? 1 : -1;
+    const e = motionEvent({
+      index: 0, startTime: 4, previewOrigin: { x: side * 1.26, y: 0, z: 5.45 },
+      incomingContact: { releaseTime: 2.83, netTime: 3.3, contactTime: 4, phase: 'descent' },
+      shot: { ...stroke(0, 0).shot, family: 'volley', opponentHand: hand,
+        source: { x: side * 1.76, y: 1.39, z: 4.3 }, target: { x: -side * 2.46, z: -6.07 } },
+    });
+    let minHeight = Infinity, width = Infinity, twist = 0;
+    for (let frame = -114; frame <= 60; frame++) {
+      poseAt([e], e.contactTime + frame / 120);
+      minHeight = Math.min(minHeight, point('pelvis').y);
+      width = Math.min(width, horizontalDistance(point('foot_l'), point('foot_r')));
+      for (const leg of ['l', 'r']) {
+        const hip = point('thigh_' + leg), ankle = point('foot_' + leg);
+        const normal = point('calf_' + leg).sub(hip).cross(ankle.clone().sub(hip));
+        const forward = new THREE.Vector3(-normal.z, 0, normal.x);
+        twist = Math.max(twist, forward.angleTo(point('ball_' + leg).sub(ankle).setY(0)));
+      }
+    }
+    expect(minHeight).toBeGreaterThan(.745);
+    expect(width).toBeGreaterThan(.39);
+    expect(twist).toBeLessThan(THREE.MathUtils.degToRad(26));
+  });
+
+  it('keeps the braking knee over its own shoe on a low running forehand against the unit turn', () => {
+    // Force a forehand on the short skid. Automatic can take the
+    // backhand here and would never exercise the run around the ball.
+    const source = PLAYER_DRILLS.find(d => d.id === 'net-half-volley')!;
+    const first = source.events[0]!, reply = first.opponentReturn;
+    const drill = { ...source, events: [
+      { ...first, ball: { ...first.ball, bounceFactor: .6 }, opponentReturn: {
+        ...reply, ball: { ...reply.ball, family: 'groundstroke' as const, stroke: 'forehand' as const },
+      } }, ...source.events.slice(1),
+    ] };
+    const session = compileSession(drill, { ...defaultDrillSettings(drill), seed: '18427', repetitions: 2 });
+    expect(session.planningIssues).toEqual([]);
+    const events = session.repetitions.map(motionEvent), hit = events[1]!;
+    expect(hit.clip).toBe('forehand');
+    expect(hit.source.y).toBeCloseTo(.35, 2);
+    const pose = (dt: number) => poseAt(events, hit.contactTime + dt);
+    const stroke = pose(0);
+    expect(stroke.event!.stance!.kind).toBe('open');
+    expect(stroke.movement!.speed).toBeGreaterThan(.5);
+    expect(point('RacketContact').distanceTo(hit.source)).toBeLessThan(.002);
+    expect(horizontalDistance(point('foot_l'), point('foot_r'))).toBeGreaterThan(.72);
+
+    // The tightest pass used to fall between the frames of a replay.
+    // Inspect the real bones through the cut, strike and first recovery.
+    const hz = 240;
+    let width = Infinity, kneeGap = Infinity, angle = 0, speed = 0;
+    let previous: THREE.Vector3[] = [];
+    for (let i = -192; i <= 180; ++i) {
+      pose(i / hz);
+      const knees = ['l', 'r'].map(side => point('calf_' + side));
+      const feet = ['l', 'r'].map(side => point('foot_' + side));
+      width = Math.min(width, horizontalDistance(feet[0]!, feet[1]!));
+      kneeGap = Math.min(kneeGap, knees[0]!.distanceTo(knees[1]!));
+      for (const [index, side] of ['l', 'r'].entries()) {
+        const hip = point('thigh_' + side), ankle = feet[index]!;
+        const axis = ankle.clone().sub(hip).normalize();
+        const bend = knees[index]!.sub(hip).projectOnPlane(axis).setY(0);
+        const toe = point('ball_' + side).sub(ankle).setY(0);
+        angle = Math.max(angle, bend.angleTo(toe));
+        if (previous[index]) speed = Math.max(speed, ankle.distanceTo(previous[index]) * hz);
+      }
+      previous = feet;
+    }
+    expect(width).toBeGreaterThan(.4);
+    expect(kneeGap).toBeGreaterThan(.25);
+    expect(angle).toBeLessThan(THREE.MathUtils.degToRad(28));
+    expect(speed).toBeLessThan(12);
+    pose(-.31);
+    expect(point('foot_r').x - point('foot_l').x).toBeGreaterThan(.42);
+  });
 
   it.each(['right', 'left'] as const)('opens at the hip then gathers over a wide base on both sides (%s)', hand => {
     for (const direction of [-1, 1]) {
@@ -366,7 +575,7 @@ describe('rendered receiving and recovery poses', () => {
         poseAt(events, b.contactTime + i / hz);
         const l = point('foot_l'), r = point('foot_r'), hips = point('thigh_r').sub(point('thigh_l'));
         const yaw = Math.atan2(-hips.z, hips.x);
-        gap = Math.min(gap, l.distanceTo(r));
+        gap = Math.min(gap, horizontalDistance(l, r));
         kneeGap = Math.min(kneeGap, point('calf_l').distanceTo(point('calf_r')));
         if (last) {
           speed = Math.max(speed, hz * l.distanceTo(last.l), hz * r.distanceTo(last.r));
@@ -376,8 +585,8 @@ describe('rendered receiving and recovery poses', () => {
         last = { l, r, yaw };
       }
       expect(point('RacketContact').distanceTo(b.source)).toBeLessThan(.002);
-      expect(gap).toBeGreaterThan(.2);
-      expect(kneeGap).toBeGreaterThan(.16);
+      expect(gap).toBeGreaterThan(.37);
+      expect(kneeGap).toBeGreaterThan(.18);
       expect(speed).toBeLessThan(16);
       expect(turn).toBeLessThan(THREE.MathUtils.degToRad(550));
     }
@@ -406,14 +615,14 @@ describe('rendered receiving and recovery poses', () => {
       poseAt(events, reply.contactTime + i / hz);
       const knees = [point('calf_l'), point('calf_r')];
       gap = Math.min(gap, knees[0].distanceTo(knees[1]));
-      shoeGap = Math.min(shoeGap, point('foot_l').distanceTo(point('foot_r')));
+      shoeGap = Math.min(shoeGap, horizontalDistance(point('foot_l'), point('foot_r')));
       if (previous) {
         for (const j of [0, 1]) kneeSpeed = Math.max(kneeSpeed, hz * knees[j].distanceTo(previous[j]));
       }
       previous = knees;
     }
     expect(gap).toBeGreaterThan(.16);
-    expect(shoeGap).toBeGreaterThan(.20);
+    expect(shoeGap).toBeGreaterThan(.37);
     expect(kneeSpeed).toBeLessThan(17);
     expect(point('RacketContact').distanceTo(reply.source)).toBeLessThan(.002);
   });

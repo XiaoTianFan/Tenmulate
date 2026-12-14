@@ -1,4 +1,5 @@
 import { COURT } from '../../domain/court';
+import { arriveInStance } from './arrivalStance';
 import type { Vec3 } from '../../domain/vector';
 import type { MotionEvent, MotionId } from './opponentTimeline';
 import { courtTravel, reachableDistance } from './courtTravel';
@@ -172,6 +173,19 @@ function receive(previous: MotionEvent, next: MotionEvent, arrival: MotionEvent 
 
 /** One planner for the interval solver and absolute-time playback. */
 export function planRecovery(previous: MotionEvent, next?: MotionEvent): RecoveryPlan {
+  const plan = recoveryTiming(previous, next);
+  if (!next?.stance || !next.entryTime) return plan;
+  // A demonstration can wait at home before a short approach. That
+  // time is available to set up the feet. A live return has to be read
+  // first, so only its actual approach can fund another step.
+  const spare = next.incomingContact ? 0 : next.start - movementRelease(previous) - plan.requiredDuration;
+  return plan.approach ? { ...plan, approach: arriveInStance(plan.approach, spare) }
+    : { ...plan, recover: arriveInStance(plan.recover, spare) };
+}
+
+/** The interval and bounce searches need only the route and deadline.
+ * Fit the feet once on the chosen route, after both clocks are final. */
+export function recoveryTiming(previous: MotionEvent, next?: MotionEvent): RecoveryPlan {
   const start = movementRelease(previous);
   const arrival = next?.entryTime ? next : undefined;
   if (next?.incomingContact) return receive(previous, next, arrival);

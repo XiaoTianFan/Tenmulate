@@ -28,9 +28,9 @@ const ankleSwing = Math.PI / 3;
 const clamp = THREE.MathUtils.clamp;
 const identity = new THREE.Quaternion();
 
-function turnKnee(s: Solution, angle: number) {
+function turnKnee(s: Solution, angle: number, limit = .78) {
   s.joint.addScaledVector(s.bend, -s.radius);
-  s.bend.applyAxisAngle(s.axis, .78 * Math.tanh(angle / .78));
+  s.bend.applyAxisAngle(s.axis, limit * Math.tanh(angle / limit));
   s.joint.addScaledVector(s.bend, s.radius);
 }
 
@@ -43,10 +43,29 @@ function tangent(s: Solution, across: THREE.Vector3, temp: THREE.Vector3) {
 
 function guideThigh(s: Solution, across: THREE.Vector3, weight: number, temp: THREE.Vector3) {
   const inward = s.hip.dot(across) - s.joint.dot(across);
-  if (inward <= .076) return;
+  if (inward <= .045) return;
   const slope = tangent(s, across, temp);
-  const excess = (inward - .076) * THREE.MathUtils.smoothstep(inward, .076, .13);
-  turnKnee(s, weight * excess * slope / (.0016 + slope * slope));
+  // As the leg straightens its bend circle shrinks. Avoid trying to
+  // recover the same lateral clearance with a rapid twist at the hip.
+  const flex = THREE.MathUtils.smoothstep(s.radius, .047, .23);
+  const excess = (inward - .045) * THREE.MathUtils.smoothstep(inward, .045, .19);
+  const rotation = flex * weight * excess * slope / (.0049 + slope * slope);
+  turnKnee(s, rotation, .32);
+}
+
+/** Keep a flexed knee tracking the toe through a change of direction.
+ * The reference bend lies in the plane of the shoe and the leg axis.
+ * Limit only the excess so the leg can still open out from the hip. */
+function trackToe(s: Solution, weight: number, toe: THREE.Vector3, normal: THREE.Vector3) {
+  // Local +Y points down the shoe. Remove heel lift, then project
+  // onto the bend circle so a correction can only swivel the thigh.
+  toe.copy(up).applyQuaternion(s.footRotation).setY(0);
+  toe.addScaledVector(s.axis, -toe.dot(s.axis)).normalize();
+  const cosine = s.bend.dot(toe);
+  if (cosine > Math.cos(.18)) return;
+  const angle = Math.atan2(normal.crossVectors(s.bend, toe).dot(s.axis), cosine);
+  const excess = Math.abs(angle) - .18;
+  turnKnee(s, THREE.MathUtils.smoothstep(weight, 0, .5) * Math.sign(angle) * (excess - .18 * Math.tanh(excess / .18)));
 }
 
 /** Both knees travel on circles about their fixed hip-to-ankle axes. If
@@ -140,7 +159,7 @@ export class OpponentLegs {
       // A consistent knee guide through lift and landing. Using a blended
       // gait knee alone can reverse the hinge as it passes behind the axis.
       const pole = this.temp.copy(forward).applyQuaternion(leg.inverseFoot).applyQuaternion(footRotation)
-        .lerp(this.hipForward, .38);
+        .lerp(this.hipForward, .25);
       if (target.open) pole.applyAxisAngle(up, .155 * target.open);
       pole.addScaledVector(axis, -pole.dot(axis)).normalize();
       bend.lerp(pole, support).normalize();
@@ -184,6 +203,8 @@ export class OpponentLegs {
         guideThigh(a, across, weight * stride, this.temp);
         guideThigh(b, this.upper.copy(across).negate(), weight * stride, this.temp);
       }
+      trackToe(a, weight, this.temp, this.upper);
+      trackToe(b, weight, this.temp, this.upper);
       separateKnees(a, b, weight, across, this.temp);
       // The linearized correction undershoots on tight diagonal crossings.
       const gap = a.joint.distanceTo(b.joint);
