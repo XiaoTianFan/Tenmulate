@@ -13,6 +13,14 @@ analysis remain session-only; reselect the files after a refresh.
 
 Choose the shot you want to practice. **Opponent shot** controls the ball coming
 to you. Rally, Return, Volley and Overhead each have their own starting setup.
+All four start with **Trajectory** off and **Shot interval** at **5.8 s**.
+Saved setups keep their values. Use **Reset config** to try the defaults
+for the current mode.
+
+The interval sets the requested time between opponent contacts. In a
+connected rally the opponent plays your return when the ball reaches the
+racket. The displayed **Physical contact interval** can therefore be shorter
+or longer than the setting.
 
 1. Choose a mode, then adjust the incoming shot, pace, spin or timing if needed.
 2. Drag a landing zone to move it; drag an edge or corner to resize it.
@@ -61,6 +69,19 @@ for your illustrative return. Blue stays visible during playback; yellow hides.
 **Trajectory** controls the incoming flight line independently of those zones.
 Top-down editing shows incoming trajectories; the illustrative Quick Practice
 return never shows its own trajectory line.
+
+### Read the opening feed
+
+When the opponent starts a point without serving, watch the free hand.
+The opponent turns with the ball, pushes it down, steps in as it bounces
+and hits it on the rise. The countdown sits to the side so you can see
+the preparation. The same cues appear in continuous preview and drills.
+During a rally the opponent plays the incoming ball directly.
+
+![Four stages of an opening forehand feed, timed from contact](images/opening-feed.jpg)
+
+[Watch three feeds at full and half speed](images/opening-feed.mp4),
+including a left-handed feed for Volley and the first shot of Corner switch.
 
 Across Quick Practice, Drills and Editor, the opponent turns its preparation and
 racket contact toward the ball's launch direction. Groundstrokes, slices and
@@ -241,7 +262,7 @@ synchronized at contact.
   **Normal** uses a longer windup with the feet apart. **Compact** brings
   the back foot forward during the toss. [Compare the two serves](images/serve-rhythms.jpg)
   at the same time before contact. On both serves the front foot lands as
-  the trailing leg swings back. An overhead skips the toss.
+  the trailing leg swings back. An overhead skips the service toss.
 
 ## Video Comparison
 
