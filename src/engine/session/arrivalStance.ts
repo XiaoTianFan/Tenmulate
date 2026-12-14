@@ -14,6 +14,20 @@ export function netHeading(event: MotionEvent) {
   return (event.hand === 'right' ? 1 : -1) * Math.atan2(Math.sin(event.yaw), -Math.cos(event.yaw));
 }
 
+// The rig frame follows the outgoing ball. Measure closure against the
+// court so a change of target cannot relabel a diagonal as a closed base.
+export const limitStanceAngle = (angle: number) => clamp(angle, -104 * degree, 104 * degree);
+export function orientedStance(closure: number, neutral: number, side: number, preferredAngle: number, timed = false):
+  NonNullable<MotionEvent['stance']> {
+  const angle = limitStanceAngle(neutral + side * closure * degree);
+  const actual = side * (angle - neutral) / degree;
+  return {
+    angle, preferredAngle,
+    kind: actual < 25 ? 'open' : actual < 50 ? 'semi-open' : actual <= 90 ? 'step-in' : 'closed',
+    ...(timed ? { stepIn: ease(actual, 23, 66) } : {}),
+  };
+}
+
 /** Fit the directional preference to the *scheduled* intercept. The final
  * step costs time unless an advancing stride already goes that way. Never
  * postpone contact or recalculate the choice part way through the swing. */
@@ -29,7 +43,8 @@ export function arriveInStance(leg: TravelLeg, spare: number): TravelLeg {
   const budget = Math.max(0, approach) - Math.max(.28 / pace, courtTravel(d, pace).duration);
   // Closing from a split asks the off foot to come through after the
   // outside one. A spent or abbreviated approach leaves an open base.
-  const time = ease(Math.max(budget, spare) * Math.sqrt(pace), .025, .39);
+  const margin = Math.max(budget, spare) * Math.sqrt(pace);
+  const time = ease(margin, .025, .39);
   const moving = ease(d, .12, .83);
   const toward = forward / Math.max(.001, d);
   const advance = moving * ease(toward, .16, .9);
@@ -57,15 +72,20 @@ export function arriveInStance(leg: TravelLeg, spare: number): TravelLeg {
   const direction = clamp(side * (preferredAngle - neutral) / degree, 0, 76);
   const low = 1 - ease(event.source.y, .62, 1.07);
   const open = (side > 0 ? 12 : 8) + .12 * direction + 4 * low - 5 * wide;
-  const closed = Math.min(66, 23 + .54 * direction + 12 * advance + 6 * low
+  const diagonal = Math.min(66, 23 + .54 * direction + 12 * advance + 6 * low
     + (volley || clip.endsWith('slice') ? 6 : 0));
-  const closure = open + (closed - open) * available;
-  const angle = clamp(neutral + side * closure * degree, -75 * degree, 75 * degree);
-  const actual = side * (angle - neutral) / degree;
-  const fitted: MotionEvent['stance'] = {
-    angle, kind: actual < 25 ? 'open' : actual < 50 ? 'semi-open' : 'closed',
-    preferredAngle, stepIn: ease(actual, 23, 66),
-  };
+  let closure = open + (diagonal - open) * available;
+  if (clip === 'forehand' || clip === 'backhand') {
+    // A second beat can bring the front shoe past the rear one. On an
+    // advancing stride that foot can go straight into the plant. A retreat,
+    // low scramble or sprint through contact keeps the shorter step.
+    const extra = ease(margin, .2, .485) * read * ease(d, .1, .65);
+    const stride = advance * ease(forward, .16, .89) * (1 - .79 * ease(speed, 1.52, 2.7));
+    const balanced = ease(available, .59, .96) * ease(direction, 28, 65) * ease(event.source.y, .45, .65);
+    const crossed = (side === 1 ? 98 : 96) + 3 * advance + 1.8 * low;
+    closure += (crossed - closure) * balanced * (stride + (1 - stride) * extra);
+  }
+  const fitted = orientedStance(closure, neutral, side, preferredAngle, true);
   return { ...leg, arrival: { ...event, stance: fitted } };
 }
 
@@ -76,5 +96,8 @@ export function plantHeading(event: MotionEvent, side: 'left' | 'right', angle: 
   const neutral = netHeading(event);
   const turn = (event.clip.startsWith('forehand') ? -1 : 1);
   const toe = (side === 'left' ? 1 : -1);
-  return neutral + .66 * (angle - neutral) + (.22 * turn + .26 * toe);
+  // On a crossed step the front toe still points partly downcourt.
+  // Let the rear shoe open farther so the knees can follow their toes.
+  const closed = ease((angle - neutral) * turn, 50 * degree, 95 * degree);
+  return neutral + (.66 - .1 * closed) * (angle - neutral) + .22 * turn + (.26 + .074 * closed) * toe;
 }

@@ -107,7 +107,11 @@ function runningSplit(sample: MotionSample, phase: number): MotionSample {
   };
 }
 
-export function sampleRecovery(plan:RecoveryPlan,time:number,hand:'left'|'right',previous?:TravelLeg):MotionSample {
+export function sampleRecovery(plan: RecoveryPlan, time: number, hand: MotionSample['hand'],
+  previous?: TravelLeg, fromHand = hand): MotionSample {
+  // A mixed-handed drill changes grip during the split. Keep the
+  // departing supports in the old frame right up to the takeoff.
+  if (plan.approach?.launch && time < plan.splitStart) hand = fromHand;
   if(time<plan.recover.start)return rest(plan.recover.from,plan.recover.fromYaw,hand,'ready');
   const recovery = afterContact(plan, previous);
   if (time < recovery.end) {
@@ -123,7 +127,7 @@ export function sampleRecovery(plan:RecoveryPlan,time:number,hand:'left'|'right'
     return {
       hand, event: null, verticalCorrection: 0, toss: null, yaw: recovery.toYaw,
       layers: [{ clip: 'split-step', time: phase * library.clips['split-step'].duration, weight: 1 }],
-      ...splitSupport(recovery, plan.approach, hand, time, phase),
+      ...splitSupport(recovery, plan.approach, hand, time, phase, fromHand),
     };
   }
   if(plan.approach&&time<plan.approach.start)return rest(plan.center,plan.approach.fromYaw,hand,'ready');

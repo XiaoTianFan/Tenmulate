@@ -1,7 +1,7 @@
 import type { ShotDefinitionV1 } from '../../content/types';
 import type { Vec3 } from '../../domain/vector';
 import type { ResolvedTrajectory } from '../trajectory/physics';
-import { motionClip, motionEvent, rotateMotionPoint, strokeForShot } from './opponentTimeline';
+import { motionEvent, strokeOffset, strokeForShot } from './opponentTimeline';
 
 /** An opening feed owns a body position; a linked rally owns its incoming ball
  * contact instead. Only use this helper for openings, never for rally returns. */
@@ -24,9 +24,9 @@ export function resolveOpponentOpening<T extends { trajectory: ResolvedTrajector
     shiftSource(dx, dz);
   }
 
-  let clip = strokeForShot(shot, index), contact = motionClip(clip).contactLocal!;
+  let clip = strokeForShot(shot, index);
   const sourceYaw = () => {
-    const anchor = rotateMotionPoint(contact, 0, shot.opponentHand);
+    const anchor = strokeOffset(clip, 0, shot.opponentHand, shot.source.y);
     return Math.atan2(shot.source.x - root.x, shot.source.z - root.z) - Math.atan2(anchor.x, anchor.z);
   };
   let yaw = sourceYaw();
@@ -41,7 +41,7 @@ export function resolveOpponentOpening<T extends { trajectory: ResolvedTrajector
     if (event.clip !== clip) {
       // An automatic side may change while finding a feed contact. Its new
       // contact radius/axis cannot reuse the old clip's secant history.
-      clip = event.clip; contact = motionClip(clip).contactLocal!;
+      clip = event.clip;
       yaw = sourceYaw(); previous = undefined;
     }
     const dx = root.x - event.root.x, dz = root.z - event.root.z;
@@ -62,7 +62,7 @@ export function resolveOpponentOpening<T extends { trajectory: ResolvedTrajector
     }
     previous = { yaw, residual };
     yaw += step;
-    const offset = rotateMotionPoint(contact, yaw, shot.opponentHand);
+    const offset = strokeOffset(clip, yaw, shot.opponentHand, shot.source.y);
     shot = { ...shot, source: { ...shot.source, x: root.x + offset.x, z: root.z + offset.z } };
   }
   return { shot: best!.shot, fit: best!.fit };

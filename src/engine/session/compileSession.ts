@@ -1,5 +1,5 @@
 import { opponentContactEffort, resolveOpponentStroke } from './opponentStroke';
-import { groundedOpponentShot, opponentContactCeiling } from './opponentContact';
+import { defensiveSpin, driveHeight, groundedOpponentShot, opponentContactCeiling } from './opponentContact';
 import { resolveOpponentOpening } from './opponentOpening';
 import { QUICK_PRACTICE_VIEWS } from '../../domain/practiceViews';
 import { practiceCameraTimeline } from './practiceCamera';
@@ -105,7 +105,7 @@ export type CompiledSession = Readonly<{
   /** Prepared off-thread so mounting a rally never performs a seam solve. */
   previewNext?: Readonly<{ last: CompiledRepetition; next: CompiledSession }>;
   solverVersion: 'ball-v13-rally-zone';
-  plannerVersion: 'gameplay-opponent-footwork-v21' | 'gameplay-player-drills-v26';
+  plannerVersion: 'gameplay-opponent-footwork-v22' | 'gameplay-player-drills-v27';
   contentVersion: '2026.09.09';
   drill: DrillDefinition;
   settings: SessionSettings;
@@ -348,7 +348,7 @@ export const compileSession = (
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
     return {
-      solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-opponent-footwork-v21', contentVersion: '2026.09.09',
+      solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-opponent-footwork-v22', contentVersion: '2026.09.09',
       drill, settings: { ...settings, rhythmPercent, shotIntervalSeconds: interval, movementPercent: movementRate * 100, mode },
       repetitions: [...repetitions], restPeriods: [...restPeriods],
       duration: last ? Math.max(recoveryTiming(motionEvent(last)).end + .15,
@@ -396,6 +396,10 @@ export const compileSession = (
         : authored.stroke ?? template.stroke ?? (template.backhandStyle ? 'backhand' : 'auto');
       const contactCeiling = opponentContactCeiling({ ...draft.shot, stroke: strokeChoice });
       const contactTiming = settings.rally?.opponentContactTiming ?? 'auto';
+      const driveFloor = driveHeight(draft.shot);
+      const pickup = (height: number) => defensiveSpin(height, driveFloor, contactTiming, draft.trajectory.intent.trajectoryMode);
+      const atContact = (shot: ShotDefinitionV1, source: ShotDefinitionV1['source']) =>
+        ({ ...shot, source, spin: pickup(source.y)?.spin ?? shot.spin });
       let returnConfiguration = previous.returnShot;
       // Reject unsupported heights and travel budgets cheaply before fitting
       // outgoing physics and checking the full shared rhythm solver.
@@ -403,8 +407,8 @@ export const compileSession = (
         // A provisional intercept has a new source (and sometimes target).
         // Its old opening flight cannot supply this return's launch direction.
         trajectory,
-        startTime: a.startTime + c.gap, shot: { ...desired.shot, source: c.source },
-        incomingContact: incomingContact(c.rally.trajectory, c.contact, a.startTime + c.rally.contactTime) },
+        startTime: a.startTime + c.gap, shot: atContact(desired.shot, c.source),
+        incomingContact: incomingContact(c.rally.trajectory, c.contact, a.startTime + c.rally.contactTime, strokeChoice) },
         strokeChoice);
       const canMeet = (c: ReturnCandidate, desired = draft) => {
         const a = { ...schedulingPrevious, motionRate: 3, movementRate: 3 };
@@ -424,7 +428,7 @@ export const compileSession = (
         for (const target of targets) {
           const desired = { ...draft, shot: { ...draft.shot, target } };
           if (!canMeet(c, desired)) continue;
-          const trajectory = resolveTrajectory({ ...intent, target, source: c.source,
+          const trajectory = resolveTrajectory({ ...intent, ...pickup(c.source.y), target, source: c.source,
             aimDirectionDeg: aimDirectionToCourtPoint(c.source, target) },
           flight => acceptsPlayerReturn(flight, returnConfiguration));
           if (!legalRallyFlight(trajectory) || !acceptsPlayerReturn(trajectory, returnConfiguration)) continue;
@@ -438,7 +442,7 @@ export const compileSession = (
       };
       const search = (point: typeof target, accepts?: typeof canConnect, allContacts = false) =>
         returnPlanCandidates(previous.trajectory, draft.shot.family, previous.returnLandingZone, point,
-          requestedGap, returnConfiguration, contactTiming, { contactCeiling, accepts, allContacts,
+          requestedGap, returnConfiguration, contactTiming, { contactCeiling, driveFloor, accepts, allContacts,
             effort: contactTiming === 'auto' ? c => opponentContactEffort(schedulingPrevious, choose(c)) : undefined });
       let candidates = search(target);
       let candidate = candidates.find(canConnect);
@@ -478,11 +482,11 @@ export const compileSession = (
       }
       if (position) {
         if (candidate && outgoing.has(candidate)) draft = outgoing.get(candidate)!.draft;
-        const shot = { ...draft.shot, source: position };
-        const trajectory = candidate && outgoing.get(candidate)?.trajectory || resolveTrajectory({ ...draft.trajectory.intent, source: position,
+        const shot = atContact(draft.shot, position);
+        const trajectory = candidate && outgoing.get(candidate)?.trajectory || resolveTrajectory({ ...draft.trajectory.intent, ...pickup(position.y), source: position,
           aimDirectionDeg: aimDirectionToCourtPoint(position, shot.target) }, rally ? flight => acceptsPlayerReturn(flight, settings.rally!.shot) : undefined);
         draft = withPreparedApproach(schedulingPrevious, addPracticeReturn({ ...draft, shot, trajectory, reachability: assessDrillReturn(trajectory),
-          incomingContact: candidate ? incomingContact(candidate.rally.trajectory, candidate.contact, previous.startTime + candidate.rally.contactTime) : undefined,
+          incomingContact: candidate ? incomingContact(candidate.rally.trajectory, candidate.contact, previous.startTime + candidate.rally.contactTime, strokeChoice) : undefined,
           startTime: previous.startTime + (candidate?.gap ?? requestedGap) }));
         if (candidate) draft = resolveOpponentStroke(schedulingPrevious, draft, strokeChoice);
       }

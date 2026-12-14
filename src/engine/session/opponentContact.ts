@@ -5,6 +5,31 @@ import { motionClip, rotateMotionPoint, strokeForShot } from './opponentTimeline
 
 type ContactBall = Pick<OpponentBall, 'family' | 'spin' | 'stroke'>;
 
+/** A drive needs room for the racket to come up through the ball.
+ * Prefer a contact just above the knee. Short blocks, drops and slices
+ * keep their own contact windows. Heights are ball centres above court. */
+export function driveHeight(ball: Pick<OpponentBall, 'family' | 'spin'>) {
+  return (ball.family === 'groundstroke' || ball.family === 'approach') && ball.spin !== 'slice' ? .65 : 0;
+}
+
+/** A skidding ball can stay below the drive window on its entire arc.
+ * Only an automatic, natural reply can change spin. Pass this through
+ * the outgoing physics solve as well as the stroke and timing solves. */
+export function defensiveSpin(height: number, drive: number, timing: OpponentContactTiming | undefined,
+  mode?: OpponentBall['trajectoryMode']) {
+  return timing === 'auto' && mode !== 'exact' && height < drive
+    ? { spin: 'slice' as const, spinRateRpm: 1100 } : undefined;
+}
+
+/** Keep the same target, phase and bounce physics. A natural solve
+ * can find a higher arc. If none works, retain the playable low ball. */
+export function fitDriveFlight(floor: number, solve: (minimum: number) => ResolvedTrajectory,
+  playable: (flight: ResolvedTrajectory, minimum: number) => boolean): ResolvedTrajectory {
+  const preferred = solve(floor);
+  if (floor && !playable(preferred, 0)) return solve(0);
+  return preferred;
+}
+
 export function opponentClips(ball: ContactBall) {
   const sides = ball.stroke === 'auto' ? ['forehand', 'backhand'] as const : [ball.stroke];
   return sides.map(stroke => strokeForShot({ ...ball, stroke, source: { x: 0, y: 0, z: 0 }, opponentHand: 'right' }, 0));

@@ -26,7 +26,10 @@ function planThrough(leg: TravelLeg) {
   // swing across the line of travel. Only carry that stroke through
   // contact when the run also takes us forward into the court.
   const intent = Math.max(ease((outward - .57) / .24), ease((-z - .22) / .56), retreat);
-  const speed = Math.min(2.42, average * .96, tail * 9.6, .49 / tail) * demand * intent;
+  // The guide hand passes close to the braking knee on a skidding
+  // two-handed pickup. Absorb more speed before the racket passes it.
+  const carry = event.clip === 'backhand' ? ease((event.source.y - .275) / .264) : 1;
+  const speed = carry * Math.min(2.42, average * .96, tail * 9.6, .49 / tail) * demand * intent;
   if (speed < .32) return;
   const clock = runningTravel(d, seconds, tail, speed, leg.ramp ?? .5);
   if (clock.peakSpeed > MAX_OPPONENT_SPEED || clock.peakAcceleration > MAX_TRAVEL_ACCELERATION) return;
@@ -38,7 +41,10 @@ function planThrough(leg: TravelLeg) {
   // An outward push can reach a little farther. When stepping in or
   // running around a ball the receiving shoe has less room to extend.
   const allowance = event.clip.endsWith('volley') ? 0 : .35 * ease((outward - .35) / .45);
-  const brake = (allowance - .84) * clock.carry;
+  // A reaching slice across a diagonal stride needs the trailing
+  // shoe closer at contact to leave room for the downward cut.
+  const inside = event.clip === 'backhand-slice' ? ease(-outward / .35) : 0;
+  const brake = (allowance - .84 - .24 * inside) * clock.carry;
   const support = { ...event, stance: { ...event.stance, offset: { x: x * brake, z: z * brake } } };
   return { ...clock, stop, support };
 }

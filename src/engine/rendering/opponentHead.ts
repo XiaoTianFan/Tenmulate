@@ -17,8 +17,10 @@ export function followBall(head: THREE.Object3D, bind: THREE.Quaternion, focus: 
   const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(bind.clone().invert()).applyQuaternion(head.quaternion);
   const angle = forward.angleTo(sight);
   if (angle < 1e-6) return;
-  const limit = .4 + .55 * near;
-  const amount = limit * Math.tanh(.81 * angle / limit) * focus.weight / angle;
+  // Allow the neck to counter the unit turn on the run. Preserve the
+  // authored upward track of the toss and overheads.
+  const limit = overhead ? .4 : .85 + .43 * near;
+  const amount = limit * Math.tanh((overhead ? .81 : .92) * angle / limit) * focus.weight / angle;
   const turn = new THREE.Quaternion().setFromUnitVectors(forward, sight);
   neck.quaternion.multiply(new THREE.Quaternion().slerp(turn, amount * .4));
   head.quaternion.premultiply(new THREE.Quaternion().slerp(turn, amount * .6));

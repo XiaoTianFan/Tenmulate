@@ -177,7 +177,9 @@ describe('rendered receiving and recovery poses', () => {
         const event = reception(clip, hand, dx, forward, spare);
         const hit = poseAt([event], event.contactTime);
         const line = point('foot_r').sub(point('foot_l'));
-        const closure = Math.atan2(Math.abs(line.z), Math.abs(line.x));
+        // Project onto the court, preserving the sign past 90 degrees.
+        // Folding X would mistake a crossed plant for a diagonal step.
+        const closure = Math.atan2(line.z * (clip === 'forehand' ? 1 : -1), line.x * (hand === 'right' ? 1 : -1));
         const chosen = hit.event!.stance!;
         expect(point('RacketContact').distanceTo(event.source)).toBeLessThan(.002);
         expect(closure).toBeCloseTo(Math.abs(hit.stance!.angle - Math.atan2(
@@ -192,12 +194,13 @@ describe('rendered receiving and recovery poses', () => {
       expect([rush, adjust, early].map(r => r.chosen.kind)).toEqual(['open', 'semi-open', 'closed']);
       expect(adjust.closure).toBeGreaterThan(rush.closure + .22);
       expect(early.closure).toBeGreaterThan(adjust.closure + .22);
+      expect(early.closure).toBeGreaterThan(Math.PI / 2);
       expect(read(.13, 1.4, .04).closure).toBeGreaterThan(early.closure);
       expect(read(.13, -1.4, .49).closure).toBeLessThan(adjust.closure);
       const run = reception(clip, hand, 1.75, 2.88, 0);
       const hit = poseAt([run], run.contactTime);
       expect(hit.movement!.speed).toBeGreaterThan(1);
-      expect(hit.event!.stance!.kind).toBe('closed');
+      expect(hit.event!.stance!.kind).toBe('step-in');
       const { left, right } = hit.steps!;
       const [front, rear] = clip === 'forehand' ? [left, right] : [right, left];
       expect(front.landing).toBeGreaterThan(.9);
@@ -217,6 +220,7 @@ describe('rendered receiving and recovery poses', () => {
       const floor = Math.min(point('foot_l').y, point('foot_r').y);
       for (const e of [short, wide]) {
         let airborne = 0, longest = 0, width = Infinity, across = Infinity;
+        let hipWidth = Infinity, kneeWidth = Infinity, twist = 0;
         for (let j = -hz; j <= 0; j++) {
           const dt = j / hz;
           poseAt([e], e.contactTime + dt);
@@ -224,13 +228,31 @@ describe('rendered receiving and recovery poses', () => {
           airborne = Math.min(a.y, b.y) > floor + .02 ? airborne + 1 : 0;
           longest = Math.max(longest, airborne);
           width = Math.min(width, horizontalDistance(a, b));
-          if (dt > -.465) across = Math.min(across, b.x - a.x);
+          if (dt <= -.465) continue;
+          const hips = point('thigh_r').sub(point('thigh_l')).setY(0).normalize();
+          across = Math.min(across, b.x - a.x);
+          hipWidth = Math.min(hipWidth, b.clone().sub(a).dot(hips));
+          kneeWidth = Math.min(kneeWidth, point('calf_r').sub(point('calf_l')).dot(hips));
+          for (const leg of ['l', 'r']) {
+            const hip = point('thigh_' + leg), ankle = point('foot_' + leg);
+            const axis = ankle.clone().sub(hip).normalize();
+            const bend = point('calf_' + leg).sub(hip).projectOnPlane(axis).setY(0);
+            twist = Math.max(twist, bend.angleTo(point('ball_' + leg).sub(ankle).setY(0)));
+          }
         }
         expect(width).toBeGreaterThan(.38);
         expect(longest / hz).toBeLessThan(e === short ? .085 : .105);
-        // A full stride can pass in depth. The last stride of the cut
-        // needs visible room across the court as the feet turn back.
-        expect(across).toBeGreaterThan(.12);
+        // Cross the rear shoe in court X only on the advancing ball.
+        // On both plants preserve separate lanes across the actual hips.
+        expect(hipWidth).toBeGreaterThan(.3);
+        expect(kneeWidth).toBeGreaterThan(.3);
+        expect(twist).toBeLessThan(THREE.MathUtils.degToRad(24));
+        if (e === wide) expect(across).toBeGreaterThan(.12);
+        else {
+          expect(across).toBeLessThan(-.09);
+          const depth = point('foot_r').z - point('foot_l').z;
+          expect(depth * (clip === 'forehand' ? 1 : -1)).toBeGreaterThan(.68);
+        }
       }
     }
   });
@@ -320,12 +342,16 @@ describe('rendered receiving and recovery poses', () => {
     const first = source.events[0]!, reply = first.opponentReturn;
     const drill = { ...source, events: [
       { ...first, ball: { ...first.ball, bounceFactor: .6 }, opponentReturn: {
-        ...reply, ball: { ...reply.ball, family: 'groundstroke' as const, stroke: 'forehand' as const },
+        ...reply, ball: { ...reply.ball, family: 'groundstroke' as const, stroke: 'forehand' as const, contactTiming: 'apex' as const },
       } }, ...source.events.slice(1),
     ] };
     const session = compileSession(drill, { ...defaultDrillSettings(drill), seed: '18427', repetitions: 2 });
     expect(session.planningIssues).toEqual([]);
-    const events = session.repetitions.map(motionEvent), hit = events[1]!;
+    // Reproduce an unannounced ball in an existing replay. Rehearsed
+    // forehands now make room on recovery and avoid this difficult cut.
+    const events = session.repetitions.map(motionEvent);
+    const hit = { ...events[1]!, incomingContact: { ...events[1]!.incomingContact!, practiceLaneX: undefined } };
+    events[1] = hit;
     expect(hit.clip).toBe('forehand');
     expect(hit.source.y).toBeCloseTo(.35, 2);
     const pose = (dt: number) => poseAt(events, hit.contactTime + dt);

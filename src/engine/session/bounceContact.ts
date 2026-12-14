@@ -1,4 +1,4 @@
-import type { ContactTiming, OpponentContactTiming, ShotFamily } from '../../content/types';
+import type { ContactTiming, OpponentContactTiming, ShotFamily, StrokeChoice } from '../../content/types';
 import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
 
 export type BounceContactPhase = 'rise' | 'apex' | 'descent' | 'air';
@@ -9,18 +9,22 @@ export type IncomingContact = Readonly<{
   releaseTime: number; contactTime: number; bounceTime?: number; apexTime?: number;
   /** First time the incoming ball crosses the net, on the same clock as release. */
   netTime?: number;
+  /** Reference for the shoulder turn and a preview without a visible ball. */
+  netPoint?: FlightSample['position'];
   fromLob?: boolean;
+  /** Centre of a rehearsed feed zone, only for a prescribed racket side. */
+  practiceLaneX?: number;
   phase: BounceContactPhase;
 }>;
 
 // A solve can test many intercepts on the same immutable flight. Retain
 // relative times only, so each candidate can still use its own release clock.
-type FlightTimes = Readonly<{ net?: number; bounce?: number; apex?: number; end: number }>;
+type FlightTimes = Readonly<{ crossing?: ResolvedTrajectory['events'][number]; bounce?: number; apex?: number; end: number }>;
 const timings = new WeakMap<ResolvedTrajectory, FlightTimes>();
 function flightTimes(flight: ResolvedTrajectory): FlightTimes {
   const cached = timings.get(flight);
   if (cached) return cached;
-  const net = flight.events.find(event => event.type === 'net-crossing')?.time;
+  const crossing = flight.events.find(event => event.type === 'net-crossing');
   const bounce = flight.events.find(event => event.type === 'bounce')?.time;
   const end = flight.events.find(event => event.type === 'second-bounce')?.time ?? Infinity;
   let apex: FlightSample | undefined;
@@ -28,15 +32,18 @@ function flightTimes(flight: ResolvedTrajectory): FlightTimes {
     if (sample.time >= end) break;
     if (sample.bounced && (!apex || sample.position.y > apex.position.y)) apex = sample;
   }
-  const times = { net, bounce, apex: apex?.time, end };
+  const times = { crossing, bounce, apex: apex?.time, end };
   timings.set(flight, times);
   return times;
 }
 
-export function incomingContact(flight: ResolvedTrajectory, contact: FlightSample, releaseTime: number): IncomingContact {
-  const { net, bounce, apex } = flightTimes(flight);
+export function incomingContact(flight: ResolvedTrajectory, contact: FlightSample, releaseTime: number,
+  choice: StrokeChoice = 'auto'): IncomingContact {
+  const { crossing, bounce, apex } = flightTimes(flight);
+  const zone = choice !== 'auto' && flight.intent.landingZone;
   return { releaseTime, contactTime: releaseTime + contact.time, phase: bounceContactPhase(contact),
-    ...(net !== undefined ? { netTime: releaseTime + net } : {}),
+    ...(zone ? { practiceLaneX: (zone.minX + zone.maxX) / 2 } : {}),
+    ...(crossing ? { netTime: releaseTime + crossing.time, netPoint: crossing.position } : {}),
     ...(flight.intent.family === 'lob' ? { fromLob: true } : {}),
     ...(bounce !== undefined ? { bounceTime: releaseTime + bounce } : {}),
     ...(apex !== undefined ? { apexTime: releaseTime + apex } : {}) };

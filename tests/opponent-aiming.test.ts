@@ -49,15 +49,23 @@ describe('shared opponent direction and stance planning', () => {
 
   it('selects a continuous range of closed, semi-open and open supports with mirror symmetry', () => {
     for (const clip of strokes.slice(0, 6)) {
-      const line = motionEvent(repetition(clip, 'right')), cross = motionEvent(repetition(clip, 'right', true));
-      expect(line.stance!.kind).toBe('closed');
+      // Test the same court directions from the natural side of each
+      // stroke. A backhand from the forehand corner is an inside-out ball.
+      const fromWing = (hand: 'left' | 'right', targetX: number) => {
+        const sign = (clip.startsWith('forehand') ? 1 : -1) * (hand === 'left' ? -1 : 1);
+        const rep = repetition(clip, hand);
+        return motionEvent({ ...rep, shot: { ...rep.shot, source: { ...rep.shot.source, x: 3 * sign },
+          target: { x: targetX * sign, z: -6 } } });
+      };
+      const line = fromWing('right', 3), cross = fromWing('right', -4);
+      const drive = clip === 'forehand' || clip === 'backhand';
+      expect(line.stance!.kind).toBe(drive ? 'closed' : 'step-in');
       expect(cross.stance!.kind).toBe('open');
       expect(Math.abs(line.stance!.angle - cross.stance!.angle)).toBeGreaterThan(.5);
-      const half = repetition(clip, 'right');
-      const semi = motionEvent({ ...half, shot: { ...half.shot, target: { x: -.2, z: -6 } } });
+      const semi = fromWing('right', -.2);
       expect(semi.stance!.kind).toBe('semi-open');
-      for (const crossed of [false, true]) {
-        const right = motionEvent(repetition(clip, 'right', crossed)), left = motionEvent(repetition(clip, 'left', crossed));
+      for (const x of [3, -.2, -4]) {
+        const right = fromWing('right', x), left = fromWing('left', x);
         expect(left.stance).toEqual(right.stance);
         expect(left.root.x).toBeCloseTo(-right.root.x, 10);
         expect(left.root.z).toBeCloseTo(right.root.z, 10);

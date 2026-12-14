@@ -94,12 +94,36 @@ export function prepareOverhead(event: MotionEvent, localTime: number): MotionSa
   return prepareStroke(ready, event, mix(start, entry, u ** 4), ease(u / .85), ease(step));
 }
 
+/** A direct run has one continuous shoe path, even in a custom drill
+ * that changes hands. Keep the same physical feet while the rig is
+ * reflected. Both hands meet on the racket in the ready position. */
+function changeGrip(base: MotionSample, previous: MotionEvent, split: number, time: number): MotionSample {
+  const weight = 1 - ease(Math.abs(time - split) / .15);
+  if (weight) {
+    const layers = base.layers.filter(l => l.clip !== 'ready')
+      .map(l => ({ ...l, weight: l.weight * (1 - weight) }));
+    layers.push({ clip: 'ready', time: 0, weight: 1 - layers.reduce((a, l) => a + l.weight, 0) });
+    base = { ...base, layers, gripChange: weight, travelLean: (base.travelLean ?? 0) * (1 - weight) };
+  }
+  if (time >= split || previous.hand === base.hand) return base;
+  const { steps, footTargets } = base;
+  const lane = steps?.lane;
+  return { ...base, hand: previous.hand,
+    steps: steps && { ...steps, routeHand: base.hand, left: steps.right, right: steps.left,
+      lane: lane && { ...lane, x: -lane.x, z: -lane.z } },
+    footTargets: footTargets && { left: footTargets.right, right: footTargets.left },
+  };
+}
+
 /** The gait drives the legs and pelvis translation right through the unit
  * turn. Only the last planting steps transfer support to the stroke. */
 export function sampleTransition(base: MotionSample, plan: RecoveryPlan, previous: MotionEvent | undefined,
   next: MotionEvent | undefined, time: number): MotionSample {
   const release = previous ? movementRelease(previous) : 0;
   const entry = next?.incomingContact && next.entryTime ? preparation(next, release, time) : null;
+  const changing = previous && next?.incomingContact && previous.hand !== next.hand;
+  const reset = changing ? Math.min(plan.splitStart, entry?.start ?? Infinity) : entry?.start ?? plan.splitStart;
+  if (changing) base = changeGrip(base, previous, reset, time);
   if (entry && next && entry.weight > 0) {
     const { weight, localTime } = entry;
     const plantWindow = Math.min(.36, Math.max(.21, .38 / next.rate), next.start - entry.start);
@@ -109,19 +133,23 @@ export function sampleTransition(base: MotionSample, plan: RecoveryPlan, previou
   if (!previous || time >= previous.end || release >= previous.end) return base;
   const clip = library.clips[previous.clip];
   const localTime = clip.contact + (time - previous.contactTime) * previous.rate;
-  const finish = Math.min(previous.end, entry?.start ?? plan.splitStart, next?.start ?? Infinity,
+  const finish = Math.min(previous.end, reset, next?.start ?? Infinity,
     previous.contactTime + (clip.recovery - clip.contact + .24) / previous.rate);
   const span = Math.max(.001, finish - release);
   if (time >= finish) return base;
+  // An unlinked feed can also change hands during an overlapping finish.
+  if (previous.hand !== base.hand) base = changeGrip(base, previous, finish, time);
   const weight = 1 - ease(((time - release) / span - .2) / .8);
   const support = 1 - ease((time - release) / Math.min(span, Math.max(.19, .3 / previous.rate)));
   return {
-    ...base, hand: previous.hand,
+    ...base,
     steps: base.steps ?? readySupport(base.root, base.yaw, previous.hand),
     layers: blend(base.layers, previous, localTime, weight),
     legLayers: blend(base.layers, previous, localTime, support),
     upperBody: { event: previous, clip: previous.clip, phase: 'finish', weight, time: localTime, support },
-    verticalCorrection: contactOffset(previous, localTime) * support,
+    // Let the loaded leg extend with the finish. The shoes can release
+    // into recovery sooner without snapping the trunk back to standing.
+    verticalCorrection: contactOffset(previous, localTime) * (previous.stance ? weight : support),
     stance: sampleShotStance(previous, localTime, support),
     footTargetWeight: 1 - support,
     travelLean: (base.travelLean ?? 0) * (1 - support),

@@ -1,6 +1,6 @@
 import type { OpponentBall, StrokeChoice, StrokeSide } from '../../content/types';
 import type { Vec3 } from '../../domain/vector';
-import { motionEvent, motionClip, rotateMotionPoint, withPreparedApproach, type MotionRepetition, type StrokeId } from './opponentTimeline';
+import { motionEvent, strokeOffset, withPreparedApproach, type MotionRepetition, type StrokeId } from './opponentTimeline';
 import { horizontalDistance, movementRelease, recoveryTiming, receivingBase } from './opponentRecovery';
 import { groundedOpponentShot, opponentClips } from './opponentContact';
 import { contactReach } from './contactHeight';
@@ -12,13 +12,20 @@ import { RHYTHM_RANGE } from './rhythm';
  * repeat a backhand (and vice versa) after recovering across the court. */
 export function opponentStrokeOptions<T extends MotionRepetition>(previous: MotionRepetition | null, draft: T,
   choice: StrokeChoice = 'auto'): readonly Readonly<{ repetition: T; score: number; feasible: boolean }>[] {
-  const sides: readonly StrokeSide[] = choice === 'auto' && draft.shot.family !== 'serve'
-    ? ['forehand', 'backhand'] : [choice === 'backhand' ? 'backhand' : 'forehand'];
   const before = previous && motionEvent(previous);
   const fastest = previous && motionEvent({ ...previous, motionRate: 3, movementRate: 3 });
   const incoming = draft.incomingContact;
   const base = before && incoming ? receivingBase(before, incoming.releaseTime).center : before?.root ?? draft.previewOrigin ?? draft.home;
   const lateral = (draft.shot.source.x - (base?.x ?? 0)) * (draft.shot.opponentHand === 'left' ? -1 : 1);
+  // Only the body lane leaves a genuine choice. Across a clear wing
+  // keep the same side even when the other clip has a shorter entry.
+  // A tight deadline should change the route or intercept, never send
+  // the player past the ball to prepare on the opposite side.
+  const drive = incoming && (draft.shot.family === 'groundstroke' || draft.shot.family === 'approach');
+  const sides: readonly StrokeSide[] = choice !== 'auto' || draft.shot.family === 'serve'
+    ? [choice === 'backhand' ? 'backhand' : 'forehand']
+    : drive && lateral > .32 ? ['forehand']
+    : drive && lateral < -.5 ? ['backhand'] : ['forehand', 'backhand'];
   return sides.map(stroke => {
     const repetition = withPreparedApproach(previous, { ...draft, shot: { ...draft.shot, stroke } });
     const event = motionEvent(repetition);
@@ -59,15 +66,16 @@ function postureCost(clip: StrokeId, height: number) {
 export function minimumContactEffort(previous: MotionRepetition, releaseTime: number, ball: OpponentBall) {
   const before = motionEvent(previous);
   const base = receivingBase(before, releaseTime).center;
-  const strokes = opponentClips(ball).map(clip => {
-    const local = rotateMotionPoint(motionClip(clip).contactLocal!, 0, 'right');
-    return { clip, reach: Math.hypot(local.x, local.z) };
-  });
+  const strokes = opponentClips(ball);
   return (source: Vec3) => {
     const direct = horizontalDistance(before.root, source), recovered = horizontalDistance(base, source);
     let bound = Infinity;
-    for (const { clip, reach } of strokes) {
-      const travel = Math.min(Math.abs(direct - reach), Math.abs(recovered - reach));
+    for (const clip of strokes) {
+      const local = strokeOffset(clip, 0, 'right', source.y);
+      const reach = Math.hypot(local.x, local.z);
+      // A prescribed stroke can recover to a different feeding lane.
+      // The ordinary recovery distance is no longer a lower bound.
+      const travel = ball.stroke === 'auto' ? Math.min(Math.abs(direct - reach), Math.abs(recovered - reach)) : 0;
       bound = Math.min(bound, travel + postureCost(clip, source.y));
     }
     return bound;

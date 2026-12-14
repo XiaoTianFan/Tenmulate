@@ -72,6 +72,26 @@ describe('physical Quick Rally returns', () => {
       expect(automatic.distance).toBeLessThan(manual.distance - 1.5);
     });
 
+  it('uses a defensive slice for a skid and resumes the configured drive on the next higher bounce', () => {
+    const landingZone = { minX: -1.45, maxX: 1.45, minZ: 7, maxZ: 9 };
+    const session = compileSession(drill, { ...settings, seed: '22552', repetitions: 4, surface: 'grass',
+      trajectoryMode: 'natural', bounceFactor: .68, practiceStroke: 'auto',
+      rally: { ...settings.rally!, landingZone, opponentContactTiming: 'auto' } });
+    expect(session.planningIssues ?? []).toEqual([]);
+    expect(session.repetitions).toHaveLength(4);
+    const [, first, skid, next] = session.repetitions;
+    expect(first!.shot.source.y).toBeGreaterThanOrEqual(.65);
+    expect(skid!.shot.source.y).toBeLessThan(.45);
+    expect(motionEvent(skid!).clip).toBe('backhand-slice');
+    expect(skid!.trajectory.intent).toMatchObject({ spin: 'slice', spinRateRpm: 1100 });
+    expect(next!.shot.source.y).toBeGreaterThanOrEqual(.65);
+    expect(next!.shot.spin).toBe('topspin');
+    for (const [i, rep] of session.repetitions.entries()) {
+      expect(rep.shot.spin).toBe(rep.trajectory.intent.spin);
+      if (i) expect(session.repetitions[i - 1]!.rallyReturn!.trajectory.samples.at(-1)!.position).toEqual(rep.shot.source);
+    }
+  });
+
   it('connects real incoming and return contacts, including streamed batch seams', () => {
     const session = compileSession(drill, settings);
     expect(session.planningIssues ?? []).toEqual([]);

@@ -108,13 +108,23 @@ function quietRecovery(recover: TravelLeg, splitStart: number, rate: number): Tr
 
 /** Position at the split derived from the previous stroke and the time of
  * player contact. Both candidate sides start the decision from the same base. */
-export function receivingBase(previous: MotionEvent, releaseTime: number) {
+export function receivingBase(previous: MotionEvent, releaseTime: number, next?: MotionEvent) {
   const start = movementRelease(previous);
   const landing = releaseTime + RECEIVE_REACTION_SECONDS;
   const reset = start < previous.end ? .22 / Math.min(1.5, previous.movementRate ?? 1) : 0;
   const splitStart = Math.max(landing - RECEIVE_SPLIT_SECONDS, start + reset);
   const splitEnd = Math.max(landing, splitStart + .21);
-  const target = recoveryCenter(previous);
+  let target = recoveryCenter(previous);
+  // In a fixed-side exercise the player knows the feeding lane in
+  // advance. Make space on recovery instead of running through the
+  // bounce and reversing the unit turn. Never use the sampled bounce
+  // or the eventual intercept to anticipate an automatic return.
+  const lane = next?.incomingContact?.practiceLaneX;
+  if (lane !== undefined && next?.stance && !previous.home) {
+    const side = (next.hand === 'right' ? 1 : -1) * (next.clip.startsWith('forehand') ? 1 : -1);
+    const space = (lane - target.x) * side;
+    if (space < .68) target = { ...target, x: lane - side * .68 };
+  }
   const d = horizontalDistance(previous.root, target);
   const distance = reachableDistance(splitStart - start, previous.movementRate ?? 1);
   const center = d > 0 ? between(previous.root, target, distance / d) : target;
@@ -125,7 +135,7 @@ function receive(previous: MotionEvent, next: MotionEvent, arrival: MotionEvent 
   const cue = next.incomingContact!.releaseTime;
   const start = movementRelease(previous);
   const rate = previous.movementRate ?? 1, approachRate = next.movementRate ?? rate;
-  const { center, splitStart, splitEnd } = receivingBase(previous, cue);
+  const { center, splitStart, splitEnd } = receivingBase(previous, cue, next);
   const recover = leg(previous.root, center, previous.yaw, Math.PI, rate, 'recover', start,
     undefined, start < previous.end ? .4 / Math.min(1.5, rate) : 0);
   // A player still covering the angle can split on the move. Take the
@@ -150,7 +160,7 @@ function receive(previous: MotionEvent, next: MotionEvent, arrival: MotionEvent 
   // the chosen point. Keep the physical deadline and the same committed side.
   const attack = previous.clip.startsWith('serve') && previous.tossEnabled && next.root.z < previous.root.z - 3;
   if (attack || earliest > next.start + 1e-8) {
-    const fast = receivingBase({ ...previous, movementRate: 3, rate: 3 }, cue);
+    const fast = receivingBase({ ...previous, movementRate: 3, rate: 3 }, cue, next);
     const sourceTime = (next.contactTime - next.start) * next.rate;
     const available = next.contactTime - sourceTime / 3 - fast.splitEnd;
     if (attack || courtTravel(horizontalDistance(fast.center, next.root), 3).duration > available + 1e-8) {

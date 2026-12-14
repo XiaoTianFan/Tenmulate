@@ -54,7 +54,7 @@ const cradle = new THREE.Vector3(.036, .07, -.056);
 const palmCenter = new THREE.Vector3(.054, .103, .012);
 
 const poseJoints = ['pelvis', 'spine_01', 'spine_03', 'upperarm_l', 'upperarm_r', 'thigh_l', 'calf_l', 'foot_l',
-  'thigh_r', 'calf_r', 'foot_r', 'lowerarm_l', 'lowerarm_r', 'hand_r', 'neck_01', 'Head'] as const;
+  'thigh_r', 'calf_r', 'foot_r', 'lowerarm_l', 'lowerarm_r', 'hand_r', 'hand_l', 'neck_01', 'Head'] as const;
 type PoseJoints = Record<typeof poseJoints[number], THREE.Object3D>;
 const location = (bone: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
 
@@ -473,13 +473,12 @@ export class OpponentRig {
       elbow.quaternion.setFromEuler(angles);
     }
     const transfer = this.strokeBody?.apply(sample);
-    this.strokeBody?.steer(sample, this.readyHips);
-    if (sample.travelLean && sample.movement) {
-      // Push-off and braking tilt the torso while retaining the gait's pelvis
-      // and planted-leg geometry. Stroke samples never receive this overlay.
-      const heading = sample.movement.heading;
-      this.turnInCourt(joints.spine_01, Math.cos(heading), 0, -Math.sin(heading), sample.travelLean);
-    }
+    const fixed = sample.steps;
+    const shoes = fixed ? {
+      left: stepSupport(this.stanceSupports, sample, 'left'),
+      right: stepSupport(this.stanceSupports, sample, 'right'),
+    } : undefined;
+    this.strokeBody?.steer(sample, this.readyHips, shoes);
     if (sample.lookYaw) {
       // Split the counter-turn over the neck and head, respecting the mirrored rig.
       this.turnInCourt(joints.neck_01, 0, 1, 0, .4 * sample.lookYaw);
@@ -489,7 +488,6 @@ export class OpponentRig {
     const left = location(joints.foot_l);
     const right = location(joints.foot_r);
     const stanceWeight = THREE.MathUtils.clamp(sample.stance?.weight ?? 0, 0, 1);
-    const fixed = sample.steps;
     // As the weight transfers to the front foot keep a few degrees
     // of flex in the driving leg. This is zero on the strike itself.
     const layer = sample.layers[sample.layers.length - 1];
@@ -552,10 +550,11 @@ export class OpponentRig {
       const kneeWeight = sample.stance ? 1 - (1 - stanceWeight) ** 5 : stanceWeight;
       this.legs!.plant(stance.left, stance.right, true, kneeWeight);
     } else if ((fixed || sample.footTargets) && travelFootWeight > 1e-7) {
-      const support = (side: OpponentHand, ankle: THREE.Vector3) => fixed
-        ? stepSupport(this.stanceSupports, sample, side)
-        : { point: ankle.lerp(new THREE.Vector3().copy(sample.footTargets![side]), travelFootWeight), rotation: undefined, yaw: sample.yaw, softness: 0 };
-      const targets = { left: support('left', left), right: support('right', right) };
+      const support = (side: OpponentHand, ankle: THREE.Vector3) => ({
+        point: ankle.lerp(new THREE.Vector3().copy(sample.footTargets![side]), travelFootWeight),
+        rotation: undefined, yaw: sample.yaw, softness: 0,
+      });
+      const targets = shoes ?? { left: support('left', left), right: support('right', right) };
       const leftHip = location(joints.thigh_l), rightHip = location(joints.thigh_r);
       if (fixed) clearPassingFeet(fixed, targets.left, targets.right, leftHip, rightHip, sample.movement?.pattern);
       // Lower the hips just enough that both authored stride anchors are reachable.
@@ -605,6 +604,12 @@ export class OpponentRig {
         * (authored ? 1 - overlay.support : 1) : 0;
       const useAuthoredBend = travelFootWeight < 1 || !!authored || (!!fixed && ready > 0);
       this.legs!.plant(targets.left, targets.right, useAuthoredBend, kneeWeight, stride);
+    }
+    if (sample.travelLean && sample.movement) {
+      // Lean in the court direction after the reach has tilted the
+      // local axes. This leaves both plants and the grip intact.
+      const heading = sample.movement.heading;
+      this.turnInCourt(joints.spine_01, Math.cos(heading), 0, -Math.sin(heading), sample.travelLean);
     }
     const service = serviceSteps(sample, this.stanceSupports, joints, this.model, this.group);
     if (service) this.legs!.plant(service.left, service.right, true, service.kneeGuide);

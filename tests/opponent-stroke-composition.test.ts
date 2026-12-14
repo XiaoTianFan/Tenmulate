@@ -167,9 +167,28 @@ describe('composed strokes on the delivered skeleton', () => {
     }
   });
 
-  it('keeps the rim above court through an ankle-height pickup, including the dip before impact', () => {
+  it('opens the shoulders progressively on a fast drive without moving the strike', () => {
+    // A rushed connection can more than double the preferred clock.
+    // Inspect the whole forward turn, including the last two video frames.
+    for (const clip of ['forehand', 'backhand'] as const) {
+      const e = stroke(clip, 'right', 2.4, .68 - stroke(clip).source.y);
+      const shoulders = () => position('upperarm_r').sub(position('upperarm_l')).setY(0).normalize();
+      pose(e, -.18);
+      let last = shoulders(), peak = 0;
+      for (let tick = -17; tick <= 16; tick++) {
+        pose(e, tick * e.rate / 240);
+        const current = shoulders();
+        peak = Math.max(peak, THREE.MathUtils.radToDeg(current.angleTo(last)) * 240);
+        if (!tick) expect(position('RacketContact').distanceTo(e.source)).toBeLessThan(.002);
+        last = current;
+      }
+      expect(peak).toBeLessThan(1300);
+    }
+  });
+
+  it.each([1, 3])('keeps the rim above court through an ankle-height pickup at %d× speed', rate => {
     for (const clip of ['forehand', 'backhand', 'forehand-slice', 'backhand-slice'] as const) {
-      const e = stroke(clip, 'right', 1, .25 - stroke(clip).source.y);
+      const e = stroke(clip, 'right', rate, .25 - stroke(clip).source.y);
       let lowest = Infinity;
       for (let tick = -32; tick <= 32; tick++) {
         pose(e, tick / 240);

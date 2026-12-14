@@ -1,6 +1,7 @@
 import library from '../../content/opponent-motion.json';
 import type { MotionEvent, MotionSample, StrokeId } from './opponentTimeline';
 import type { Vec3 } from '../../domain/vector';
+import { orientedStance } from './arrivalStance';
 import { movementRelease } from './opponentRecovery';
 import { contactReach } from './contactHeight';
 import type { StepSupport } from './opponentSteps';
@@ -25,8 +26,16 @@ export function planShotStance(clip: StrokeId, source: Vec3, launch: Pick<Vec3, 
   const openWeight = ease((crossAngle / radians + 6) / 32);
   const [open, closed] = clip.endsWith('volley') ? [14, 65] : clip.endsWith('slice') ? [18, 72] : forehand ? [7, 68] : [15, 72];
   const closure = closed! + (open! - closed!) * openWeight;
-  return { angle: nominalHeading + (forehand ? -1 : 1) * closure * radians,
-    kind: closure < 25 ? 'open' : closure < 50 ? 'semi-open' : 'closed' };
+  const turn = forehand ? -1 : 1;
+  const neutral = nominalHeading + (hand === 'left' ? -1 : 1) * Math.atan2(launch.x, -launch.z);
+  const preferredAngle = nominalHeading + turn * closure * radians;
+  // A fixed opening has time for both steps. Its directional preference
+  // remains available to the timed planner for a moving or linked ball.
+  const drive = clip === 'forehand' || clip === 'backhand';
+  const through = drive ? ease((closure - 45) / 21) * ease((source.y - .45) / .24) : 0;
+  const base = turn * (preferredAngle - neutral) / radians;
+  const angle = Math.max(2.5, Math.min(103, base + (98.2 - base) * through));
+  return orientedStance(angle, neutral, turn, preferredAngle);
 }
 
 /** Vertical work of the legs. The hand and spine have an independent
@@ -71,7 +80,13 @@ export function contactOffset(event: MotionEvent, localTime: number, support = 1
       load = plant + .55 * plant * (1 - plant);
     }
   }
-  const rise = ease((localTime - clip.contact) / (event.clip.endsWith('volley') ? .29 : .39));
+  // Keep the support under a low swing as it extends. A volley
+  // releases sooner to make room for the next block.
+  const t = localTime - clip.contact;
+  // A fast swing can finish before a deep leg drive has come up.
+  const faster = Math.max(0, Math.min(.6, event.rate - 1));
+  const duration = .435 + .32 * faster * ease((legs - .06) / .12);
+  const rise = event.clip.endsWith('volley') ? ease(t / .29) : ease((t - .078) / duration);
   return -legs * load * (1 - rise);
 }
 

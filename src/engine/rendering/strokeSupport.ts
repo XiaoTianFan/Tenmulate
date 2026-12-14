@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import library from '../../content/opponent-motion.json';
-import { readyAnchor, type StepPattern, type StepSupport } from '../session/opponentSteps';
-import { plantHeading } from '../session/arrivalStance';
+import { crossingStep, readyAnchor, type StepPattern, type StepSupport } from '../session/opponentSteps';
+import { limitStanceAngle, netHeading, plantHeading } from '../session/arrivalStance';
 import { supportSeconds } from '../session/opponentRecovery';
 import type { MotionEvent, MotionSample } from '../session/opponentTimeline';
 import { backhandSpace } from './strokeReach';
@@ -40,7 +40,20 @@ function highBackhand(t: number, supports: ReadonlyMap<string, FootSupport>, gro
 // Give both hands space to pass the outside knee on a low backhand.
 // Keep the same foot line on entry, through impact and into recovery.
 function plant(feet: StanceSupport, angle: number, event: MotionEvent) {
-  return rotateStanceSupport(feet, angle, backhandSpace(event));
+  const anchors = rotateStanceSupport(feet, angle, backhandSpace(event));
+  if (event.clip !== 'forehand' && event.clip !== 'backhand') return anchors;
+  // Closing the step turns the shoe line downcourt. Bring its midpoint
+  // underneath the reaching torso without narrowing the base or changing
+  // its angle. The two-handed swing already steps closer to the ball.
+  const neutral = netHeading(event);
+  const side = event.clip === 'forehand' ? 1 : -1;
+  const closed = THREE.MathUtils.smoothstep((neutral - angle) * side, .9, 1.55);
+  if (!closed) return anchors;
+  const low = 1 - THREE.MathUtils.smoothstep(event.source.y, .61, 1.11);
+  const shift = closed * side * (side === 1 ? .047 + .081 * low : .016 + .027 * low);
+  const dx = -shift * Math.cos(neutral), dz = shift * Math.sin(neutral);
+  const move = (p: StanceSupport['left']) => ({ x: p.x + dx, y: p.y, z: p.z + dz });
+  return { left: move(anchors.left), right: move(anchors.right) };
 }
 
 /** Stationary feeds and demonstrations use two fixed endpoints, just like
@@ -59,7 +72,7 @@ export function stanceSupport(supports: ReadonlyMap<string, FootSupport>, sample
   const support = supports.get(clip);
   if (!support) return;
   const ready = supports.get('ready')!;
-  const angle = THREE.MathUtils.clamp(sample.stance.angle, -75 * Math.PI / 180, 75 * Math.PI / 180);
+  const angle = limitStanceAngle(sample.stance.angle);
   const anchors = plant(support.feet, angle, event);
   const place = (side: 'left' | 'right') => {
     const step = stanceFootStep(weight, clip.startsWith('forehand') === (side === 'right'));
@@ -87,9 +100,15 @@ export function stepSupport(supports: ReadonlyMap<string, FootSupport>, sample: 
     if (!event || weight <= 0) continue;
     const support = supports.get(event.stance ? event.clip : phase + '-' + event.clip);
     if (!support) continue;
-    const angle = event.stance ? THREE.MathUtils.clamp(event.stance.angle, -75 * Math.PI / 180, 75 * Math.PI / 180) : 0;
-    const local = event.stance ? plant(support.feet, angle, event)[side] : support.feet[side];
-    const offset = new THREE.Vector3(local.x * sign, local.y, local.z).applyQuaternion(turn(event.yaw));
+    const angle = event.stance ? limitStanceAngle(event.stance.angle) : 0;
+    // A drill can prescribe a different racket hand on the next feed.
+    // Resolve each plant in its own frame, then match the physical shoe
+    // on the current rig to the one on the original path.
+    const opposite = side === 'left' ? 'right' : 'left';
+    const swap = event.hand !== sample.hand;
+    const foot = swap ? opposite : side;
+    const local = event.stance ? plant(support.feet, angle, event)[foot] : support.feet[foot];
+    const offset = new THREE.Vector3(local.x * (swap ? -sign : sign), local.y, local.z).applyQuaternion(turn(event.yaw));
     const brake = event.stance?.offset;
     if (brake) {
       // Plant the leading foot early. The other one comes through
@@ -99,9 +118,10 @@ export function stepSupport(supports: ReadonlyMap<string, FootSupport>, sample: 
       offset.x += brake.x * load;
       offset.z += brake.z * load;
     }
-    offset.add(event.root).sub(readyAnchor(event.root, event.yaw, event.hand, side));
+    const routeHand = steps.routeHand ?? sample.hand;
+    offset.add(event.root).sub(readyAnchor(event.root, event.yaw, routeHand, routeHand === sample.hand ? side : opposite));
     point.addScaledVector(offset, weight);
-    const footTurn = event.stance ? plantHeading(event, side, angle) - toeAngle(support.rotations[side]) : 0;
+    const footTurn = event.stance ? plantHeading(event, foot, angle) * (swap ? -1 : 1) - toeAngle(support.rotations[side]) : 0;
     // Both pivots under a lob already carry the change of direction.
     // Fit the toe in that moving frame. Interpolating directly toward
     // the court-facing shoe can cross the 180° slerp boundary midstep.
@@ -144,8 +164,11 @@ export function clearPassingFeet(steps: StepSupport, left: Shoe, right: Shoe,
   leftHip: THREE.Vector3, rightHip: THREE.Vector3, pattern?: StepPattern) {
   const lane = steps.lane;
   const run = pattern === 'run', lob = pattern === 'lob-chase';
-  const low = lane?.cross ? .145 : .057;
-  const high = lane?.cross ? .44 : lob ? .52 : .245;
+  // Keep the same clearance envelope until the brake is complete.
+  // The lane's crossing angle reaches zero while a shoe is still aloft.
+  const cross = pattern && crossingStep(pattern);
+  const low = cross ? .093 : .057;
+  const high = cross ? .73 : lob ? .52 : .245;
   const l = run ? runningFreedom(steps.left.lift) : THREE.MathUtils.smoothstep(steps.left.lift, low, high);
   const r = run ? runningFreedom(steps.right.lift) : THREE.MathUtils.smoothstep(steps.right.lift, low, high);
   if (!l && !r) return;
@@ -180,10 +203,10 @@ export function clearPassingFeet(steps: StepSupport, left: Shoe, right: Shoe,
   const facing = (yaw: number) => Math.sin(yaw) * a + Math.cos(yaw) * b;
   const plant = run && steps.arrival?.stance ? THREE.MathUtils.smoothstep(landing, 0, .34) : 0;
   const load = 1 - THREE.MathUtils.smoothstep(steps.arrival?.source.y ?? 1, .49, .91);
-  const clearance = (lane ? .39 + (.014 + .071 * load) * plant : .435) + .042 * Math.max(0, facing(left.yaw), -facing(right.yaw));
+  const clearance = (lane ? .406 + (.014 + .071 * load) * plant : .435) + .042 * Math.max(0, facing(left.yaw), -facing(right.yaw));
   if (gap >= clearance) return;
   const fade = (1 - THREE.MathUtils.smoothstep(along, .17, .7)) * (1 - THREE.MathUtils.smoothstep(radius2, .32, .76));
-  const release = run ? .46 : lob || lane?.cross ? 1 : .72;
+  const release = run ? .34 : lob || cross ? 1 : .72;
   const offset = (clearance - gap) * fade / Math.max(release, l + r);
   left.point.x -= l * a * offset;
   left.point.z -= l * b * offset;

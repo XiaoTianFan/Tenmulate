@@ -31,11 +31,17 @@ function choosePattern(leg: TravelLeg, d: number, lateral: number, forward: numb
   if (!leg.launch && speed < 1.06 && d > .78) return forward < -.5 ? 'backpedal' : 'walk';
   const sideways = lateral > .52 || (lateral > .36 && d < 1.85);
   if (forward < -.72 && (!sideways || d > 2.55)) return 'backpedal';
+  // Keep a diagonal recovery square when most of it is lateral.
+  // A backpedal would send the front foot behind the planted one.
+  if (leg.departure?.stance && lateral > .76 && forward < -.36) return 'shuffle';
   if (forward < -.4 && d > 2.35) return d < 3.45 ? 'shuffle' : 'backpedal';
   if (sideways) {
     if (d < .98 && speed > 1.84 && !leg.gather) return 'lateral-hop';
     if (d < 1.96 || speed < 2.1 || ((leg.gather || lateral <= .69) && d < 2.68)) return 'shuffle';
     if (d < 2.68 && lateral > .69) {
+      // Retreating into the hitting side calls for a shuffle. A reverse
+      // crossover would turn the hips against the chosen unit turn.
+      if (leg.arrival?.incomingContact && leg.arrival.stance && forward < -.36) return 'shuffle';
       // A single connecting step. Pick the free side of the coiled hips.
       const release = leg.departure;
       if (release?.stance) {
@@ -100,7 +106,13 @@ function buildSteps(leg: TravelLeg, hand: Hand) {
     : ramp ? (u: number) => sampleCourtTravel(u, ramp, leg.launch) : travelCurve);
   const peaks = running ?? split ?? spacing ?? (ramp ? travelPeaks(d, duration, ramp) : undefined);
   const gait = solveLocomotion(d, duration, lateral, peaks);
-  const pattern = running && d > 2.38 && forward > -.72 ? 'run'
+  // Circle a body ball chest-on. Running against a committed unit turn
+  // would point the belt line at the wrong sideline until the last step.
+  const arrival = leg.arrival;
+  const around = arrival?.incomingContact && arrival.stance && !leg.chaseLob
+    && dx * mirror * (arrival.clip.startsWith('forehand') ? 1 : -1) < 0;
+  const pattern = around && lateral > .42 && d > 1.05 ? 'shuffle'
+    : running && d > 2.38 && forward > -.72 ? 'run'
     : spacing && lateral > .52 ? d < .43 ? 'adjust' : 'shuffle'
     : !gather && gait.shortRun > .5 && lateral > .66 && d < 1.02
     ? 'lateral-hop' : choosePattern(leg, d, lateral, forward, gait.peakSpeed);
@@ -113,8 +125,12 @@ function buildSteps(leg: TravelLeg, hand: Hand) {
     : pattern === 'walk' ? .75 : cross ? .74 : sideStep ? .11 : .26;
   // Shoulder rotation can be committed to the shot before the last
   // foot is set. Steer the belt line separately towards a long chase.
+  // Allow the legs to retreat or advance underneath the prepared chest.
+  // An ordinary recovery, before the read, can turn farther with the feet.
+  const retreatTurn = arrival?.incomingContact && arrival.stance ? .035 : .31 + .56 * ease((lateral - .62) / .31);
   const face = pattern === 'cross-back' ? Math.PI + .67 * Math.sign(dx)
-    : pattern === 'backpedal' ? Math.PI + (.31 + .56 * ease((lateral - .62) / .31)) * dx
+    : pattern === 'backpedal' ? Math.PI + retreatTurn * dx
+    : around && pattern === 'run' ? Math.PI + .095 * dx
     : Math.PI - Math.max(-turn, Math.min(turn, Math.atan2(dx, forward)));
   const pivot = leg.arrival?.incomingContact && !leg.chaseLob;
   const plantAt = (leg.end - leg.start) / duration;
@@ -162,14 +178,17 @@ const launchLoad = .048;
 /** Take off neutrally. Only use ball direction on the way down. The
  * outside shoe meets the ground first, just before the compression that
  * the first step releases. Both poses meet on the same world anchors. */
-export function splitSupport(recovery: TravelLeg, leg: TravelLeg, hand: Hand, time: number, phase: number) {
+export function splitSupport(recovery: TravelLeg, leg: TravelLeg, hand: Hand, time: number, phase: number, fromHand = hand) {
   const route = recovery.splitLanding ? routeFor(recovery, hand) : undefined;
   const split = route?.split;
   const open = ease((phase - .34) / .51);
   const read = ease((phase - .745) / .162);
   const foot = (side: Hand) => {
     const sign = signOf(side, hand);
-    const from = readyAnchor(split?.takeoff ?? leg.from, leg.fromYaw, hand, side);
+    // In a mixed-handed drill take off on the previous ready stance.
+    // Transfer the stagger to the other foot only while airborne.
+    const takeoffSide = fromHand === hand ? side : side === 'left' ? 'right' : 'left';
+    const from = readyAnchor(split?.takeoff ?? leg.from, leg.fromYaw, fromHand, takeoffSide);
     const target = splitAnchor(leg, hand, side);
     const neutral = readyAnchor(leg.from, leg.fromYaw, hand, side);
     const wide = neutral.x + sign * .085;
@@ -247,7 +266,10 @@ export function footwork(leg: TravelLeg, time: number, hand: Hand) {
   const { left, right } = steps.sample(spacing?.placement ?? u, spacing?.stepProgress ?? curve.progress);
   const drive = route.drive(u, covered);
   const yaw = route.facing(u, drive);
-  const lean = Math.atan2(acceleration, 9.81) * .25 + speed * .008;
+  const pitch = Math.atan2(acceleration, 9.81) * .25 + speed * .008;
+  // A push back from the net starts under the hips. Throwing the
+  // shoulders back with it would reverse the follow-through.
+  const lean = reverse && pitch > 0 ? .24 * pitch : pitch;
   // Stand taller on a shuffle. Opening the hips and drawing up the
   // trailing leg change the width of the base. The leg solver supplies
   // the remaining flexion where a longer reach calls for it.

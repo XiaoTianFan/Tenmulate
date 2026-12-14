@@ -6,6 +6,7 @@ import { strokePhrases } from './strokePhrases';
 import { contactReach } from '../session/contactHeight';
 
 const smooth = THREE.MathUtils.smoothstep;
+const shortest = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 const bell = (t: number, start: number, peak: number, end: number) =>
   smooth(t, start, peak) * (1 - smooth(t, peak, end));
 
@@ -13,6 +14,34 @@ const bell = (t: number, start: number, peak: number, end: number) =>
  * slow down into recovery without easing to a stop on the ball itself. */
 function through(t: number, lead: number, span: number, end: number) {
   return (2 * smooth(t, -span, span) - 1) * smooth(t, -lead, -span) * (1 - smooth(t, span, end));
+}
+
+// Positive part with a smooth knee either side of the threshold.
+function excessTurn(value: number, width: number) {
+  const taper = Math.max(0, width - Math.abs(value));
+  return Math.max(0, value) + taper * taper / (4 * width);
+}
+
+type StepTargets = Readonly<Record<'left' | 'right', { point: THREE.Vector3 }>>;
+
+/** A fast unit turn can lead the plant, especially with independent
+ * movement and swing clocks. Limit how far the hips turn past the line
+ * between the shoes while either foot is landing or pushing off. */
+function plantLag(steps: NonNullable<MotionSample['steps']>, shoes: StepTargets, heading: number, mirror: number) {
+  const arriving = steps.arrival?.stance ? Math.max(steps.left.landing, steps.right.landing) : 0;
+  const leaving = steps.departure?.stance ? Math.max(steps.left.takeoff, steps.right.takeoff) : 0;
+  if (!arriving && !leaving) return 0;
+  const x = mirror * (shoes.right.point.x - shoes.left.point.x);
+  const z = shoes.right.point.z - shoes.left.point.z;
+  const lead = shortest(heading - Math.atan2(z, x));
+  // Give the back foot a little more freedom as it comes through.
+  const excess = excessTurn(Math.abs(lead) - (leaving > arriving ? 1.245 : 1.183), .2);
+  // Only delay the pivot. Following a passing shoe beyond square would
+  // turn the shoulders and gaze away from the incoming ball.
+  const limit = Math.min(.64, Math.max(0, heading * Math.sign(lead)));
+  if (!excess || !limit) return 0;
+  const blend = smooth(Math.max(arriving, leaving), .01, .66) * smooth(Math.hypot(x, z), .25, .56);
+  return Math.sign(lead) * blend * limit * Math.tanh(excess / limit);
 }
 
 type Transfer = Readonly<{ x: number; y: number; z: number }>;
@@ -89,38 +118,47 @@ export class StrokeBody {
   /** Steer the pelvis under the independently coiled trunk. Extract the
    * current twist relative to ready, leaving the authored tilt and roll
    * intact. Limit the extra separation on an inside-out approach. */
-  steer(sample: MotionSample, ready: THREE.Quaternion) {
+  steer(sample: MotionSample, ready: THREE.Quaternion, shoes?: StepTargets) {
     const intent = sample.steps?.hip;
     const event = sample.event ?? sample.upperBody?.event;
-    const fitted = event && event.stance?.stepIn !== undefined;
-    if (!intent?.weight && !fitted) return;
+    if (!intent?.weight && !event?.stance) return;
     const v = this.vertical;
     const q = this.before.copy(this.hips.quaternion).multiply(this.inverse.copy(ready).invert());
     const twist = 2 * Math.atan2(v.x * q.x + v.y * q.y + v.z * q.z, q.w);
     const mirror = sample.hand === 'right' ? 1 : -1;
-    const shortest = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+    const layer = sample.layers[sample.layers.length - 1];
+    const stance = event?.stance;
+    const side = event?.clip.startsWith('forehand') ? -1 : 1;
+    const base = event && stance ? shortest(event.yaw - sample.yaw) * mirror + stance.angle : 0;
     let pivot = 0;
-    if (fitted && event.stance) {
+    if (event && stance && layer?.clip === event.clip) {
       // Leave the trunk coiled while an open stance loads. Driving the
       // pelvis all the way to the shoulder angle crosses the legs.
-      const layer = sample.layers[sample.layers.length - 1];
-      if (layer?.clip === event.clip) {
-        const neutral = shortest(Math.PI - sample.yaw) * mirror;
-        const base = shortest(event.yaw - sample.yaw) * mirror + event.stance.angle;
-        const reach = shortest(twist - base);
-        const allowance = .29 + .13 * Math.abs(shortest(base - neutral));
-        const side = event.clip.startsWith('forehand') ? -1 : 1;
-        const excess = reach * side - allowance;
-        const taper = Math.max(0, .32 - Math.abs(excess));
-        pivot = -side * .55 * (Math.max(0, excess) + taper * taper / 1.28) * layer.weight;
-      }
+      const neutral = shortest(Math.PI - sample.yaw) * mirror;
+      const allowance = .29 + .13 * Math.abs(shortest(base - neutral));
+      const excess = shortest(twist - base) * side - allowance;
+      pivot = -side * .55 * excessTurn(excess, .32) * layer.weight;
     }
     if (intent?.weight) {
       const target = (intent.yaw - sample.yaw) * mirror;
       pivot += shortest(target - twist - pivot) * intent.weight;
     }
+    if (event && stance && sample.stance && layer?.clip === event.clip) {
+      // On a closed plant the front foot is across the rear foot. Do not
+      // unwind the pelvis through the planted knee. Gradually free it as
+      // the weight transfers and the shoes release into recovery.
+      const closed = smooth(side * (stance.angle - netHeading(event)), 1.05, 1.56);
+      const t = layer.time - OPPONENT_MOTION.clips[event.clip].contact;
+      const allowance = .858 + .345 * smooth(t, -.08, .308);
+      const uncoil = side * shortest(base - twist - pivot);
+      pivot += side * closed * excessTurn(uncoil - allowance, .24) * sample.stance.weight;
+    }
+    if (shoes && sample.steps) {
+      const heading = shortest(shortest(Math.PI - sample.yaw) * mirror - twist - pivot);
+      pivot += plantLag(sample.steps, shoes, heading, mirror);
+    }
     this.pivot(pivot);
-    if (event && (fitted || sample.movement?.pattern === 'lob-chase')) this.limitCoil(sample, event);
+    if (event && (stance || sample.movement?.pattern === 'lob-chase')) this.limitCoil(sample, event);
   }
 
   /** During a run around the ball or a chase under a lob, the belt
@@ -139,9 +177,29 @@ export class StrokeBody {
       .applyQuaternion(q).projectOnPlane(up);
     const twist = Math.atan2(this.axis.crossVectors(belt, chest).dot(up), belt.dot(chest));
     const excess = Math.abs(twist) - .82;
-    if (excess <= 0) return;
-    const relax = excess - .21 * Math.tanh(excess / .21);
-    const correction = -Math.sign(twist) * relax * (1 - smooth(t, -.14, 0)) * layer.weight;
+    const relax = excess > 0 ? excess - .21 * Math.tanh(excess / .21) : 0;
+    let correction = -Math.sign(twist) * relax * (1 - smooth(t, -.14, 0)) * layer.weight;
+    if (event.stance) {
+      // The shoulders face the hitting sideline. Leave the neck room to
+      // look back at the incoming line, including on a diagonal sprint.
+      // Use the scheduled crossing so rendering without a ball or seeking
+      // cannot change the swing. The strike itself is calibrated.
+      const side = event.clip.startsWith('forehand') ? 1 : -1;
+      const hand = event.hand === 'left' ? -1 : 1;
+      chest.applyQuaternion(this.hips.parent!.quaternion);
+      const heading = Math.atan2(chest.z, chest.x) + hand * (Math.PI - sample.yaw) - correction;
+      const turn = side * Math.atan2(Math.sin(heading), Math.cos(heading));
+      const net = event.incomingContact?.netPoint;
+      const sight = net ? side * hand * Math.atan2(net.x - sample.root.x, Math.max(1, sample.root.z)) : 0;
+      const follow = 1.472 + Math.max(-.42, sight) + .238 * smooth(t, -.374, -.187);
+      const limit = Math.min(side === 1 ? 1.67 : 1.78, net ? follow : Infinity);
+      const over = turn - limit + .275;
+      if (over > 0) {
+        const soften = over - .275 * Math.tanh(over / .275);
+        correction += side * soften * (1 - smooth(t, -.115, -.024)) * layer.weight;
+      }
+    }
+    if (!correction) return;
     this.axis.copy(up).applyQuaternion(this.inverse.copy(q).invert());
     this.spine.rotateOnWorldAxis(this.axis, correction);
   }
@@ -193,6 +251,7 @@ export class StrokeBody {
     const drive = through(t, volley ? .33 : .325, volley ? .118 : .088, volley ? .355 : .424) * weight;
     const wrap = bell(t, 0, volley ? .122 : .25, volley ? .39 : .72) * weight;
     const room = 1 - .36 * pressed;
+    const compressed = Math.max(0, 1 - 1.1 / event.rate);
     const brake = overhead ? undefined : braking(sample, t);
     let turn: number, bank: number, lift: number;
     if (overhead) {
@@ -218,6 +277,11 @@ export class StrokeBody {
       const coil = smooth(t, -.9, -.586) * (1 - smooth(t, -.248, -.075)) * weight;
       turn = side * (.108 * drive + (.14 * open + .055) * room * wrap + .205 * coil
         + .072 * pressed * wind + (clip === 'backhand' ? .15 : .068) * block);
+      // Share a compressed drive across more of the shoulder turn.
+      // Release before the drop and carry the turn through the finish.
+      // Both terms are zero at contact, with a continuous velocity.
+      const pace = compressed * weight * (clip === 'backhand' ? 1 : .61);
+      turn -= side * pace * (.382 * through(t, .26, .082, .242) - .352 * bell(t, -.275, -.084, 0));
       bank = -side * ((.02 + .053 * spin + .03 * low) * drive - .044 * wind);
       const finish = clip === 'backhand' ? .374 + .211 * spin : -.115 + .139 * spin;
       lift = finish * room * wrap
@@ -243,7 +307,14 @@ export class StrokeBody {
       if (volley || slice) {
         lift -= (volley ? .19 : .235) * finish;
         // Carry the handle over the leg before settling into the finish.
-        if (clip === 'forehand-slice') lift += .268 * lowPickup(event) * bell(t, 0, .115, .26) * weight;
+        if (slice) {
+          const forehand = clip === 'forehand-slice';
+          // Cut down through contact and carry the handle clear of the
+          // catching leg before letting the slicing arm settle.
+          const sweep = .34 * bell(t, 0, forehand ? .151 : .12, .425);
+          const clear = (forehand ? .04 : .115) * bell(t, 0, .049, .157);
+          lift += (sweep + clear) * lowPickup(event) * weight;
+        }
       } else {
         // Shorten the dip into a very low rising ball. Preserve a
         // through velocity at contact and leave clearance under the rim.
@@ -252,6 +323,10 @@ export class StrokeBody {
         if (clip === 'forehand') {
           const arm = this.arms[0];
           arm.upper.rotateOnWorldAxis(arm.forward, -.325 * finish);
+          // Leave room under the rim on an explicitly low angled pickup.
+          const skid = 1 - smooth(event.source.y, .22, .447);
+          const turnLift = .26 * compressed * bell(t, -.186, -.061, 0);
+          lift += skid * (.38 * smooth(netHeading(event), .34, 1.39) * bell(t, -.213, -.091, 0) + turnLift) * weight;
         } else {
           // Keep both hands on the grip as they clear the knee. A
           // cross-body drop needs room earlier than a straight pickup.
@@ -266,7 +341,9 @@ export class StrokeBody {
       }
     }
     this.spine.rotateY(turn * .56);
-    this.spine.rotateX((.071 + .06 * low) * wind + .038 * wrap);
+    // The reach already loads the torso. Keep a little of that forward
+    // inclination under the wrap instead of doubling it in the takeback.
+    this.spine.rotateX((.051 - .036 * low) * wind + (.052 + .06 * low) * wrap);
     if (brake) {
       this.spine.rotateZ(-.044 * brake.x);
       this.spine.rotateX(.039 * brake.z);

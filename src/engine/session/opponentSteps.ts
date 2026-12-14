@@ -2,7 +2,7 @@ import library from '../../content/opponent-motion.json';
 import type { Vec3 } from '../../domain/vector';
 import type { MotionEvent } from './opponentTimeline';
 import type { TravelLeg } from './opponentRecovery';
-import { plantHeading } from './arrivalStance';
+import { netHeading, plantHeading } from './arrivalStance';
 import type { LocomotionPlan } from './locomotion';
 
 export type Hand = 'left' | 'right';
@@ -11,6 +11,8 @@ export type StepPattern = 'adjust' | 'shuffle' | 'lateral-hop' | 'cross-front' |
 export type FootPose = Readonly<{ point: Vec3; yaw: number; takeoff: number; landing: number; lift: number; roll?: number }>;
 export type StepSupport = Readonly<{
   left: FootPose; right: FootPose; departure?: MotionEvent; arrival?: MotionEvent;
+  /** Hand used to lay out the path if this frame still shows the other arm. */
+  routeHand?: Hand;
   lane?: Readonly<{ x: number; z: number; cross?: number }>;
   compression?: number;
   hip?: Readonly<{ yaw: number; weight: number }>;
@@ -174,7 +176,7 @@ export function planSteps(leg: TravelLeg, hand: Hand, route: StepRoute) {
     place(rear, .055, .39, .447, .092, { ...across(0, -.23), curl: .14 });
     place(lead, .236, .604, .63, .085, { ...across(.081, .21), curl: .13 });
     // Set the inside shoe under the hips before stepping out to brake.
-    place(rear, .46, .697, .702, .062, across(-.151, -.204));
+    place(rear, .46, .697, .702, .062, across(-.22, -.235));
     place(lead, .66, .945, 1, .067);
     // Begin gathering before the trunk drops into the shot. A
     // decelerating body would otherwise pull the rear leg straight.
@@ -265,13 +267,19 @@ export function planSteps(leg: TravelLeg, hand: Hand, route: StepRoute) {
     const duty = reverse ? mix(.43, .205, ease((gait.peakSpeed - 2) / 2)) : .43;
     const sprint = lob ? ease((gait.peakSpeed - 3.8) / 2.65) : 0;
     const stance = Math.min(duty * spacing, gait.stance * spacing, .255 - .121 * sprint);
-    const retreat = reverse && leg.departure;
-    const entry = Math.min(stance, retreat ? .024 : leg.departure ? .108 : .18);
+    // Free the front leg first when backing out of a deep step-in.
+    // Otherwise the back shoe retreats with the hips, leaving the front
+    // toe fixed too far forward and forcing a second squat.
+    const retreat = reverse ? leg.departure : undefined;
+    const closed = retreat?.stance ? ease((Math.abs(retreat.stance.angle - netHeading(retreat)) - .84) / .86) : 0;
+    const leadShoe = retreat?.clip.startsWith('forehand') ? 'left' : 'right';
+    const front = retreat && retreat.hand !== hand ? opposite(leadShoe) : leadShoe;
+    const entry = Math.min(stance, retreat ? .024 + .056 * closed : leg.departure ? .108 : .18);
     // On a step into the court the rear foot can land a little
     // earlier. Leave room for it behind the hips on a short stride.
     const forwardPlant = run && !lob && enter ? .35 * stepIn * ease((forward - .4) / .54) : 0;
     const exit = Math.min(stance, leg.arrival ? .13 : .18) + Math.min(forwardPlant, Math.max(0, (spacing - .65) * .72));
-    const first = lob ? opposite(direction)
+    const first = closed > .32 ? front : lob ? opposite(direction)
       : enter && forward > .4 ? (intervals % 2 ? outside : opposite(outside))
       : lateral > .46 && !reverse ? rear : lead;
     lane = { x: mirror * (reverse ? dz : -dz), z: mirror * (reverse ? -dx : dx) };
@@ -312,6 +320,7 @@ export function planSteps(leg: TravelLeg, hand: Hand, route: StepRoute) {
       place(side, start, end, station, height, {
         x: dropStep ? .209 * mirror * sign - .33 * dx : (lane.x * across + mirror * lateralRoom) * sign + (pivot ? -.025 * dx : 0),
         z: dropStep ? -.45 * dz : lane.z * across * sign + (pivot ? -.025 * dz : 0), yaw, curl: heel,
+        skew: i === 0 && side === front ? -.1 * closed : 0,
       });
     }
   }

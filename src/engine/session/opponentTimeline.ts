@@ -11,6 +11,7 @@ import type { ShotDefinitionV1 } from '../../content/types';
 import type { Vec3 } from '../../domain/vector';
 import type { IncomingContact } from './bounceContact';
 import type { ResolvedTrajectory } from '../trajectory/physics';
+import { backhandStep } from './contactHeight';
 import { contactOffset, planShotStance, sampleShotStance } from './opponentStance';
 
 export const OPPONENT_MOTION = library;
@@ -35,7 +36,7 @@ export type MotionEvent = Readonly<{
   home?: Vec3; recoveryPolicy?: 'home' | 'auto' | 'recover' | 'direct';
   tossEnabled?: boolean;
   incomingContact?: IncomingContact;
-  stance?: Readonly<{ angle: number; kind: 'open' | 'semi-open' | 'closed';
+  stance?: Readonly<{ angle: number; kind: 'open' | 'semi-open' | 'step-in' | 'closed';
     /** Preserve the directional cue when fitting a timed, graded step. */
     preferredAngle?: number; stepIn?: number;
     /** Braking feet settle partway between impact and the end of the run. */
@@ -60,6 +61,14 @@ export const rotateMotionPoint = (point: readonly number[], yaw: number, hand: '
   return { x: x * Math.cos(yaw) + z * Math.sin(yaw), y: (point[1] ?? 0) * library.scale + library.floorOffset, z: -x * Math.sin(yaw) + z * Math.cos(yaw) };
 };
 
+/** The same contact radius drives feed placement, footwork cost and playback. */
+export function strokeOffset(clip: StrokeId, yaw: number, hand: 'left' | 'right', height: number): Vec3 {
+  const point = motionClip(clip).contactLocal!;
+  if (clip !== 'backhand') return rotateMotionPoint(point, yaw, hand);
+  const step = backhandStep(height);
+  return rotateMotionPoint([point[0] - step.x / library.scale, point[1], point[2] - step.z / library.scale], yaw, hand);
+}
+
 export const motionEvent = (repetition: MotionRepetition): MotionEvent => {
   const { shot, index, startTime } = repetition, clip = strokeForShot(shot, index), metadata = motionClip(clip);
   // Uniform source-clock scaling preserves all phase ratios and contact anchors.
@@ -73,7 +82,7 @@ export const motionEvent = (repetition: MotionRepetition): MotionEvent => {
   // velocity (wind/spin can make that differ from the line to the landing).
   const nominalHeading = Math.atan2(metadata.launchDirectionLocal?.[0] ?? 0, metadata.launchDirectionLocal?.[2] ?? 1);
   const yaw = Math.atan2(launch.x, launch.z) - nominalHeading * (shot.opponentHand === 'left' ? -1 : 1);
-  const local = rotateMotionPoint(metadata.contactLocal!, yaw, shot.opponentHand);
+  const local = strokeOffset(clip, yaw, shot.opponentHand, shot.source.y);
   // Overheads borrow the elevated strike, never a service toss or its wind-up.
   const receive = repetition.incomingContact && shot.family !== 'serve';
   const entryTime = receive || repetition.preparedApproach
@@ -111,6 +120,8 @@ export type BallFocus = Readonly<{
 }>;
 export type MotionSample = Readonly<{
   root: Vec3; yaw: number; hand: 'left' | 'right';
+  /** Shared ready grip when a drill changes racket hand between feeds. */
+  gripChange?: number;
   layers: MotionLayers;
   legLayers?: MotionLayers;
   steps?: StepSupport;
@@ -144,15 +155,23 @@ export function receivingFocus(sample: MotionSample, time: number, ball?: Vec3):
       weight: smoothStep(rise / .19) * (1 - smoothStep((age - .016) / .164)) };
   }
   if (!event) return;
-  const live = !!event.incomingContact;
+  const live = event.incomingContact;
   const age = (time - event.contactTime) * (live ? 1 : event.rate);
   if (age >= .26) return;
   const weight = (sample.upperBody?.weight ?? 1) * (1 - smoothStep((age - .03) / .23));
-  const amount = smoothStep((age + .312) / .27);
-  // A feed or a scrubbed preview may have no visible incoming flight.
-  // Ease into its known contact instead of snapping there on the last frame.
-  if (!live || !ball) return amount ? { target: event.source, weight: weight * amount } : undefined;
+  // Stay with the incoming ball longer on a live receive. A feed has
+  // no approach to track and can settle into the strike a little earlier.
+  const amount = live ? smoothStep((age + .244) / .238) : smoothStep((age + .312) / .27);
+  if (!live) return amount ? { target: event.source, weight: weight * amount } : undefined;
   if (amount === 1) return { target: event.source, weight };
+  if (!ball) {
+    // A scrubbed pose can lack the visible ball. Use the incoming line
+    // across the net for gaze only, never to relocate the actual ball.
+    const net = live.netPoint ?? { x: 0, y: 1.3, z: 0 };
+    const from = live.netTime ?? time;
+    const t = Math.max(0, (time - from) / Math.max(.01, event.contactTime - from));
+    ball = { x: mix(net.x, event.source.x, t), y: mix(net.y, event.source.y, t), z: mix(net.z, event.source.z, t) };
+  }
   if (!amount) return { target: ball, weight };
   return { target: ball, weight, intercept: { point: event.source, amount } };
 }
@@ -252,7 +271,7 @@ export const sampleOpponentTimeline = (events: readonly MotionEvent[], time: num
     const plan = transition(from, next);
     const incoming = previous?.entryTime && time < Math.max(previous.end, plan.splitEnd, plan.recover.end)
       ? approachTo(previous, events[lo - 2]) : undefined;
-    const base = sampleRecovery(plan, time, next?.hand ?? previous.hand, incoming);
+    const base = sampleRecovery(plan, time, next?.hand ?? previous.hand, incoming, from.hand);
     const arrival = (plan.approach ?? plan.recover).arrival;
     return sampleTransition(base, plan, incoming?.arrival ?? previous, arrival ?? next, time);
   }
