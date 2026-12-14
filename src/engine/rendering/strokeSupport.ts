@@ -75,7 +75,9 @@ export function stanceSupport(supports: ReadonlyMap<string, FootSupport>, sample
   const angle = limitStanceAngle(sample.stance.angle);
   const anchors = plant(support.feet, angle, event);
   const place = (side: 'left' | 'right') => {
-    const step = stanceFootStep(weight, clip.startsWith('forehand') === (side === 'right'));
+    const outside = clip.startsWith('forehand') === (side === 'right');
+    const step = stanceFootStep(event.feed && sample.feedTime !== undefined && outside
+      ? Math.min(1, 1.5 * weight) : weight, outside);
     const point = new THREE.Vector3().copy(ready.feet[side]).lerp(anchors[side], step.progress);
     point.y += step.lift;
     const pivot = plantHeading(event, side, angle) - toeAngle(support.rotations[side]);

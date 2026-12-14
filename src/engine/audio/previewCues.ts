@@ -3,7 +3,7 @@ import type { ResolvedTrajectory } from '../trajectory/physics';
 import { appendFlightCues } from './sessionCues';
 import { AudioCueCursor, type SpatialCue } from './spatialCues';
 export type PreviewFlight = Readonly<{ trajectory: ResolvedTrajectory; time: number; endTime?: number }>;
-export type PreviewAudioFrame = (time: number, flights: readonly PreviewFlight[], camera: CameraConfiguration) => void;
+export type PreviewAudioFrame = (time: number, flights: readonly PreviewFlight[], camera: CameraConfiguration, feedBounce?: SpatialCue) => void;
 
 /** Flight age comes from the renderer, including continuous-preview batch offsets. */
 export function previewFlightCues(time: number, flights: readonly PreviewFlight[]): SpatialCue[] {
@@ -25,7 +25,7 @@ export class PreviewAudioCursor extends AudioCueCursor {
     this.flights = []; this.schedule = [];
   }
 
-  advanceFlights(time: number, flights: readonly PreviewFlight[], running: boolean) {
+  advanceFlights(time: number, flights: readonly PreviewFlight[], running: boolean, feedBounce?: SpatialCue) {
     const delta = time - this.previous;
     if (!running) flights = [];
     const same = (a: PreviewFlight, b: PreviewFlight) =>
@@ -41,6 +41,9 @@ export class PreviewAudioCursor extends AudioCueCursor {
       timeline = expired.length
         ? this.schedule.concat(previewFlightCues(this.previous, expired)).sort((a, b) => a.time - b.time)
         : this.schedule;
+    }
+    if (feedBounce && feedBounce.time > this.previous && feedBounce.time <= time) {
+      timeline = timeline.concat(feedBounce).sort((a, b) => a.time - b.time);
     }
     this.flights = flights;
     return this.advance(timeline, time, running);

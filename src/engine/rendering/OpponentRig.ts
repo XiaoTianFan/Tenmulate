@@ -23,6 +23,7 @@ import { StrokeReach } from './strokeReach';
 import { readyGrip } from './readyGrip';
 import { restTracks, strokeTracks } from './strokeTracks';
 import { OpponentLegs } from './opponentLegs';
+import { FeedArm } from './feedArm';
 import { followBall } from './opponentHead';
 
 export type OpponentLoadReport = Readonly<{
@@ -94,6 +95,7 @@ export class OpponentRig {
   private readonly bindRotations = new Map<string, THREE.Quaternion>();
   private readonly stanceSupports = new Map<string, FootSupport>();
   private readonly tossOffsets = new Map<string, THREE.Vector3>();
+  private feedArm?: FeedArm;
   private reach: StrokeReach | null = null;
   private disposed = false;
 
@@ -281,6 +283,7 @@ export class OpponentRig {
       this.legs = new OpponentLegs(model, this.bindRotations);
       this.cacheStanceSupports();
       this.joints = Object.fromEntries(poseJoints.map(name => [name, model.getObjectByName(name)!])) as PoseJoints;
+      this.feedArm = new FeedArm(this.joints.upperarm_l, this.joints.lowerarm_l, this.joints.hand_l);
       this.bakedCorrections = Object.values(this.joints).map(bone =>
         ({ bone, position: bone.position.clone(), quaternion: bone.quaternion.clone() }));
     }
@@ -613,6 +616,7 @@ export class OpponentRig {
     }
     const service = serviceSteps(sample, this.stanceSupports, joints, this.model, this.group);
     if (service) this.legs!.plant(service.left, service.right, true, service.kneeGuide);
+    if (sample.feedTime !== undefined) this.feedArm?.apply(this.group, sample);
     if (focus && focus.weight > 0) {
       joints.neck_01.updateWorldMatrix(true, false);
       followBall(joints.Head, this.bindRotations.get('Head')!, focus, isServeMotion(stroke) || stroke === 'backhand-overhead');
@@ -630,6 +634,11 @@ export class OpponentRig {
   serviceBall(sample: MotionSample) {
     const event = sample.event;
     const hand = this.racketSockets.left;
+    if (sample.feedBall) return sample.feedBall;
+    if (sample.carryBall && hand) return hand.localToWorld(cradle.clone());
+    if (sample.feedTime !== undefined && sample.feedTime < 0 && this.feedArm) {
+      return this.feedArm.heldBall(sample, cradle);
+    }
     if (!event?.tossEnabled || !hand) return sample.toss;
     const meta = OPPONENT_MOTION.clips[event.clip];
     if (!('tossRelease' in meta)) return null;
@@ -679,5 +688,6 @@ export class OpponentRig {
     this.bindRotations.clear();
     this.stanceSupports.clear();
     this.reach = null;
+    this.feedArm = undefined;
   }
 }

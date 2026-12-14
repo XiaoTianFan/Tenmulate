@@ -172,7 +172,8 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
     const fit = opening.fit;
     const contactCamera = !serve && fit.contact ? playerContactCamera(event, fit.contact.position) : event.camera;
     if (index === 0 && !selection) initialCamera = contactCamera;
-    let rep = repetition(opening.shot, fit.trajectory, Math.max(3, endTime + .5), event);
+    let rep: CompiledRepetition = { ...repetition(opening.shot, fit.trajectory, Math.max(3, endTime + .5), event),
+      openingFeed: !serve };
     const previous = repetitions.at(-1), lead = motionEvent(rep).contactTime - motionEvent(rep).start;
     const restStart = endTime, restSeconds = index > 0 && index % workBlock === 0 ? Math.max(0, settings.restSeconds) : 0;
     const travel = index === 0 ? 0 : cameraTravelSeconds(lastCamera, contactCamera, movement / 100);
@@ -283,7 +284,7 @@ export function compilePlayerDrill(drill: DrillDefinitionV2, settings: SessionSe
 
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
-    return { solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-player-drills-v27', contentVersion: '2026.09.09',
+    return { solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-player-drills-v28', contentVersion: '2026.09.09',
       drill, settings: { ...settings, mode: 'drill', rhythmPercent: rhythm, movementPercent: movement, shotIntervalSeconds: interval, workBlockSize: workBlock },
       mode: 'drill', repetitions: [...repetitions], restPeriods: [...restPeriods], duration: Math.max(endTime, last ? recoveryTiming(motionEvent(last)).end + .15 : 3),
       motionTimingAdjusted, rhythmPercent: rhythm, cameraTimeline: { initial: initialCamera ?? DEFAULT_DRILL_CAMERA,

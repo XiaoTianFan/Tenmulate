@@ -2,6 +2,7 @@ import { AdaptiveResolution, ContactShadows, courtRatio, mobileAuto } from './co
 import { feltMap, finishBall, orientBall } from './tennisBall';
 import { releaseSurfaceUpload } from './playingSurface';
 import { PlayerCameraControl } from './PlayerCameraControl';
+import { feedBounceCue, type SpatialCue } from '../audio/sessionCues';
 import type { PreviewAudioFrame } from '../audio/previewCues';
 import * as THREE from 'three';
 import { capturePixelRatio } from '../capture/CourtCapture';
@@ -354,7 +355,7 @@ export class TennisScene {
     if (!this.session) this.elapsed = 0;
     const family = trajectory.intent.shotType ?? trajectory.intent.family;
     this.feedSequence = undefined;
-    this.previewEvent = motionEvent({ index: 0, startTime: 3, trajectory, shot: {
+    this.previewEvent = motionEvent({ index: 0, startTime: 3, openingFeed: trajectory.intent.source.z > 0 && family !== 'serve', trajectory, shot: {
       ...SHOTS[0]!, ...trajectory.intent, family: family === 'serve' || family === 'overhead' || family === 'volley' || family === 'lob' ? family : 'groundstroke',
       opponentHand: trajectory.intent.opponentHand ?? 'right', paceKmh: trajectory.resolved.launchSpeedKmh,
     } });
@@ -865,6 +866,7 @@ export class TennisScene {
     this.profiler?.beginFrame(now, document.visibilityState === 'visible');
     const delta = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
+    const previousTime = this.elapsed;
     if (this.sessionClock) this.elapsed = this.sessionClock.current;
     else if (this.running) this.elapsed += delta * this.playbackRate;
     if (this.session && !this.session.previewLoop && !this.session.planningIssues?.length
@@ -881,6 +883,7 @@ export class TennisScene {
     let opponentRoot: MotionSample['root'] | undefined;
     let practiceRepetition: CompiledRepetition | undefined;
     let cameraTimeline = this.session?.cameraTimeline;
+    let feedBounce: SpatialCue | undefined;
     const audioFlights: { trajectory: ResolvedTrajectory; time: number }[] = [];
     if (this.trajectory) {
       const duration = this.trajectory.samples.at(-1)?.time ?? 0;
@@ -940,6 +943,13 @@ export class TennisScene {
         } else delete this.canvas.dataset.contactError;
       }
       this.profiler?.mark('opponent');
+      if (this.onPreviewAudioFrame && motion?.event?.feed) {
+        // Editor loops reuse motion time. Report only the actual crossing
+        // on the continuous playback clock, even if a slow frame spans it.
+        const offset = this.elapsed - motionTime;
+        const impact = motion.event.contactTime - motion.event.feed.rise + offset;
+        if (previousTime < impact && impact <= this.elapsed) feedBounce = feedBounceCue(motion.event, offset);
+      }
       const serviceBall = motion && this.opponent.serviceBall(motion);
       this.ensureBallCount(Math.max(1, visibleFlights.length + (serviceBall ? 1 : 0)));
       for (let index = 0; index < this.balls.length; index += 1) {
@@ -1005,7 +1015,7 @@ export class TennisScene {
       };
       this.applyCamera();
     }
-    this.onPreviewAudioFrame?.(this.elapsed, audioFlights, this.cameraConfiguration);
+    this.onPreviewAudioFrame?.(this.elapsed, audioFlights, this.cameraConfiguration, feedBounce);
     this.audience.update(this.elapsed);
     this.landingZoneControl.update();
     this.returnLandingZoneControl.update();

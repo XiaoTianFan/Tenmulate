@@ -25,8 +25,8 @@ export function usePreviewAudio(environment: EnvironmentConfiguration, surface: 
     document.addEventListener('click', unlock); document.addEventListener('keydown', unlock);
     return () => { document.removeEventListener('click', unlock); document.removeEventListener('keydown', unlock); };
   }, [soundEnabled]);
-  return useCallback<PreviewAudioFrame>((time, flights, camera) => {
-    for (const cue of cursor.current.advanceFlights(time, flights, running && soundEnabled && !document.hidden)) {
+  return useCallback<PreviewAudioFrame>((time, flights, camera, feedBounce) => {
+    for (const cue of cursor.current.advanceFlights(time, flights, running && soundEnabled && !document.hidden, feedBounce)) {
       practiceAudio.playCue(cue, levels[cue.kind], 0, cueSpatialMix(cue.position, camera), time);
     }
     practiceAudio.tick();

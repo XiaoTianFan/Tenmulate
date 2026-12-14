@@ -1,6 +1,8 @@
 import { COURT } from '../../domain/court';
 import type { Vec3 } from '../../domain/vector';
 import type { CompiledSession } from '../session/compileSession';
+import { feedPosition } from '../session/feedBall';
+import { motionEvent, type MotionEvent } from '../session/opponentTimeline';
 import { outgoingFlightEnd, returnFlightEnd } from '../session/sessionFlights';
 import type { ResolvedTrajectory } from '../trajectory/physics';
 
@@ -28,9 +30,23 @@ export function appendFlightCues(cues: SpatialCue[], trajectory: ResolvedTraject
   });
 }
 
+/** The hand-fed ball shares the shot's contact, but has its own soft
+ * court impact before any outgoing flight exists. */
+export function feedBounceCue(event: MotionEvent, offset = 0): SpatialCue | undefined {
+  if (!event.feed) return;
+  const time = event.contactTime - event.feed.rise + offset;
+  return { id: `feed:${event.index}:${Math.round(time * 1000)}`, kind: 'bounce', time,
+    position: feedPosition(event, -event.feed.rise), speedKmh: event.feed.speedKmh };
+}
+
 /** Clip impacts to the same handoffs as sessionFlights. Independent feeds may overlap. */
 export function spatialSessionCues(session: CompiledSession): SpatialCue[] {
   const cues: SpatialCue[] = [];
+  for (const rep of session.repetitions ?? []) {
+    if (!rep.openingFeed) continue;
+    const bounce = feedBounceCue(motionEvent(rep));
+    if (bounce) cues.push(bounce);
+  }
   if (session.scheduledFlights) {
     session.scheduledFlights.forEach((flight, index) =>
       appendFlightCues(cues, flight.trajectory, index, flight.startTime, flight.endTime));

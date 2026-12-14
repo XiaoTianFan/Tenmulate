@@ -1,4 +1,5 @@
 import { movementRelease, overheadEntry, planRecovery, sampleRecovery, sampleTravel } from './opponentMovement';
+import { feedClock, feedLead, feedPlant, feedPosition, planFeed, type FeedBall } from './feedBall';
 import { runningContact } from './runningContact';
 import type { MovementStage, RecoveryPlan } from './opponentMovement';
 import { RECEIVE_REACTION_SECONDS, recoveryTiming, type TravelLeg } from './opponentRecovery';
@@ -35,6 +36,7 @@ export type MotionEvent = Readonly<{
   previewOrigin?: Vec3;
   home?: Vec3; recoveryPolicy?: 'home' | 'auto' | 'recover' | 'direct';
   tossEnabled?: boolean;
+  feed?: FeedBall;
   incomingContact?: IncomingContact;
   stance?: Readonly<{ angle: number; kind: 'open' | 'semi-open' | 'step-in' | 'closed';
     /** Preserve the directional cue when fitting a timed, graded step. */
@@ -45,7 +47,7 @@ export type MotionEvent = Readonly<{
 export type MotionRepetition = Readonly<{ index: number; startTime: number; shot: ShotDefinitionV1;
   trajectory?: Pick<ResolvedTrajectory, 'launchVelocity'>;
   motionRate?: number; movementRate?: number; home?: Vec3; recoveryPolicy?: MotionEvent['recoveryPolicy']; preparedApproach?: boolean;
-  incomingContact?: IncomingContact; previewOrigin?: Vec3 }>;
+  incomingContact?: IncomingContact; previewOrigin?: Vec3; openingFeed?: boolean }>;
 
 export const strokeForShot = (shot: Pick<ShotDefinitionV1, 'family' | 'spin' | 'source' | 'opponentHand' | 'stroke' | 'backhandStyle' | 'serveRhythm'>, _index: number): StrokeId => {
   if (shot.family === 'serve') return shot.serveRhythm === 'compact' ? 'serve-compact' : 'serve';
@@ -71,8 +73,8 @@ export function strokeOffset(clip: StrokeId, yaw: number, hand: 'left' | 'right'
 
 export const motionEvent = (repetition: MotionRepetition): MotionEvent => {
   const { shot, index, startTime } = repetition, clip = strokeForShot(shot, index), metadata = motionClip(clip);
-  // Uniform source-clock scaling preserves all phase ratios and contact anchors.
-  // Compact remains its own clip; it receives no additional hidden multiplier.
+  // A self-feed gets a separate gather and bounce clock. The strike
+  // and follow-through keep the selected stroke rate.
   const rate = repetition.motionRate ?? 1;
   const velocity = repetition.trajectory?.launchVelocity;
   const launch = velocity && Number.isFinite(velocity.x) && Number.isFinite(velocity.z) && Math.hypot(velocity.x, velocity.z) > 1e-6
@@ -85,22 +87,26 @@ export const motionEvent = (repetition: MotionRepetition): MotionEvent => {
   const local = strokeOffset(clip, yaw, shot.opponentHand, shot.source.y);
   // Overheads borrow the elevated strike, never a service toss or its wind-up.
   const receive = repetition.incomingContact && shot.family !== 'serve';
-  const entryTime = receive || repetition.preparedApproach
+  const entryTime = receive || (repetition.preparedApproach && !repetition.openingFeed)
     ? metadata.preparedEntry?.time ?? (shot.family === 'overhead' ? overheadEntry(clip) : 0)
     : 0;
-  return { index, clip, entryTime, contactTime: startTime, start: startTime - (metadata.contact! - entryTime) / rate,
+  const feed = repetition.openingFeed && !repetition.incomingContact && shot.family !== 'serve'
+    ? planFeed(shot, clip, strokeOffset(clip, 0, 'right', shot.source.y)) : undefined;
+  const lead = feed ? feedLead(feed, rate) : (metadata.contact! - entryTime) / rate;
+  return { index, clip, entryTime, feed, contactTime: startTime, start: startTime - lead,
     end: startTime + (metadata.duration - metadata.contact!) / rate, rate, yaw, hand: shot.opponentHand, target: shot.target, spin: shot.spin,
     root: { x: shot.source.x - local.x, y: 0, z: shot.source.z - local.z }, source: shot.source,
     movementRate: repetition.movementRate, home: repetition.home, recoveryPolicy: repetition.recoveryPolicy, tossEnabled: shot.family === 'serve',
     incomingContact: repetition.incomingContact, previewOrigin: repetition.previewOrigin,
-    stance: planShotStance(clip, shot.source, launch, shot.opponentHand, nominalHeading) };
+    stance: planShotStance(clip, shot.source, launch, shot.opponentHand, nominalHeading, !!feed) };
 };
 
 /** Linked returns use the incoming flight. Standalone preparations use the planned approach. */
 export function withPreparedApproach<T extends MotionRepetition>(previous: MotionRepetition | null, next: T): T {
   // Even a body ball requires a unit turn. Receiving time belongs to the
   // flight, independent of how many centimetres the player needs to move.
-  if (next.incomingContact) return { ...next, preparedApproach: next.shot.family !== 'serve' };
+  if (next.incomingContact) return { ...next, openingFeed: false, preparedApproach: next.shot.family !== 'serve' };
+  if (next.openingFeed) return { ...next, preparedApproach: false };
   const event = motionEvent({ ...next, preparedApproach: false });
   if (!motionClip(event.clip).preparedEntry || (!previous && !next.home)) return { ...next, preparedApproach: false };
   const from = previous ? motionEvent(previous) : { ...event, root: next.home!, yaw: Math.PI, end: 0, recoveryPolicy: 'direct' as const };
@@ -137,6 +143,11 @@ export type MotionSample = Readonly<{
   /** Local head counter-turn keeps the gaze toward play during lateral running. */
   lookYaw?: number;
   travelLean?: number;
+  /** Seconds relative to the free hand releasing a fresh feed. */
+  feedTime?: number;
+  /** In flight only. Until release the ball is attached to the animated palm. */
+  feedBall?: Vec3;
+  carryBall?: boolean;
   toss: Vec3 | null;
 }>;
 
@@ -156,12 +167,18 @@ export function receivingFocus(sample: MotionSample, time: number, ball?: Vec3):
   }
   if (!event) return;
   const live = event.incomingContact;
-  const age = (time - event.contactTime) * (live ? 1 : event.rate);
+  const age = (time - event.contactTime) * (live || event.feed ? 1 : event.rate);
   if (age >= .26) return;
   const weight = (sample.upperBody?.weight ?? 1) * (1 - smoothStep((age - .03) / .23));
   // Stay with the incoming ball longer on a live receive. A feed has
   // no approach to track and can settle into the strike a little earlier.
   const amount = live ? smoothStep((age + .244) / .238) : smoothStep((age + .312) / .27);
+  if (event.feed && sample.feedTime !== undefined) {
+    const tracking = smoothStep((sample.feedTime + .43) / .41);
+    if (!tracking) return;
+    return { target: sample.feedBall ?? feedPosition(event, age), weight: tracking * weight,
+      intercept: { point: event.source, amount } };
+  }
   if (!live) return amount ? { target: event.source, weight: weight * amount } : undefined;
   if (amount === 1) return { target: event.source, weight };
   if (!ball) {
@@ -228,9 +245,16 @@ export const sampleOpponentTimeline = (events: readonly MotionEvent[], time: num
   const event = next && time >= next.start ? next
     : previous && time <= movementRelease(previous) ? previous : undefined;
   if (event) {
-    const clip = motionClip(event.clip), localTime = Math.max(0, Math.min(clip.duration, (event.entryTime ?? 0) + (time - event.start) * event.rate));
+    const clip = motionClip(event.clip), age = time - event.contactTime;
+    const feed = age < 0 ? event.feed : undefined;
+    const clock = event.feed ? feedClock(event, time, clip.contact!)
+      : (event.entryTime ?? 0) + (time - event.start) * event.rate;
+    const localTime = Math.max(0, Math.min(clip.duration, clock));
+    const feedTime = feed && age + feed.fall + feed.rise;
+    const feedBall = feedTime !== undefined && feedTime >= 0 ? feedPosition(event, age) : undefined;
     if (event.clip === 'serve' && event.tossEnabled === false && !event.entryTime && localTime < overheadEntry(event.clip)) {
-      return prepareOverhead(event, localTime);
+      const pose = prepareOverhead(event, localTime);
+      return feed ? { ...pose, feedTime, feedBall } : pose;
     }
     const verticalCorrection = contactOffset(event, localTime);
     let toss: Vec3 | null = null;
@@ -253,9 +277,12 @@ export const sampleOpponentTimeline = (events: readonly MotionEvent[], time: num
     // their final plant. Complete any reachable step under the swing.
     const finishingStep = approach?.launch && time < approach.end && approach.end <= event.contactTime;
     const planted = approach?.arrival ?? event;
+    const stance = feed && planted.stance
+      ? { angle: planted.stance.angle, weight: feedPlant(feed, age, event.contactTime - event.start) }
+      : sampleShotStance(planted, localTime);
     const strike: MotionSample = {
       root: event.root, yaw: event.yaw, hand: event.hand, event: planted, verticalCorrection, approach,
-      layers: [{ clip: event.clip, time: localTime, weight: 1 }], stance: sampleShotStance(planted, localTime), toss,
+      layers: [{ clip: event.clip, time: localTime, weight: 1 }], stance, toss, feedTime, feedBall,
     };
     if (!approach || (!finishingStep && !runningContact(approach))) return strike;
     const travel = sampleTravel(approach, time, event.hand);
@@ -273,10 +300,11 @@ export const sampleOpponentTimeline = (events: readonly MotionEvent[], time: num
       ? approachTo(previous, events[lo - 2]) : undefined;
     const base = sampleRecovery(plan, time, next?.hand ?? previous.hand, incoming, from.hand);
     const arrival = (plan.approach ?? plan.recover).arrival;
-    return sampleTransition(base, plan, incoming?.arrival ?? previous, arrival ?? next, time);
+    const pose = sampleTransition(base, plan, incoming?.arrival ?? previous, arrival ?? next, time);
+    return !previous && next?.feed ? { ...pose, carryBall: true } : pose;
   }
   // An isolated opening feed has no read, travel or push-off to support.
   // Stay on the ready feet until the actual preparation or service toss.
-  return { root: next.root, yaw: next.yaw, hand: next.hand, event: null, verticalCorrection: 0, toss: null,
+  return { root: next.root, yaw: next.yaw, hand: next.hand, carryBall: !!next.feed, event: null, verticalCorrection: 0, toss: null,
     layers: [{ clip: 'ready', time: 0, weight: 1 }] };
 };

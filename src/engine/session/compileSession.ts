@@ -105,7 +105,7 @@ export type CompiledSession = Readonly<{
   /** Prepared off-thread so mounting a rally never performs a seam solve. */
   previewNext?: Readonly<{ last: CompiledRepetition; next: CompiledSession }>;
   solverVersion: 'ball-v13-rally-zone';
-  plannerVersion: 'gameplay-opponent-footwork-v22' | 'gameplay-player-drills-v27';
+  plannerVersion: 'gameplay-opponent-footwork-v23' | 'gameplay-player-drills-v28';
   contentVersion: '2026.09.09';
   drill: DrillDefinition;
   settings: SessionSettings;
@@ -320,6 +320,7 @@ export const compileSession = (
     const camera = interpolateCamera(baseCamera, authoredCamera, cameraScale);
     repetitions.push(addPracticeReturn({
       index,
+      openingFeed: shot.family !== 'serve',
       shot,
       trajectory,
       startTime,
@@ -348,7 +349,7 @@ export const compileSession = (
   const snapshot = (playableUntil?: number): CompiledSession => {
     const last = repetitions.at(-1);
     return {
-      solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-opponent-footwork-v22', contentVersion: '2026.09.09',
+      solverVersion: 'ball-v13-rally-zone', plannerVersion: 'gameplay-opponent-footwork-v23', contentVersion: '2026.09.09',
       drill, settings: { ...settings, rhythmPercent, shotIntervalSeconds: interval, movementPercent: movementRate * 100, mode },
       repetitions: [...repetitions], restPeriods: [...restPeriods],
       duration: last ? Math.max(recoveryTiming(motionEvent(last)).end + .15,

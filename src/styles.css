@@ -362,6 +362,13 @@ html[lang="zh-CN"] .mode-switch::before { content: "模式"; }
 .preparation-cue span { margin-top: 8px; width: 2px; height: 80px; background: linear-gradient(#fff, var(--accent), transparent); }
 .countdown { position: absolute; z-index: 6; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; color: white; text-shadow: 0 2px 18px rgb(0 0 0 / 80%); }
 .countdown strong { font-size: clamp(72px, 11vw, 150px); line-height: 0.9; font-weight: 760; font-variant-numeric: tabular-nums; }
+.countdown.ready-countdown {
+  inset: max(18%, 66px) auto auto max(4%, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: .75rem;
+  background: rgb(6 19 28 / 75%); padding: .6rem 1rem; border-radius: 12px;
+}
+.ready-countdown strong { font-size: clamp(32px, 4vw, 54px); }
+.countdown.ready-countdown span { margin: 0; font-size: clamp(11px, 1.25vw, 15px); }
 .countdown span { margin-top: 20px; font-size: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
 .rehearsal-transport-zone { position: absolute; z-index: 4; left: 50%; bottom: 13px; transform: translateX(-50%); width: min(364px, calc(100% - 28px)); }
 .rehearsal-transport { width: 100%; display: grid; grid-template-columns: repeat(4, 48px) minmax(92px, 1fr); grid-template-rows: 58px 3px; align-items: center; gap: 0 4px; padding: 5px 14px 10px; border: 1px solid rgb(255 255 255 / 14%); border-radius: 8px; background: rgb(5 12 17 / 88%); backdrop-filter: blur(12px); }

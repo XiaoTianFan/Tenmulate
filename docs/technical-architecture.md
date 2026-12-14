@@ -396,6 +396,19 @@ handle and the other arm can open for balance.
 The rig restores the uncorrected pose before each absolute sample so paused
 frames, seeks and rhythm changes cannot accumulate joint or foot offsets.
 
+`openingFeed` identifies a fresh non-service ball in either compiler.
+A linked `incomingContact` always takes precedence. The planner budgets
+the turn and bounce before contact, including across preview batches
+and after rest. `feedBall.ts` solves a short, drag-free throw backwards
+from the strike using the selected surface's normal and tangential
+response. Rhythm changes the gather and swing while the flight stays on
+the simulation clock. The animation rejoins the authored swing before
+impact. `feedArm.ts` solves the free shoulder and elbow to a palm offset
+in the unmirrored frame. The outside foot sets during the turn and the
+lead shoe lands on the rebound. The palm, free ball and outgoing flight
+own successive intervals with one handoff at each boundary. Preview and
+session audio share the bounce time, position and speed.
+
 `serviceSteps.ts` sets the rear foot first so the other foot has room to turn.
 The projected front edge of the shoe sets a small baseline clearance for angled
 serves. Normal keeps a platform stance. Compact brings the rear foot up during
@@ -406,7 +419,7 @@ in the hand. Its visible release offset from the wrist decays linearly through
 the ballistic toss, preserving gravity and the exact impact point. The toss
 uses source seconds so changing motion rhythm keeps the arm and ball together.
 The outgoing flight still uses the physics clock. A forehand overhead enters
-the high strike directly, with no service setup or toss.
+the high strike directly, with no service setup or service toss.
 
 The timing guides are animation choices informed by research on
 [forehand sequencing](https://pmc.ncbi.nlm.nih.gov/articles/PMC3761808/),

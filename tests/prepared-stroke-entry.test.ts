@@ -75,12 +75,19 @@ describe('prepared stroke entries after travel',()=>{
   const events=session.repetitions.map(motionEvent);expect(events.some(e=>(e.entryTime??0)>0)).toBe(true);
   for(let i=1;i<events.length;i++){const plan=planRecovery(events[i-1]!,events[i]!);expect(plan.end).toBeLessThanOrEqual(events[i]!.start+1e-6);}
  });
- it('prepares a repeated same-position drill shot after its full recovery route',()=>{
+ it('finishes the recovery route before starting a fresh drill feed after rest',()=>{
   const drill={...DRILLS[0]!,events:[0,1].map(i=>({id:`same-${i}`,shotId:SHOTS[0]!.id,opponentPosition:{x:3,z:12.5}}))};
   const session=compileSession(drill,{mode:'drill',repetitions:2,shotIntervalSeconds:12,rhythmPercent:100,movementPercent:100,
    landingZone:{width:0.2,depth:0.2},variationPercent:0,timingVariationPercent:0,launchSpeedKmh:70,surface:'hard',seed:'same-point',spin:'topspin',opponentHand:'right',workBlockSize:1,restSeconds:8,serveRhythm:'normal'});
   const [previous,next]=session.repetitions.map(motionEvent);const plan=planRecovery(previous!,next!);
-  expect(plan.kind).toBe('recovery');expect(next!.entryTime).toBeGreaterThan(0);
-  expect(plan.approach!.arrival?.entryTime).toBe(next!.entryTime);
+  expect(plan.kind).toBe('recovery');
+  expect(plan.approach!.end).toBeCloseTo(next!.start);
+  expect(next!.start).toBeGreaterThanOrEqual(session.restPeriods[0]!.endTime - 1e-7);
+  // A new ball needs the entire turn from the ready position.
+  expect(next!.entryTime).toBe(0);
+  expect(next!.feed).toBeDefined();
+  const start = sampleOpponentTimeline([previous!, next!], next!.start)!;
+  expect(start.layers[0]!.time).toBeCloseTo(0);
+  expect(start.feedTime).toBeLessThan(0);
  });
 });

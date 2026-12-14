@@ -14,7 +14,7 @@ const ease = (value: number) => { const t = Math.max(0, Math.min(1, value)); ret
  * [-cos(angle), 0, sin(angle)]. The rig mirrors this with the entire player.
  * Serves/overheads retain their authored airborne supports and toss mechanics. */
 export function planShotStance(clip: StrokeId, source: Vec3, launch: Pick<Vec3, 'x' | 'z'>,
-  hand: 'left' | 'right', nominalHeading: number): MotionEvent['stance'] {
+  hand: 'left' | 'right', nominalHeading: number, feed = false): MotionEvent['stance'] {
   if (clip === 'serve' || clip === 'serve-compact' || clip === 'backhand-overhead') return undefined;
   const forehand = clip.startsWith('forehand');
   const hittingSide = (forehand ? 1 : -1) * (hand === 'left' ? -1 : 1);
@@ -34,7 +34,8 @@ export function planShotStance(clip: StrokeId, source: Vec3, launch: Pick<Vec3, 
   const drive = clip === 'forehand' || clip === 'backhand';
   const through = drive ? ease((closure - 45) / 21) * ease((source.y - .45) / .24) : 0;
   const base = turn * (preferredAngle - neutral) / radians;
-  const angle = Math.max(2.5, Math.min(103, base + (98.2 - base) * through));
+  // A self-feed has no chase. Always free the lead foot for a visible step.
+  const angle = Math.max(feed ? 49 : 2.5, Math.min(103, base + (98.2 - base) * through));
   return orientedStance(angle, neutral, turn, preferredAngle);
 }
 

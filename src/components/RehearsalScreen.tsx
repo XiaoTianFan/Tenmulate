@@ -154,7 +154,7 @@ export function RehearsalScreen({ launch, onExit, onRandomize }: RehearsalScreen
       </header>
       </div>
 
-      {player.countdown ? <div className="countdown" aria-live="assertive"><strong>{player.countdown}</strong><span>{t("Ready position")}</span></div> : null}
+      {player.countdown ? <div className="countdown ready-countdown" aria-live="assertive"><strong>{player.countdown}</strong><span>{t("Ready position")}</span></div> : null}
       {player.status === 'buffering' ? <div className="countdown" role="status"><span>{t("Preparing next shots…")}</span></div> : null}
       {preparation.error ? <Modal title={t("Practice preparation stopped")} onClose={onExit} actions={<button type="button" className="primary-button inline" onClick={onExit}>{t("Exit")}</button>}><p>{translateMessage(preparation.error.message)}</p></Modal> : null}
       {player.status === 'resting' ? <div className="countdown rest-countdown" aria-live="polite"><strong>{player.restRemaining}</strong><span>{t("Rest · next")} {session.playerEvents ? t("repetition") : t("set")} {t("follows")}</span></div> : null}
