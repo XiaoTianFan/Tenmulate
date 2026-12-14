@@ -103,7 +103,10 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'three-core', test: /[\\/]three[\\/]build[\\/]three\.core\.js$/ },
-            { name: 'three-webgl', test: /[\\/]three[\\/]build[\\/]three\.module\.js$/, includeDependenciesRecursively: false },
+            // Cache the always-loaded sky and mesh helpers with WebGL.
+            // Leave the model loader and mesh decoder on their lazy paths.
+            { name: 'three-webgl', includeDependenciesRecursively: false,
+              test: /[\\/]three[\\/](?:build[\\/]three\.module|examples[\\/]jsm[\\/](?:environments|objects|utils)[\\/]\w+)\.js$/ },
           ],
         },
       },
