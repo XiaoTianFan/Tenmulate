@@ -31,8 +31,8 @@ Compare two imports and verify both court ends.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **handoff** · v6
+`contract` · **active** · v7
 
-Session `-` · Until `-` UTC
+Session `af18c7f8aaae` · Until `2026-12-22 01:12:50` UTC
 
-Guide verified in #10. The checkpoint filter needs support for the draft version and a narrower punctuation list.
+Check plain text validation with the draft version and multilingual notes.
