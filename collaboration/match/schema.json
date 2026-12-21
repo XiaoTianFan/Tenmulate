@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tennis match analysis · single recording, singles · draft 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "analysisId", "revision", "previousSha256", "matchRef", "recording", "surface", "players", "coverage", "points"],
+  "properties": {
+    "schema": { "const": "tennis-match-analysis/v1-draft.1" },
+    "analysisId": { "$ref": "#/$defs/id" },
+    "revision": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "previousSha256": { "oneOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] },
+    "matchRef": { "$ref": "#/$defs/optionalId" },
+    "recording": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "size", "durationMs"],
+      "properties": {
+        "sha256": { "$ref": "#/$defs/digest" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "durationMs": { "type": "integer", "minimum": 1, "maximum": 86400000 }
+      }
+    },
+    "surface": { "enum": ["hard", "clay", "grass", "other", "unknown"] },
+    "players": { "type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+    "coverage": { "enum": ["whole-match", "excerpt"] },
+    "points": { "type": "array", "minItems": 1, "maxItems": 2000, "items": { "$ref": "#/$defs/point" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
+    "optionalId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "ms": { "type": "integer", "minimum": 0, "maximum": 86400000 },
+    "optionalMs": { "oneOf": [{ "$ref": "#/$defs/ms" }, { "type": "null" }] },
+    "x": { "type": "number", "minimum": -30, "maximum": 30 },
+    "y": { "type": "number", "minimum": -50, "maximum": 50 },
+    "floor": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "prefixItems": [{ "$ref": "#/$defs/x" }, { "$ref": "#/$defs/y" }]
+    },
+    "optionalFloor": { "oneOf": [{ "$ref": "#/$defs/floor" }, { "type": "null" }] },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pointId", "coverage", "startMs", "endMs", "nearId", "serverId", "winnerId", "shots"],
+      "properties": {
+        "pointId": { "$ref": "#/$defs/id" },
+        "coverage": { "enum": ["complete", "partial", "gap"] },
+        "startMs": { "$ref": "#/$defs/optionalMs" },
+        "endMs": { "$ref": "#/$defs/optionalMs" },
+        "nearId": { "$ref": "#/$defs/optionalId" },
+        "serverId": { "$ref": "#/$defs/optionalId" },
+        "winnerId": { "$ref": "#/$defs/optionalId" },
+        "shots": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/shot" } }
+      }
+    },
+    "shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shotId", "tMs", "playerId", "stroke", "attempt", "result", "confidence", "feetM", "opponentM", "bounce", "track"],
+      "properties": {
+        "shotId": { "$ref": "#/$defs/id" },
+        "tMs": { "$ref": "#/$defs/ms" },
+        "playerId": { "$ref": "#/$defs/id" },
+        "stroke": { "enum": ["serve", "forehand", "backhand", "overhead", "tweener", "unknown"] },
+        "form": { "enum": ["drive", "slice", "volley", "half-volley", "drop", "lob", "unknown"] },
+        "attempt": { "enum": [1, 2, null] },
+        "result": { "enum": ["in", "winner", "out", "net", "ace", "fault", "let", "unknown"] },
+        "confidence": { "enum": ["low", "medium", "high"] },
+        "timingErrorMs": { "$ref": "#/$defs/ms" },
+        "feetM": { "$ref": "#/$defs/optionalFloor" },
+        "opponentM": { "$ref": "#/$defs/optionalFloor" },
+        "bounce": { "oneOf": [{ "$ref": "#/$defs/bounce" }, { "type": "null" }] },
+        "track": { "oneOf": [{ "$ref": "#/$defs/track" }, { "type": "null" }] }
+      }
+    },
+    "bounce": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tMs", "xyM"],
+      "properties": { "tMs": { "$ref": "#/$defs/ms" }, "xyM": { "$ref": "#/$defs/optionalFloor" } }
+    },
+    "track": {
+      "type": "object", "additionalProperties": false,
+      "required": ["basis", "samples"],
+      "properties": {
+        "basis": { "enum": ["estimated", "measured"] },
+        "samples": { "type": "array", "minItems": 1, "maxItems": 2048, "items": { "$ref": "#/$defs/sample" } }
+      }
+    },
+    "sample": {
+      "type": "array", "minItems": 4, "maxItems": 4,
+      "prefixItems": [{ "$ref": "#/$defs/ms" }, { "$ref": "#/$defs/x" }, { "$ref": "#/$defs/y" }, { "type": "number", "minimum": 0, "maximum": 60 }]
+    }
+  }
+}

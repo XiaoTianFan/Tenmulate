@@ -1,0 +1,219 @@
+{
+  "schema": "tennis-match-analysis/v1-draft.1",
+  "analysisId": "synthetic-review",
+  "revision": 1,
+  "previousSha256": null,
+  "matchRef": "sample-match",
+  "recording": {
+    "sha256": "e8758cd7658eafac450fc0b5700a295dc59d31fff012f933f89aea6a95abaa46",
+    "size": 29,
+    "durationMs": 19200
+  },
+  "surface": "hard",
+  "players": ["A", "B"],
+  "coverage": "excerpt",
+  "points": [
+    {
+      "pointId": "P001",
+      "coverage": "complete",
+      "startMs": 0,
+      "endMs": 4800,
+      "nearId": "A",
+      "serverId": "A",
+      "winnerId": "B",
+      "shots": [
+        {
+          "shotId": "P001-1",
+          "tMs": 400,
+          "playerId": "A",
+          "stroke": "serve",
+          "form": "unknown",
+          "attempt": 1,
+          "result": "in",
+          "confidence": "high",
+          "timingErrorMs": 15,
+          "feetM": [0.6, -12.0],
+          "opponentM": [-0.85, 12.0],
+          "bounce": {"tMs": 930, "xyM": [-0.85, 5.5]},
+          "track": {
+            "basis": "estimated",
+            "samples": [
+              [400, 0.799, -11.993, 2.778],
+              [533, 0.331, -7.013, 2.263],
+              [665, -0.096, -2.485, 1.63],
+              [798, -0.488, 1.667, 0.886],
+              [930, -0.85, 5.5, 0.034]
+            ]
+          }
+        },
+        {
+          "shotId": "P001-2",
+          "tMs": 1470,
+          "playerId": "B",
+          "stroke": "forehand",
+          "form": "drive",
+          "attempt": null,
+          "result": "in",
+          "confidence": "high",
+          "timingErrorMs": 15,
+          "feetM": [-0.85, 12.0],
+          "opponentM": [0.4, -12.2],
+          "bounce": {"tMs": 2440, "xyM": [2.1, -10.6]},
+          "track": {
+            "basis": "estimated",
+            "samples": [
+              [1470, -1.309, 11.995, 1.031],
+              [1712, -0.298, 5.292, 1.643],
+              [1955, 0.591, -0.599, 1.636],
+              [2197, 1.384, -5.855, 1.083],
+              [2440, 2.1, -10.6, 0.034]
+            ]
+          }
+        },
+        {
+          "shotId": "P001-3",
+          "tMs": 2910,
+          "playerId": "A",
+          "stroke": "forehand",
+          "form": "drive",
+          "attempt": null,
+          "result": "out",
+          "confidence": "high",
+          "timingErrorMs": 15,
+          "feetM": [1.83, -12.55],
+          "opponentM": [-0.5, 12.35],
+          "bounce": {"tMs": 3890, "xyM": [-2.2, 12.7]},
+          "track": {
+            "basis": "estimated",
+            "samples": [
+              [2910, 2.48, -12.504, 1.306],
+              [3155, 1.078, -4.947, 1.847],
+              [3400, -0.144, 1.636, 1.77],
+              [3645, -1.227, 7.467, 1.149],
+              [3890, -2.2, 12.7, 0.034]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "pointId": "P002",
+      "coverage": "gap",
+      "startMs": null,
+      "endMs": null,
+      "nearId": null,
+      "serverId": null,
+      "winnerId": null,
+      "shots": []
+    },
+    {
+      "pointId": "P003",
+      "coverage": "complete",
+      "startMs": 9600,
+      "endMs": 14400,
+      "nearId": "B",
+      "serverId": "A",
+      "winnerId": "A",
+      "shots": [
+        {
+          "shotId": "P003-1",
+          "tMs": 10000,
+          "playerId": "A",
+          "stroke": "serve",
+          "form": "unknown",
+          "attempt": 1,
+          "result": "in",
+          "confidence": "high",
+          "timingErrorMs": 15,
+          "feetM": [-0.6, 12.0],
+          "opponentM": [2.27, -12.0],
+          "bounce": {"tMs": 10530, "xyM": [2.27, -5.5]},
+          "track": {
+            "basis": "estimated",
+            "samples": [
+              [10000, -0.803, 11.999, 2.752],
+              [10132, 0.074, 7.006, 2.243],
+              [10265, 0.87, 2.474, 1.617],
+              [10397, 1.599, -1.674, 0.879],
+              [10530, 2.27, -5.5, 0.034]
+            ]
+          }
+        },
+        {
+          "shotId": "P003-2",
+          "tMs": 11070,
+          "playerId": "B",
+          "stroke": "forehand",
+          "form": "drive",
+          "attempt": null,
+          "result": "in",
+          "confidence": "high",
+          "timingErrorMs": 15,
+          "feetM": [2.27, -12.0],
+          "opponentM": [-0.4, 12.2],
+          "bounce": {"tMs": 11910, "xyM": [-2.1, 7.15]},
+          "track": {
+            "basis": "estimated",
+            "samples": [
+              [11070, 2.701, -11.941, 1.111],
+              [11280, 1.322, -6.45, 1.47],
+              [11490, 0.077, -1.498, 1.385],
+              [11700, -1.058, 3.011, 0.896],
+              [11910, -2.1, 7.15, 0.034]
+            ]
+          }
+        },
+        {
+          "shotId": "P003-3",
+          "tMs": 12510,
+          "playerId": "A",
+          "stroke": "forehand",
+          "form": "drive",
+          "attempt": null,
+          "result": "winner",
+          "confidence": "high",
+          "timingErrorMs": 15,
+          "feetM": [-1.83, 10.75],
+          "opponentM": [0.5, -12.35],
+          "bounce": {"tMs": 13490, "xyM": [2.44, -10.3]},
+          "track": {
+            "basis": "estimated",
+            "samples": [
+              [12510, -2.515, 10.744, 0.9],
+              [12755, -1.058, 4.557, 1.569],
+              [13000, 0.232, -0.922, 1.604],
+              [13245, 1.39, -5.84, 1.076],
+              [13490, 2.44, -10.3, 0.034]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "pointId": "P004",
+      "coverage": "partial",
+      "startMs": 14400,
+      "endMs": 19200,
+      "nearId": "B",
+      "serverId": "A",
+      "winnerId": null,
+      "shots": [
+        {
+          "shotId": "P004-1",
+          "tMs": 14800,
+          "playerId": "A",
+          "stroke": "serve",
+          "form": "unknown",
+          "attempt": 1,
+          "result": "unknown",
+          "confidence": "high",
+          "timingErrorMs": 15,
+          "feetM": null,
+          "opponentM": null,
+          "bounce": null,
+          "track": null
+        }
+      ]
+    }
+  ]
+}

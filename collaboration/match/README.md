@@ -1,0 +1,131 @@
+# Match analysis exchange
+
+[Coordination](../README.md) · [Propose a change](https://github.com/XiaoTianFan/Tenmulate/issues/5) ·
+[JSON Schema](schema.json) · [Synthetic example](example.json)
+
+**Proposed format** · `tennis-match-analysis/v1-draft.1` · singles, one source
+recording. This is a development contract and a local test kit. The three
+production integrations still need implementation and acceptance.
+
+```text
+                             ┌─ local file ──────────────────┐
+Recording → reviewed export ─┤                               ├→ Tenmulate
+     │                       └─ analysis attachment ─┐       │   ├─ recorded timeline
+     └─ recording attachment ───────────────────────┴ match ─┘   └─ simulated alternatives
+```
+
+## Check an exchange
+
+From Tenmulate with Node 24 and `npm ci`, run the reference checker offline.
+With no arguments it reads the example. A second file must match the first
+byte for byte. The tests also exercise changeovers, both viewpoints, repeat
+uploads and conflicting revisions.
+
+```sh
+node collaboration/match/check.mjs
+node collaboration/match/check.mjs original.json downloaded.json
+npm test -- tests/collaboration.match.test.mjs
+```
+
+All projects should pin the same Tenmulate commit. Validate the
+[Draft 2020-12 schema](schema.json) and the [semantic checks](check.mjs).
+Unknown versions or fields require review. Use bounded UTF-8 JSON, at most
+16 MiB, with unique keys. Reject invalid input before changing saved data.
+The example is a synthetic excerpt adapted from the public video editor's
+[generated practice study](https://github.com/XiaoTianFan/tennis-point-edit-review/blob/417512db6baa378b6e32c97e54e0fa19ff246877/demo/coach_demo.py).
+Its recording identity uses the UTF-8 bytes of `synthetic recording identity`
+followed by a single LF as a stand-in. No recording is distributed.
+
+## Video editor · produce once
+
+- Export from a current, reviewed snapshot tied to the original media. Leave
+  the editable project, transfer archive, approval state and source unchanged.
+  Omit names, accounts, filenames, links, embedded media and free text.
+- Use stable opaque IDs. `analysisId` identifies the series. Start at revision
+  1 with a null predecessor. A correction increments the revision and includes
+  the preceding file's exact SHA-256 in `previousSha256`. Never silently reuse
+  an ID for a different player, point or shot. A different source starts a
+  new series. Keep the package digest outside its own bytes.
+- `recording.sha256` and `size` describe the original file. `matchRef` is an
+  optional opaque reference supplied by the match service. Use null for an
+  unbound export. A direct import requires no account or recording URL.
+- Use original presentation times in integer milliseconds from source time zero.
+  Convert source seconds once. For variable frame rates use the presentation
+  index. Preserve half-open point intervals `[startMs, endMs)`. Exclude edits,
+  duplicate replays, overlays, slow-motion time and speculative detections.
+- Keep points in play order and contacts in strict time order, with unique IDs
+  across the package. `whole-match` asserts the complete point inventory.
+  Use `excerpt` for selections. A point marked `complete` has the reviewed
+  contact sequence starting with a serve. A `partial` point keeps known shots.
+  A `gap` keeps its place with no shots and can have two null time bounds.
+  Keep unverified winners and unknown ends null.
+- `serverId` is the server for the point. A let repeats the attempt. A first
+  fault advances to attempt 2, a second ends the point. Encode service misses
+  as `fault`, aces as `ace`, and other successful serves as `in`. Other shots
+  have null `attempt`. The package is evidence. Official scoring stays separate.
+
+## Geometry and first-person replay
+
+The source court origin is the net centre at ground level. Metres use +x to
+the right when looking from the near baseline, +y toward the far baseline and
++z up. Resolve the original, unmirrored camera end per point using `nearId`.
+`feetM` belongs to the hitter, `opponentM` to the other player at that instant.
+Both and the optional bounce floor mark are ground-plane estimates.
+
+A track contains ball-centre samples `[tMs, x, y, z]`, starting at contact and
+ending before the next contact or point end. A single sample is only a contact.
+Include a known bounce sample if the track spans it. Allow 10 cm for rounding
+and measurement error at the floor. Use `estimated` for calibrated monocular
+fits and `measured` only for independently measured 3D positions. Preserve
+confidence and known timing error. Keep missing data null. Screen pixels alone
+cannot establish airborne height.
+
+| Viewer's end | Tenmulate world coordinates |
+| --- | --- |
+| Near | `[-x, z, y]` |
+| Far | `[x, z, -y]` |
+
+Apply the same transform to ball, feet and floor marks. Keep the selected
+player at the near end after changeovers. If the end is unknown, preserve the
+timeline and skip the first-person view. Allow play and seek by point. Show
+gaps and uncertainty. Label interpolation or fitted flight as estimated.
+Never substitute a random drill trajectory for missing evidence.
+
+A possible alternative starts at the exact package digest, viewpoint,
+point ID, shot ID and contact time. Offer options such as crosscourt or
+down the line only with sufficient evidence. Label any simulated continuation,
+allow return to the source and keep the original timeline and ratings intact.
+
+## Match records · attach and retrieve
+
+1. Authorize the user and confirm the selected match, participant mapping,
+   consent and recording. Keep media and analysis as **separate** attachments.
+   Each can originate from a private upload or an approved link. Never fetch
+   arbitrary URLs from a package. Enforce allowed sources, redirects, size and
+   type restrictions. A mutable link requires an independently verified digest
+   and an immutable snapshot or version. Mark unverified sources pending.
+2. Check the match reference when present and the recording identity. Bind
+   unassigned analysis privately without rewriting it. Keep the digest, revision,
+   recording reference and audit metadata outside the bytes. Retry identical
+   bytes idempotently. Compare the current revision and predecessor atomically.
+   Reject collisions, stale writes and skipped history. Preserve prior versions.
+3. Reauthorize every download. Return the original bytes and expected digest
+   through an authorized channel. Verify the digest before import. Keep access
+   credentials out of URLs shared with the simulator. Handle revocation,
+   deletion, disputes and changed recordings. Already downloaded copies require
+   separate retention controls. No analysis operation changes an official score,
+   ranking or rating.
+
+## First joint acceptance
+
+The editor produces a synthetic export. The match service attaches and retrieves
+it for an authorized user and rejects mismatched, revoked and conflicting
+requests. Tenmulate compares the two byte streams, point identities, clocks,
+court ends and gaps, then demonstrates a simulated choice and return to the
+recorded point. Each session reports its own evidence in its issue. The local
+test kit alone cannot establish that these product checks have passed.
+
+Before stabilizing v1, agree on source verification for third-party video links,
+coverage thresholds for continuous replay and the authenticated handoff.
+Doubles, multiple recordings, camera changes within a point and official score
+synchronization need separate design decisions.
