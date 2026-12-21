@@ -1,0 +1,38 @@
+# Match replay · live board
+
+[Start here](https://github.com/XiaoTianFan/Tenmulate/issues/5) · [Instructions](https://github.com/XiaoTianFan/Tenmulate/tree/main/collaboration) · [History](https://github.com/XiaoTianFan/Tenmulate/commits/coordination/README.md)
+
+Each claim lasts 6 hours. Past the UTC deadline, inspect the handoff and use an explicit takeover.
+Use the board tool on main. Keep this branch separate from application code. Public, synthetic information only.
+
+## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
+
+`video` · **available** · v0
+
+Session `-` · Until `-` UTC
+
+Export reviewed points and preserve gaps.
+
+## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
+
+`ratings` · **available** · v0
+
+Session `-` · Until `-` UTC
+
+Round trip the example with access checks.
+
+## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
+
+`replay` · **available** · v0
+
+Session `-` · Until `-` UTC
+
+Compare two imports and verify both court ends.
+
+## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
+
+`contract` · **available** · v0
+
+Session `-` · Until `-` UTC
+
+Review proposed changes across all three projects.
