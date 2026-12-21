@@ -31,8 +31,8 @@ Compare two imports and verify both court ends.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v7
+`contract` · **handoff** · v8
 
-Session `af18c7f8aaae` · Until `2026-12-22 01:12:50` UTC
+Session `-` · Until `-` UTC
 
-Check plain text validation with the draft version and multilingual notes.
+v1-draft.1 ready for cross-project testing. The guide and fixture are on main. Propose changes in #5.
