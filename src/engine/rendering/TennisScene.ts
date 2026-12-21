@@ -447,8 +447,11 @@ export class TennisScene {
     this.setShotPreviewPending(this.shotPreviewPending);
   }
 
-  setOpponentLandingZoneVisible(visible: boolean): void {
+  setLandingZonesVisible(visible: boolean): void {
+    // The incoming impact ring remains available even with both targets hidden.
     this.landingZoneControl.setVisible(visible, true);
+    this.returnLandingZoneControl.setVisible(visible);
+    this.canvas.dataset.returnLandingZoneVisible = String(visible);
     this.canvas.dataset.opponentLandingZoneVisible = String(visible);
   }
 

@@ -62,7 +62,6 @@ export function DrillEditorScreen({ environment, route, launching = false, initi
   const [overview, setOverview] = useState(initialDraft?.overview ?? false), [sequence, setSequence] = useState(false);
   const [saving, setSaving] = useState(false);
   const root = useRef<HTMLElement>(null), sections = useRef(initialDraft?.sections ?? {});
-  const [previewIndex, setPreviewIndex] = useState(0);
   const [shotDraft, setShotDraft] = useState<{ mode: 'new' | 'update'; event: PlayerShotEventV2 } | null>(null);
   const [shotNotice, setShotNotice] = useState(''), [message, setMessage] = useState<string | null>(null);
   const [creatingShot, setCreatingShot] = useState(false), [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
@@ -126,7 +125,7 @@ export function DrillEditorScreen({ environment, route, launching = false, initi
   const compiled = preview.current ? preview.session?.playerEvents?.find(item => item.event.id === selected?.id) : undefined;
   const nextCompiled = preview.current ? preview.session?.playerEvents?.find(item => item.event.id === nextEvent?.id) : undefined;
   const transitionWindow = compiled && nextCompiled ? { start: compiled.startTime, end: nextCompiled.startTime } : undefined;
-  const playingEvent = session?.playerEvents?.find(item => item.incomingIndex === previewIndex)?.event ?? events[0];
+  const editingShot = !launching && !sequence && !isTransition;
   const trajectory = session?.shotPreview?.opponent ?? session?.shotPreview?.player ?? session?.repetitions[0]?.trajectory;
   const validation = validatePlayerDrill(workingDrill);
   const nearZone = zoneDraft?.role === 'opponent' ? zoneDraft.zone : isOpening ? feed.landingZone : selected?.opponentReturn.landingZone;
@@ -231,16 +230,15 @@ export function DrillEditorScreen({ environment, route, launching = false, initi
         onDelete={async id => { const name = savedShots.find(shot => shot.id === id)?.name; await onDeleteShot(id); setShotNotice(`Deleted “${name}” from the shot library.`); }}/>
       <section className="editor-stage">
         <div className="editor-scene" ref={sceneContainer}>
-          {trajectory && events.length ? <CourtViewport onPreviewAudioFrame={onPreviewAudioFrame} camera={displayCamera} courtOverview={overview} playerCamera={previewCamera} onPlayerCameraChange={overview && selected && !sequence ? commitCamera : undefined} trajectory={trajectory} surface={surface} running={!launching} resetToken={0} showTrajectory={showTrajectory || overview} showOpponentLandingZone session={launching ? undefined : session!} sessionClock={launching ? START_CLOCK : clock} followSessionCamera={sequence && !overview}
+          {trajectory && events.length ? <CourtViewport onPreviewAudioFrame={onPreviewAudioFrame} camera={displayCamera} courtOverview={overview} playerCamera={previewCamera} onPlayerCameraChange={overview && selected && !sequence ? commitCamera : undefined} trajectory={trajectory} surface={surface} running={!launching} resetToken={0} showTrajectory={showTrajectory || overview} showLandingZones={editingShot} session={launching ? undefined : session!} sessionClock={launching ? START_CLOCK : clock} followSessionCamera={sequence && !overview}
             shotPreviewPending={launching || (sequence ? !preview.current : !shotPreview.current)}
-            nearLandingZone={sequence ? session?.repetitions[previewIndex]?.trajectory.intent.landingZone : nearZone} nearLandingZoneLimits={nearLimits} returnLandingZone={!sequence && zoneDraft?.role === 'player' ? zoneDraft.zone : (sequence ? playingEvent : selected)?.landingZone}
-            onLandingZoneDraft={sequence || isTransition ? undefined : zone => setZoneDraft(zone ? { role: 'opponent', zone } : null)}
-            onReturnLandingZoneDraft={sequence || isTransition ? undefined : zone => setZoneDraft(zone ? { role: 'player', zone } : null)}
-            onSessionIndex={sequence ? index => setPreviewIndex(index) : undefined}
+            nearLandingZone={nearZone} nearLandingZoneLimits={nearLimits} returnLandingZone={zoneDraft?.role === 'player' ? zoneDraft.zone : selected?.landingZone}
+            onLandingZoneDraft={!editingShot ? undefined : zone => setZoneDraft(zone ? { role: 'opponent', zone } : null)}
+            onReturnLandingZoneDraft={!editingShot ? undefined : zone => setZoneDraft(zone ? { role: 'player', zone } : null)}
             opponentPlacement={overview && isOpening ? { ...feed.position, hand: feed.ball.hand } : undefined}
             onOpponentPositionChange={overview && isOpening ? placeOpponent : undefined}
-            onLandingZoneChange={sequence || isTransition ? undefined : zone => isOpening ? updateFeed({ ...feed, landingZone: zone }) : selected && updateEvent({ opponentReturn: { ...selected.opponentReturn, landingZone: zone } })}
-            onReturnLandingZoneChange={!sequence && !isTransition && selected ? zone => updateEvent({ landingZone: zone }) : undefined}
+            onLandingZoneChange={!editingShot ? undefined : zone => isOpening ? updateFeed({ ...feed, landingZone: zone }) : selected && updateEvent({ opponentReturn: { ...selected.opponentReturn, landingZone: zone } })}
+            onReturnLandingZoneChange={editingShot && selected ? zone => updateEvent({ landingZone: zone }) : undefined}
             onCameraLookChange={lookEnabled ? draftLook : undefined}
             onCameraFovChange={overview ? zoomOverview : lookEnabled ? fov => draftCamera({ ...previewCamera, fov }) : undefined}
             onCameraViewCommit={lookEnabled ? commitCamera : undefined} onMetrics={noMetrics}/> : <div className="editor-preview-loading">{events.length ? t("Preparing drill preview…") : t("Add your first shot from the library.")}</div>}
@@ -250,7 +248,7 @@ export function DrillEditorScreen({ environment, route, launching = false, initi
               onClick={() => { setSequenceRange({ start: Math.max(0, compiled.startTime - 1.5), end: compiled.responseIndex === undefined
                 ? preview.session!.scheduledFlights!.find(flight => flight.phase === 'player' && flight.eventIndex === compiled.index)!.endTime
                 : Math.min(nextCompiled?.startTime ?? preview.session!.duration, compiled.startTime + 1.2) }); setOverview(false); setSequence(true); }}>{t("Preview actual shot")} </button> : null}
-            <span><i className="return-swatch"/>{t("Your landing")} <i className="landing-swatch"/>{isOpening ? t("Opening landing") : t("Opponent return")}</span></div>
+            {editingShot ? <span><i className="return-swatch"/>{t("Your landing")} <i className="landing-swatch"/>{isOpening ? t("Opening landing") : t("Opponent return")}</span> : null}</div>
           <div className="editor-preview-status" role="status">{sequence ? t("Actual sequence") : shotPreview.pending ? t("Updating shot…") : shotPreview.error || (shotIssues.length ? t("Shot needs adjustment") : issues.length ? t("Isolated shot · Sequence needs adjustment") : isOpening ? t("Opening preview") : t("Isolated shot · Estimated contact"))}</div>
         </div>
         <DrillTimeline drill={drill} selectedId={isOpening || isTransition ? selectedId : selected?.id ?? ''} onSelect={selectEvent} onInsert={addEvent} onMove={reorder} onRemove={remove}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BufferGeometry, PerspectiveCamera, Vector3 } from 'three';
+import { LandingZoneControl } from '../src/engine/rendering/LandingZoneControl';
 import { COURT } from '../src/domain/court';
 import { magnitude } from '../src/domain/vector';
 import { closestPointOnScreenSegment, TennisScene, trajectoryPlaybackState, trajectoryPlaybackTimes } from '../src/engine/rendering/TennisScene';
@@ -7,6 +8,34 @@ import { samplePathSegment, trajectoryGeometry, trajectoryPath } from '../src/en
 import { resolveTrajectory, sampleTrajectoryAt } from '../src/engine/trajectory/physics';
 import { rotateCourtFlight } from '../src/engine/session/courtFlight';
 import type { CompiledSession } from '../src/engine/session/compileSession';
+
+it('hides both targets across playback updates and restores them for editing on the same court', () => {
+  const camera = new PerspectiveCamera();
+  const canvas = { dataset: {}, style: {} } as unknown as HTMLCanvasElement;
+  const near = new LandingZoneControl(camera, canvas), far = new LandingZoneControl(camera, canvas);
+  const scene = { canvas, landingZoneControl: near, returnLandingZoneControl: far } as unknown as TennisScene;
+  const show = (visible: boolean) => TennisScene.prototype.setLandingZonesVisible.call(scene, visible);
+  const zone = { minX: -1, maxX: 1, minZ: 7, maxZ: 9 };
+  near.setZone({ ...zone, minZ: -9, maxZ: -7 });
+  far.setZone(zone);
+  show(true);
+  expect(near.root.visible && far.root.visible).toBe(true);
+
+  show(false);
+  far.setZone({ ...zone, maxX: 3 });
+  near.setBounce({ x: 0, z: -8 });
+  near.update(); far.update();
+  expect(near.displayedBounce).toEqual({ x: 0, z: -8 });
+  expect(near.root.getObjectByName('LandingZoneArea')!.visible).toBe(false);
+  expect(far.root.visible).toBe(false);
+  expect(far.screenPoints()).toEqual({});
+  near.setBounce(null); near.update();
+  expect(near.root.visible).toBe(false);
+
+  show(true);
+  expect(near.root.visible && far.root.visible).toBe(true);
+  expect(far.root.getObjectByName('LandingZoneArea')!.scale.x).toBe(4);
+});
 
 describe('setup trajectory playback timing', () => {
   it('uses the configured interval as the relaunch cycle', () => {

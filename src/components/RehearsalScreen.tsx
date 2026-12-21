@@ -138,7 +138,7 @@ export function RehearsalScreen({ launch, onExit, onRandomize }: RehearsalScreen
         event.preventDefault();
         event.stopPropagation();
       }}>
-      <CourtViewport camera={launch.camera} trajectory={trajectory} surface={launch.surface} environment={launch.environment} quality={launch.quality} running={playing} resetToken={0} showTrajectory={showTrajectory} returnLandingZone={activeEvent?.event.landingZone ?? repetition?.returnLandingZone} playbackRate={playbackRate} loopTrajectory={false} cameraMotion={null} followSessionCamera highContrastBall={highContrastBall} showBallTrail={showBallTrail} onMetrics={onMetrics} session={session} sessionClock={player.clock} onPreviewAudioFrame={onAudioFrame} />
+      <CourtViewport camera={launch.camera} trajectory={trajectory} surface={launch.surface} environment={launch.environment} quality={launch.quality} running={playing} resetToken={0} showTrajectory={showTrajectory} playbackRate={playbackRate} loopTrajectory={false} cameraMotion={null} followSessionCamera highContrastBall={highContrastBall} showBallTrail={showBallTrail} onMetrics={onMetrics} session={session} sessionClock={player.clock} onPreviewAudioFrame={onAudioFrame} />
       <div className="rehearsal-header-zone rehearsal-chrome-zone">
       <header className="rehearsal-header rehearsal-chrome-content">
         <strong>Tenmulate</strong>

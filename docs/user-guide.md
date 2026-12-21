@@ -72,7 +72,9 @@ Drag opposite corners out to the singles sidelines, net and baseline. If both
 zones meet at the net, start the drag just inside the colour you want to resize.
 Serves stay in the diagonal service box.
 
-During playback the blue target stays visible and the yellow target hides.
+Both targets appear only while you configure shots. They stay hidden during
+[Quick Practice playback](images/practice-court.jpg), drills and sequence
+previews, even when you pause.
 A [white ring](images/bounce-marker.jpg) appears where the incoming ball
 first bounces. It fades out within 0.6 seconds. If you volley the ball before
 it lands, no ring appears.

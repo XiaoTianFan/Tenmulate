@@ -34,7 +34,7 @@ export type SceneViewportProps = Readonly<{
   running: boolean;
   resetToken: number;
   showTrajectory?: boolean;
-  showOpponentLandingZone?: boolean;
+  showLandingZones?: boolean;
   playbackRate?: number;
   loopTrajectory?: boolean;
   trajectoryInterval?: number | null;
@@ -97,7 +97,7 @@ export function SceneViewport({
   running,
   resetToken,
   showTrajectory = true,
-  showOpponentLandingZone = false,
+  showLandingZones = false,
   playbackRate = 1,
   loopTrajectory = true,
   trajectoryInterval = null,
@@ -218,7 +218,7 @@ export function SceneViewport({
   useEffect(() => sceneRef.current?.setCourtOverview(courtOverview), [courtOverview]);
   useEffect(() => sceneRef.current?.opponentPositionControl.configure(opponentPlacement ?? null, onOpponentPositionChange ?? null), [opponentPlacement, onOpponentPositionChange]);
   useEffect(() => sceneRef.current?.setBallFocus(ballFocus), [ballFocus]);
-  useEffect(() => sceneRef.current?.setOpponentLandingZoneVisible(showOpponentLandingZone), [showOpponentLandingZone]);
+  useLayoutEffect(() => sceneRef.current?.setLandingZonesVisible(showLandingZones), [showLandingZones]);
   useEffect(() => sceneRef.current?.setReturnLandingZone(returnLandingZone ?? null, onReturnLandingZoneChange ?? null), [returnLandingZone, onReturnLandingZoneChange]);
   useEffect(() => sceneRef.current?.setNearLandingZone(nearLandingZone ?? null, nearLandingZoneLimits), [nearLandingZone, nearLandingZoneLimits]);
   useLayoutEffect(() => { if (sceneRef.current) sceneRef.current.onPreviewAudioFrame = onPreviewAudioFrame; }, [onPreviewAudioFrame]);
