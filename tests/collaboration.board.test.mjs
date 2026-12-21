@@ -69,6 +69,16 @@ describe('cross-project claims', () => {
     expect(() => transition(done, check, end)).toThrow(/owner/);
   });
 
+  it('round trips the draft label and multilingual progress while excluding hidden controls', () => {
+    for (const note of ['Verified v1-draft.1 with CLI 2.46.', '已验证第一版，下一步测试回放。', 'Two-way transfer — checked.']) {
+      const next = transition(emptyBoard(), [...claim.slice(0, 3), note], now);
+      expect(parseBoard(render(next)).video.note).toBe(note);
+    }
+    for (const note of ['abc\u202Ertl', 'abc\u2066hidden', 'a\u2028newline', 'see example.org', '----', '# header']) {
+      expect(() => transition(emptyBoard(), [...claim.slice(0, 3), note], now)).toThrow(/public/);
+    }
+  });
+
   it('keeps session keys local and fails closed on malformed or unsafe input', () => {
     const doc = render(claimed);
     expect(doc).not.toContain(first);
