@@ -15,11 +15,11 @@ Contributor PR ready for review. Checks passed. Next export reviewed synthetic p
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **active** · v2
+`ratings` · **handoff** · v3
 
-Session `75ac142ac057` · Until `2026-12-22 01:03:35` UTC
+Session `-` · Until `-` UTC
 
-Wrote onboarding instructions. Verifying attachment guidance and existing tests.
+Onboarding in review. Checks passed. Next test an authorized round trip and a denied read with the synthetic fixture.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
