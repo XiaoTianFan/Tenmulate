@@ -31,8 +31,8 @@ Compare two imports and verify both court ends.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **handoff** · v4
+`contract` · **active** · v5
 
-Session `-` · Until `-` UTC
+Session `9859373b3c4a` · Until `2026-12-22 01:08:36` UTC
 
-Board and draft merged in #9. A clean setup exposed an issue reader compatibility fix.
+Verify the onboarding commands in a sparse checkout. Fix the reader for older GitHub CLI versions.
