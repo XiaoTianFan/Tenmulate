@@ -16,16 +16,19 @@ Recording → reviewed export ─┤                               ├→ Tenmul
 
 ## Check an exchange
 
-From Tenmulate with Node 24 and `npm ci`, run the reference checker offline.
-With no arguments it reads the example. A second file must match the first
-byte for byte. The tests also exercise changeovers, both viewpoints, repeat
-uploads and conflicting revisions.
+Use Node 24 in the Tenmulate checkout. In the [small checkout](../README.md#start-a-session),
+run `npm ci --ignore-scripts` there first. The checker then runs offline.
+With no arguments it reads the example. For your own round trip, pass the
+two local paths. The downloaded file must match the first byte for byte.
 
 ```sh
 node collaboration/match/check.mjs
 node collaboration/match/check.mjs original.json downloaded.json
-npm test -- tests/collaboration.match.test.mjs
 ```
+
+In a full Tenmulate checkout after `npm ci`, run
+`npm test -- tests/collaboration.match.test.mjs` for changeovers, both
+viewpoints, repeat uploads and conflicting revisions.
 
 All projects should pin the same Tenmulate commit. Validate the
 [Draft 2020-12 schema](schema.json) and the [semantic checks](check.mjs).
