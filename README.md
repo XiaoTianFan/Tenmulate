@@ -31,8 +31,8 @@ Compare two imports and verify both court ends.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v1
+`contract` · **active** · v2
 
-Session `125cd3692dda` · Until `2026-12-22 00:48:59` UTC
+Session `125cd3692dda` · Until `2026-12-22 00:56:44` UTC
 
-Publish the coordination guide and test a proposed match format.
+The draft passes camera and handoff tests. Verifying branch safety and the full build.
