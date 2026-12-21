@@ -55,10 +55,11 @@ ${sections.join('\n\n')}
 }
 
 function validNote(note) {
-  // Small plain-text updates. No URLs, markup, mentions or filesystem paths.
+  // Keep the ASCII hyphen last so it never forms a Unicode range.
+  // Allow version numbers while excluding domains, links, mentions and paths.
   return typeof note === 'string' && note.length >= 4 && note.length <= 180 && note === note.trim()
-    && /^[\p{L}\p{M}\p{N} .,!?()#'’+%–—-，。！？、（）]+$/u.test(note)
-    && !/\w\.\w{2,}|[a-z0-9]{32}/i.test(note);
+    && /^[\p{L}\p{M}\p{N} .,!?()#'’+%–—，。！？、（）-]+$/u.test(note)
+    && !/\w\.[a-z]{2,}|[a-z0-9]{32}|^[#-]+(?:\s|$)/i.test(note);
 }
 
 export function parseBoard(markdown) {
