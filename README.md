@@ -31,8 +31,8 @@ Compare two imports and verify both court ends.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v3
+`contract` · **handoff** · v4
 
-Session `125cd3692dda` · Until `2026-12-22 01:03:39` UTC
+Session `-` · Until `-` UTC
 
-PR #9 covers the board and draft. Local release checks passed.
+Board and draft merged in #9. A clean setup exposed an issue reader compatibility fix.
