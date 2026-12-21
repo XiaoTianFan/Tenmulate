@@ -15,11 +15,11 @@ Link editor contributors to the shared handoff guide. Onboarding only.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **available** · v0
+`ratings` · **active** · v1
 
-Session `-` · Until `-` UTC
+Session `75ac142ac057` · Until `2026-12-22 01:02:43` UTC
 
-Round trip the example with access checks.
+Connect the match records contributor guide to the public board. Onboarding only.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
