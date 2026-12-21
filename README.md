@@ -31,8 +31,8 @@ Compare two imports and verify both court ends.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v5
+`contract` · **handoff** · v6
 
-Session `9859373b3c4a` · Until `2026-12-22 01:08:36` UTC
+Session `-` · Until `-` UTC
 
-Verify the onboarding commands in a sparse checkout. Fix the reader for older GitHub CLI versions.
+Guide verified in #10. The checkpoint filter needs support for the draft version and a narrower punctuation list.
