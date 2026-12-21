@@ -14,6 +14,15 @@
   is separate from the frontend; only required delivery assets and provenance
   belong in the runtime.
 
+## Cross-project match replay
+
+For work shared with the video editor or ratings project, start at
+[the coordination guide](collaboration/README.md). Read the live board and
+project threads, claim the relevant area, use its own feature branch and PR,
+and run the publishing guard before pushing. Leave a checkpoint and handoff.
+Keep the board branch separate. Only synthetic evidence belongs in this public
+repository. This protocol applies to the shared integration work.
+
 ## Build and checks
 
 Use Node.js 24.x and npm. No API keys or external database are required.

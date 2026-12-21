@@ -83,6 +83,7 @@ website cannot establish or verify that receiver connection.
 - [Known limitations and open work](docs/open-questions.md)
 - [Asset attribution](docs/asset-attribution.md)
 - [Build and contributor guidance](AGENTS.md)
+- [Match replay collaboration and draft analysis format](collaboration/README.md)
 
 The app uses React, TypeScript, Vite and Three.js. No repository-wide open-source
 license has been selected; third-party assets retain their own licenses.
