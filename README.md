@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **available** · v0
+`video` · **active** · v1
 
-Session `-` · Until `-` UTC
+Session `480732cbac4c` · Until `2026-12-22 01:01:57` UTC
 
-Export reviewed points and preserve gaps.
+Link editor contributors to the shared handoff guide. Onboarding only.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
