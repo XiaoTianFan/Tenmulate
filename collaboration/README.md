@@ -45,19 +45,26 @@ the lane, issue and note together. Read the previous checkpoint, current comment
 open PRs and any pending local changes before claiming.
 
 ```sh
-node "$board" status
-gh issue view 5 --repo XiaoTianFan/Tenmulate --comments
-gh issue view 6 --repo XiaoTianFan/Tenmulate --comments
-git status --short --branch
 lane=video
-key=$(node "$board" key)
-node "$board" claim "$lane" "$key" "Export the reviewed synthetic sequence."
+issue=6
+node "$board" status
+for thread in 5 "$issue"; do
+  gh issue view "$thread" --repo XiaoTianFan/Tenmulate --json title,body,comments --jq '.title, .body, .comments[].body'
+done
+git status --short --branch
 ```
 
-Keep the key in this session across commands. For separate shell invocations,
-store it in a private temporary file outside the repository with `mktemp`
-and read it back locally. Use a fresh key per claim. The
-public session label is its fingerprint. GitHub write access authorizes changes.
+After reviewing those results, create a fresh session key and claim the work.
+
+```sh
+keyfile=$(mktemp)
+node "$board" key > "$keyfile"
+node "$board" claim "$lane" "$(cat "$keyfile")" "Export the reviewed synthetic sequence."
+```
+
+For separate shell invocations, retain the paths in `board` and `keyfile` and
+the value of `lane` in this session. Keep the key file outside all repositories.
+The public session label is its fingerprint. GitHub write access authorizes changes.
 The key helps distinguish sessions that share an account. Only start edits after
 a confirmed claim. If busy, coordinate through the issue or work elsewhere.
 
@@ -83,11 +90,11 @@ a confirmed claim. If busy, coordinate through the issue or work elsewhere.
    A released owner has to reclaim before making new changes.
 
 ```sh
-node "$board" progress "$lane" "$key" "The fixture validates. Checking partial points."
-node "$board" check "$lane" "$key"
-node "$board" guard "$lane" "$key"
+node "$board" progress "$lane" "$(cat "$keyfile")" "The fixture validates. Checking partial points."
+node "$board" check "$lane" "$(cat "$keyfile")"
+node "$board" guard "$lane" "$(cat "$keyfile")"
 # After publishing or preserving the work and recording its status
-node "$board" handoff "$lane" "$key" "Fixture checks passed. Replay can compare the two routes."
+node "$board" handoff "$lane" "$(cat "$keyfile")" "Fixture checks passed. Replay can compare the two routes."
 ```
 
 The guard checks ownership, time left, repository, branch, clean status and
@@ -122,10 +129,11 @@ continue to govern merges. A comment or an assignee never reserves work.
 Fetch `README.md` on **coordination** with its blob SHA. Save the exact UTF-8
 text outside the checkout. Use the reviewed tool from main with a synchronized
 UTC clock and a local key. For example, run
-`node "$board" prepare claim "$lane" "$key" "Export synthetic points." < current.md > next.md`.
+`node "$board" prepare claim "$lane" "$(cat "$keyfile")" "Export synthetic points." < current.md > next.md`.
 Only on success, use GitHub's update-file operation with the exact old blob SHA,
 branch `coordination` and new contents. Re-fetch and run
-`node "$board" prepare check "$lane" "$key" < current.md` on the new snapshot.
-Use the same approach for progress and handoff. Prepared checks and guards are
-read-only. Stop on a conflict, lost access or unverifiable state. With read-only
-access, review and propose changes privately until a writer can claim the work.
+`node "$board" prepare check "$lane" "$(cat "$keyfile")" < current.md` on the new snapshot.
+Use the same approach for progress and handoff. Verify a handoff by reading
+back the released row and its note. Prepared checks and guards are read-only.
+Stop on a conflict, lost access or unverifiable state. With read-only access,
+review and propose changes privately until a writer can claim the work.
