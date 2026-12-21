@@ -31,8 +31,8 @@ Compare two imports and verify both court ends.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v2
+`contract` · **active** · v3
 
-Session `125cd3692dda` · Until `2026-12-22 00:56:44` UTC
+Session `125cd3692dda` · Until `2026-12-22 01:03:39` UTC
 
-The draft passes camera and handoff tests. Verifying branch safety and the full build.
+PR #9 covers the board and draft. Local release checks passed.
