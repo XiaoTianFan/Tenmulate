@@ -15,11 +15,11 @@ Building reviewed synthetic export with source timing, gaps and revision checks 
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **handoff** · v3
+`ratings` · **active** · v4
 
-Session `-` · Until `-` UTC
+Session `b72ed1639d2a` · Until `2026-12-22 08:48:42` UTC
 
-Onboarding in review. Checks passed. Next test an authorized round trip and a denied read with the synthetic fixture.
+Implement separate recording and analysis attachments and test authorized exact bytes, revocation and revision conflicts for v1-draft.1.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
