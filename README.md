@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v6
+`video` · **active** · v7
 
-Session `e610286093c8` · Until `2026-12-22 09:46:03` UTC
+Session `e610286093c8` · Until `2026-12-22 10:01:05` UTC
 
-26 exporter tests pass on v1-draft.1, including a variable frame rate source, an edit during export, retries and corrections. Both readers confirmed the pinned bytes.
+Two source-bound synthetic revisions passed both release import modules, both viewpoints and 30 simulated choices. Checking the editor package and preparing the PR.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
