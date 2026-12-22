@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v10
+`video` · **handoff** · v11
 
-Session `5c8635d231a8` · Until `2026-12-22 11:02:12` UTC
+Session `-` · Until `-` UTC
 
-Both reviewed kits passed 43 exchange checks each. A large export passed with the new kit and stopped on the old one. Repository validation passed.
+Editor PR 4 passed CI and both reviewed kits. Use 16 MiB until recipients have the new readers. Details in issue 6.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
