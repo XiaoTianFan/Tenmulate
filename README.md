@@ -23,11 +23,11 @@ Release event and score changes. Support independent media and multiple reviewed
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v8
+`replay` · **active** · v9
 
-Session `-` · Until `-` UTC
+Session `42d9774f57c6` · Until `2026-12-22 12:19:07` UTC
 
-Replay PR 15 passed CI and both 32 MiB browser imports with reader PR 14. Review together. Older builds still need smaller exports.
+Release import limit UI and verify both routes against the live reader.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
