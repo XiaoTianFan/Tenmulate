@@ -23,11 +23,11 @@ Merged verified player launches from history and fixtures. Both browser engines 
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v16
+`replay` · **active** · v17
 
-Session `-` · Until `-` UTC
+Session `14c3e9c5eb47` · Until `2026-12-22 19:49:09` UTC
 
-Merged #18 on main, v1-draft.1 unchanged. Release CI and 1,313 tests passed. Label deployment pending Vercel quota.
+Build local first-person video export with optional verified original above. Measure time to first playable frame.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
