@@ -23,11 +23,11 @@ Participant media passed all tests. Both sides can change multiple files and lin
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v9
+`replay` · **handoff** · v10
 
-Session `42d9774f57c6` · Until `2026-12-22 12:19:07` UTC
+Session `-` · Until `-` UTC
 
-Release import limit UI and verify both routes against the live reader.
+Both live import routes accepted the full size synthetic files. Larger input was refused. Multiple exports remain individually selectable.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
