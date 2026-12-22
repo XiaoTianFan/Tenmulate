@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v29
+`replay` · **active** · v30
 
-Session `e76c18798109` · Until `2026-12-22 23:54:31` UTC
+Session `e76c18798109` · Until `2026-12-23 00:17:44` UTC
 
-Verified reviewed revisions, Paris practice hall and 1080p 60 fps POV export. Checking stacked export and the release build.
+PR #23 is open. 1362 local tests passed with the motion and production build checks. Verifying deployment and offline replay next.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
