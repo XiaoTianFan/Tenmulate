@@ -31,8 +31,8 @@ Live in PR 13. Both imports, end changes, alternatives, upgrade and offline chec
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v11
+`contract` · **active** · v12
 
-Session `46ff3395646d` · Until `2026-12-22 10:38:56` UTC
+Session `46ff3395646d` · Until `2026-12-22 10:47:25` UTC
 
-Check 32 MiB analysis decoding and reader compatibility on synthetic fixtures.
+32 MiB boundary and two dense reconstructions passed. Release checks passed with 1306 tests. Preparing the reader update.
