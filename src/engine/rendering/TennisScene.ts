@@ -1,3 +1,5 @@
+import type { ReplayReader } from '../../match-replay/guide';
+import type { ReplayFrame } from '../../match-replay/timeline';
 import { AdaptiveResolution, ContactShadows, courtRatio, mobileAuto } from './courtDetail';
 import { feltMap, finishBall, orientBall } from './tennisBall';
 import { releaseSurfaceUpload } from './playingSurface';
@@ -175,6 +177,7 @@ export class TennisScene {
   private readonly aimPointer = new THREE.Vector2();
   private readonly courtPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly courtIntersection = new THREE.Vector3();
+  private replay: ReplayReader | null = null;
   private trajectory: ResolvedTrajectory | null = null;
   private session: CompiledSession | null = null;
   private sessionClock: Readonly<{ current: number }> | null = null;
@@ -349,6 +352,50 @@ export class TennisScene {
     this.renderer.setAnimationLoop(this.animate);
   }
 
+  /** A replay supplies its own clock, poses and sampled path. Never leave a
+   * practice flight, machine feed or editable landing target underneath it. */
+  setReplay(read: ReplayReader | null): void {
+    if (read?.guide !== this.replay?.guide) {
+      this.replay?.guide.release();
+      if (read) this.scene.add(read.guide);
+    }
+    if (!!read !== !!this.replay) {
+      this.trajectory = this.lineTrajectory = null;
+      this.previewEvent = null;
+      this.linePath = [];
+      if (read) this.trajectoryLine.visible = false;
+      else this.setShotPreviewPending(this.shotPreviewPending);
+      this.opponent.group.visible = !read;
+      if (this.fallbackBallMachine) this.fallbackBallMachine.visible = !read && this.canvas.dataset.opponentAsset !== 'ready';
+      if (read) this.returnLandingZoneControl.setVisible(false, true);
+      else this.returnLandingZoneControl.setVisible(this.canvas.dataset.returnLandingZoneVisible === 'true');
+      for (const ball of this.balls) ball.visible = false;
+      this.ballTrail.visible = false;
+      this.canvas.dataset.ballPhase = 'none';
+    }
+    this.replay = read;
+  }
+
+  private renderReplay(frame: ReplayFrame | null): void {
+    if (frame && frame.camera !== this.cameraConfiguration) {
+      this.cameraConfiguration = frame.camera;
+      this.applyCamera();
+    }
+    const ball = frame?.ball, motion = frame?.motion;
+    this.opponent.group.visible = !!motion;
+    if (motion) {
+      this.opponent.sampleMotion(motion, receivingFocus(motion, this.elapsed, frame.sourceZ < 0 && ball ? ball : undefined));
+    }
+    this.canvas.dataset.ballPhase = ball ? 'replay' : 'none';
+    this.ball.visible = !!ball;
+    if (ball) {
+      this.ball.position.set(ball.x, ball.y, ball.z);
+      this.ball.quaternion.identity();
+      this.ball.userData.focusSourceZ = frame.sourceZ;
+    }
+    this.replay?.guide.display(frame?.path ?? null);
+  }
+
   setTrajectory(trajectory: ResolvedTrajectory): void {
     if (this.trajectory === trajectory) return;
     this.trajectory = trajectory;
@@ -469,15 +516,17 @@ export class TennisScene {
   private lastNearBounce?: LandingZoneControl['displayedBounce'];
   private lastFarBounce?: LandingZoneControl['displayedBounce'];
 
-  private updateBounceMarkers(rep: CompiledRepetition | undefined, previewStart: number): void {
+  private updateBounceMarkers(rep: CompiledRepetition | undefined, previewStart: number, mark?: ReplayFrame['mark']): void {
     const { session, elapsed, trajectory } = this;
     const hidden = this.shotPreviewPending || this.motionPreview || !trajectory;
     const near = hidden ? null : session ? sessionBounceMarker(session, elapsed, rep)
       : trajectory.intent.source.z >= 0 ? bounceMarkerAt(trajectory, previewStart, elapsed) : null;
     const far = !hidden && session?.shotPreview?.player
       ? sessionBounceMarker(session, elapsed, rep, 'player') : null;
-    this.landingZoneControl.setBounce(near?.point ?? null, near?.zone, near?.opacity);
-    this.returnLandingZoneControl.setBounce(far?.point ?? null, far?.zone, far?.opacity);
+    const incoming = mark && mark.point.z <= 0 ? mark : near;
+    const outgoing = mark && mark.point.z > 0 ? mark : far;
+    this.landingZoneControl.setBounce(incoming?.point ?? null, near?.zone, incoming?.opacity);
+    this.returnLandingZoneControl.setBounce(outgoing?.point ?? null, far?.zone, outgoing?.opacity);
     this.landingZoneControl.update();
     this.returnLandingZoneControl.update();
     const actual = this.landingZoneControl.displayedBounce;
@@ -881,7 +930,9 @@ export class TennisScene {
     const delta = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
     const previousTime = this.elapsed;
-    if (this.sessionClock) this.elapsed = this.sessionClock.current;
+    const replayFrame = this.replay?.sample(this.camera.aspect);
+    if (this.replay) this.elapsed = replayFrame?.timeSeconds ?? 0;
+    else if (this.sessionClock) this.elapsed = this.sessionClock.current;
     else if (this.running) this.elapsed += delta * this.playbackRate;
     if (this.session && !this.session.previewLoop && !this.session.planningIssues?.length
       && !this.sessionClock && this.loopTrajectory && this.session.duration > 0) this.elapsed %= this.session.duration;
@@ -900,7 +951,8 @@ export class TennisScene {
     let cameraTimeline = this.session?.cameraTimeline;
     let feedBounce: SpatialCue | undefined;
     const audioFlights: { trajectory: ResolvedTrajectory; time: number }[] = [];
-    if (this.trajectory) {
+    if (this.replay) this.renderReplay(replayFrame ?? null);
+    else if (this.trajectory) {
       const duration = this.trajectory.samples.at(-1)?.time ?? 0;
       let events = this.motionEvents;
       let motionTime = this.elapsed;
@@ -1014,7 +1066,7 @@ export class TennisScene {
         this.cameraConfiguration = camera;
         this.applyCamera();
       }
-    } else if (this.cameraMotion) {
+    } else if (!this.replay && this.cameraMotion) {
       const delay = this.cameraMotion.delay ?? 0;
       const currentContact = practiceRepetition && practiceRepetition.startTime <= this.elapsed ? practiceRepetition.startTime : 3;
       const raw = Math.min(1, Math.max(0, (this.elapsed - currentContact - delay) / Math.max(0.001, this.cameraMotion.duration)));
@@ -1033,7 +1085,7 @@ export class TennisScene {
     }
     this.onPreviewAudioFrame?.(this.elapsed, audioFlights, this.cameraConfiguration, feedBounce);
     this.audience.update(this.elapsed);
-    this.updateBounceMarkers(practiceRepetition, previewStart);
+    this.updateBounceMarkers(practiceRepetition, previewStart, replayFrame?.mark);
     this.playerCameraControl.update();
     const cameraScreen = JSON.stringify(this.playerCameraControl.screenPoints());
     if (this.canvas.dataset.playerCameraScreen !== cameraScreen) this.canvas.dataset.playerCameraScreen = cameraScreen;

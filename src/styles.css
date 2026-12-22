@@ -598,3 +598,27 @@ html[lang="zh-CN"] .mode-switch::before { content: "模式"; }
   font-size: 12px;
   line-height: 20px;
 }
+
+/* Fit the five destinations between the wordmark and header actions. */
+@media (min-width: 821px) and (max-width: 1140px) {
+  .app-header .wordmark { width: auto; padding-inline: 16px; }
+  .app-header nav { padding-left: 8px; gap: 6px; }
+  .app-header .nav-item { min-width: 64px; font-size: 13px; white-space: nowrap; }
+  .app-header .header-actions { padding-inline: 8px; gap: 0; }
+}
+@media (min-width: 821px) and (max-width: 970px) {
+  .app-header .header-actions .icon-text-button { width: 40px; justify-content: center; padding-inline: 0; font-size: 0; gap: 0; }
+}
+@media (max-width: 500px) {
+  .app-header nav { padding-inline: 4px; gap: 0; }
+  .app-header .nav-item { min-width: 0; font-size: 11px; line-height: 1.15; padding-inline: 4px; }
+  .app-header .nav-item:nth-child(4) { flex: 1.24; }
+  .app-header .nav-item.active::after { left: 4px; right: 4px; }
+}
+@media (max-width: 380px) {
+  .app-header { display: grid; grid-template: minmax(0, 1fr) 42px / minmax(0, 1fr) auto; }
+  .app-header nav { grid-column: 1 / -1; grid-row: 2; height: 100%; }
+  .app-header .header-actions { grid-column: 2; grid-row: 1; }
+  .app-header .wordmark { padding-inline: 10px; font-size: 19px; }
+  .app-header .language-control { max-width: 91px; }
+}

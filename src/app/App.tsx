@@ -27,6 +27,7 @@ import { useSaveSystem } from '../hooks/useSaveSystem';
 import { useProjectConfigs } from '../hooks/useProjectConfigs';
 import { DEFAULT_CAMERA_POSITION_PRESETS, DEFAULT_PERSPECTIVE_PRESETS, browserPresetOverrides, mergePresets } from '../storage/appStorage';
 
+const MatchReplayScreen = lazy(() => import('../match-replay/MatchReplayScreen'));
 const SetupScreen = lazy(() => import('../components/SetupScreen').then(module => ({ default: module.SetupScreen })));
 const loadRehearsal = () => import('../components/RehearsalScreen').then(module => ({ default: module.RehearsalScreen }));
 const RehearsalScreen = lazy(loadRehearsal);
@@ -83,6 +84,7 @@ function AppRoutes({ appData }: { appData: ReturnType<typeof useAppData> }) {
   const [drafts] = useState(() => {
     try { return createEditorDraftCache(window.localStorage); } catch { return createEditorDraftCache(); }
   });
+  const [replayOpened, setReplayOpened] = useState(() => routeFromPath(window.location.pathname) === 'replay');
   const [comparisonOpened, setComparisonOpened] = useState(() => routeFromPath(window.location.pathname) === 'comparison');
   const [launch, updateLaunch] = useState<SessionLaunch | null>(null);
   const ownedLaunch = useRef<SessionLaunch | null>(null);
@@ -95,7 +97,7 @@ function AppRoutes({ appData }: { appData: ReturnType<typeof useAppData> }) {
   const [busy, setBusy] = useState(false), [message, setMessage] = useState<string | null>(() => appStorageNotice() || null);
   const calculation = useRef<AbortController | null>(null);
   const [route, setRoute] = useAppRoute(enterRoute);
-  useEffect(() => { if (route !== 'comparison') void loadRehearsal().catch(() => {}); }, [route]);
+  useEffect(() => { if (route !== 'comparison' && route !== 'replay') void loadRehearsal().catch(() => {}); }, [route]);
   useEffect(() => () => calculation.current?.abort(), []);
   useEffect(() => {
     const flush = () => { drafts.flush(); };
@@ -105,6 +107,7 @@ function AppRoutes({ appData }: { appData: ReturnType<typeof useAppData> }) {
   const cacheDraft = useCallback((draft: EditorDraft, previousId?: string) => { drafts.put(draft, previousId); }, [drafts]);
   function enterRoute(next: AppRoute) {
     calculation.current?.abort(); setBusy(false); setLaunch(null);
+    if (next === 'replay') setReplayOpened(true);
     if (next === 'comparison') setComparisonOpened(true);
     drafts.flush();
     if (next === 'editor') {
@@ -185,9 +188,10 @@ function AppRoutes({ appData }: { appData: ReturnType<typeof useAppData> }) {
           <button type="button" className="primary-button inline" onClick={() => navigate('drills')}>{t('Go to Drills')}</button>
         </section>
       </main>
-      : route === 'comparison' ? null : <SetupScreen route={route} cameraPositionPresets={positions} perspectivePresets={perspectives}
+      : route === 'comparison' || route === 'replay' ? null : <SetupScreen route={route} cameraPositionPresets={positions} perspectivePresets={perspectives}
         initialPreferences={appData.data.preferences} onRoute={navigate} onStart={setLaunch} onSaveCameraPositionPreset={savePosition}
         onSavePerspectivePreset={savePerspective} onSaveConfig={saveConfig} onRestoreBallFocus={appData.saveBallFocus} projectPracticeConfigs={configs.snapshot.practiceConfigs} practiceConfigs={{ ...configs.snapshot.practiceConfigs, ...appData.data.practiceConfigs }} onPreferencesChange={appData.savePreferences}/>}
+      {replayOpened ? <MatchReplayScreen active={route === 'replay' && !launch} onRoute={navigate}/> : null}
     </Suspense>
     {comparisonOpened ? <VideoComparisonScreen active={route === 'comparison' && !launch} onRoute={navigate}/> : null}
     {saves.ui}
