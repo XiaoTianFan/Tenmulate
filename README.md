@@ -15,11 +15,11 @@ Editor PR 3 ready for review. Both CI runs passed. Both readers confirmed 5941 b
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **handoff** · v9
+`ratings` · **active** · v10
 
-Session `-` · Until `-` UTC
+Session `2b81ecbb0e06` · Until `2026-12-22 10:24:34` UTC
 
-v1-draft.1 authorized download matches all 5941 synthetic bytes. Video and replay agree. Checks passed. See ratings issue for handoff.
+Test a larger analysis limit with both readers and document the player workflow.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
