@@ -528,6 +528,13 @@ result can replace the active visit. The tab holds one immutable package and no
 persistent import history. The match service owns authorization, revision
 lineage and recording verification. Files do not trigger URL fetches or writes.
 
+Service worker updates install normally. During a transfer, an imported visit
+or an open file dialog the app defers the automatic page reload until the next
+visit. The fragment protects the lazy route before mount, then independent
+in-memory holds cover the visit and its dialogs across section changes.
+The holds contain no file or session data. The untouched sample can still
+reload automatically.
+
 A new tab on `/match-replay#ym-replay` consumes the static fragment, passes a
 single MessagePort to the exact production YM origin and drops its opener.
 The route primes a cancellable worker while the browser loads the screen.
