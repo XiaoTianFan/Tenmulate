@@ -15,11 +15,11 @@ Editor merged. Portable export and package comparison passed. One recording per 
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **handoff** · v15
+`ratings` · **active** · v16
 
-Session `-` · Until `-` UTC
+Session `10b565abe78a` · Until `2026-12-22 16:03:20` UTC
 
-Independent media released. Both participants retrieved multiple exports and a recording byte for byte. Scoring unchanged. Replays passed on both import routes.
+Open an authorized analysis directly from a match card or scheduled fixture using the new replay tab channel.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
