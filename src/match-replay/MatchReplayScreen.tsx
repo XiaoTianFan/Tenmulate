@@ -86,7 +86,7 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
   const offset = branch?.anchor.tMs ?? point.startMs ?? 0;
   const length = branch?.durationMs ?? (gap ? gapNoticeMs : playableLength(point));
   const timeline = useMemo(() => reconstruct(data, point, viewer, branch), [data, point, viewer, branch]);
-  const hasView = !gap && !!point.nearId && timeline.hits.some(h => h.viewer);
+  const hasView = !gap && !!point.nearId && (timeline.hits.some(h => h.viewer) || (orbit && timeline.hasTrack));
   const hasNext = current + 1 < data.points.length;
   const playback = useReplayClock(active && !dialog, length, source === 'sample' ? 2950 : 0, () => {
     if (!branch && auto && hasNext) choosePoint(current + 1, true);
@@ -164,11 +164,15 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
   }, [active]);
 
   if (!active) return null;
+  const offerOrbit = !orbit && !state.feet && timeline.hasTrack;
   const explanation = gap ? t('No shots were recorded for this point.')
     : point.nearId === null ? t('The camera end is unknown. Only the timeline is available.')
-    : !state.feet ? t('Player position is unavailable at this time. You can still review shot timing.') : null;
+    : offerOrbit ? t("The player's position is missing. You can follow the ball in 3D.")
+    : !state.feet && !(orbit && timeline.hasTrack)
+      ? t('Player position is unavailable at this time. You can still review shot timing.') : null;
   const status = branch ? t('Simulated') + ' · ' + t(choiceNames[branch.choice])
     : gap ? t('Gap') : explanation ? t('Timing only')
+    : state.estimatedPlayers ? t('Estimated positions')
     : state.i < 0 ? t('Before contact')
     : state.evidence === 'sample' ? t('Measured sample')
     : state.evidence === 'estimate' ? t('Estimated flight')
@@ -190,6 +194,7 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
         {explanation && <div className="replay-missing">
           <Unplug size={30}/><strong>{pointName(current)} · {pointSummary(data, current)}</strong>
           <p>{explanation}</p>
+          {offerOrbit && <button onClick={() => setOrbit(true)}>{t('3D view')}</button>}
           {gap && hasNext && <button onClick={() => choosePoint(current + 1)}>{t('Skip gap')}</button>}
         </div>}
         <button className={'replay-status' + (branch ? ' simulated' : '')} onClick={() => open('details')} title={t('Match details')}>

@@ -551,8 +551,10 @@ contact time takes priority over overlapping preparation. The replay keeps
 the racket hand consistent across the recording, including for sparse tracks.
 An unmarked receiver can use adjacent positions within the same exchange.
 A known far-side ball contact can anchor a model at an estimated arm's reach.
-This cannot supply a missing camera, substitute for observed feet when
-simulating a shot or create new ball samples.
+With a known end and only ball samples, both models can still use contact
+anchors in orbit mode. Unlocated players wait in a neutral baseline stance.
+These visual estimates are labeled. They cannot supply a missing camera,
+substitute for observed feet when simulating a shot or create new ball samples.
 A shot can initiate recovery before the prior follow-through ends.
 
 First-person mode displays the far-side model. Orbit mode lazily creates
@@ -579,7 +581,8 @@ The renderer reads the clock every frame while React updates the transport
 at most 30 times per second during playback. It reuses a paused frame and
 uploads the guide only when its curve changes. Switching sections or hiding
 the document pauses playback. Gaps use a separate notice timer with no
-source time. A missing end or eye position suppresses the court view.
+source time. A missing end suppresses the court view. A missing eye
+position disables that first-person view but can still allow orbit mode.
 
 Ball sampling uses a binary search and monotone cubic interpolation, with
 separate slopes at a bounce. A span over 400 ms remains blank. For a complete
@@ -624,6 +627,15 @@ stereo AAC-LC use the nearest absolute 1024-sample position. Silent AAC
 packets fill holes at edits to prevent sample-counting decoders from playing
 later impacts early. Preview URLs are revoked when the result is replaced or
 the dialog closes. Export never modifies a stored match.
+
+Some WebKit readers can stall before metadata is available when the first
+half second of a multitrack MP4 contains just one track. For reserved
+fast-start MP4 with sound, `server/replayMp4.ts` sets an 80 ms chunk threshold
+in Mediabunny's muxer. The encoder, packet timestamps and sample counts are
+unchanged. The installed version has no public option for this interval.
+The build verifies the locked version and emits the corresponding MPL source.
+On upgrades, prefer a supported option when available and check both preview
+and direct file output with sound, multiple cuts and 30 and 60 fps.
 
 ## Local video comparison
 

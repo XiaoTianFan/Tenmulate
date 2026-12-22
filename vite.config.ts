@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { maxBytes } from './collaboration/match/decode.mjs';
+import { replayMp4Plugin } from './server/replayMp4.ts';
 import { analysisAssetsPlugin } from './server/analysisAssets.ts';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -13,6 +14,7 @@ export default defineConfig({
   define: { __MATCH_ANALYSIS_MIB__: JSON.stringify(maxBytes / (1024 * 1024)) },
   plugins: [
     analysisAssetsPlugin(),
+    replayMp4Plugin(),
     projectDrillsPlugin(),
     projectShotsPlugin(),
     projectConfigsPlugin(),
@@ -40,7 +42,7 @@ export default defineConfig({
         // evidence, not additional downloads required to start practice.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,glb,json,txt}'],
-        globIgnores: ['assets/analysis/**', 'assets/{analyze,analysis.worker,pose.worker,poseRuntime,tfjs}*', 'assets/venues/**', 'assets/audience/**',
+        globIgnores: ['licenses/mediabunny-replay-source.txt', 'assets/analysis/**', 'assets/{analyze,analysis.worker,pose.worker,poseRuntime,tfjs}*', 'assets/venues/**', 'assets/audience/**',
           // Optional video tools should not compete with first-page downloads.
           'assets/{renderReplayVideo,verifyRecording.worker,ComparisonExportModal,decodedVideo,nativeVideo,videoFrames,previewFrames,reviewSession,previewFilmstrip,indexVideo.worker,speed.worker,data.worker}-*'],
         manifestTransforms: [async (entries) => ({

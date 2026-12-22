@@ -180,7 +180,7 @@ export function ReplayExportDialog({ unavailable, data, current, viewer, rendere
           <strong>{plan.segments.length === 1 ? t('1 point') : t('{n} points', { n: plan.segments.length })} · {timestamp(plan.seconds * 1000, 1)} · ≈ {size(plan.bytes)}</strong>
           {plan.skipped > 0 && <small>{t('Skipped points without playable tracks or positions: {n}', { n: plan.skipped })}</small>}
           {unavailable && <strong role="alert">{t('3D renderer unavailable')}</strong>}
-          {!plan.count && <strong role="alert">{t('No playable points for this view. Try another player or range.')}</strong>}
+          {!plan.count && <strong role="alert">{t('First-person export needs a ball track and the selected player’s position. Try another player or range.')}</strong>}
           {direct && !compatible && !error && <small role="status">{t('Checking encoder…')}</small>}
           {!direct && plan.bytes > MAX_EXPORT_BYTES && <>
             <strong role="alert">{t('Export exceeds 256 MB. Choose a shorter range or lower resolution.')}</strong>

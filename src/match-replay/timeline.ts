@@ -2,7 +2,7 @@ import type { Match, Point } from '../../collaboration/match/decode.mjs';
 import { pointView, type Position, type ViewShot } from '../../collaboration/match/view.mjs';
 import { orbitCamera, type Orbit } from './orbit';
 import { playerEye, validFeet } from './camera';
-import type { SurfaceId } from '../domain/court';
+import { COURT, type SurfaceId } from '../domain/court';
 import type { Vec3 } from '../domain/vector';
 import type { CameraConfiguration } from '../engine/rendering/TennisScene';
 import { movementRelease, recoveryTiming } from '../engine/session/opponentRecovery';
@@ -13,6 +13,7 @@ import { ballAt, flightPath, knotPosition, lastAt, originalFlight, vec, type Fli
 
 export type ReplayFrame = {
   timeSeconds: number;
+  estimatedPlayers?: boolean;
   camera: CameraConfiguration;
   motion: MotionSample | null;
   /** Solved in the opposite, far-facing coordinate frame. Only needed in 3D. */
@@ -81,26 +82,28 @@ function linked(point: Point, hits: readonly ViewShot[], i: number) {
 // adjacent contacts only within the same rally. Keep the original view
 // unchanged for the evidence panel and alternative-shot eligibility.
 function posePositions(data: Match, point: Point, hits: readonly ViewShot[], viewer: string) {
+  // Place hitters before interpolating receivers. With a ball-only track,
+  // this also gives each avatar a preparation position at the other hit.
+  // A strike can place a model, never a first-person camera.
+  const anchors = hits.map((hit, i) => {
+    if (hit.opponent || hit.actor === viewer || !hit.samples) return hit;
+    const shot = point.shots[i], [, x, , z] = hit.samples[0];
+    const reach = shot.stroke === 'backhand' ? -.83 : shot.stroke === 'forehand' ? .93 : .18;
+    const root: Position = [x - (racketHand(data, hit.actor) === 'right' ? reach : -reach), 0, z + .45];
+    return z >= 0 && validFeet(root, false) ? { ...hit, opponent: root } : hit;
+  });
   const position = (i: number, role: 'viewer' | 'opponent'): Position | null => {
-    const hit = hits[i], current = hit[role], eye = role === 'viewer';
+    const hit = anchors[i], current = hit[role], eye = role === 'viewer';
     if (current) return current;
-    const prev = linked(point, hits, i) ? hits[i - 1] : undefined;
-    const next = linked(point, hits, i + 1) ? hits[i + 1] : undefined;
+    const prev = linked(point, hits, i) ? anchors[i - 1] : undefined;
+    const next = linked(point, hits, i + 1) ? anchors[i + 1] : undefined;
     const before = prev?.[role] ?? null, after = next?.[role] ?? null;
-    // A tracked far-side strike can place the neutral model at arm's
-    // reach. Do not create a first-person camera from a ball alone.
-    if (!eye && hit.actor !== viewer && hit.samples) {
-      const shot = point.shots[i], [, x, , z] = hit.samples[0];
-      const reach = shot.stroke === 'backhand' ? -.83 : shot.stroke === 'forehand' ? .93 : .18;
-      const root: Position = [x - (racketHand(data, hit.actor) === 'right' ? reach : -reach), 0, z + .45];
-      if (z >= 0 && validFeet(root, false)) return root;
-    }
     if (!validFeet(before, eye)) return validFeet(after, eye) ? after : null;
     if (!validFeet(after, eye)) return before;
     const f = (hit.tMs - prev!.tMs) / (next!.tMs - prev!.tMs);
     return [before[0] + (after[0] - before[0]) * f, 0, before[2] + (after[2] - before[2]) * f];
   };
-  return hits.map((hit, i) => hit.viewer && hit.opponent ? hit :
+  return anchors.map((hit, i) => hit.viewer && hit.opponent ? hit :
     { ...hit, viewer: position(i, 'viewer'), opponent: position(i, 'opponent') });
 }
 
@@ -148,8 +151,11 @@ function feetAt(hits: readonly ViewShot[], i: number, ms: number, role: 'viewer'
   return { x: start[0] + t * (end[0] - start[0]), y: 0, z: start[2] + t * (end[2] - start[2]) };
 }
 
-const ready = (root: Vec3): MotionSample => ({
-  root, yaw: Math.PI, hand: 'right', layers: [{ clip: 'ready', time: 0, weight: 1 }],
+// An isolated serve may have no receiver annotation at all. A static
+// practice stance belongs to the drawing only. It cannot drive the eye,
+// the next hit, a rebound, an alternate shot or the evidence panel.
+const ready = (feet: Vec3 | null, hand: MotionEvent['hand']): MotionSample => ({
+  root: feet ?? { x: 0, y: 0, z: COURT.halfLength + 1 }, yaw: Math.PI, hand, layers: [{ clip: 'ready', time: 0, weight: 1 }],
   event: null, verticalCorrection: 0, toss: null,
 });
 
@@ -202,8 +208,16 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
   const events = branch ? [] : planActor(data, point, positions, viewer, surface);
   // The same far-side IK and movement constraints work for both players.
   // Materialize a second set of events only if the viewer needs it.
-  let nearEvents: MotionEvent[] | undefined;
+  const hasTrack = hits.some(hit => hit.samples?.length);
   const opposite = data.players.find(id => id !== viewer)!;
+  let nearActor: { positions: readonly ViewShot[]; events: MotionEvent[] } | undefined;
+  const partner = () => {
+    if (!nearActor) {
+      const roots = posePositions(data, point, pointView(data, point, opposite) ?? [], opposite);
+      nearActor = { positions: roots, events: planActor(data, point, roots, opposite, surface) };
+    }
+    return nearActor;
+  };
   // Keep just one reference pose per sampled strike. A high reviewed ball
   // cannot wait for a more comfortable height as a simulated rally can.
   const anchors = new Map<MotionEvent, MotionSample>();
@@ -219,8 +233,6 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
     }
     return anchor;
   };
-  const nearPlan = () => nearEvents ??= planActor(data, point,
-    posePositions(data, point, pointView(data, point, opposite) ?? [], opposite), opposite, surface);
   const flights = hits.map((hit, i) => {
     const connects = point.coverage === 'complete' && point.shots[i].result === 'in';
     return originalFlight(hit, connects ? hits[i + 1] : undefined);
@@ -231,24 +243,28 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
     const flight = branch?.flight ?? flights[i];
     const time = branch?.anchor.tMs ?? ms;
     const feet = feetAt(positions, i, time, 'viewer');
-    return { i, feet, flight, ...ballAt(flight, ms) };
+    const source = hits[Math.max(i, 0)];
+    const estimatedPlayers = !!source && (!validFeet(source.viewer, true) || !validFeet(source.opponent, false));
+    return { i, feet, flight, estimatedPlayers, ...ballAt(flight, ms) };
   };
   let cached: Flight | undefined, path: Float32Array | null = null;
   const frameAt = (ms: number, aspect: number, guide: boolean, orbit?: Orbit): ReplayFrame | null => {
-    const { i, feet, flight, ball } = viewAt(ms);
-    if (!feet) return null;
+    const { i, feet, flight, ball, estimatedPlayers } = viewAt(ms);
+    if (!feet && !(orbit && hasTrack && !branch)) return null;
     const other = feetAt(positions, i, branch?.anchor.tMs ?? ms, 'opponent');
     const timeSeconds = ms / 1000;
     const pose = other && sampleOpponentTimeline(events, timeSeconds);
-    const motion = pose ?? (other && ready(other));
+    const motion = pose ?? ready(other, racketHand(data, opposite));
     if (guide && cached !== flight) {
       cached = flight;
       path = flight ? flightPath(flight) : null;
     }
     const current = positions[i], next = branch ? undefined : positions[i + 1];
     const serving = !branch && !ball && next?.actor === viewer && point.shots[i + 1]?.stroke === 'serve';
-    const near = !branch && (orbit || serving) ? sampleOpponentTimeline(nearPlan(), timeSeconds) : null;
-    const nearMotion = orbit && !branch ? near ?? ready({ x: -feet.x, y: 0, z: -feet.z }) : null;
+    const actor = !branch && (orbit || serving) ? partner() : null;
+    const nearFeet = actor && feetAt(actor.positions, i, ms, 'opponent');
+    const near = actor && nearFeet && sampleOpponentTimeline(actor.events, timeSeconds);
+    const nearMotion = orbit && actor ? near ?? ready(nearFeet, racketHand(data, viewer)) : null;
     // A rig's toss is an illustrative cue, never added to the analysis or used
     // to bridge unknown flight data. A tracked ball always takes precedence.
     const toss = near?.toss ? { x: -near.toss.x, y: near.toss.y, z: -near.toss.z } : motion?.toss;
@@ -259,12 +275,12 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
     // truncated track, chasing a high miss would snap the camera back.
     const tracked = next && (flight?.samples?.at(-1)?.[0] ?? -Infinity) >= next.tMs - 100;
     return {
-      timeSeconds, camera: orbit ? orbitCamera(orbit, aspect) : playerEye(feet, other, aspect, ms, contact, incoming, next?.tMs, serving ? toss : null, tracked ? ball : null),
+      timeSeconds, estimatedPlayers, camera: orbit ? orbitCamera(orbit, aspect) : playerEye(feet!, other, aspect, ms, contact, incoming, next?.tMs, serving ? toss : null, tracked ? ball : null),
       impact: impact(motion, events, timeSeconds),
-      nearImpact: nearMotion && nearEvents ? impact(nearMotion, nearEvents, timeSeconds) : undefined,
+      nearImpact: nearMotion && actor ? impact(nearMotion, actor.events, timeSeconds) : undefined,
       motion, nearMotion, ball: ball ?? toss ?? null, sourceZ: flight?.samples?.[0]?.[3] ?? 0,
       path: guide && (ball || branch) ? path : null, mark: marker(flight, ms),
     };
   };
-  return { hits, surface, viewAt, frameAt };
+  return { hits, hasTrack, surface, viewAt, frameAt };
 }

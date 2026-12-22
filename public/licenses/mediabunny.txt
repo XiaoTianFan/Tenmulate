@@ -1,3 +1,11 @@
+Mediabunny 1.62.1
+Copyright (c) 2026-present, Vanilagy and contributors
+
+Tenmulate shortens the MP4 interleaving interval for multitrack exports
+with reserved metadata space. Source under the license below is available at
+/licenses/mediabunny-replay-source.txt (modified src/isobmff/isobmff-muxer.ts)
+and https://registry.npmjs.org/mediabunny/-/mediabunny-1.62.1.tgz (upstream).
+
 Mozilla Public License Version 2.0
 ==================================
 

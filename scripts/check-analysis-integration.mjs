@@ -3,7 +3,7 @@ import { resolve, dirname, basename } from 'node:path';
 import { parse } from '@babel/parser';
 
 const root = resolve('dist'), assets = resolve(root, 'assets');
-const optional = /^(?:analysis\/|(?:analyze|analysis\.worker|pose\.worker|poseRuntime|speed\.worker|data\.worker|decodedVideo|nativeVideo|videoFrames|indexVideo\.worker|previewFrames|reviewSession|previewFilmstrip)-)/;
+const optional = /^(?:analysis\/|(?:renderReplayVideo|verifyRecording\.worker|analyze|analysis\.worker|pose\.worker|poseRuntime|speed\.worker|data\.worker|decodedVideo|nativeVideo|videoFrames|indexVideo\.worker|previewFrames|reviewSession|previewFilmstrip)-)/;
 const workers = readdirSync(assets).filter(name => /^(?:analysis|pose|speed|data)\.worker-.*\.js$/.test(name));
 if (workers.length !== 4) throw new Error('Expected separate point, pose, serve-speed and data-export workers.');
 
@@ -29,6 +29,11 @@ const serviceWorker = readFileSync(resolve(root, 'sw.js'), 'utf8');
 const cached = [...serviceWorker.matchAll(/\burl:\s*["']([^"']+)["']/g)].map(match => match[1]);
 if (!cached.length) throw new Error('Could not inspect the service-worker precache.');
 for (const url of cached) if (optional.test(url.replace(/^\/?assets\//, ''))) throw new Error(`Analysis asset is precached: ${url}`);
+const muxSource = 'licenses/mediabunny-replay-source.txt';
+if (cached.some(url => url.endsWith(muxSource))) throw new Error('MP4 source notice must load on demand.');
+if (!readFileSync(resolve(root, muxSource), 'utf8').includes('tracks.length > 1 ? 0.08 : 0.5')) {
+  throw new Error('Missing corresponding MP4 muxer source.');
+}
 for (const file of ['tfjs-backend-wasm.wasm', 'tfjs-backend-wasm-simd.wasm']) {
   const path = resolve(assets, 'analysis/tfjs-4.22.0', file);
   if (!existsSync(path) || readFileSync(path).subarray(0, 4).toString('hex') !== '0061736d') throw new Error(`Missing WASM delivery: ${file}`);

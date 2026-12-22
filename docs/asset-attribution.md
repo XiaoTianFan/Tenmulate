@@ -6,11 +6,14 @@ open-source license has been selected.
 
 ## Video file reader
 
-Local video comparison and match replay export use unmodified [Mediabunny](https://mediabunny.dev/)
+Local video comparison and match replay export use [Mediabunny](https://mediabunny.dev/)
 1.62.1 by Vanilagy, licensed under MPL-2.0. Its corresponding source is available
 in the [versioned npm package](https://www.npmjs.com/package/mediabunny/v/1.62.1)
 and [upstream repository](https://github.com/Vanilagy/mediabunny).
-The [license notice](../public/licenses/mediabunny.txt) ships with the app.
+[The Vite plugin](../server/replayMp4.ts) shortens the chunk interval only
+for multitrack MP4 exports with reserved metadata space. The app ships the
+[license and notice](../public/licenses/mediabunny.txt) and the complete
+modified muxer source at `/licenses/mediabunny-replay-source.txt`.
 User-selected videos are private local inputs and are not distributed with it.
 
 Source verification uses [@noble/hashes](https://github.com/paulmillr/noble-hashes)
