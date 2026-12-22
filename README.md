@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v19
+`replay` · **active** · v20
 
-Session `14c3e9c5eb47` · Until `2026-12-22 21:04:17` UTC
+Session `14c3e9c5eb47` · Until `2026-12-22 21:13:23` UTC
 
-Both views plus 3D orbit and local export ready. Checking two-sided contact timing, cold start, cancellation and release assets. Shared reader and receipt unchanged.
+Both views and orbit, synchronized local export and faster startup ready. Synthetic contact, playback and release checks passed. Preparing PR.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
