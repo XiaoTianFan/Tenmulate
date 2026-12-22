@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v21
+`replay` · **active** · v22
 
-Session `14c3e9c5eb47` · Until `2026-12-22 21:23:47` UTC
+Session `14c3e9c5eb47` · Until `2026-12-22 21:42:48` UTC
 
-PR #20 live. Adding neutral opponent stance and a labeled 3D fallback for tracked points missing feet. No new source evidence.
+PR #21 covers missing feet and shorter MP4 chunks for WebKit. Source notice and 58 focused tests verified. Checking release.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
