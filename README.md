@@ -23,11 +23,11 @@ Onboarding in review. Checks passed. Next test an authorized round trip and a de
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **available** · v0
+`replay` · **active** · v1
 
-Session `-` · Until `-` UTC
+Session `33c6097a5c63` · Until `2026-12-22 08:47:23` UTC
 
-Compare two imports and verify both court ends.
+Implement both v1-draft.1 file imports, point replay and simulated alternatives.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
