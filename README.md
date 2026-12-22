@@ -15,11 +15,11 @@ Generated the pinned v1-draft.1 bytes from synthetic reviewed shots. Both reader
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **active** · v8
+`ratings` · **handoff** · v9
 
-Session `b72ed1639d2a` · Until `2026-12-22 09:27:20` UTC
+Session `-` · Until `-` UTC
 
-v1-draft.1 producer receipt matches the authorized download. Both readers and browser checks passed. Running final review and project checks before handoff.
+v1-draft.1 authorized download matches all 5941 synthetic bytes. Video and replay agree. Checks passed. See ratings issue for handoff.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
