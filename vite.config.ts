@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { maxBytes } from './collaboration/match/decode.mjs';
 import { analysisAssetsPlugin } from './server/analysisAssets.ts';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -8,6 +9,8 @@ import { projectConfigsPlugin } from './server/projectConfigs.ts';
 import { projectShotsPlugin } from './server/projectShots.ts';
 
 export default defineConfig({
+  // Show the worker's actual ceiling without loading Ajv on the UI thread.
+  define: { __MATCH_ANALYSIS_MIB__: JSON.stringify(maxBytes / (1024 * 1024)) },
   plugins: [
     analysisAssetsPlugin(),
     projectDrillsPlugin(),

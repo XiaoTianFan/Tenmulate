@@ -15,6 +15,17 @@ const { data } = sampleMatch;
 const [first, gap, third, partial] = data.points;
 
 describe('browser match imports', () => {
+  it('advertises the worker limit and accepts that exact byte count on both routes', async () => {
+    expect(__MATCH_ANALYSIS_MIB__ * 1024 * 1024).toBe(maxBytes);
+    const content = new Uint8Array(maxBytes).fill(32);
+    content.set(new TextEncoder().encode(raw));
+    const input = new File([content], 'analysis.json');
+    const fromEditor = await readMatch({ source: editor, file: input });
+    if ('error' in fromEditor) throw new Error(fromEditor.error);
+    const checked = await readMatch({ source: { kind: 'ratings', digest: fromEditor.match.sha256 }, file: input });
+    expect(checked).toEqual(fromEditor);
+    expect(fromEditor.match.data).toEqual(data);
+  }, 20000);
   it('preserves the original editor file, including the digest, on both routes', async () => {
     const a = await readMatch({ source: editor, file: file() });
     const b = await readMatch({ source: ratings, file: file() });

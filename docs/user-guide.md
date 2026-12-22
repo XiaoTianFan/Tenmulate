@@ -735,7 +735,9 @@ SHA-256 displayed with that revision. Paste the 64 characters into Tenmulate.
 A digest mismatch can mean you selected another revision or a tool rewrote the
 file. Check the match record and download the original file again.
 
-The file limit is 16 MiB. Opening a valid file replaces the current replay.
+The import dialog shows the current [reader limit](../collaboration/match/README.md).
+For older 16 MiB readers, use a compatible export. Preserve the original bytes
+and the matching revision digest. Opening a valid file replaces the current replay.
 Canceling or failing validation leaves it intact. No account sign-in, video or
 recording link is needed here. Analysis stays in the current tab and survives
 switching sections. Use **Match details → Clear and show sample**, reload or
