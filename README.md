@@ -15,11 +15,11 @@ Building reviewed synthetic export with source timing, gaps and revision checks 
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **active** · v5
+`ratings` · **active** · v6
 
-Session `b72ed1639d2a` · Until `2026-12-22 08:56:20` UTC
+Session `b72ed1639d2a` · Until `2026-12-22 09:04:48` UTC
 
-Consent, source binding, separate revisions and denial checks passed a storage metadata smoke test. Verifying the authorized transfer of v1-draft.1 bytes.
+v1-draft.1 authorized network round trip passed. Denied direct reads, revoked access and competing writes checked. Finishing digest copy UI and link checks.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
