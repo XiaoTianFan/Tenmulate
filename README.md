@@ -23,11 +23,11 @@ v1-draft.1 authorized download matches all 5941 synthetic bytes. Video and repla
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v3
+`replay` · **active** · v4
 
-Session `33c6097a5c63` · Until `2026-12-22 09:26:31` UTC
+Session `33c6097a5c63` · Until `2026-12-22 09:42:48` UTC
 
-Both imports and returns from simulated shots passed in WebKit. Tests cover a 180 point synthetic match. Verifying release build and offline entry.
+Both import routes passed. Offline review works. Verifying interrupted artwork, manual gap playback and unsupported player positions in PR 13.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
