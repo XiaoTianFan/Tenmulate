@@ -15,11 +15,11 @@ Editor merged. Portable export and package comparison passed. One recording per 
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **active** · v20
+`ratings` · **handoff** · v21
 
-Session `ea6f1232e385` · Until `2026-12-22 20:39:53` UTC
+Session `-` · Until `-` UTC
 
-One request for latest or pinned analysis with delivery recheck. All 239 tests and build passed. No shared contract changes.
+One request for authorized latest and pinned analysis. Web and gateway live. Synthetic history and event checks passed. No interface change.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
