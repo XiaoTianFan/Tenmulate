@@ -1,4 +1,6 @@
 import type { MatchPackage, Shot } from '../../collaboration/match/decode.mjs';
+import { volleySample } from './sample';
+import type { ReplayVenue } from './ReplayCourt';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n/locale';
 import type { Alternative } from './alternative';
@@ -20,8 +22,8 @@ const results: Record<Shot['result'], string> = {
 };
 const confidence: Record<Shot['confidence'], string> = { low: 'Low', medium: 'Medium', high: 'High' };
 
-export function MatchDetails({ bundle, source, index, selected, branch, close, playAll, reset, indoor, setIndoor }: {
-  indoor?: boolean; setIndoor?: (indoor: boolean) => void;
+export function MatchDetails({ bundle, source, index, selected, branch, close, playAll, reset, venue, setVenue }: {
+  venue?: ReplayVenue; setVenue?: (venue: ReplayVenue) => void;
   bundle: MatchPackage; source: ReplaySource; index: number; selected: number; branch: Alternative | null;
   close: () => void; playAll: () => void; reset: () => void;
 }) {
@@ -30,7 +32,10 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
   const surface = { hard: 'Hard', clay: 'Clay', grass: 'Grass', other: 'Other', unknown: 'Unknown' };
   return <Modal title={t('Match details')} onClose={close}
     actions={<>
-      {source !== 'sample' && <button className="secondary-button" onClick={reset}>{t('Clear and show sample')}</button>}
+      <button className="secondary-button" onClick={reset}>
+        {source !== 'sample' ? t('Clear and show sample')
+          : bundle === volleySample ? t('Show sample match') : t('Try a net approach')}
+      </button>
       <button className="primary-button inline" onClick={close}>{t('Done')}</button>
     </>}>
     <div className="replay-details">
@@ -39,9 +44,11 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
         <button className="secondary-button" onClick={playAll}>{t('Play all')}</button>
       </div>
       <p>{t(sourceNotes[source])}</p>
-      {setIndoor && <div className="replay-segments replay-court-setting" role="group" aria-label={t('Replay court')}>
-        <button aria-pressed={indoor} onClick={() => setIndoor(true)}>{t('Indoor court')}</button>
-        <button aria-pressed={!indoor} onClick={() => setIndoor(false)}>{t('Outdoor court')}</button>
+      {setVenue && <div className="replay-segments replay-court-setting" role="group" aria-label={t('Replay court')}>
+        <button aria-pressed={venue === 'indoor'} onClick={() => setVenue('indoor')}>{t('Indoor court')}</button>
+        {(data.surface === 'hard' || data.surface === 'unknown' || data.surface === 'other') &&
+          <button aria-pressed={venue === 'paris'} onClick={() => setVenue('paris')}>{t('Paris practice hall')}</button>}
+        <button aria-pressed={venue === 'outdoor'} onClick={() => setVenue('outdoor')}>{t('Outdoor court')}</button>
       </div>}
       <dl>
         {data.players.map(id => <div key={id}><dt>{player(id)}</dt><dd>{id}</dd></div>)}

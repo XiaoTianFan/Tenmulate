@@ -6,7 +6,7 @@ import { message, t } from '../i18n/locale';
 import { MAX_EXPORT_BYTES } from '../video-comparison/exportPlan';
 import { loadVideoTools } from '../video-comparison/loadVideoTools';
 import { chooseReplayFile, diskAvailable, type ReplayCodec } from './exportFile';
-import { exportPlan, fitRange, type ExportSelection } from './exportPlan';
+import { exportPlan, fitRange, REPLAY_WIDTHS, type ExportSelection } from './exportPlan';
 import type { ReplayRenderer } from './guide';
 import { playerName, pointName } from './labels';
 import type { RenderProgress } from './renderReplayVideo';
@@ -21,7 +21,7 @@ const size = (bytes: number) => bytes < 100000 ? t('{n} kB', { n: Math.ceil(byte
 export function ReplayExportDialog({ unavailable, data, current, viewer, renderer, close }: Props) {
   const [range, setRange] = useState('all');
   const [settings, setSettings] = useState<ExportSelection>({
-    viewer, width: 960, fps: 30, stacked: false, audio: false, guide: false, first: current, last: current,
+    viewer, width: 960, fps: 60, stacked: false, audio: false, guide: false, first: current, last: current,
   });
   const [direct, setDirect] = useState(false);
   const [encoder, setEncoder] = useState<{ plan: ReturnType<typeof exportPlan>; codec: ReplayCodec }>();
@@ -167,7 +167,7 @@ export function ReplayExportDialog({ unavailable, data, current, viewer, rendere
             <label>{t('Last point')}<select value={last} onChange={e => patch({ last: +e.target.value, first: Math.min(+e.target.value, first) })}>{options}</select></label>
           </>}
           <label>{t('Resolution')}<select value={width} onChange={e => patch({ width: +e.target.value as ExportSelection['width'] })}>
-            {[640, 960, 1280].map(w => <option key={w} value={w}>{w} × {w * 9 / 16 * (stacked ? 2 : 1)}</option>)}
+            {REPLAY_WIDTHS.map(w => <option key={w} value={w}>{w} × {w * 9 / 16 * (stacked ? 2 : 1)}</option>)}
           </select></label>
           <label>{t('Frame rate')}<select value={fps} onChange={e => patch({ fps: +e.target.value as 30 | 60 })}>
             {[30, 60].map(rate => <option key={rate} value={rate}>{t('{n} fps', { n: rate })}</option>)}

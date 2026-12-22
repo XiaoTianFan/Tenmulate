@@ -1,9 +1,10 @@
 import type { Match, Point } from '../../collaboration/match/decode.mjs';
 import { validFeet } from './camera';
 
+export const REPLAY_WIDTHS = [640, 960, 1280, 1920] as const;
 export type ExportSelection = {
   first: number; last: number; viewer: string;
-  width: 640 | 960 | 1280; fps: 30 | 60;
+  width: typeof REPLAY_WIDTHS[number]; fps: 30 | 60;
   stacked: boolean; guide: boolean; audio: boolean;
 };
 export type Segment = {

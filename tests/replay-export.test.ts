@@ -13,6 +13,15 @@ const all: ExportSelection = {
 };
 
 describe('replay video edit clock', () => {
+  it('keeps the same 60 fps contact clock at Full HD and budgets both panels', () => {
+    const selection = { ...all, fps: 60, width: 1920 } as const;
+    const one = exportPlan(data, { ...selection, stacked: false });
+    const pair = exportPlan(data, selection);
+    expect([one.height, pair.height]).toEqual([1080, 2160]);
+    expect(one.segments).toEqual(pair.segments);
+    expect(pair.bytes).toBe(2 * one.bytes);
+    expect(pair.count).toBe(one.count);
+  });
   it('does not turn orbit-only player estimates into either first-person export', () => {
     const points = data.points.map(p => ({ ...p, shots: p.shots.map(s => ({ ...s, feetM: null, opponentM: null })) }));
     for (const viewer of data.players) expect(exportPlan({ ...data, points }, { ...all, viewer }).count).toBe(0);

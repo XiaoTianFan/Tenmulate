@@ -1,13 +1,15 @@
 import type { Match, Point } from '../../collaboration/match/decode.mjs';
 import { pointView, type Position, type ViewShot } from '../../collaboration/match/view.mjs';
 import { orbitCamera, type Orbit } from './orbit';
-import { playerEye, validFeet } from './camera';
+import { validFeet } from './camera';
+import { eyePath, planGaze } from './gaze';
 import { COURT, type SurfaceId } from '../domain/court';
 import type { Vec3 } from '../domain/vector';
 import type { CameraConfiguration } from '../engine/rendering/TennisScene';
+import { REPLAY_MOTION } from '../engine/session/courtTravel';
 import { movementRelease, recoveryTiming } from '../engine/session/opponentRecovery';
 import type { IncomingContact } from '../engine/session/bounceContact';
-import { motionEvent, sampleOpponentTimeline, type MotionEvent, type MotionSample } from '../engine/session/opponentTimeline';
+import { motionClip, motionEvent, sampleOpponentTimeline, type MotionEvent, type MotionSample } from '../engine/session/opponentTimeline';
 import type { Alternative } from './alternative';
 import { ballAt, flightPath, knotPosition, lastAt, originalFlight, vec, type Flight } from './flight';
 
@@ -18,6 +20,10 @@ export type ReplayFrame = {
   motion: MotionSample | null;
   /** Solved in the opposite, far-facing coordinate frame. Only needed in 3D. */
   nearMotion?: MotionSample | null;
+  /** First person draws the animated grip and racket, in the same coordinates. */
+  viewerSwing?: { sample: MotionSample; lower: number };
+  /** Only before a serve with no recorded ball. The renderer has the palm pose. */
+  serviceCue?: 'near' | 'far';
   impact?: MotionSample;
   nearImpact?: MotionSample;
   ball: Vec3 | null;
@@ -128,17 +134,23 @@ function actorMotion(point: Point, hits: readonly ViewShot[], index: number, sur
   // for footwork only when it runs right up to this contact, never over gaps.
   const receive = family !== 'serve' && linked(point, hits, index);
   const recovery = next?.actor !== hit.actor ? next?.opponent : null;
-  return motionEvent({
-    index, startTime: hit.tMs / 1000, preparedApproach: family !== 'serve',
+  const speed = direction ? 1000 * Math.hypot(direction[1] - source.x, direction[2] - source.y,
+    direction[3] - source.z) / (direction[0] - hit.tMs) : 0;
+  const pace = family === 'serve' ? 44 : family === 'volley' ? 17 : 27;
+  // Use early measured travel, when present, as a bounded visual cue.
+  // No change to sample timing, spin, or the original ball path.
+  const motionRate = 1 + Math.min(family === 'serve' ? .16 : .38, Math.max(0, speed / pace - 1) * .55);
+  return { ...motionEvent({
+    motionRate, index, startTime: hit.tMs / 1000, preparedApproach: family !== 'serve',
     incomingContact: receive ? receiveCue(prior, hit, point.shots[index - 1].form === 'lob') : undefined,
     previewOrigin: receive && validFeet(prior.opponent, false) ? vec(prior.opponent) : undefined,
     recoveryPolicy: 'auto', home: receive && recovery && validFeet(recovery, false) ? vec(recovery) : undefined,
     shot: {
       schemaVersion: 1, id: shot.shotId, label: '', cue: '', source, target, family, stroke, surface,
-      paceKmh: 100, spin: shot.form === 'slice' ? 'slice' : 'flat', opponentHand: hand,
+      paceKmh: speed ? Math.min(275, speed * 3.6) : 100, spin: shot.form === 'slice' ? 'slice' : 'flat', opponentHand: hand,
       direction: 'Body', depth: 'Deep',
     },
-  });
+  }), replay: true };
 }
 
 function feetAt(hits: readonly ViewShot[], i: number, ms: number, role: 'viewer' | 'opponent'): Vec3 | null {
@@ -172,17 +184,23 @@ function planActor(data: Match, point: Point, hits: readonly ViewShot[], viewer:
     if (hit.actor === viewer) return;
     const event = actorMotion(point, hits, i, surface, racketHand(data, hit.actor));
     if (!event) return;
-    // Trim a second preparation instead of moving either contact.
     const previous = events.at(-1);
-    const earliest = previous ? previous.contactTime + Math.min(.16, (event.contactTime - previous.contactTime) * .4) : event.start;
-    let next: MotionEvent = earliest <= event.start ? event : {
-      ...event, start: earliest, entryTime: (event.entryTime ?? 0) + (earliest - event.start) * event.rate,
-    };
+    let next = event;
     if (previous && recoveryTiming(previous, next).end > next.start + 1e-6) {
-      // In practice, a late arrival pushes the next feed back. Here both
-      // contacts are fixed. Increase footwork effort first, then take a
-      // direct approach if there is no time to recover and split again.
-      next = { ...next, movementRate: 1.75 };
+      // Spend only the extra effort needed. Time-scale around the authored
+      // impact so both the entry and finish remain on the reviewed clock.
+      for (const effort of [1.4, 1.75, REPLAY_MOTION.maxEffort]) {
+        const rate = Math.max(event.rate, 1 + (REPLAY_MOTION.maxStrokeRate - 1) * (effort - 1) / (REPLAY_MOTION.maxEffort - 1));
+        next = { ...event, movementRate: effort, rate,
+          start: event.contactTime - (event.contactTime - event.start) * event.rate / rate,
+          end: event.contactTime + (event.end - event.contactTime) * event.rate / rate };
+        if (recoveryTiming(previous, next).end <= next.start + 1e-6) break;
+      }
+      const earliest = previous.contactTime + Math.min(.16, (event.contactTime - previous.contactTime) * .4);
+      if (earliest > next.start) {
+        next = { ...next, entryTime: (next.entryTime ?? 0) + (earliest - next.start) * next.rate, start: earliest };
+      }
+      // Take a direct approach if there is no time to recover and split again.
       if (recoveryTiming(previous, next).end > next.start + 1e-6) {
         const direct: MotionEvent = { ...previous, home: undefined, recoveryPolicy: 'direct' };
         next = { ...next, incomingContact: undefined };
@@ -207,7 +225,7 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
   const positions = posePositions(data, point, hits, viewer);
   const events = branch ? [] : planActor(data, point, positions, viewer, surface);
   // The same far-side IK and movement constraints work for both players.
-  // Materialize a second set of events only if the viewer needs it.
+  // Delay the second plan until an own stroke approaches or the user orbits.
   const hasTrack = hits.some(hit => hit.samples?.length);
   const opposite = data.players.find(id => id !== viewer)!;
   let nearActor: { positions: readonly ViewShot[]; events: MotionEvent[] } | undefined;
@@ -247,8 +265,26 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
     const estimatedPlayers = !!source && (!validFeet(source.viewer, true) || !validFeet(source.opponent, false));
     return { i, feet, flight, estimatedPlayers, ...ballAt(flight, ms) };
   };
+  const followFeet = eyePath(positions, i => !branch && linked(point, hits, i),
+    hits.at(-1)?.actor === viewer && point.shots.at(-1)?.form === 'volley');
+  const gaze = planGaze(branch?.anchor.tMs ?? point.startMs ?? 0,
+    branch ? branch.anchor.tMs + branch.durationMs : point.endMs ?? 0, readGaze);
+  function readGaze(ms: number) {
+    const { i, feet, ball } = viewAt(ms);
+    if (!feet) return null;
+    const opponent = feetAt(positions, i, branch?.anchor.tMs ?? ms, 'opponent');
+    const current = positions[i], next = branch ? undefined : positions[i + 1];
+    const contact = next?.actor === viewer && (current?.actor !== viewer || next.tMs - ms < ms - current.tMs)
+      ? next : current?.actor === viewer ? current : undefined;
+    const incoming = current?.actor !== viewer ? current : undefined;
+    const outgoing = contact && (branch?.flight ?? flights[contact === next ? i + 1 : i]);
+    const serve = !ball && next?.actor === viewer && point.shots[i + 1]?.stroke === 'serve';
+    const cue = serve ? sampleOpponentTimeline(partner().events, ms / 1000)?.toss : null;
+    const toss = cue && { x: -cue.x, y: cue.y, z: -cue.z };
+    return { feet: followFeet(ms, i, feet), opponent, ball, incoming, contact, outgoing, next, toss };
+  }
   let cached: Flight | undefined, path: Float32Array | null = null;
-  const frameAt = (ms: number, aspect: number, guide: boolean, orbit?: Orbit): ReplayFrame | null => {
+  const frameAt = (ms: number, aspect: number, guide: boolean, orbit?: Orbit, paris = false): ReplayFrame | null => {
     const { i, feet, flight, ball, estimatedPlayers } = viewAt(ms);
     if (!feet && !(orbit && hasTrack && !branch)) return null;
     const other = feetAt(positions, i, branch?.anchor.tMs ?? ms, 'opponent');
@@ -260,24 +296,36 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
       path = flight ? flightPath(flight) : null;
     }
     const current = positions[i], next = branch ? undefined : positions[i + 1];
-    const serving = !branch && !ball && next?.actor === viewer && point.shots[i + 1]?.stroke === 'serve';
-    const actor = !branch && (orbit || serving) ? partner() : null;
+    const preparing = !branch && !ball && !!next && point.shots[i + 1]?.stroke === 'serve';
+    const serving = preparing && next.actor === viewer;
+    const before = next?.actor === viewer ? next.tMs - ms : Infinity;
+    const after = current?.actor === viewer ? ms - current.tMs : Infinity;
+    const ownIndex = before < after ? i + 1 : i;
+    const age = Math.min(before / 520, after / 590);
+    const actor = !branch && (orbit || serving || age < 1) ? partner() : null;
     const nearFeet = actor && feetAt(actor.positions, i, ms, 'opponent');
     const near = actor && nearFeet && sampleOpponentTimeline(actor.events, timeSeconds);
     const nearMotion = orbit && actor ? near ?? ready(nearFeet, racketHand(data, viewer)) : null;
+    // Use the same planted stroke as the orbit view. Ease the racket
+    // below the lens at the edges of the swing instead of popping it in.
+    // A server begins the toss well before the normal racket window.
+    // Follow the authored release clock for a compact or accelerated serve.
+    const server = serving ? near : motion;
+    const release = preparing && server?.event?.index === i + 1 && server.event.tossEnabled
+      ? motionClip(server.event.clip).tossRelease : undefined;
+    const serviceCue = release === undefined ? undefined : serving ? 'near' : 'far';
+    const lifting = serving && release !== undefined;
+    const own = !orbit && near && (lifting || (age < 1 && actor?.events.some(event => event.index === ownIndex)));
+    const t = lifting && near ? Math.max(0, Math.min(1, (release - near.layers[0].time) / .38))
+      : Math.max(0, (age - .42) / .58);
+    const viewerSwing = own ? { sample: near, lower: t * t * (3 - 2 * t) } : undefined;
     // A rig's toss is an illustrative cue, never added to the analysis or used
     // to bridge unknown flight data. A tracked ball always takes precedence.
     const toss = near?.toss ? { x: -near.toss.x, y: near.toss.y, z: -near.toss.z } : motion?.toss;
-    const contact = next?.actor === viewer && (current?.actor !== viewer || next.tMs - ms < ms - current.tMs)
-      ? next : current?.actor === viewer ? current : undefined;
-    const incoming = current?.actor !== viewer ? current : undefined;
-    // Follow lob height only on a continuous exchange. At the end of a
-    // truncated track, chasing a high miss would snap the camera back.
-    const tracked = next && (flight?.samples?.at(-1)?.[0] ?? -Infinity) >= next.tMs - 100;
     return {
-      timeSeconds, estimatedPlayers, camera: orbit ? orbitCamera(orbit, aspect) : playerEye(feet!, other, aspect, ms, contact, incoming, next?.tMs, serving ? toss : null, tracked ? ball : null),
+      timeSeconds, estimatedPlayers, camera: orbit ? orbitCamera(orbit, aspect, paris) : gaze(ms, aspect, followFeet(ms, i, feet!)),
       impact: impact(motion, events, timeSeconds),
-      nearImpact: nearMotion && actor ? impact(nearMotion, actor.events, timeSeconds) : undefined,
+      viewerSwing, serviceCue, nearImpact: actor && near ? impact(near, actor.events, timeSeconds) : undefined,
       motion, nearMotion, ball: ball ?? toss ?? null, sourceZ: flight?.samples?.[0]?.[3] ?? 0,
       path: guide && (ball || branch) ? path : null, mark: marker(flight, ms),
     };

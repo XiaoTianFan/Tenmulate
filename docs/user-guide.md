@@ -725,6 +725,14 @@ the end of each point.
 
 ![Player A's view of a forehand in the synthetic sample, with the point list, contact times and alternate shots](images/match-replay.jpg)
 
+[Try the synthetic net approach](https://tenmulate.xiaotianfanx.com/match-replay#volley)
+or choose **Match details → Try a net approach** from the sample. Press
+**Play**. Follow the short return, close in behind the approach shot and
+watch the backhand volley land to the right. Change to **Player B** or **3D**
+to review the other angles. Use **Match details → Show sample match** to go
+back to the four-point example. You can also
+[watch the exported clip](images/net-approach.mp4) in 1080p at 60 fps.
+
 ### Open a reviewed analysis
 
 In YM Tennis Ranking, select **Open in Tenmulate** on your match or beside a
@@ -735,13 +743,15 @@ Choose **Play** or **Play all**. The first visit loads the court and the player
 model. You can press Play while they load. Neither the source video nor an
 export is needed to watch a reviewed singles analysis.
 
-For a local file, choose **Import match** and select the original
-[`tennis-match-analysis/v1-draft.1` JSON](../collaboration/match/README.md).
-Use **Editor export** for a file from the video editor. For **Match download**,
-download the analysis from a match you can access and separately copy the
-SHA-256 displayed with that revision. Paste the 64 characters into Tenmulate.
-A digest mismatch can mean you selected another revision or a tool rewrote the
-file. Check the match record and download the original file again.
+To open your own analysis directly, use **Open JSON → Local JSON** or drag
+the [reviewed JSON file](../collaboration/match/README.md) onto Match Replay.
+Select **Open match**. The browser checks the file locally and opens it without
+a YM account, a recording or a copied digest.
+
+For a file downloaded from a match record, use **Open JSON → Match download**.
+Copy the SHA-256 from that revision separately. Paste the 64 characters into
+Tenmulate. A digest mismatch can mean you selected another revision or a tool
+rewrote the file. Check the match record and download the original file again.
 
 The import dialog shows the current [reader limit](../collaboration/match/README.md).
 For older 16 MiB readers, use a compatible export. Preserve the original bytes
@@ -753,6 +763,22 @@ close the tab to clear it. Practice saves and official results are independent.
 An app update can finish in the background while you review a match. Save
 your export before reopening the app to use that update.
 
+### Watch while the analysis grows
+
+Your analyst can export a series of reviewed points with `match-export
+--through N --follow-dir DIR`. After the first export appears, choose **Open
+JSON → Local JSON → Follow a review folder** if your browser offers folder
+access. Select that folder. Keep Match Replay visible. **Play next point**
+lets playback continue as new points arrive. Choose **Stop following** to
+keep the current replay and stop checking for new files.
+
+On other devices, open the first file normally. Select the next revision
+under **Open JSON → Local JSON** and choose **Add reviewed points to this
+replay**. You keep your point, time and viewpoint. Each revision must extend
+the previous one without changing earlier shots. If an earlier point needed
+correction or you missed a revision, use **Open match** to start from the
+latest complete file instead.
+
 ### Review a point
 
 - Pick a point in the list or compact point selector. Choose **Player A** or
@@ -760,6 +786,11 @@ your export before reopening the app to use that update.
   Match details associates A and B with the two IDs in file order. The opposite
   player uses a neutral practice model. Its stock strokes follow recorded
   contact times, with estimated recovery and preparation between hits.
+  In first person, watch the tossing hand on serves and the racket as it
+  meets the ball. The toss and arm movements are estimates.
+  The view starts turning toward a known landing before the strike, follows
+  the approach and holds through the bounce. Missing evidence can leave a
+  swing or a landing cue unavailable.
 - Choose **3D** to see both players. Drag to rotate, Shift-drag or drag with two
   fingers to move, and scroll or pinch to zoom. The **Orbit** button changes
   dragging to **Pan**. With the court focused, arrow keys rotate, WASD moves,
@@ -770,7 +801,10 @@ your export before reopening the app to use that update.
   use adjacent hits, the ball at contact or a stationary baseline stance.
   A missing first-person view stays unavailable for playback and export.
 - Open **Match details** to switch between indoor and outdoor courts. The
-  venue is illustrative. The surface comes from the analysis.
+  venue is illustrative. The surface comes from the analysis. For a hard
+  court or a surface marked **Other** or **Unknown**, choose **Paris
+  practice hall** to play under
+  the lights of the indoor practice court. Export uses your selected court.
 - The scrubber shows elapsed time within this point. Dots mark contacts. Select
   a shot to pause at its exact contact, or use the speed menu and flight path
   switch. The shot row scrolls for longer rallies. With focus outside controls,
@@ -798,7 +832,11 @@ your export before reopening the app to use that update.
    timeline. A source mismatch stops export before the first frame. Court
    audio is optional. Use mono or stereo AAC-LC for MP4 or Opus for WebM.
 3. Choose A or B, all playable points, the current point or an inclusive point
-   range. Pick the width, 30 or 60 fps, and whether to show the flight path.
+   range. Pick the width and whether to show the flight path. The default
+   **60 fps** gives smoother camera turns. Choose **30 fps** for fewer
+   frames to render. Neither setting adds detail to the source recording.
+   Choose up to 1920 × 1080 per panel if your device can encode it. Lower
+   the resolution if your browser runs short of memory or encoder capacity.
    A stacked video has two equal panels. Points without usable tracks or a
    camera position are skipped and counted in the summary.
 4. For a longer selection, enable **Save directly to disk for longer videos**
@@ -848,7 +886,11 @@ In the [hard](images/outdoor-hard.jpg), [clay](images/outdoor-clay.jpg) and
 launch speed in km/h for either side. Slowing playback keeps the same
 reading. The [indoor courts](images/indoor-courts.jpg) use hall lighting.
 
-[Inspect all six courts](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=clay-sunset-arena&quality=performance&audience=full&camera=corner).
+Choose **Paris practice hall · Hard** in practice setup for the indoor hard
+court with green curtains and overhead trusses. You can save the venue with
+your session or [look around the hall](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=paris-practice&camera=corner).
+
+[Inspect all courts](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=clay-sunset-arena&quality=performance&audience=full&camera=corner).
 Drag to look around, then pinch or use the wheel to zoom. Choose a camera
 to return to its starting view. You can change the time of day outdoors
 or the lamp settings indoors. Copy the address to share the selected

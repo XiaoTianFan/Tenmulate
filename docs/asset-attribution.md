@@ -20,6 +20,11 @@ Source verification uses [@noble/hashes](https://github.com/paulmillr/noble-hash
 2.5.1, MIT, © Paul Miller ([license](../public/licenses/noble-hashes.txt)).
 Hashing reads local video chunks without uploading them.
 
+The [example replay](images/net-approach.mp4) was exported from the
+[synthetic net approach](../src/match-replay/approach.json) in the Paris
+practice hall using the bundled athlete and motions. It contains no source
+footage, personal recordings or recorded match data.
+
 ## Browser motion analysis
 
 Opt-in comparison analysis uses [JSFeat 0.0.8](https://github.com/inspirit/jsfeat)
@@ -77,6 +82,12 @@ and overhead mappings reuse related recorded families; they are not separately
 recorded or calibrated examples of every shot type.
 
 ## Venues and audience
+
+The Paris practice hall adapts the project's original comparison-render scene.
+`src/engine/rendering/parisHall.ts` builds the curtain folds, overhead structure,
+fixtures and court equipment procedurally. It uses the shared regulation court,
+net and lighting. No recording, image of an athlete or tournament artwork is
+part of the venue.
 
 Venues use original parameterized Blender geometry. Reference photography is not
 distributed as runtime imagery. Poly Haven's brushed-concrete material is CC0;

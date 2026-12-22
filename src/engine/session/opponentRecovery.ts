@@ -77,9 +77,9 @@ export function recoveryCenter(event: MotionEvent): Vec3 {
 }
 
 function leg(from: Vec3, to: Vec3, fromYaw: number, toYaw: number, rate: number, stage: MovementStage,
-  start: number, arrival?: MotionEvent, minimum = 0): TravelLeg {
+  start: number, arrival?: MotionEvent, minimum = 0, replay = arrival?.replay): TravelLeg {
   const d = horizontalDistance(from, to);
-  const profile = courtTravel(d, rate);
+  const profile = courtTravel(d, rate, replay);
   const angle = Math.abs(turn(fromYaw, toYaw));
   const pivot = angle > 1e-4 ? Math.max(.18 / rate, angle / (2.8 * Math.min(2, rate))) : 0;
   const settle = arrival?.incomingContact ? .36 / Math.min(1.5, rate) : 0;
@@ -126,7 +126,7 @@ export function receivingBase(previous: MotionEvent, releaseTime: number, next?:
     if (space < .68) target = { ...target, x: lane - side * .68 };
   }
   const d = horizontalDistance(previous.root, target);
-  const distance = reachableDistance(splitStart - start, previous.movementRate ?? 1);
+  const distance = reachableDistance(splitStart - start, previous.movementRate ?? 1, previous.replay);
   const center = d > 0 ? between(previous.root, target, distance / d) : target;
   return { center, splitStart, splitEnd };
 }
@@ -137,14 +137,14 @@ function receive(previous: MotionEvent, next: MotionEvent, arrival: MotionEvent 
   const rate = previous.movementRate ?? 1, approachRate = next.movementRate ?? rate;
   const { center, splitStart, splitEnd } = receivingBase(previous, cue, next);
   const recover = leg(previous.root, center, previous.yaw, Math.PI, rate, 'recover', start,
-    undefined, start < previous.end ? .4 / Math.min(1.5, rate) : 0);
+    undefined, start < previous.end ? .4 / Math.min(1.5, rate) : 0, previous.replay);
   // A player still covering the angle can split on the move. Take the
   // last fraction of the route in flight, independent of the next side.
   const moving = recover.end > splitStart - .22 && horizontalDistance(previous.root, center) > .42;
   const recovery = quietRecovery({ ...recover, departure: start < previous.end ? previous : undefined,
     end: moving ? splitStart : Math.min(recover.end, splitStart),
     splitLanding: moving ? splitEnd : undefined }, splitStart, rate);
-  const approach = leg(center, next.root, Math.PI, next.yaw, approachRate, 'approach', splitEnd, arrival);
+  const approach = leg(center, next.root, Math.PI, next.yaw, approachRate, 'approach', splitEnd, arrival, 0, next.replay);
   const turnTime = (next.clip.endsWith('volley') ? .21 : .33) / next.rate;
   const earliest = splitEnd + Math.max(duration(approach), turnTime);
   const end = Math.max(earliest, next.start);
@@ -163,8 +163,8 @@ function receive(previous: MotionEvent, next: MotionEvent, arrival: MotionEvent 
     const fast = receivingBase({ ...previous, movementRate: 3, rate: 3 }, cue, next);
     const sourceTime = (next.contactTime - next.start) * next.rate;
     const available = next.contactTime - sourceTime / 3 - fast.splitEnd;
-    if (attack || courtTravel(horizontalDistance(fast.center, next.root), 3).duration > available + 1e-8) {
-      const path = leg(previous.root, next.root, previous.yaw, next.yaw, approachRate, 'approach', start, arrival, turnTime);
+    if (attack || courtTravel(horizontalDistance(fast.center, next.root), 3, next.replay).duration > available + 1e-8) {
+      const path = leg(previous.root, next.root, previous.yaw, next.yaw, approachRate, 'approach', start, arrival, turnTime, next.replay);
       const end = Math.max(start + duration(path), cue + turnTime, next.start);
       const depart = attack || start < previous.end ? start : Math.max(start, Math.min(cue - .15, end - duration(path)));
       return {
@@ -204,15 +204,15 @@ export function recoveryTiming(previous: MotionEvent, next?: MotionEvent): Recov
   const splitSeconds = SPLIT_SECONDS / rate;
   const center = recoveryCenter(previous);
   const recover = { ...leg(previous.root, center, previous.yaw, Math.PI, rate, 'recover', start,
-    undefined, start < previous.end ? .4 / Math.min(1.5, rate) : 0),
+    undefined, start < previous.end ? .4 / Math.min(1.5, rate) : 0, previous.replay),
     departure: start < previous.end ? previous : undefined };
   const minPrep = arrival ? (arrival.clip.endsWith('volley') ? .4 : .48) / arrival.rate : 0;
-  const approach = next ? leg(center, next.root, Math.PI, next.yaw, approachRate, 'approach', 0, arrival, minPrep) : null;
+  const approach = next ? leg(center, next.root, Math.PI, next.yaw, approachRate, 'approach', 0, arrival, minPrep, next.replay) : null;
   const requiredDuration = duration(recover) + splitSeconds + (approach ? duration(approach) : 0);
   const advance = next && previous.clip.startsWith('serve') && previous.tossEnabled && next.root.z < previous.root.z - 3;
   if (next && (previous.recoveryPolicy === 'direct' ||
     previous.recoveryPolicy === 'auto' && (advance || next.start - start + 1e-7 < requiredDuration))) {
-    const direct = leg(previous.root, next.root, previous.yaw, next.yaw, approachRate, 'approach', start, arrival, minPrep);
+    const direct = leg(previous.root, next.root, previous.yaw, next.yaw, approachRate, 'approach', start, arrival, minPrep, next.replay);
     const end = Math.max(next.start, direct.end);
     const early = start < previous.end;
     return { kind: 'direct', center: next.root,

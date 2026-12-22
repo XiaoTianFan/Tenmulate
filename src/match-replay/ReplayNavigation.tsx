@@ -27,8 +27,8 @@ export const ReplayNavigation = memo(function ReplayNavigation({ data, source, c
   return <aside className="replay-rail" aria-label={t('Match replay')}>
     <h1>{t('Match replay')}</h1>
     <div className="replay-actions">
-      <button className="replay-import-open" aria-label={t('Import match')} title={t('Import match')} onClick={() => open('import')}>
-        <Upload size={18}/><span>{t('Import match')}</span>
+      <button className="replay-import-open" aria-label={t('Open JSON')} title={t('Open a local analysis file')} onClick={() => open('import')}>
+        <Upload size={18}/><span>{t('Open JSON')}</span>
       </button>
       <button className="replay-export-open" aria-label={t('Export video')} title={t('Export video')} onClick={() => open('export')}>
         <Video size={18}/><span>{t('Export video')}</span>

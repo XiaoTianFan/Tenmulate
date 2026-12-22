@@ -528,6 +528,17 @@ result can replace the active visit. The tab holds one immutable package and no
 persistent import history. The match service owns authorization, revision
 lineage and recording verification. Files do not trigger URL fetches or writes.
 
+Direct local JSON and drag-and-drop share the same editor-file validation.
+When the user selects a review folder, read access lasts for this visit. Only
+the next exact filename is requested, starting at `r0000000001.json`. While
+the replay is active and visible it checks about every 2.5 seconds. After
+decoding, both manual append and folder follow verify the revision number,
+predecessor digest, recording identity, player order, surface and unmodified
+point prefix. The comparison yields to playback during longer reads. Accepted
+points keep their object identities and the existing clock. A missing next
+file leaves the viewer waiting. A failed check leaves the last valid visit
+available and disables automatic append.
+
 Service worker updates install normally. During a transfer, an imported visit
 or an open file dialog the app defers the automatic page reload until the next
 visit. The fragment protects the lazy route before mount, then independent
@@ -550,8 +561,13 @@ is part of the handoff. A missing referrer never relaxes the target origin.
 
 The simulator materializes only the selected point. `pointView` transforms the
 feet, track and floor from recording coordinates to world metres, resolving
-the selected end on every point. The camera interpolates player positions,
-eases toward near contacts and limits attention to out balls. The neutral rig
+the selected end on every point. The eye follows an interpolated path with a
+short deceleration at the end of an approach. The gaze planner anticipates
+supplied landings, releases attention toward the next hitter and accounts for
+uncertainty, gaps and out balls. It smooths direction and framing in source
+time, including before and after contact. A cold seek and a 30 or 60 fps
+video sample evaluate the same view at the same timestamp and aspect ratio.
+The neutral rig
 uses source contacts as swing anchors and derives preparation cues from known
 incoming shots. Its grip, poses and movement are estimates. The reviewed
 contact time takes priority over overlapping preparation. The replay keeps
@@ -564,10 +580,16 @@ These visual estimates are labeled. They cannot supply a missing camera,
 substitute for observed feet when simulating a shot or create new ball samples.
 A shot can initiate recovery before the prior follow-through ends.
 
-First-person mode displays the far-side model. Orbit mode lazily creates
-a second independent mixer and contact shadows from the same neutral rig.
-The near side solves its strokes in the far-side coordinate frame and
-rotates the result by half a turn. Camera motion changes the immutable
+Both players have independent mixers on the same neutral rig. The near side
+solves its strokes in the far-side coordinate frame and rotates the result
+by half a turn. First person displays the opponent and the viewer's fitted
+sleeves, forearms, hands and racket during supported swings. Orbit shows the
+complete players. For either server, the model's palm anchors the illustrative
+toss when no recorded ball is present. Its offset decays to zero at the
+recorded strike. Extra travel, acceleration and stroke speed are scoped to
+replay. Normal practice keeps its movement limits. The optional Paris hall
+uses the indoor hard court with a procedural enclosure, so the court scale
+and replay coordinate transform stay unchanged. Camera motion changes the immutable
 orbit state in a ref. That invalidates one paused frame without advancing
 either player's clock or duplicating the scene.
 

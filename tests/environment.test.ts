@@ -4,6 +4,7 @@ import {
   VENUE_IDS,
   isOutdoorVenue,
   normalizeVenueId,
+  normalizeEnvironmentConfiguration,
 } from '../src/domain/environment';
 
 describe('canonical scene registry', () => {
@@ -22,6 +23,17 @@ describe('canonical scene registry', () => {
   it('keeps outdoor and indoor lighting families explicit', () => {
     expect(VENUE_IDS.filter(isOutdoorVenue)).toEqual(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court']);
     expect(VENUE_IDS.filter((id) => !isOutdoorVenue(id))).toEqual(['timber-hall', 'clay-stadium', 'covered-grass-arena']);
+  });
+
+  it('keeps the Paris practice variant only on the indoor hard court and disables spectators there', () => {
+    const first = normalizeEnvironmentConfiguration({ venue: 'timber-hall', hardCourtStyle: 'paris', audience: 'full' });
+    expect(first).toMatchObject({ venue: 'timber-hall', hardCourtStyle: 'paris', audience: 'empty' });
+    expect(normalizeEnvironmentConfiguration(first)).toEqual(first);
+    for (const venue of VENUE_IDS.filter(id => id !== 'timber-hall')) {
+      const next = normalizeEnvironmentConfiguration({ ...first, venue, audience: 'full' });
+      expect(next).not.toHaveProperty('hardCourtStyle');
+      expect(next.audience).toBe('full');
+    }
   });
 
   it('migrates stored legacy venue identifiers without guessing', () => {

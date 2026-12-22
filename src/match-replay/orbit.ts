@@ -6,6 +6,9 @@ import type { CameraConfiguration } from '../engine/rendering/TennisScene';
  * so moving behind a player never puts a stadium wall in front of the lens. */
 export type Orbit = Readonly<{ x: number; z: number; azimuth: number; elevation: number; radius: number }>;
 export const homeOrbit: Orbit = { x: 0, z: -3, azimuth: -9, elevation: 22, radius: 21 };
+// In the compact hall, aim a little closer and higher to include the
+// player behind the near baseline without putting the lens outside.
+export const parisHomeOrbit: Orbit = { x: 0, z: -7.7, azimuth: -5, elevation: 33, radius: 13 };
 const rad = Math.PI / 180;
 const between = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
@@ -24,14 +27,14 @@ export function panOrbit(o: Orbit, right: number, forward: number): Orbit {
     z: between(o.z + right * Math.sin(a) + forward * Math.cos(a), -18, 18) };
 }
 
-export function orbitCamera(o: Orbit, aspect: number): CameraConfiguration {
+export function orbitCamera(o: Orbit, aspect: number, paris = false): CameraConfiguration {
   const a = o.azimuth * rad, p = o.elevation * rad;
   const x = -Math.sin(a) * Math.cos(p), z = -Math.cos(a) * Math.cos(p);
   // Scale the full ray, preserving the view direction at the walls.
-  const radius = Math.min(o.radius, (10.3 - Math.sign(x) * o.x) / Math.max(1e-6, Math.abs(x)),
-    (20.4 - Math.sign(z) * o.z) / Math.max(1e-6, Math.abs(z)), 12 / Math.sin(p));
+  const radius = Math.min(o.radius, ((paris ? 9.23 : 10.3) - Math.sign(x) * o.x) / Math.max(1e-6, Math.abs(x)),
+    ((paris ? 18.42 : 20.4) - Math.sign(z) * o.z) / Math.max(1e-6, Math.abs(z)), (paris ? 8.12 : 12) / Math.sin(p));
   const position = { lateral: o.x + x * radius, behindBaseline: -COURT.halfLength - o.z - z * radius,
     eyeHeight: 1.05 + Math.sin(p) * radius };
   const aim = cameraLookAtCourtPoint(position, { x: o.x, y: 1.05, z: o.z });
-  return { ...position, ...aim, fov: between(2 * Math.atan(.49 * aspect) / rad, 57, 123) };
+  return { ...position, ...aim, fov: between(2 * Math.atan((paris ? .57 : .49) * aspect) / rad, 57, 123) };
 }

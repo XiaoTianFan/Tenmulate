@@ -32,7 +32,9 @@ function rememberReviewChoice(key: string, value: string): void {
 registerPwa();
 const initialQuality: QualityMode = parameters.get('quality') === 'performance' ? 'performance'
   : parameters.get('quality') === 'quality' ? 'quality' : 'auto';
-const initialVenue = normalizeVenueId(parameters.get('venue'));
+const paris = 'paris-practice';
+const initialParis = parameters.get('venue') === paris;
+const initialVenue = initialParis ? 'timber-hall' : normalizeVenueId(parameters.get('venue'));
 const hasOption = (field: HTMLSelectElement, value: string) =>
   Array.from(field.options).some(option => option.value === value);
 
@@ -55,7 +57,8 @@ if (clockChoice && hasOption(clock, clockChoice)) clock.value = clockChoice;
 let environment: EnvironmentConfiguration = {
   ...DEFAULT_ENVIRONMENT, venue: initialVenue, timeOfDay: Number(clock.value),
   lighting: lightingForVenue(initialVenue, parameters.get('lighting')),
-  audience: normalizeAudienceOccupancy(parameters.get('audience')),
+  hardCourtStyle: initialParis ? 'paris' : undefined,
+  audience: initialParis ? 'empty' : normalizeAudienceOccupancy(parameters.get('audience')),
 };
 const scene = new TennisScene(canvas, metrics => {
   const source = canvas.dataset.venueSource === 'blender'
@@ -89,6 +92,12 @@ const initialCamera = parameters.get('camera') ?? 'player';
 let cameraPreset = Object.hasOwn(views, initialCamera) ? initialCamera : 'player';
 function cameraView(name: string): CameraConfiguration {
   const indoor = SCENE_DEFINITIONS[environment.venue].setting === 'indoor';
+  if (environment.hardCourtStyle === 'paris') {
+    if (name === 'sideline') return { ...views.sideline!, eyeHeight: 3.1, lateral: 8.85, pitch: -9, fov: 115 };
+    if (name === 'corner') return { eyeHeight: 4.3, lateral: 8.8, behindBaseline: 5.6, yaw: -28, pitch: -10, fov: 82 };
+    if (name === 'overview') return { eyeHeight: 24, lateral: 0, behindBaseline: -11.885, yaw: 0, pitch: -90, fov: 112 };
+    if (name === 'roof') return { ...views.player!, pitch: 39, fov: 97 };
+  }
   if (indoor && name === 'sideline') return { ...views.sideline!, eyeHeight: 3.8, lateral: 11.5, pitch: 6, fov: 105 };
   if (indoor && name === 'corner') return { ...views.corner!, eyeHeight: 4.2, lateral: 11.2, behindBaseline: 7, pitch: 1 };
   return { ...(views[name] ?? views.player!) };
@@ -120,19 +129,23 @@ lamps.addEventListener('change', () => {
   scene.setEnvironment(environment);
 });
 function updateReviewIdentity() {
-  const name = t(SCENE_DEFINITIONS[environment.venue].label);
+  occupancy.hidden = environment.hardCourtStyle === 'paris';
+  const name = t(occupancy.hidden ? 'Paris practice hall' : SCENE_DEFINITIONS[environment.venue].label);
   document.title = t('{0} — Tenmulate review', { 0: name });
   document.querySelector('h1')!.textContent = t('{0} / venue study', { 0: name });
   canvas.setAttribute('aria-label', t('{0} scene review', { 0: name }));
 }
-venue.value = environment.venue;
+venue.value = initialParis ? paris : environment.venue;
 updateReviewIdentity();
 venue.addEventListener('change', () => {
-  const id = normalizeVenueId(venue.value);
+  const practice = venue.value === paris;
+  const id = practice ? 'timber-hall' : normalizeVenueId(venue.value);
   status.textContent = t('Loading arena…');
-  environment = { ...environment, venue: id, lighting: lightingForVenue(id) };
+  environment = { ...environment, venue: id, lighting: lightingForVenue(id),
+    hardCourtStyle: practice ? 'paris' : undefined,
+    audience: practice ? 'empty' : normalizeAudienceOccupancy(occupancy.value) };
   rememberReviewChoice('lighting', '');
-  rememberReviewChoice('venue', id);
+  rememberReviewChoice('venue', venue.value);
   scene.setSurface(SCENE_DEFINITIONS[id].defaultSurface);
   scene.setEnvironment(environment);
   updateReviewIdentity();
@@ -144,7 +157,7 @@ quality.addEventListener('change', () => {
   rememberReviewChoice('quality', quality.value);
   scene.setQualityMode(quality.value as QualityMode);
 });
-occupancy.value = environment.audience;
+occupancy.value = normalizeAudienceOccupancy(parameters.get('audience'));
 occupancy.addEventListener('change', () => {
   environment = { ...environment, audience: normalizeAudienceOccupancy(occupancy.value) };
   rememberReviewChoice('audience', environment.audience);
