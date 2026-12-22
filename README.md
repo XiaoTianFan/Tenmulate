@@ -23,11 +23,11 @@ Consent, source binding, separate revisions and denial checks passed a storage m
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v1
+`replay` · **active** · v2
 
-Session `33c6097a5c63` · Until `2026-12-22 08:47:23` UTC
+Session `33c6097a5c63` · Until `2026-12-22 09:02:55` UTC
 
-Implement both v1-draft.1 file imports, point replay and simulated alternatives.
+Synthetic checks passed for both imports, orientation after changes of ends and 12 alternate shots. Connecting the controls and checking browser playback.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
