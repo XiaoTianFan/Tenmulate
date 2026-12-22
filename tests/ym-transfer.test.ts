@@ -1,3 +1,7 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MatchDetails } from '../src/match-replay/MatchDetails';
+import { setLocale } from '../src/i18n/locale';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { sampleMatch } from '../src/match-replay/sample';
@@ -59,4 +63,19 @@ describe('one-time YM handoff', () => {
     expect(await tx.receipt).toBe('tenmulate:failed:v1');
     expect(tx.reader).not.toHaveBeenCalled();
   });
+});
+
+it('identifies automatic YM verification separately from both manual imports in match details', () => {
+  const noop = () => {};
+  const details = (source: 'editor' | 'ratings' | 'ym') => renderToStaticMarkup(createElement(MatchDetails, {
+    source, bundle: sampleMatch, index: 0, selected: 0, branch: null, close: noop, playAll: noop, reset: noop,
+  }));
+  try {
+    setLocale('en');
+    expect(details('ym')).toContain('SHA-256 from your YM match');
+    expect(details('ratings')).toContain('SHA-256 you entered');
+    expect(details('editor')).toContain('Opened locally from the video editor');
+    setLocale('zh-CN');
+    expect(details('ym')).toContain('已通过 YM 比赛记录中的 SHA-256 验证');
+  } finally { setLocale('en'); }
 });
