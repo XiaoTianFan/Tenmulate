@@ -23,11 +23,11 @@ v1-draft.1 authorized download matches all 5941 synthetic bytes. Video and repla
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v4
+`replay` · **handoff** · v5
 
-Session `33c6097a5c63` · Until `2026-12-22 09:42:48` UTC
+Session `-` · Until `-` UTC
 
-Both import routes passed. Offline review works. Verifying interrupted artwork, manual gap playback and unsupported player positions in PR 13.
+Live in PR 13. Both imports, end changes, alternatives, upgrade and offline checks passed. Real recordings and physical device checks remain. See issue 8.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
