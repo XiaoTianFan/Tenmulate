@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v24
+`replay` · **active** · v25
 
-Session `-` · Until `-` UTC
+Session `e76c18798109` · Until `2026-12-22 22:27:26` UTC
 
-PR #20, #21 and #22 live. Both POVs, 3D, transfer, synchronized export and update protection verified. No protocol change.
+Simpler local import and progressive reviewed points, plus neutral first-person racket and faster contact motion.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
