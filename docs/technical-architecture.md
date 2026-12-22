@@ -604,6 +604,15 @@ The two-entry service worker cache fills on demand. Regenerate with
 (`PLAYWRIGHT_MODULE` and optionally `CHROMIUM_PATH`). Review both output
 digests and the GPU comparison before updating `roomMaps` or Three.js.
 
+Where WebGL supports parallel shader compilation, replay queues the visible
+materials before submitting the first court frame. The animation loop polls
+live programs and then a first-draw GPU fence without blocking on the fence.
+This keeps local import responsive while the court starts. Play and video
+capture wait for the first frame. Both driver waits have time limits, and
+leaving replay or losing the graphics context cancels pending work. During
+graphics recovery the interactive clock holds its position. Browsers without
+the extension use the ordinary render path.
+
 The transport reads the presentation clock relative to the point start.
 It keeps the original millisecond origin for seeks, frame samples and labels.
 The renderer reads the clock every frame while React updates the transport
