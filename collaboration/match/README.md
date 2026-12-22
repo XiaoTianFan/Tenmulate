@@ -4,8 +4,8 @@
 [JSON Schema](schema.json) · [Synthetic example](example.json)
 
 **Proposed format** · `tennis-match-analysis/v1-draft.1` · singles, one source
-recording. This is a development contract and a local test kit. The three
-production integrations still need implementation and acceptance.
+recording per JSON. The editor, match service and simulator exchange these
+files unchanged. The checker below runs independently of those services.
 
 ```text
                              ┌─ local file ──────────────────┐
@@ -109,23 +109,34 @@ allow return to the source and keep the original timeline and ratings intact.
 
 ## Match records · attach and retrieve
 
-1. Authorize the user and confirm the selected match, participant mapping,
-   consent and recording. Keep media and analysis as **separate** attachments.
-   Each can originate from a private upload or an approved link. Never fetch
-   arbitrary URLs from a package. Enforce allowed sources, redirects, size and
-   type restrictions. A mutable link requires an independently verified digest
-   and an immutable snapshot or version. Mark unverified sources pending.
-2. Check the match reference when present and the recording identity. Bind
-   unassigned analysis privately without rewriting it. Keep the digest, revision,
-   recording reference and audit metadata outside the bytes. Retry identical
-   bytes idempotently. Compare the current revision and predecessor atomically.
-   Reject collisions, stale writes and skipped history. Preserve prior versions.
-3. Reauthorize every download. Return the original bytes and expected digest
-   through an authorized channel. Verify the digest before import. Keep access
-   credentials out of URLs shared with the simulator. Handle revocation,
-   deletion, disputes and changed recordings. Already downloaded copies require
-   separate retention controls. No analysis operation changes an official score,
-   ranking or rating.
+1. Keep media separate from official results. Either side may add, edit and
+   remove attachments before scoring, during review or after confirmation.
+   Score review applies to the result alone. Rejection of a pending result
+   leaves the participants' media available. Media operations cannot create or
+   confirm a score, send a score request, or change a rating or ranking.
+2. A match can have multiple video links, original files and reviewed exports.
+   Each JSON still describes one source. Use separate files for different
+   angles. A video link is a viewing shortcut for people who can see the
+   match. Never use it to authenticate a recording or fetch URLs from JSON.
+   Restrict access to private files to authorized match participants. Share
+   only material the participants have permission to share.
+3. Accept an export without the video. Validate the declared recording identity
+   and optional match reference. Bind an unassigned export privately, keeping
+   the original bytes, digest and revision. Show a matching original only
+   when its size and digest agree. If supporting import by remote URL, restrict
+   hosts, redirects, sizes and types, verify the expected digest and keep an
+   immutable snapshot. A watch link alone never satisfies this check.
+4. Retry identical bytes idempotently. Compare revisions atomically within a
+   source and analysis series. A reviewed export may be the first available
+   version even if earlier edits stayed in the editor. Later revisions must
+   follow the stored predecessor. Preserve previous uploads on append. Explicit
+   replacements and removals must target the intended version and reject
+   stale changes.
+5. Reauthorize every download. Return the original bytes and expected digest
+   through an authorized channel. Verify the digest before import and keep
+   credentials out of the simulator. Honor removal, changed participation and
+   loss of match access, including while transferring a file. Copies already
+   downloaded require separate retention controls.
 
 ## First joint acceptance
 
@@ -138,5 +149,5 @@ test kit alone cannot establish that these product checks have passed.
 
 Before stabilizing v1, agree on source verification for third-party video links,
 coverage thresholds for continuous replay and the authenticated handoff.
-Doubles, multiple recordings, camera changes within a point and official score
-synchronization need separate design decisions.
+Doubles analysis, joining multiple recordings in one timeline, camera changes
+within a point and official score synchronization need separate design decisions.
