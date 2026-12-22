@@ -33,7 +33,11 @@ viewpoints, repeat uploads and conflicting revisions.
 All projects should pin the same Tenmulate commit. Validate the
 [Draft 2020-12 schema](schema.json) and the [semantic checks](decode.mjs).
 Unknown versions or fields require review. Use bounded UTF-8 JSON, at most
-16 MiB, with unique keys. Reject invalid input before changing saved data.
+32 MiB (33,554,432 bytes), with unique keys. Reject invalid input before changing saved data.
+The byte ceiling is a reader limit. The draft, coordinate and point bounds,
+source identity, revisions and example bytes are unchanged. Keep exports at
+or below 16 MiB for older readers. Use a larger file only with updated
+readers on the intended route. Never truncate a reconstruction to fit.
 The CLI and browser share `decodeMatch(bytes)` in [decode.mjs](decode.mjs).
 Hash the original bytes separately before using [view.mjs](view.mjs) for
 point coordinates or simulation anchors. File I/O stays in the CLI.
