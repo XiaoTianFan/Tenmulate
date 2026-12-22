@@ -31,8 +31,8 @@ Live in PR 13. Both imports, end changes, alternatives, upgrade and offline chec
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **handoff** · v10
+`contract` · **active** · v11
 
-Session `-` · Until `-` UTC
+Session `46ff3395646d` · Until `2026-12-22 10:38:56` UTC
 
-Shared browser decoder and viewpoint helpers merged in #12. The draft and fixture bytes are unchanged.
+Check 32 MiB analysis decoding and reader compatibility on synthetic fixtures.
