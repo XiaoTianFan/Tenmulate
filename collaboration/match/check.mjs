@@ -28,7 +28,7 @@ export function attachmentDecision({ data, sha256 }, target, current = null) {
 
 function localFile(path) {
   const info = statSync(path);
-  ensure(info.isFile() && info.size <= maxBytes, 'Expected a local file of at most 16 MiB.');
+  ensure(info.isFile() && info.size <= maxBytes, `Expected a local file of at most ${maxBytes / 1048576} MiB.`);
   return readFileSync(path);
 }
 

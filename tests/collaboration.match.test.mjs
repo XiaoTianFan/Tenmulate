@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { maxBytes } from '../collaboration/match/decode.mjs';
 import { cameraRotationRadians } from '../src/domain/camera';
 import { attachmentDecision, pointView, readPackage, simulationAnchor } from '../collaboration/match/check.mjs';
 
@@ -95,7 +96,20 @@ describe('portable singles match draft', () => {
     const duplicate = bytes.toString().replace('"revision": 1', '"revision": 2, "revisi\\u006fn": 1');
     expect(() => readPackage(Buffer.from(duplicate))).toThrow(/Duplicate/);
     expect(() => readPackage(Buffer.from([0xff, 0x7b]))).toThrow(/UTF-8/);
-    expect(() => readPackage(new Uint8Array(16 * 1024 * 1024 + 1))).toThrow(/16 MiB/);
+    const nested = bytes.toString().replace('"size":', '"si\\u007ae": 1, "size":');
+    expect(() => readPackage(Buffer.from(nested))).toThrow(/Duplicate/);
+    expect(() => readPackage(Buffer.from('['.repeat(14) + ']'.repeat(14)))).toThrow(/nesting/);
+    expect(() => readPackage(Buffer.from(JSON.stringify(Array(2049).fill(0))))).toThrow(/container/);
+  });
+
+  it('keeps the original bytes at 32 MiB and refuses one additional byte', () => {
+    expect(maxBytes).toBe(32 * 1024 * 1024);
+    const padded = Buffer.alloc(maxBytes, 32);
+    bytes.copy(padded);
+    const result = readPackage(padded);
+    expect(result.data).toEqual(data);
+    expect(result.sha256).toEqual(createHash('sha256').update(padded).digest('hex'));
+    expect(() => readPackage(new Uint8Array(maxBytes + 1))).toThrow(/32 MiB/);
   });
 
   it.each([

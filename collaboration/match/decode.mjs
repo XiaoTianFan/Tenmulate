@@ -1,7 +1,7 @@
 import Ajv from 'ajv/dist/2020.js';
 import schema from './schema.json' with { type: 'json' };
 
-export const maxBytes = 16 * 1024 * 1024;
+export const maxBytes = 32 * 1024 * 1024;
 const validate = new Ajv({ strict: true, ownProperties: true }).compile(schema);
 const ensure = (condition, message) => { if (!condition) throw new Error(message); };
 
@@ -51,26 +51,51 @@ function checkSequence(point, players, label) {
   ensure(attempt === null, label + ' incomplete service sequence');
 }
 
-// Shape checks are intentionally separate from cross-reference, clock and tennis checks.
-export function decodeMatch(bytes) {
-  ensure(bytes instanceof Uint8Array && bytes.length <= maxBytes, 'Expected at most 16 MiB of UTF-8 JSON.');
-  let data, source, fields = 0;
+// A JSON.parse reviver retains source metadata for every coordinate. Count
+// object members after parsing instead, with depth bounded by the scan below.
+function members(value) {
+  if (!value || typeof value !== 'object') return 0;
+  let count = 0;
+  if (Array.isArray(value)) {
+    for (const item of value) count += members(item);
+  } else {
+    for (const key of Object.keys(value)) count += 1 + members(value[key]);
+  }
+  return count;
+}
+
+function parse(bytes) {
+  let source, data;
   try {
     source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    data = JSON.parse(source, (_, value) => {
-      if (value && typeof value === 'object' && !Array.isArray(value)) fields += Object.keys(value).length;
-      return value;
-    });
   } catch { throw new Error('Invalid UTF-8 or JSON.'); }
-  // Parsers disagree on duplicate keys. Count the original member separators
-  // outside strings, including where a key used Unicode escape sequences.
-  let quoted = false;
+  // Count actual member separators, including escaped duplicate names.
+  // No v1 container has more than 2048 entries or nests 12 levels deep.
+  const widths = new Uint16Array(13);
+  let quoted = false, fields = 0, depth = 0;
   for (let i = 0; i < source.length; i++) {
-    if (quoted && source[i] === '\\') i++;
-    else if (source[i] === '"') quoted = !quoted;
-    else if (!quoted && source[i] === ':') fields--;
+    const ch = source[i];
+    if (quoted && ch === '\\') i++;
+    else if (ch === '"') quoted = !quoted;
+    else if (!quoted) {
+      if (ch === ':') fields++;
+      else if (ch === '{' || ch === '[') {
+        ensure(++depth <= 12, 'Excessive nesting.');
+        widths[depth] = 0;
+      } else if (ch === '}' || ch === ']') ensure(--depth >= 0, 'Invalid JSON.');
+      else if (ch === ',') ensure(++widths[depth] < 2048, 'Excessive container size.');
+    }
   }
-  ensure(fields === 0, 'Duplicate JSON member.');
+  try { data = JSON.parse(source); } catch { throw new Error('Invalid UTF-8 or JSON.'); }
+  ensure(fields === members(data), 'Duplicate JSON member.');
+  return data;
+}
+
+// Shape checks are intentionally separate from cross-reference, clock and tennis checks.
+export function decodeMatch(bytes) {
+  ensure(bytes instanceof Uint8Array && bytes.length <= maxBytes,
+    `Expected at most ${maxBytes / 1048576} MiB of UTF-8 JSON.`);
+  const data = parse(bytes);
   if (!validate(data)) {
     const first = validate.errors[0];
     throw new Error('Schema violation at ' + (first.instancePath || '/') + ' (' + first.keyword + ')');
