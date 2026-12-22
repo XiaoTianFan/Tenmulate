@@ -13,6 +13,11 @@ const all: ExportSelection = {
 };
 
 describe('replay video edit clock', () => {
+  it('does not turn orbit-only player estimates into either first-person export', () => {
+    const points = data.points.map(p => ({ ...p, shots: p.shots.map(s => ({ ...s, feetM: null, opponentM: null })) }));
+    for (const viewer of data.players) expect(exportPlan({ ...data, points }, { ...all, viewer }).count).toBe(0);
+  });
+
   it('cuts gaps and timing-only points and follows the same player across ends', () => {
     const plan = exportPlan(data, all);
     expect(plan.segments.map(s => s.point)).toEqual([0, 2]);

@@ -73,6 +73,8 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
         </dl>
       </>}
       <p>{t('Camera and movement are reconstructed. Positions between samples and rebounds fitted to the next contact are estimates. Missing tracks stay blank.')}</p>
+      {point.shots.some(s => !s.feetM || !s.opponentM) &&
+        <p>{t('When positions are missing, players use nearby contacts or a neutral baseline stance. This does not supply a missing first-person view.')}</p>}
       <h3>{t('File identity')}</h3>
       <dl>
         <div><dt>{t('Analysis ID')}</dt><dd>{data.analysisId}</dd></div>

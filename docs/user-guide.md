@@ -763,6 +763,10 @@ close the tab to clear it. Practice saves and official results are independent.
   dragging to **Pan**. With the court focused, arrow keys rotate, WASD moves,
   + and − zoom, and Home resets the view. Switching back to **A** or **B**
   keeps the point and playback time.
+- If the camera end is known but player positions are missing, choose **3D**
+  to follow a recorded ball track. **Estimated positions** means the models
+  use adjacent hits, the ball at contact or a stationary baseline stance.
+  A missing first-person view stays unavailable for playback and export.
 - Open **Match details** to switch between indoor and outdoor courts. The
   venue is illustrative. The surface comes from the analysis.
 - The scrubber shows elapsed time within this point. Dots mark contacts. Select

@@ -66,6 +66,49 @@ describe('movable court camera', () => {
     expect(empty.viewAt(t - 1).ball).toBeNull();
   });
 
+  it('shows a stationary receiver on a lone serve with no recorded return position', () => {
+    const serve = { ...first.shots[0], opponentM: null };
+    const one: Point = { ...first, coverage: 'partial', shots: [serve] };
+    const replay = reconstruct(data, one, serve.playerId);
+    const frame = replay.frameAt(serve.tMs, 1.8, false)!;
+    expect(frame.estimatedPlayers).toBe(true);
+    expect(frame.motion?.root).toEqual({ x: 0, y: 0, z: COURT.halfLength + 1 });
+    expect(frame.motion?.event).toBeNull();
+    expect(replay.frameAt(serve.tMs + 500, 1.8, false)?.motion).toEqual(frame.motion);
+    expect(replay.hits[0].opponent).toBeNull();
+    const receiver = data.players.find(p => p !== serve.playerId)!;
+    expect(reconstruct(data, one, receiver).frameAt(serve.tMs, 1.8, false)).toBeNull();
+  });
+
+  it('uses ball-only evidence for both stock strokes in 3D without creating POVs', () => {
+    for (const point of [first, changedEnds]) for (const viewer of data.players) {
+      const sparse = { ...point, shots: point.shots.map(s => ({ ...s, feetM: null, opponentM: null })) };
+      const replay = reconstruct(data, sparse, viewer);
+      const observed = reconstruct(data, point, viewer);
+      expect(replay.hasTrack).toBe(true);
+      for (const [i, hit] of replay.hits.entries()) {
+        expect(replay.viewAt(hit.tMs).feet).toBeNull();
+        expect(replay.frameAt(hit.tMs, 1.8, false)).toBeNull();
+        const frame = replay.frameAt(hit.tMs, 1.8, true, homeOrbit)!;
+        expect(frame.estimatedPlayers).toBe(true);
+        expect(frame.motion).toBeTruthy();
+        expect(frame.nearMotion).toBeTruthy();
+        expect(frame.ball).toEqual(observed.viewAt(hit.tMs).ball);
+        const hitter = hit.actor === viewer ? frame.nearMotion : frame.motion;
+        expect(hitter?.event?.index).toBe(i);
+        expect(hitter?.event?.contactTime).toBe(hit.tMs / 1000);
+        expect(hit.viewer).toBeNull();
+        expect(hit.opponent).toBeNull();
+      }
+      for (const missing of [{ ...sparse, nearId: null }, gap,
+        { ...sparse, shots: sparse.shots.map(s => ({ ...s, track: null })) }]) {
+        const timeline = reconstruct(data, missing, viewer);
+        expect(timeline.hasTrack).toBe(false);
+        expect(timeline.frameAt(point.shots[0].tMs, 1.8, true, homeOrbit)).toBeNull();
+      }
+    }
+  });
+
   it('preserves the reviewed clock, trajectory and alternate end through 3D and both POVs', () => {
     for (const p of [first, changedEnds]) for (const viewer of data.players) {
       const timeline = reconstruct(data, p, viewer);

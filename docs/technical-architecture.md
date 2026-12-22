@@ -551,8 +551,10 @@ contact time takes priority over overlapping preparation. The replay keeps
 the racket hand consistent across the recording, including for sparse tracks.
 An unmarked receiver can use adjacent positions within the same exchange.
 A known far-side ball contact can anchor a model at an estimated arm's reach.
-This cannot supply a missing camera, substitute for observed feet when
-simulating a shot or create new ball samples.
+With a known end and only ball samples, both models can still use contact
+anchors in orbit mode. Unlocated players wait in a neutral baseline stance.
+These visual estimates are labeled. They cannot supply a missing camera,
+substitute for observed feet when simulating a shot or create new ball samples.
 A shot can initiate recovery before the prior follow-through ends.
 
 First-person mode displays the far-side model. Orbit mode lazily creates

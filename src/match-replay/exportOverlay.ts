@@ -96,7 +96,7 @@ export function drawOverlay(ctx: Pen, data: Match, plan: ExportPlan, selection: 
     ctx.textAlign = 'left';
   } else if (!selection.guide) trail(ctx, timeline, frame, timeMs);
   label(ctx, t('{player} · First person', { player: playerName(data, viewer) }), 18, yellow);
-  label(ctx, t('Reconstruction'), stacked ? 18 : 484, undefined, true);
+  label(ctx, frame?.estimatedPlayers ? t('Reconstruction · Estimated positions') : t('Reconstruction'), stacked ? 18 : 484, undefined, true);
   if (shot && frame?.ball) label(ctx, letter(data, shot.playerId) + '  ·  ' + shotName(shot), 484, shot.playerId === viewer ? yellow : mint);
   ctx.fillStyle = 'rgba(0, 0, 0, .45)';
   ctx.fillRect(0, 536, 960, 4);

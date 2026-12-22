@@ -1445,9 +1445,13 @@
   "About {time} remaining": "预计还需 {time}",
   "Saved to {name}": "已保存为 {name}",
   "Save directly to disk for longer videos": "直接写入本地文件，适合长视频",
-  "No playable points for this view. Try another player or range.": "该视角没有可播放的回合，请切换球员或调整范围。",
+  "First-person export needs a ball track and the selected player’s position. Try another player or range.": "第一人称导出需要球路和所选球员的站位数据。请切换球员或调整范围。",
   "Checking encoder…": "正在检查视频编码器…",
   "Use points {first}–{last}": "选取第 {first}–{last} 分",
   "File access unavailable. Turn off direct saving or choose another folder.": "无法写入文件，请更换文件夹或关闭直接写入本地文件。",
-  "{n} kB": "{n} kB"
+  "{n} kB": "{n} kB",
+  "The player's position is missing. You can follow the ball in 3D.": "缺少该球员的站位数据。可以在 3D 视角中查看球路。",
+  "Estimated positions": "估算站位",
+  "When positions are missing, players use nearby contacts or a neutral baseline stance. This does not supply a missing first-person view.": "缺少站位数据时，球员会参考相邻击球的位置或在底线待球。这些估算不能用于生成缺失的第一人称视角。",
+  "Reconstruction · Estimated positions": "重建回放 · 估算站位"
 }
