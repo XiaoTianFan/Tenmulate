@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v26
+`replay` · **active** · v27
 
-Session `e76c18798109` · Until `2026-12-22 22:49:55` UTC
+Session `e76c18798109` · Until `2026-12-22 23:11:55` UTC
 
-Local and folder import, near racket and adaptive motion. Adding an indoor practice hall and landing-aware camera. No schema changes.
+Both POVs and 3D in Paris hall. Synthetic 60 fps stacked export and reviewed batch imports passed. Checking motion and release.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
