@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v33
+`replay` · **handoff** · v34
 
-Session `e76c18798109` · Until `2026-12-23 00:52:33` UTC
+Session `-` · Until `-` UTC
 
-PR #24 has 1368 passing local tests. Validating first-frame startup and graphics recovery with synthetic data.
+PR #23 and #24 merged and live on 934ec7e. 1368 tests, direct import, offline 3D, synthetic handoff and 60 fps verified. See #8.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
