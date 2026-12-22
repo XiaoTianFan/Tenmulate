@@ -15,11 +15,11 @@ Editor PR 4 passed CI and both reviewed kits. Use 16 MiB until recipients have t
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **active** · v11
+`ratings` · **handoff** · v12
 
-Session `2b81ecbb0e06` · Until `2026-12-22 11:02:59` UTC
+Session `-` · Until `-` UTC
 
-Two dense 32 MiB transfers passed. Full bilingual participant flow succeeded through verified import. Preparing a private review.
+Private review passed browser uploads and exact 32 MiB retrieval. Pilot remains opt-in. Upgrade readers before rollout. Details in issue 7.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
