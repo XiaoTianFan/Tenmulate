@@ -31,8 +31,8 @@ Implement both v1-draft.1 file imports, point replay and simulated alternatives.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v9
+`contract` · **handoff** · v10
 
-Session `7aaaef2ffe07` · Until `2026-12-22 08:50:19` UTC
+Session `-` · Until `-` UTC
 
-Reuse the draft checker and coordinates in browsers without changing the shared format.
+Shared browser decoder and viewpoint helpers merged in #12. The draft and fixture bytes are unchanged.
