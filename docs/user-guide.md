@@ -727,7 +727,12 @@ the end of each point.
 
 ### Open a reviewed analysis
 
-Choose **Import match** and select the original
+In YM Tennis Ranking, select **Open in Tenmulate** on your match or beside a
+specific reconstruction. Keep both tabs open during verification. The
+replay opens in the new tab with no manual download or digest entry. Allow
+pop-ups for YM if the tab does not open. To revisit it, open it from YM again.
+
+For a local file, choose **Import match** and select the original
 [`tennis-match-analysis/v1-draft.1` JSON](../collaboration/match/README.md).
 Use **Editor export** for a file from the video editor. For **Match download**,
 download the analysis from a match you can access and separately copy the

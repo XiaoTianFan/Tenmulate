@@ -7,7 +7,7 @@ import { choiceNames, playerName, pointName, shotName } from './labels';
 import { timestamp } from './useReplayClock';
 
 export const sourceLabels: Record<ReplaySource, string> = {
-  sample: 'Sample match', editor: 'Editor export', ratings: 'Match download',
+  sample: 'Sample match', editor: 'Editor export', ratings: 'Match download', ym: 'YM Tennis Ranking',
 };
 const results: Record<Shot['result'], string> = {
   in: 'Landed in', out: 'Out of bounds', net: 'Net', winner: 'Winner', ace: 'Ace', fault: 'Fault', let: 'Let', unknown: 'Unknown',

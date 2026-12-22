@@ -13,6 +13,7 @@ import { sampleMatch } from './sample';
 import { playableLength, reconstruct } from './timeline';
 import { Transport } from './Transport';
 import { useReplayClock } from './useReplayClock';
+import { openYM, transferFragment } from './ymTransfer';
 import './replay.css';
 
 type Props = { active: boolean; onRoute: (route: AppRoute) => void };
@@ -21,8 +22,40 @@ const sample: Visit = { bundle: sampleMatch, source: 'sample' };
 const gapNoticeMs = 1500;
 
 export default function MatchReplayScreen(props: Props) {
-  const [visit, setVisit] = useState(sample);
+  const [visit, setVisit] = useState<Visit | null>(() => location.hash === transferFragment ? null : sample);
+  const [failed, setFailed] = useState(false);
+  const [manual, setManual] = useState(false);
   const accept = (bundle: MatchPackage, source: ReplaySource) => setVisit({ bundle, source });
+  useEffect(() => {
+    if (visit || failed || !props.active) return;
+    const controller = new AbortController();
+    // Defer the one-shot transfer until after Strict Mode's mount probe.
+    const start = setTimeout(async () => {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      const match = await openYM(controller.signal).catch(() => null);
+      if (controller.signal.aborted) return;
+      if (match) setVisit({ bundle: match, source: 'ym' });
+      else setFailed(true);
+    }, 0);
+    const abort = () => controller.abort();
+    window.addEventListener('pagehide', abort);
+    return () => {
+      clearTimeout(start);
+      window.removeEventListener('pagehide', abort);
+      abort();
+    };
+  }, [props.active, failed, visit]);
+  if (!visit) return props.active ? <main className="replay-shell">
+    <AppHeader route="replay" onRoute={props.onRoute}/>
+    <section className="replay-transfer">
+      <h1 role="status">{failed ? t('Could not open this replay') : t('Opening YM replay…')}</h1>
+      <p>{failed ? t('Open the reconstruction again from your match in YM, or import the file here.') :
+        t('Keep both tabs open while Tenmulate verifies the analysis.')}</p>
+      {failed ? <button type="button" className="primary-button inline" onClick={() => setManual(true)}>{t('Import match')}</button> :
+        <button type="button" className="secondary-button" onClick={() => setFailed(true)}>{t('Cancel')}</button>}
+      {manual && <ImportDialog close={() => setManual(false)} accept={accept}/>}
+    </section>
+  </main> : null;
   return <Player {...props} {...visit} key={visit.source + visit.bundle.sha256} accept={accept}/>;
 }
 
