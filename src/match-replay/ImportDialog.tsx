@@ -7,7 +7,7 @@ import { importMatch, validDigest, type ImportError, type ImportSource } from '.
 
 export type ReplaySource = 'sample' | ImportSource['kind'];
 const messages: Record<ImportError, string> = {
-  size: 'This file exceeds the 16 MiB limit.',
+  size: 'This file exceeds the {size} MiB limit.',
   format: 'Choose a valid tennis analysis JSON file in v1-draft.1 format.',
   version: 'Unsupported version. Choose a v1-draft.1 analysis file.',
   digest: 'Enter the 64-character SHA-256 from the match record.',
@@ -59,7 +59,7 @@ export function ImportDialog({ close, accept }: {
       <p>{kind === 'editor' ? t('Choose the reviewed analysis JSON exported by the video editor.')
         : t('Choose the original analysis file downloaded from your match record and copy its SHA-256 separately.')}</p>
       <label className="replay-file">
-        <FileUp size={23}/><span><strong>{file?.name || t('Choose analysis file')}</strong><small>{t('JSON · v1-draft.1 · {limit}', { limit: t('Up to 16 MiB') })}</small></span>
+        <FileUp size={23}/><span><strong>{file?.name || t('Choose analysis file')}</strong><small>{t('JSON · v1-draft.1 · {limit}', { limit: t('Up to {size} MiB', { size: __MATCH_ANALYSIS_MIB__ }) })}</small></span>
         <input type="file" aria-label={t('Choose analysis file')} disabled={reading} accept=".json,application/json"
           onChange={event => { setFile(event.currentTarget.files?.[0]); setError(undefined); }}/>
       </label>
@@ -67,7 +67,7 @@ export function ImportDialog({ close, accept }: {
         <input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} value={digest} disabled={reading}
           placeholder={t('Paste the 64-character digest')} onChange={e => { setDigest(e.currentTarget.value); setError(undefined); }}/>
       </label>}
-      {error && <strong role="alert">{t(messages[error])}</strong>}
+      {error && <strong role="alert">{t(messages[error], { size: __MATCH_ANALYSIS_MIB__ })}</strong>}
       <small>{t('Files stay in this tab. Opening a match replaces the current replay. Reloading clears it.')}</small>
     </div>
   </Modal>;
