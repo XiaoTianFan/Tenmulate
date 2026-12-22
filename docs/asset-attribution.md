@@ -6,12 +6,16 @@ open-source license has been selected.
 
 ## Video file reader
 
-Local video comparison uses unmodified [Mediabunny](https://mediabunny.dev/)
+Local video comparison and match replay export use unmodified [Mediabunny](https://mediabunny.dev/)
 1.62.1 by Vanilagy, licensed under MPL-2.0. Its corresponding source is available
 in the [versioned npm package](https://www.npmjs.com/package/mediabunny/v/1.62.1)
 and [upstream repository](https://github.com/Vanilagy/mediabunny).
 The [license notice](../public/licenses/mediabunny.txt) ships with the app.
 User-selected videos are private local inputs and are not distributed with it.
+
+Source verification uses [@noble/hashes](https://github.com/paulmillr/noble-hashes)
+2.5.1, MIT, © Paul Miller ([license](../public/licenses/noble-hashes.txt)).
+Hashing reads local video chunks without uploading them.
 
 ## Browser motion analysis
 
@@ -82,7 +86,11 @@ source links, license and hashes are retained in the source records.
   converted to delivery atlases.
 
 Indoor venues use authored scenes and generated material maps. Active venue
-manifests and delivery assets retain their source metadata.
+manifests and delivery assets retain their source metadata. The two indoor
+reflection maps in `public/assets/venues/room-*.bin` were generated from
+Three.js r185 RoomEnvironment and PMREMGenerator using
+`scripts/bake-replay-light.mjs` ([Three.js license](../public/licenses/three.txt)).
+They contain only neutral procedural lighting.
 
 The court galleries, footwork sequence and replays in `docs/images/` show
 the app's own renderer and practice opponent. The extra railings, glass, flags,

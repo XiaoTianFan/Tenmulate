@@ -731,6 +731,9 @@ In YM Tennis Ranking, select **Open in Tenmulate** on your match or beside a
 specific reconstruction. Keep both tabs open during verification. The
 replay opens in the new tab with no manual download or digest entry. Allow
 pop-ups for YM if the tab does not open. To revisit it, open it from YM again.
+Choose **Play** or **Play all**. The first visit loads the court and the player
+model. You can press Play while they load. Neither the source video nor an
+export is needed to watch a reviewed singles analysis.
 
 For a local file, choose **Import match** and select the original
 [`tennis-match-analysis/v1-draft.1` JSON](../collaboration/match/README.md).
@@ -752,7 +755,16 @@ close the tab to clear it. Practice saves and official results are independent.
 
 - Pick a point in the list or compact point selector. Choose **Player A** or
   **Player B** to see play from that end, even after the players change ends.
-  Match details associates A and B with the two IDs in file order.
+  Match details associates A and B with the two IDs in file order. The opposite
+  player uses a neutral practice model. Its stock strokes follow recorded
+  contact times, with estimated recovery and preparation between hits.
+- Choose **3D** to see both players. Drag to rotate, Shift-drag or drag with two
+  fingers to move, and scroll or pinch to zoom. The **Orbit** button changes
+  dragging to **Pan**. With the court focused, arrow keys rotate, WASD moves,
+  + and − zoom, and Home resets the view. Switching back to **A** or **B**
+  keeps the point and playback time.
+- Open **Match details** to switch between indoor and outdoor courts. The
+  venue is illustrative. The surface comes from the analysis.
 - The scrubber shows elapsed time within this point. Dots mark contacts. Select
   a shot to pause at its exact contact, or use the speed menu and flight path
   switch. The shot row scrolls for longer rallies. With focus outside controls,
@@ -768,6 +780,37 @@ close the tab to clear it. Practice saves and official results are independent.
   and fitted rebounds are estimates. An isolated contact has no continuous
   track. If the camera end or player position is unknown, use the timeline.
   No missing ball path is replaced by a practice feed.
+
+![The same contact from above and behind the baseline in 3D, showing both practice players and camera controls](images/match-replay-3d.jpg)
+
+### Export a first-person video
+
+1. Open **Export video** using the video camera icon. Choose **First person only**
+   for a replay, or **Original above POV** for a synchronized comparison.
+2. For a comparison, select the exact local file used for the analysis. A watch
+   link, a different edit, or a fresh transcode cannot establish the same
+   timeline. A source mismatch stops export before the first frame. Court
+   audio is optional. Use mono or stereo AAC-LC for MP4 or Opus for WebM.
+3. Choose A or B, all playable points, the current point or an inclusive point
+   range. Pick the width, 30 or 60 fps, and whether to show the flight path.
+   A stacked video has two equal panels. Points without usable tracks or a
+   camera position are skipped and counted in the summary.
+4. For a longer selection, enable **Save directly to disk for longer videos**
+   if your browser offers it. Choose **Choose file and render** and pick a new
+   destination. For a normal export choose **Render video** and preview
+   before saving. Keep this tab visible and the screen awake.
+   Rendering may take longer than the match. Cancel to change the selection.
+   Review the finished video, then choose **Download MP4**, **Download WebM**
+   or **Share** if available. On iPhone, try **Share → Save Video** for a
+   compatible MP4. Close the dialog only after saving the file.
+
+The export follows the original shots at normal speed even if you were trying
+another shot or using slow motion. It runs on your device. The browser needs
+WebGL and a compatible video encoder. For an in-memory export over 256 MiB,
+choose the suggested range of complete points or lower the resolution.
+Direct saving writes in small chunks and can exceed that memory limit. Check
+that you have enough free space before you start. The original file,
+analysis and YM result remain unchanged.
 
 ### Try another shot
 

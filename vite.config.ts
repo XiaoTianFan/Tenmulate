@@ -42,7 +42,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,glb,json,txt}'],
         globIgnores: ['assets/analysis/**', 'assets/{analyze,analysis.worker,pose.worker,poseRuntime,tfjs}*', 'assets/venues/**', 'assets/audience/**',
           // Optional video tools should not compete with first-page downloads.
-          'assets/{ComparisonExportModal,decodedVideo,nativeVideo,videoFrames,previewFrames,reviewSession,previewFilmstrip,indexVideo.worker,speed.worker,data.worker}-*'],
+          'assets/{renderReplayVideo,verifyRecording.worker,ComparisonExportModal,decodedVideo,nativeVideo,videoFrames,previewFrames,reviewSession,previewFilmstrip,indexVideo.worker,speed.worker,data.worker}-*'],
         manifestTransforms: [async (entries) => ({
           manifest: entries.filter(({ url }) => !url.startsWith('assets/opponents/')
             || !url.endsWith('.glb') || url === opponentMotion.url.slice(1)),
@@ -54,7 +54,7 @@ export default defineConfig({
           options: { cacheName: 'tenmulate-analysis-v1', cacheableResponse: { statuses: [200] },
             expiration: { maxEntries: 16, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true } },
         }, {
-          urlPattern: /\/assets\/(?:ComparisonExportModal|decodedVideo|nativeVideo|videoFrames|previewFrames|reviewSession|previewFilmstrip|indexVideo\.worker|speed\.worker|data\.worker)-[a-zA-Z0-9_-]+\.(?:js|css)$/,
+          urlPattern: /\/assets\/(?:renderReplayVideo|verifyRecording\.worker|ComparisonExportModal|decodedVideo|nativeVideo|videoFrames|previewFrames|reviewSession|previewFilmstrip|indexVideo\.worker|speed\.worker|data\.worker)-[a-zA-Z0-9_-]+\.(?:js|css)$/,
           handler: 'CacheFirst',
           options: { cacheName: 'tenmulate-video-tools-v1', cacheableResponse: { statuses: [200] },
             expiration: { maxEntries: 24, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true } },
@@ -63,6 +63,11 @@ export default defineConfig({
           handler: 'CacheFirst',
           options: { cacheName: 'tenmulate-audio-v1', cacheableResponse: { statuses: [200] },
             expiration: { maxEntries: 20, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true } },
+        }, {
+          urlPattern: /\/assets\/venues\/room-(?:128|256)\.[a-f0-9]{12}\.bin$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'tenmulate-room-v1', cacheableResponse: { statuses: [200] },
+            expiration: { maxEntries: 2, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true } },
         }, {
           urlPattern: /\/assets\/venues\/(hard-open-arena|clay-sunset-arena|grass-center-court|timber-hall|clay-stadium|covered-grass-arena)\/\1(?:\.performance)?\.[a-f0-9]{12}\.glb$/,
           handler: 'CacheFirst',

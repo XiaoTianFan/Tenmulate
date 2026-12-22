@@ -44,7 +44,7 @@ export const overheadEntry = (clip: string) => clip === 'backhand-overhead' ? .8
 
 export function movementRelease(event: MotionEvent): number {
   if (event.home || (!event.recoveryPolicy && !event.incomingContact)) return event.end;
-  return Math.min(event.end, event.contactTime + supportSeconds(event.clip) / event.rate);
+  return Math.min(event.end, event.releaseBy ?? Infinity, event.contactTime + supportSeconds(event.clip) / event.rate);
 }
 
 /** Approximate Cochet's bisector of possible replies. Extend the outgoing

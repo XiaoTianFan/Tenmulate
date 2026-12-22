@@ -235,7 +235,10 @@ export function SceneViewport({
   useLayoutEffect(() => sceneRef.current?.setShotPreviewPending(shotPreviewPending), [shotPreviewPending]);
   useEffect(() => sceneRef.current?.landingZoneControl.setDraftListener(onLandingZoneDraft ?? null), [onLandingZoneDraft]);
   useEffect(() => sceneRef.current?.returnLandingZoneControl.setDraftListener(onReturnLandingZoneDraft ?? null), [onReturnLandingZoneDraft]);
-  useLayoutEffect(() => sceneRef.current?.setReplay(replay ?? null), [replay]);
+  useLayoutEffect(() => {
+    if (error) replay?.onRigState?.('unsupported');
+    else sceneRef.current?.setReplay(replay ?? null);
+  }, [error, replay]);
   useLayoutEffect(() => { if (trajectory) sceneRef.current?.setTrajectory(trajectory); }, [trajectory]);
   useEffect(() => sceneRef.current?.setLandingZoneInteraction(
     onLandingZoneChange ?? null), [onLandingZoneChange]);

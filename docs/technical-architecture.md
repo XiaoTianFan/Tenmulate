@@ -519,7 +519,7 @@ Court capture reuses the canvas and post-effects audio mix across routes, with a
 720p drawing-buffer budget and 30 fps ceiling. This local media stream is separate
 from TV transport. Screen mirroring remains a device/receiver function.
 
-## First-person match replay
+## Match replay, free camera and video export
 
 A cancellable module worker reads a local file, checks the byte limit, computes
 SHA-256 and runs the same decoder as the [exchange CLI](../collaboration/match/README.md).
@@ -530,9 +530,13 @@ lineage and recording verification. Files do not trigger URL fetches or writes.
 
 A new tab on `/match-replay#ym-replay` consumes the static fragment, passes a
 single MessagePort to the exact production YM origin and drops its opener.
+The route primes a cancellable worker while the browser loads the screen.
+The port queues the payload until a mounted consumer can verify it. Only
+the one-use port carries private bytes.
 YM checks both the sending origin and the new window, authorizes the participant,
-and transfers the selected analysis buffer and SHA-256. Tenmulate applies the
-same byte limit, worker verification and decoding as a manual match download
+and resolves the latest or explicitly selected analysis in one request. After
+a final authorization check the origin transfers the analysis and digest.
+Tenmulate applies the same byte limit, worker verification and decoding as a manual match download
 before acknowledging the transfer. A timeout, navigation, cancellation or
 failed check closes the channel. No user ID, match key, token or download URL
 is part of the handoff. A missing referrer never relaxes the target origin.
@@ -543,7 +547,31 @@ the selected end on every point. The camera interpolates player positions,
 eases toward near contacts and limits attention to out balls. The neutral rig
 uses source contacts as swing anchors and derives preparation cues from known
 incoming shots. Its grip, poses and movement are estimates. The reviewed
-contact time takes priority over overlapping preparation.
+contact time takes priority over overlapping preparation. The replay keeps
+the racket hand consistent across the recording, including for sparse tracks.
+An unmarked receiver can use adjacent positions within the same exchange.
+A known far-side ball contact can anchor a model at an estimated arm's reach.
+This cannot supply a missing camera, substitute for observed feet when
+simulating a shot or create new ball samples.
+A shot can initiate recovery before the prior follow-through ends.
+
+First-person mode displays the far-side model. Orbit mode lazily creates
+a second independent mixer and contact shadows from the same neutral rig.
+The near side solves its strokes in the far-side coordinate frame and
+rotates the result by half a turn. Camera motion changes the immutable
+orbit state in a ref. That invalidates one paused frame without advancing
+either player's clock or duplicating the scene.
+
+Indoor replay requests a precomputed Three r185 RoomEnvironment reflection
+map alongside the venue. The 128 and 256 maps contain the same neutral
+half-float values as the GPU convolution. Each file packs low and high
+bytes of row deltas separately and uses gzip. The reader verifies the
+content hash before decompression. The existing local calculation supplies
+the first draw if the request fails or is late. Only the active size loads.
+The two-entry service worker cache fills on demand. Regenerate with
+`node scripts/bake-replay-light.mjs` using a developer Playwright installation
+(`PLAYWRIGHT_MODULE` and optionally `CHROMIUM_PATH`). Review both output
+digests and the GPU comparison before updating `roomMaps` or Three.js.
 
 The transport reads the presentation clock relative to the point start.
 It keeps the original millisecond origin for seeks, frame samples and labels.
@@ -563,6 +591,39 @@ over 220 ms. Alternative strokes use `simulationAnchor` with the exact file
 digest, viewer, point, shot and source time. `resolveCourtFlight` checks the
 net and landing for a single alternative. Its transport has a separate clock
 and stores the source cursor for restoration. There is no scoring side effect.
+
+### Local replay export
+
+Opening a match never starts a video job. The export dialog loads the
+encoder and optional video tools on demand. The source layout checks the
+exact file length, the incremental SHA-256 in a disposable worker and the
+duration against the video presentation index. There is no remote video
+resolver. The POV-only layout requires no original file.
+
+`exportPlan` rounds the cumulative duration at each cut. It binary searches
+the selected segments and keeps the original on its presentation timestamps,
+including variable frame rate. The closest output tick samples the exact
+racket pose at contact. Partial points keep only the supplied interval.
+Gap, timing-only and unavailable viewpoints are skipped. The renderer borrows
+the current WebGL context exclusively, renders deterministic ticks and
+releases its canvas on success, failure or cancellation. Per-point timelines
+are replaced at cuts. No array of raw video frames is retained.
+
+The compositor encodes each completed pair of panels with WebCodecs and
+Mediabunny, preferring AVC in MP4, then VP9 or VP8 in WebM. In-memory output has
+a 256 MiB encoded size budget checked at selection,
+during encoding and after muxing. A narrower range can fit the budget.
+Where the File System Access API allows, a separate user gesture selects
+the extension and destination for a 2 MiB chunked stream. Only a successful
+finalize commits the browser's writable file. Cancellation aborts it even
+when the muxer closes its own target. No file handle is persisted.
+
+Audio is opt-in and copies only complete packets within selected
+spans. Opus retains its point-relative presentation timestamps. Mono and
+stereo AAC-LC use the nearest absolute 1024-sample position. Silent AAC
+packets fill holes at edits to prevent sample-counting decoders from playing
+later impacts early. Preview URLs are revoked when the result is replaced or
+the dialog closes. Export never modifies a stored match.
 
 ## Local video comparison
 

@@ -13,13 +13,16 @@ schedule. Completed features belong in the user guide and architecture.
   need broader performance, audio-latency, display-calibration and interaction
   testing. Desktop tests do not establish device-wide compatibility.
 - **Match replay** depends on reviewed singles analysis in the draft exchange
-  format. The local importer cannot independently verify the original recording,
-  consent or server revision history. Direct opening requires a browser that
+  format. A stacked export verifies the local recording against the package.
+  File integrity cannot establish consent, the accuracy of estimates or
+  server revision history. Direct opening requires a browser that
   preserves the opener for the initial cross-site message. Device testing
   remains open. Sparse tracks can leave gaps.
   Camera, footwork and grip are estimates. The simulator models one alternate
   shot. Doubles, live account retrieval, inferred replies and automatic scores
-  remain outside this format.
+  remain outside this format. Export on phones depends on WebGL resources,
+  browser encoder availability and memory. Long selections may need splitting.
+  Timing precision of the original review limits the contact alignment.
 - **Video comparison:** nine high-resolution/high-frame-rate videos require
   target-device decoder and memory testing. Shared decoded-frame playback preserves
   contact alignment but can buffer under load; native compatibility decoding can

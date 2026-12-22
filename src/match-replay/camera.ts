@@ -18,12 +18,31 @@ export function validFeet(p: Position | null, near: boolean): p is Position {
  * fixed contact anchor so the eye never chases a fast ball past the shoulder.
  * No integration state is required for seeking or for playing at another speed. */
 export function playerEye(feet: Vec3, opponent: Vec3 | null, aspect: number, ms: number,
+  contact?: ViewShot, incoming?: ViewShot, until?: number, toss?: Vec3 | null, airborne?: Vec3 | null): CameraConfiguration {
+  const eye = contactView(feet, opponent, aspect, ms, contact, incoming, until);
+  const high = toss ?? (airborne && airborne.y > 2.05 ? airborne : null);
+  if (!high) return eye;
+
+  // A high lob or a service toss can leave the view before the normal
+  // swing window. Compose the apex and far baseline together without
+  // turning toward a ball behind us.
+  const forward = (high.x - eye.lateral) * Math.sin(eye.yaw * deg)
+    + (high.z + COURT.halfLength + eye.behindBaseline) * Math.cos(eye.yaw * deg);
+  if (forward < .15) return eye;
+  const up = Math.atan2(high.y - eye.eyeHeight, forward) / deg;
+  const low = cameraLookAtCourtPoint(eye, { x: opponent?.x ?? 0, y: 1.1, z: opponent?.z ?? 12 }).pitch;
+  const vertical = Math.max(Math.tan(eye.fov * deg / 2) / aspect, Math.tan((up - low + 2) * deg / 2) / .78);
+  const pitch = Math.max(eye.pitch, up - Math.atan(.78 * vertical) / deg);
+  return { ...eye, pitch, fov: Math.min(135, 2 * Math.atan(vertical * aspect) / deg) };
+}
+
+function contactView(feet: Vec3, opponent: Vec3 | null, aspect: number, ms: number,
   contact?: ViewShot, incoming?: ViewShot, until?: number): CameraConfiguration {
   const position = { lateral: feet.x, behindBaseline: -COURT.halfLength - feet.z + setback, eyeHeight: 1.64 };
   const aim = cameraLookAtCourtPoint(position, { x: opponent?.x ?? 0, y: 1.1, z: opponent?.z ?? 12 });
   let yaw = aim.yaw * .82, pitch = Math.max(-12, aim.pitch - 4);
-  const fov = Math.min(108, Math.max(60, 2 * Math.atan(.48 * aspect) / deg));
-  const horizontal = Math.tan(fov * deg / 2);
+  let fov = Math.min(108, Math.max(60, 2 * Math.atan(.4 * aspect) / deg));
+  let horizontal = Math.tan(fov * deg / 2);
   // Glance down at a short incoming bounce, then ease into the next contact.
   // Never whip the view around to chase an out ball passing the player.
   const bounce = incoming?.bounce;
@@ -33,10 +52,16 @@ export function playerEye(feet: Vec3, opponent: Vec3 | null, aspect: number, ms:
     if (Math.abs(age) < width) {
       const t = 1 - Math.abs(age) / width, weight = t * t * (3 - 2 * t);
       const look = cameraLookAtCourtPoint(position, { x: bounce.floor[0], y: 0, z: bounce.floor[2] });
-      const dip = pitch - look.pitch - Math.atan(.73 * horizontal / aspect) / deg;
       const pan = look.yaw - yaw;
-      pitch -= Math.min(10, Math.max(0, dip)) * weight;
-      yaw += clamp(pan - clamp(pan, Math.atan(.62 * horizontal) / deg), 9) * weight;
+      if (Math.abs(pan) < 86) {
+        const vertical = Math.tan(Math.min(36, Math.abs(look.pitch - aim.pitch) / 2 + 1) * deg) / .8;
+        const target = Math.min(121, Math.max(fov, 2 * Math.atan(vertical * aspect) / deg));
+        const dip = pitch - look.pitch - Math.atan(.8 * Math.tan(target * deg / 2) / aspect) / deg;
+        fov += (target - fov) * weight;
+        horizontal = Math.tan(fov * deg / 2);
+        pitch -= Math.min(25, Math.max(0, dip)) * weight;
+        yaw += clamp(pan - clamp(pan, Math.atan(.62 * horizontal) / deg), 12) * weight;
+      }
     }
   }
   const baseline = { ...position, yaw, pitch, fov };

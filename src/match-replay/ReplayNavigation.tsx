@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Info, List, ListVideo, Play, Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, Info, List, ListVideo, Play, Upload, Video } from 'lucide-react';
 import { memo, useLayoutEffect, useRef } from 'react';
 import type { Match } from '../../collaboration/match/decode.mjs';
 import { t, useLocale } from '../i18n/locale';
@@ -13,7 +13,7 @@ export function Switch({ checked }: { checked: boolean }) {
 
 export const ReplayNavigation = memo(function ReplayNavigation({ data, source, current, auto, setAuto, select, playAll, open }: {
   data: Match; source: ReplaySource; current: number; auto: boolean;
-  setAuto: (value: boolean) => void; select: (point: number) => void; playAll: () => void; open: (dialog: 'import' | 'details') => void;
+  setAuto: (value: boolean) => void; select: (point: number) => void; playAll: () => void; open: (dialog: 'import' | 'details' | 'export') => void;
 }) {
   useLocale();
   const list = useRef<HTMLDivElement>(null);
@@ -26,7 +26,14 @@ export const ReplayNavigation = memo(function ReplayNavigation({ data, source, c
   const count = data.points.length;
   return <aside className="replay-rail" aria-label={t('Match replay')}>
     <h1>{t('Match replay')}</h1>
-    <button className="replay-import-open" onClick={() => open('import')}><Upload size={18}/>{t('Import match')}</button>
+    <div className="replay-actions">
+      <button className="replay-import-open" aria-label={t('Import match')} title={t('Import match')} onClick={() => open('import')}>
+        <Upload size={18}/><span>{t('Import match')}</span>
+      </button>
+      <button className="replay-export-open" aria-label={t('Export video')} title={t('Export video')} onClick={() => open('export')}>
+        <Video size={18}/><span>{t('Export video')}</span>
+      </button>
+    </div>
     <button className="replay-info" aria-label={t('Match details')} title={t('Match details')} onClick={() => open('details')}>
       <span><strong>{t(sourceLabels[source])}</strong>
         <small>{count === 1 ? t('1 point') : t('{n} points', { n: count })} · {t(data.coverage === 'excerpt' ? 'Excerpt' : 'Full match')}</small></span>
