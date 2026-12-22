@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v22
+`replay` · **active** · v23
 
-Session `14c3e9c5eb47` · Until `2026-12-22 21:42:48` UTC
+Session `14c3e9c5eb47` · Until `2026-12-22 21:52:26` UTC
 
-PR #21 covers missing feet and shorter MP4 chunks for WebKit. Source notice and 58 focused tests verified. Checking release.
+PR #21 is live. An update during an imported match can reload the sample. Reproduced in a local install. Protecting replay and export until restart.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
