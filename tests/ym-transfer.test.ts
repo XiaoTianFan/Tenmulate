@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { sampleMatch } from '../src/match-replay/sample';
+import { readMatch } from '../src/match-replay/readMatch';
+import { receiveYM, trustedReferrer } from '../src/match-replay/ymTransfer';
+
+const bytes = new TextEncoder().encode(readFileSync('collaboration/match/example.json', 'utf8')).buffer;
+const packet = { type: 'ym:open:v1', sha256: sampleMatch.sha256, bytes };
+function connect(reader = vi.fn(readMatch)) {
+  const { port1, port2 } = new MessageChannel();
+  const controller = new AbortController();
+  const result = receiveYM(port1, controller.signal, reader);
+  const receipt = new Promise(resolve => {
+    port2.onmessage = event => { resolve(event.data); port2.close(); };
+  });
+  return { send: (data: unknown) => port2.postMessage(data), controller, result, reader, receipt };
+}
+
+describe('one-time YM handoff', () => {
+  it('accepts only the exact site origin or a missing referrer with a fixed target', () => {
+    expect(trustedReferrer('https://www.yemendabi.com/en/history')).toBe(true);
+    expect(trustedReferrer('')).toBe(true);
+    for (const url of ['invalid', 'http://www.yemendabi.com/', 'https://www.yemendabi.com.example.org/',
+      'https://www.yemendabi.com:8080', 'https://www.yemendabi.com@example.org']) {
+      expect(trustedReferrer(url)).toBe(false);
+    }
+  });
+  it('binds the verified match to its digest and acknowledges it once', async () => {
+    const tx = connect();
+    tx.send(packet);
+    expect(await tx.result).toEqual(sampleMatch);
+    expect(await tx.receipt).toBe('tenmulate:accepted:v1');
+    expect(tx.reader).toHaveBeenCalledOnce();
+    expect(tx.reader.mock.calls[0][0].source).toEqual({ kind: 'ratings', digest: packet.sha256 });
+  });
+  it('rejects changed bytes even with a well-formed digest', async () => {
+    const tx = connect();
+    tx.send({ ...packet, sha256: '0'.repeat(64) });
+    expect(await tx.result).toBeNull();
+    expect(await tx.receipt).toBe('tenmulate:failed:v1');
+    expect(tx.reader).toHaveBeenCalledOnce();
+  });
+  it('discards malformed, oversized and cancelled transfers without reading a file', async () => {
+    for (const data of [null, { type: 'ym:cancel:v1' }, { ...packet, sha256: undefined },
+      { ...packet, bytes: 'https://example.org/analysis' }, { ...packet, bytes: new ArrayBuffer(0) },
+      { ...packet, bytes: new ArrayBuffer(__MATCH_ANALYSIS_MIB__ * 1024 * 1024 + 1) }]) {
+      const tx = connect();
+      tx.send(data);
+      tx.send(packet);
+      expect(await tx.result).toBeNull();
+      expect(await tx.receipt).toBe('tenmulate:failed:v1');
+      expect(tx.reader).not.toHaveBeenCalled();
+    }
+  });
+  it('closes a pending channel on navigation', async () => {
+    const tx = connect();
+    tx.controller.abort();
+    expect(await tx.result).toBeNull();
+    expect(await tx.receipt).toBe('tenmulate:failed:v1');
+    expect(tx.reader).not.toHaveBeenCalled();
+  });
+});

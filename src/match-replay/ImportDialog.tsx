@@ -5,7 +5,7 @@ import { Modal } from '../components/Modal';
 import { t } from '../i18n/locale';
 import { importMatch, validDigest, type ImportError, type ImportSource } from './import';
 
-export type ReplaySource = 'sample' | ImportSource['kind'];
+export type ReplaySource = 'sample' | 'ym' | ImportSource['kind'];
 const messages: Record<ImportError, string> = {
   size: 'This file exceeds the {size} MiB limit.',
   format: 'Choose a valid tennis analysis JSON file in v1-draft.1 format.',

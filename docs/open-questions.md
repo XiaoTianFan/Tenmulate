@@ -14,8 +14,9 @@ schedule. Completed features belong in the user guide and architecture.
   testing. Desktop tests do not establish device-wide compatibility.
 - **Match replay** depends on reviewed singles analysis in the draft exchange
   format. The local importer cannot independently verify the original recording,
-  consent or server revision history. End-to-end checks with permissioned real
-  matches and device testing remain open. Sparse tracks can leave gaps.
+  consent or server revision history. Direct opening requires a browser that
+  preserves the opener for the initial cross-site message. Device testing
+  remains open. Sparse tracks can leave gaps.
   Camera, footwork and grip are estimates. The simulator models one alternate
   shot. Doubles, live account retrieval, inferred replies and automatic scores
   remain outside this format.

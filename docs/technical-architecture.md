@@ -528,6 +528,15 @@ result can replace the active visit. The tab holds one immutable package and no
 persistent import history. The match service owns authorization, revision
 lineage and recording verification. Files do not trigger URL fetches or writes.
 
+A new tab on `/match-replay#ym-replay` consumes the static fragment, passes a
+single MessagePort to the exact production YM origin and drops its opener.
+YM checks both the sending origin and the new window, authorizes the participant,
+and transfers the selected analysis buffer and SHA-256. Tenmulate applies the
+same byte limit, worker verification and decoding as a manual match download
+before acknowledging the transfer. A timeout, navigation, cancellation or
+failed check closes the channel. No user ID, match key, token or download URL
+is part of the handoff. A missing referrer never relaxes the target origin.
+
 The simulator materializes only the selected point. `pointView` transforms the
 feet, track and floor from recording coordinates to world metres, resolving
 the selected end on every point. The camera interpolates player positions,

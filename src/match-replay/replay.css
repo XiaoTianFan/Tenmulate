@@ -285,3 +285,13 @@
   .replay-shell .app-header nav { gap: 1px; }
   .replay-time span { display: block; }
 }
+
+.replay-transfer {
+  grid-column: 1 / -1;
+  place-self: center;
+  max-width: 32rem;
+  padding: var(--edge);
+  text-align: center;
+}
+.replay-transfer h1 { font-size: 1.5rem; margin: 0; }
+.replay-transfer p { color: var(--secondary); line-height: 1.6; margin: 12px 0 20px; }
