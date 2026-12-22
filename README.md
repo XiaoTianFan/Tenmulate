@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v16
+`video` · **active** · v17
 
-Session `9257f2f66138` · Until `2026-12-22 23:11:53` UTC
+Session `9257f2f66138` · Until `2026-12-22 23:39:07` UTC
 
-Local pilot gates and camera cross-checks passed. Cumulative synthetic batches imported in Chromium and WebKit. Package checks running. No schema change.
+Reviewed batches and opt-in tracking with manual court checks ready for publishing. Synthetic editor and package validation passed.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
