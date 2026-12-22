@@ -1425,6 +1425,7 @@
   "Could not share this file. Try Download.": "无法分享此文件，请尝试下载。",
   "Could not finish the video. Try a smaller export.": "无法完成视频导出，请缩小范围或降低分辨率。",
   "Skipped points without playable tracks or positions: {n}": "已跳过 {n} 个缺少可回放轨迹或位置的分。",
+  "Only the original point sequence is exported. Files stay on this device.": "仅导出原始回合，文件仅在本机处理。",
   "Only the original point sequence is exported. Player motion is approximate. Files stay on this device.": "仅导出原始回合，球员动作是模拟结果。文件仅在本机处理。",
   "No sound in this range. Turn off court audio and retry.": "所选范围没有音频，请关闭现场声音后重试。",
   "Use mono or stereo AAC-LC for MP4 or Opus for WebM. To export silently, turn off audio.": "保留声音时，MP4 需要单声道或立体声 AAC-LC，WebM 需要 Opus。关闭现场声音可导出静音视频。",

@@ -88,14 +88,14 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
       {point.shots.some(s => !s.feetM || !s.opponentM) &&
         <p>{t('When positions are missing, players use nearby contacts or a neutral baseline stance. This does not supply a missing first-person view.')}</p>}
       {bundle !== parisDemo && <>
-      <h3>{t('File identity')}</h3>
-      <dl>
-        <div><dt>{t('Analysis ID')}</dt><dd>{data.analysisId}</dd></div>
-        {data.matchRef && <div><dt>{t('Match reference')}</dt><dd>{data.matchRef}</dd></div>}
-        <div><dt>{t('Analysis SHA-256')}</dt><dd>{bundle.sha256}</dd></div>
-        {data.previousSha256 && <div><dt>{t('Previous SHA-256')}</dt><dd>{data.previousSha256}</dd></div>}
-        <div><dt>{t('Recording SHA-256')}</dt><dd>{data.recording.sha256}</dd></div>
-      </dl>
+        <h3>{t('File identity')}</h3>
+        <dl>
+          <div><dt>{t('Analysis ID')}</dt><dd>{data.analysisId}</dd></div>
+          {data.matchRef && <div><dt>{t('Match reference')}</dt><dd>{data.matchRef}</dd></div>}
+          <div><dt>{t('Analysis SHA-256')}</dt><dd>{bundle.sha256}</dd></div>
+          {data.previousSha256 && <div><dt>{t('Previous SHA-256')}</dt><dd>{data.previousSha256}</dd></div>}
+          <div><dt>{t('Recording SHA-256')}</dt><dd>{data.recording.sha256}</dd></div>
+        </dl>
       </>}
     </div>
   </Modal>;

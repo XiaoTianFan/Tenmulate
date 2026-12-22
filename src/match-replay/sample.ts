@@ -11,8 +11,6 @@ export const parisDemo: MatchPackage = {
   sha256: '7a80f9ff610811b387d71f6d6b68545a4fdee453a29730341552154ffaa6439f',
 };
 
-export const demoFor = (hash: string) => hash === '#volley' ? volleySample : parisDemo;
-
 // Pin the digest of the original file, including whitespace, just like a real handoff.
 export const sampleMatch: MatchPackage = {
   data: example as unknown as MatchPackage['data'],
@@ -25,3 +23,5 @@ export const volleySample: MatchPackage = {
   data: approach as unknown as MatchPackage['data'],
   sha256: 'fc5a99f18024ea1bea1c7b0ea726e6b0a25e7c2e1310978c93ecf0f8b1186fc6',
 };
+
+export const demoFor = (hash: string) => hash === '#volley' ? volleySample : parisDemo;

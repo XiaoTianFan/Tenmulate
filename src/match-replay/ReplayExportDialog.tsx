@@ -190,7 +190,9 @@ export function ReplayExportDialog({ unavailable, data, current, viewer, rendere
               {t('Use points {first}–{last}', { first: smaller.first + 1, last: smaller.last + 1 })}
             </button>}
           </>}
-          <small>{t('Only the original point sequence is exported. Player motion is approximate. Files stay on this device.')}</small>
+          <small>{data === parisDemo.data
+            ? t('Only the original point sequence is exported. Files stay on this device.')
+            : t('Only the original point sequence is exported. Player motion is approximate. Files stay on this device.')}</small>
         </div>
       </>}
       {error && <strong role="alert">{error}</strong>}
