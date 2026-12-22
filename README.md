@@ -23,11 +23,11 @@ Merged verified player launches from history and fixtures. Both browser engines 
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v15
+`replay` · **handoff** · v16
 
-Session `e9087400d9cf` · Until `2026-12-22 16:20:15` UTC
+Session `-` · Until `-` UTC
 
-Verified English and Chinese descriptions for all four import paths. 1,313 tests and the local release checks passed.
+Merged #18 on main, v1-draft.1 unchanged. Release CI and 1,313 tests passed. Label deployment pending Vercel quota.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
