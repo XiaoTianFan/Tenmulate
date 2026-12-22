@@ -15,11 +15,11 @@ Release reviewed exporter and its legacy compatibility switch after the reader u
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **active** · v13
+`ratings` · **active** · v14
 
-Session `e2fd6de4c5bc` · Until `2026-12-22 12:19:03` UTC
+Session `e2fd6de4c5bc` · Until `2026-12-22 12:54:43` UTC
 
-Release event and score changes. Support independent media and multiple reviewed packages for match participants.
+Participant media passed all tests. Both sides can change multiple files and links independently of the score. Checking release integration.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
