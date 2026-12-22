@@ -1,3 +1,4 @@
+import { ReplayStartup } from './ReplayStartup';
 import { ReplayPartner } from './ReplayPartner';
 import type { ReplayCapture, ReplayReader } from '../../match-replay/guide';
 import type { ReplayFrame } from '../../match-replay/timeline';
@@ -188,6 +189,7 @@ export class TennisScene {
   private readonly courtPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly courtIntersection = new THREE.Vector3();
   private replay: ReplayReader | null = null;
+  private readonly replayStartup = new ReplayStartup();
   private nearPlayer?: ReplayPartner;
   private replayCapture?: ReplayCapture;
   private pausedFrame?: ReplayFrame;
@@ -384,6 +386,7 @@ export class TennisScene {
     }
     if (read?.renderer) read.renderer.current = this;
     if (!read) {
+      this.replayStartup.cancel();
       this.nearPlayer?.hide();
       this.ball.scale.setScalar(this.highContrastBall ? 1.24 : 1);
     } else if (!this.nearPlayer) {
@@ -417,6 +420,11 @@ export class TennisScene {
   }
 
   replayReadiness(): 'loading' | 'ready' | 'error' {
+    const assets = this.replayAssets();
+    return assets === 'ready' && !this.replayStartup.ready ? 'loading' : assets;
+  }
+
+  private replayAssets(): 'loading' | 'ready' | 'error' {
     const venue = this.activeAuthoredArena?.state.status;
     if (this.contextLost || !this.replay || this.nearPlayer?.state === 'error' || venue === 'error' || this.canvas.dataset.opponentAsset === 'error') return 'error';
     return venue === 'ready' && this.nearPlayer?.state === 'ready' && this.canvas.dataset.opponentAsset === 'ready' && this.audience.state.status !== 'loading'
@@ -450,18 +458,16 @@ export class TennisScene {
     return session;
   }
 
+  private reportReplayState(rig = this.replayReadiness()): void {
+    if (rig !== this.lastRigState) {
+      this.lastRigState = rig;
+      this.replay?.onRigState?.(rig);
+    }
+  }
+
   private renderReplay(frame: ReplayFrame | null): void {
     const nearToss = frame ? this.nearPlayer?.draw(frame) : undefined;
     if (!frame) this.nearPlayer?.hide();
-    if (!this.replayCapture) {
-      const assets = [this.canvas.dataset.opponentAsset, this.activeAuthoredArena?.state.status,
-        this.nearPlayer?.state];
-      const rig = assets.includes('error') ? 'error' : assets.every(s => s === 'ready') ? 'ready' : 'loading';
-      if (rig !== this.lastRigState) {
-        this.lastRigState = rig;
-        this.replay?.onRigState?.(rig);
-      }
-    }
     if (frame && frame.camera !== this.cameraConfiguration) {
       this.cameraConfiguration = frame.camera;
       this.applyCamera();
@@ -802,6 +808,11 @@ export class TennisScene {
 
   private readonly releaseGpuResources = () => {
     this.contextLost = true;
+    // Keep the interactive clock at the interrupted shot. Export still
+    // observes the lost context as an error through replayReadiness().
+    if (this.replay) this.reportReplayState('loading');
+    this.replayStartup.cancel();
+    this.pausedFrame = undefined;
     this.profiler?.reset();
     // Detach Three's buffer/texture listeners while their original context
     // is lost. Retain geometry arrays, image bitmaps and material ownership.
@@ -1024,10 +1035,15 @@ export class TennisScene {
   };
 
   private drawScene(now: number, snapshot?: ReplayFrame): void {
-    if (!snapshot) this.resizeBeforeRender();
     // Avoid paying for a full fallback stadium and its shader set behind
     // the loading overlay. Keep the fallback for slow/offline assets.
-    if (!snapshot && this.replay && now < this.replayWaitUntil && this.replayReadiness() === 'loading') return;
+    if (!snapshot && this.replay && !this.replayStartup.ready) {
+      if (this.replayStartup.waiting(this.renderer, now)) return;
+      if (now < this.replayWaitUntil && this.replayAssets() === 'loading') return;
+      if (this.replayStartup.ready) this.reportReplayState();
+    }
+    // Resizing a drawing buffer can synchronously drain the driver queue.
+    if (!snapshot) this.resizeBeforeRender();
     const replayFrame = snapshot ?? this.replay?.sample(this.camera.aspect);
     // A paused replay returns the same immutable frame. Keep the last image
     // instead of redrawing the court at 60 Hz behind a dialog or on a seek.
@@ -1206,11 +1222,22 @@ export class TennisScene {
     this.shadows.update(this.opponent.group, this.balls);
     this.updateBallHighlight();
     this.profiler?.mark('presentation');
+    if (!snapshot && this.replay && !this.replayStartup.ready &&
+        this.replayStartup.prepare(this.renderer, this.scene, this.camera, now)) {
+      this.pausedFrame = undefined;
+      this.reportReplayState();
+      this.profiler?.endFrame();
+      return;
+    }
     this.profiler?.beginGpu();
     this.renderer.render(this.scene, this.camera);
     this.profiler?.endGpu();
     this.profiler?.mark('renderSubmit');
     if (snapshot) { this.profiler?.endFrame(); return; }
+    if (this.replay) {
+      if (!this.replayStartup.ready) this.replayStartup.submitted(this.renderer, now);
+      this.reportReplayState();
+    }
     this.metricFrames += 1;
     const metricElapsed = now - this.metricStartedAt;
     const venueState = this.activeAuthoredArena?.state.status;
