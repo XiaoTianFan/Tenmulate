@@ -23,11 +23,11 @@ Independent media released. Both participants retrieved multiple exports and a r
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v12
+`replay` · **handoff** · v13
 
-Session `319ae54d539d` · Until `2026-12-22 15:57:51` UTC
+Session `-` · Until `-` UTC
 
-Implemented the trusted browser handoff. Worker and locale tests pass. Checking the tab transfer and fallback in two browser engines.
+Merged the single use tab handoff. Chromium and WebKit accepted the synthetic example and rejected tampering. Ready for integration.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
