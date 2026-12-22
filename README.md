@@ -15,11 +15,11 @@ Editor merged. Portable export and package comparison passed. One recording per 
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **active** · v17
+`ratings` · **handoff** · v18
 
-Session `10b565abe78a` · Until `2026-12-22 16:12:39` UTC
+Session `-` · Until `-` UTC
 
-Authenticated tests pass for cards, versions and scheduled fixtures. Rechecked nonparticipant privacy and unchanged scores and ratings. Preparing release.
+Merged verified player launches from history and fixtures. Both browser engines passed with synthetic data. Staff cannot list private attachments.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
