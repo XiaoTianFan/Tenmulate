@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v17
+`video` · **handoff** · v18
 
-Session `9257f2f66138` · Until `2026-12-22 23:39:07` UTC
+Session `-` · Until `-` UTC
 
-Reviewed batches and opt-in tracking with manual court checks ready for publishing. Synthetic editor and package validation passed.
+Editor v28.4 merged in project PR #5. Review batches, optional tracking and cross-checked court export ready for replay #8.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
