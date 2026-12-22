@@ -23,11 +23,11 @@ Independent media released. Both participants retrieved multiple exports and a r
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v10
+`replay` · **active** · v11
 
-Session `-` · Until `-` UTC
+Session `319ae54d539d` · Until `2026-12-22 15:44:29` UTC
 
-Both live import routes accepted the full size synthetic files. Larger input was refused. Multiple exports remain individually selectable.
+Add a one click private browser import with byte checks. Verify both views and keep the manual import available.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
