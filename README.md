@@ -31,8 +31,8 @@ Both live import routes accepted the full size synthetic files. Larger input was
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v14
+`contract` · **handoff** · v15
 
-Session `ffb43d9d3e5e` · Until `2026-12-22 12:19:04` UTC
+Session `-` · Until `-` UTC
 
-Recheck and release shared 32 MiB reader without changing the file format.
+Shared integration notes merged. Files and watch links are separate from score review. Schema and reader stay compatible. All contract tests passed.
