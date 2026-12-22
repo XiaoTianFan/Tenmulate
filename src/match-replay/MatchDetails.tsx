@@ -20,7 +20,8 @@ const results: Record<Shot['result'], string> = {
 };
 const confidence: Record<Shot['confidence'], string> = { low: 'Low', medium: 'Medium', high: 'High' };
 
-export function MatchDetails({ bundle, source, index, selected, branch, close, playAll, reset }: {
+export function MatchDetails({ bundle, source, index, selected, branch, close, playAll, reset, indoor, setIndoor }: {
+  indoor?: boolean; setIndoor?: (indoor: boolean) => void;
   bundle: MatchPackage; source: ReplaySource; index: number; selected: number; branch: Alternative | null;
   close: () => void; playAll: () => void; reset: () => void;
 }) {
@@ -38,6 +39,10 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
         <button className="secondary-button" onClick={playAll}>{t('Play all')}</button>
       </div>
       <p>{t(sourceNotes[source])}</p>
+      {setIndoor && <div className="replay-segments replay-court-setting" role="group" aria-label={t('Replay court')}>
+        <button aria-pressed={indoor} onClick={() => setIndoor(true)}>{t('Indoor court')}</button>
+        <button aria-pressed={!indoor} onClick={() => setIndoor(false)}>{t('Outdoor court')}</button>
+      </div>}
       <dl>
         {data.players.map(id => <div key={id}><dt>{player(id)}</dt><dd>{id}</dd></div>)}
         <div><dt>{t('Surface')}</dt><dd>{t(surface[data.surface])}</dd></div>

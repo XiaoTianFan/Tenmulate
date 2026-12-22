@@ -30,7 +30,17 @@ export class ReplayGuide extends Line2 {
   }
 }
 
+export type ReplayCapture = {
+  draw: (frame: ReplayFrame) => HTMLCanvasElement;
+  release: () => void;
+};
+export type ReplayRenderer = {
+  beginReplayCapture: (width: number, height: number) => ReplayCapture;
+  replayReadiness: () => 'loading' | 'ready' | 'error';
+};
 export type ReplayReader = {
+  renderer?: { current: ReplayRenderer | null };
+  onRigState?: (state: 'loading' | 'ready' | 'error' | 'unsupported') => void;
   sample: (aspect: number) => ReplayFrame | null;
   guide: ReplayGuide;
 };

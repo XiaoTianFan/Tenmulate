@@ -1,7 +1,8 @@
 import { memo, useMemo, type RefObject } from 'react';
 import { CourtViewport } from '../components/SharedCourt';
-import { DEFAULT_ENVIRONMENT } from '../domain/environment';
-import { ReplayGuide } from './guide';
+import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS } from '../domain/environment';
+import type { Orbit } from './orbit';
+import { ReplayGuide, type ReplayRenderer, type ReplayReader } from './guide';
 import type { reconstruct, ReplayFrame } from './timeline';
 
 const camera = { lateral: 0, eyeHeight: 1.64, behindBaseline: 1, yaw: 0, pitch: -5, fov: 82 };
@@ -9,27 +10,34 @@ const ignore = () => {};
 
 /** Read the clock from the renderer, without re-publishing the shared court
  * lease or uploading geometry on each React transport update. */
-export const ReplayCourt = memo(function ReplayCourt({ timeline, offset, clock, guide }: {
+export const ReplayCourt = memo(function ReplayCourt({ timeline, offset, clock, guide, orbit, indoor, renderer, onRigState }: {
+  indoor: boolean; orbit?: RefObject<Orbit>; renderer: RefObject<ReplayRenderer | null>; onRigState: ReplayReader['onRigState'];
   timeline: ReturnType<typeof reconstruct>; offset: number; clock: RefObject<number>; guide: boolean;
 }) {
-  const environment = useMemo(() => ({
-    ...DEFAULT_ENVIRONMENT,
-    venue: timeline.surface === 'clay' ? 'clay-stadium' as const
-      : timeline.surface === 'grass' ? 'grass-center-court' as const : 'hard-open-arena' as const,
-  }), [timeline.surface]);
+  const environment = useMemo(() => {
+    // The package specifies a surface, not a stadium. Start with the
+    // lighter indoor model, with an outdoor option for the same surface.
+    const venue = timeline.surface === 'clay' ? indoor ? 'clay-stadium' : 'clay-sunset-arena'
+      : timeline.surface === 'grass' ? indoor ? 'covered-grass-arena' : 'grass-center-court'
+      : indoor ? 'timber-hall' : 'hard-open-arena';
+    return { ...DEFAULT_ENVIRONMENT, audience: 'empty' as const, venue: SCENE_DEFINITIONS[venue].id,
+      lighting: SCENE_DEFINITIONS[venue].defaultLighting };
+  }, [timeline.surface, indoor]);
   const ribbon = useMemo(() => new ReplayGuide(), []);
   const reader = useMemo(() => {
     let lastMs = NaN, lastAspect = NaN, frame: ReplayFrame | null = null;
-    return { guide: ribbon, sample: (aspect: number) => {
+    let lastOrbit: Orbit | undefined;
+    return { guide: ribbon, renderer, onRigState, sample: (aspect: number) => {
       const ms = offset + clock.current;
-      if (lastMs !== ms || lastAspect !== aspect) {
-        frame = timeline.frameAt(ms, aspect, guide);
+      if (lastMs !== ms || lastAspect !== aspect || lastOrbit !== orbit?.current) {
+        lastOrbit = orbit?.current;
+        frame = timeline.frameAt(ms, aspect, guide, lastOrbit);
         lastMs = ms;
         lastAspect = aspect;
       }
       return frame;
     } };
-  }, [timeline, offset, clock, guide, ribbon]);
+  }, [timeline, offset, clock, guide, ribbon, orbit, renderer, onRigState]);
   return <CourtViewport camera={camera} surface={timeline.surface} environment={environment} replay={reader}
     trajectory={null} showTrajectory={false} loopTrajectory={false} highContrastBall running={false} resetToken={0} onMetrics={ignore}/>;
 });

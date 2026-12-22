@@ -437,6 +437,54 @@ export class OpponentRig {
     bone.quaternion.premultiply(this.turnRotation.setFromAxisAngle(this.turnAxis, angle * this.group.scale.x));
   }
 
+  private readonly replayFit = new WeakMap<MotionSample, {
+    pivot: 'spine_03' | 'upperarm_r'; axis: THREE.Vector3; angle: number; offset: THREE.Vector3;
+  } | null>();
+
+  /** Reviewed high contacts have a fixed time and position. Measure once in
+   * the actual planted pose. Turn the hitting shoulder, or the shared upper
+   * trunk for a paired backhand, so both wrists and the grip stay rigid.
+   * Set up marginally closer to the ball as the raised arc shortens. */
+  private fitImpact(anchor: MotionSample) {
+    const event = anchor.event;
+    if (!this.joints || !event) return null;
+    this.sampleMotion(anchor);
+    const contact = this.getContactPosition();
+    if (!contact) return null;
+    const target = new THREE.Vector3().copy(event.source);
+    if (contact.distanceTo(target) < .001) return null;
+    const paired = event.clip === 'backhand';
+    const pivot = paired ? 'spine_03' as const : 'upperarm_r' as const;
+    const shoulder = location(this.joints[pivot]);
+    const arm = contact.sub(shoulder);
+    const axis = new THREE.Vector3(-arm.z, 0, arm.x);
+    const radius = arm.length();
+    if (radius < .25 || axis.lengthSq() < .01) return null;
+    const limit = paired ? .71 : 1.24;
+    const angle = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp((target.y - shoulder.y) / radius, -1, 1))
+      - Math.atan2(arm.y, axis.length()), -limit, limit);
+    axis.normalize();
+    const offset = target.sub(shoulder).sub(arm.applyAxisAngle(axis, angle));
+    offset.y = 0;
+    offset.clampLength(0, .32);
+    return { pivot, axis, angle, offset };
+  }
+
+  sampleReplayMotion(pose: MotionSample, anchor: MotionSample | undefined, seconds: number, focus?: BallFocus) {
+    if (anchor && this.joints && !this.replayFit.has(anchor)) this.replayFit.set(anchor, this.fitImpact(anchor));
+    this.sampleMotion(pose, focus);
+    const fit = anchor && this.replayFit.get(anchor);
+    if (!fit || !this.joints || !anchor.event) return;
+    const time = seconds - anchor.event.contactTime;
+    const lead = Math.min(.38, anchor.event.contactTime - anchor.event.start);
+    const finish = Math.min(.38, anchor.event.end - anchor.event.contactTime);
+    const weight = 1 - THREE.MathUtils.smoothstep(Math.abs(time), .001, Math.max(.01, time < 0 ? lead : finish));
+    if (!weight) return;
+    this.turnInCourt(this.joints[fit.pivot], fit.axis.x, 0, fit.axis.z, fit.angle * weight);
+    this.group.position.addScaledVector(fit.offset, weight);
+    this.group.updateMatrixWorld(true);
+  }
+
   /** Sample the same absolute time as ball physics, including backwards seeks. */
   sampleMotion(sample: MotionSample, focus?: BallFocus): void {
     const joints = this.joints;

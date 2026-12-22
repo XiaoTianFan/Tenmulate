@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { readRoomMap } from './roomMap';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { windVelocityFromEnvironment, type EnvironmentConfiguration, type SceneDefinition } from '../../domain/environment';
@@ -15,13 +16,15 @@ export class DynamicSkySystem {
   private readonly environmentSky = new Sky();
   private pmrem: THREE.PMREMGenerator | null;
   private environmentTarget: THREE.WebGLRenderTarget | null = null;
-  private indoorEnvironment: THREE.WebGLRenderTarget | null = null;
+  private indoorEnvironment: THREE.WebGLRenderTarget | Awaited<ReturnType<typeof readRoomMap>> | null = null;
+  private roomRequest?: AbortController;
   private changedAt = 0;
   private dirty = false;
-  private size = 256;
+  private size: 128 | 256 = 256;
   private skyKey = '';
 
   releaseTargets() {
+    this.cancelRoomRequest();
     this.pmrem?.dispose();
     this.pmrem = null;
     // Detach the buffers from both passes before WebGL restores a context.
@@ -45,6 +48,7 @@ export class DynamicSkySystem {
   setCompact(compact: boolean) {
     const size = compact ? 128 : 256;
     if (this.size === size) return;
+    this.cancelRoomRequest();
     this.size = size;
     this.dirty = true;
     if (this.indoorEnvironment && !this.sky.visible) {
@@ -52,7 +56,32 @@ export class DynamicSkySystem {
     }
   }
 
+  private cancelRoomRequest() {
+    this.roomRequest?.abort();
+    this.roomRequest = undefined;
+  }
+
+  // Opportunistic only. Never wait for this fetch after the court and
+  // model are ready. Offline clients retain the exact local GPU path.
+  warmRoom() {
+    if (this.sky.visible || this.roomRequest || this.indoorEnvironment?.width === this.size * 3 ||
+      !this.pmrem || typeof DecompressionStream === 'undefined' || THREE.REVISION !== '185') return;
+    const request = new AbortController();
+    this.roomRequest = request;
+    void readRoomMap(this.size, request.signal).then(map => {
+      if (request !== this.roomRequest || this.sky.visible) return map.dispose();
+      this.indoorEnvironment?.dispose();
+      this.indoorEnvironment = map;
+      this.scene.environment = map.texture;
+    }).catch(() => {
+      // update() builds the same probe with Three if the map is unavailable.
+    }).finally(() => {
+      if (this.roomRequest === request) this.roomRequest = undefined;
+    });
+  }
+
   private applyRoom() {
+    this.cancelRoomRequest();
     // A venue can change while the context is lost. Wait for restore
     // before caching the result of a GPU pass.
     if (!this.pmrem) return;
@@ -102,9 +131,9 @@ export class DynamicSkySystem {
     this.hemisphere.intensity = state.hemisphereIntensity;
     this.scene.environmentIntensity = state.environmentIntensity * configuration.lightIntensity;
     if (!outdoor) {
-      // One shared prefiltered bounce-light environment, generated on first hall
-      // visit only. It lights the roof underside without extra per-frame lights.
-      this.applyRoom();
+      // Defer the first GPU convolution until the first visible draw.
+      // Doing this during setup stalls both player and venue downloads.
+      this.scene.environment = this.indoorEnvironment?.width === this.size * 3 ? this.indoorEnvironment.texture : null;
       this.scene.background = new THREE.Color(definition.background);
       const warm = configuration.lighting === 'indoor-warm';
       this.scene.fog = new THREE.Fog(warm ? 0x8f826d : 0x788995, 15, definition.fogFar * 2.35);
@@ -113,6 +142,7 @@ export class DynamicSkySystem {
       return;
     }
 
+    this.cancelRoomRequest();
     this.scene.background = null;
     // Restore the outdoor cache immediately when leaving a hall. Wind and
     // audience changes do not require a costly sky convolution.
@@ -166,7 +196,10 @@ export class DynamicSkySystem {
   update(now: number): void {
     const elapsed = Math.max(0, now - (this.lastTime ?? now)) * .001;
     this.lastTime = now;
-    if (!this.sky.visible) return;
+    if (!this.sky.visible) {
+      if (this.indoorEnvironment?.width !== this.size * 3) this.applyRoom();
+      return;
+    }
     // Integrating displacement avoids cloud jumps when wind controls change.
     this.cloudOffset.addScaledVector(this.drift, elapsed);
     // Debounce slider edits only when the previous reflection is usable.

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { sampleMatch } from '../src/match-replay/sample';
 import { readMatch } from '../src/match-replay/readMatch';
-import { receiveYM, trustedReferrer } from '../src/match-replay/ymTransfer';
+import { openYM, primeYM, receiveYM, trustedReferrer } from '../src/match-replay/ymTransfer';
 
 const bytes = new TextEncoder().encode(readFileSync('collaboration/match/example.json', 'utf8')).buffer;
 const packet = { type: 'ym:open:v1', sha256: sampleMatch.sha256, bytes };
@@ -56,6 +56,38 @@ describe('one-time YM handoff', () => {
       expect(tx.reader).not.toHaveBeenCalled();
     }
   });
+  it('primes once, even during a duplicate mount, and releases the unused validator on cancellation', async () => {
+    const worker = vi.fn(), terminate = vi.fn();
+    class Reader {
+      constructor() { worker(); }
+      terminate = terminate;
+    }
+    const post = vi.fn((_msg: string, _origin: string, transferred: MessagePort[]) => {
+      transferred[0].postMessage({ type: 'ym:cancel:v1' });
+      transferred[0].close();
+    });
+    const windowStub = Object.assign(new EventTarget(), { self: 1, top: 1, opener: { postMessage: post } });
+    const controller = new AbortController();
+    try {
+      vi.stubGlobal('Worker', Reader);
+      vi.stubGlobal('location', { hash: '#ym-replay' });
+      vi.stubGlobal('window', windowStub);
+      vi.stubGlobal('document', { referrer: 'https://www.yemendabi.com/en/matches/history' });
+      primeYM();
+      primeYM();
+      expect(worker).toHaveBeenCalledOnce();
+      expect(post).toHaveBeenCalledOnce();
+      expect(post.mock.calls[0][1]).toBe('https://www.yemendabi.com');
+      expect(windowStub.opener).toBeNull();
+      await expect(openYM(controller.signal)).resolves.toBeNull();
+      expect(terminate).toHaveBeenCalledOnce();
+    } finally {
+      controller.abort();
+      windowStub.dispatchEvent(new Event('pagehide'));
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('closes a pending channel on navigation', async () => {
     const tx = connect();
     tx.controller.abort();

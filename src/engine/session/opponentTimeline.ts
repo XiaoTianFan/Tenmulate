@@ -31,6 +31,8 @@ export type MotionEvent = Readonly<{
   target: Readonly<{ x: number; z: number }>;
   spin?: ShotDefinitionV1['spin'];
   movementRate?: number;
+  /** A reviewed recording can require an early push under the finish. */
+  releaseBy?: number;
   entryTime?: number;
   /** Start of a stand-alone receive. It does not fix recovery after the hit. */
   previewOrigin?: Vec3;

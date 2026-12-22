@@ -1,5 +1,5 @@
 import { ArrowUp, ArrowUpRight, CircleDot, Info, RotateCcw, Unplug } from 'lucide-react';
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MatchPackage } from '../../collaboration/match/decode.mjs';
 import { AppHeader, type AppRoute } from '../components/AppHeader';
 import { t } from '../i18n/locale';
@@ -7,7 +7,11 @@ import { hitterChoices, simulate, type Alternative, type Choice } from './altern
 import { ImportDialog, type ReplaySource } from './ImportDialog';
 import { MatchDetails } from './MatchDetails';
 import { choiceNames, playerName, pointName, pointSummary } from './labels';
+import type { ReplayRenderer } from './guide';
+import { OrbitControls } from './OrbitControls';
+import { homeOrbit } from './orbit';
 import { ReplayCourt } from './ReplayCourt';
+import { ReplayExportDialog } from './ReplayExportDialog';
 import { ReplayNavigation, ShotStrip } from './ReplayNavigation';
 import { sampleMatch } from './sample';
 import { playableLength, reconstruct } from './timeline';
@@ -63,8 +67,13 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
   accept: (bundle: MatchPackage, source: ReplaySource) => void;
 }) {
   const { data } = bundle;
-  const [dialog, setDialog] = useState<'import' | 'details' | null>(null);
+  const [dialog, setDialog] = useState<'import' | 'details' | 'export' | null>(null);
   const [viewer, setViewer] = useState(data.players[0]);
+  const [indoor, setIndoor] = useState(true);
+  const [orbit, setOrbit] = useState(false);
+  const [rig, setRig] = useState<'loading' | 'ready' | 'error' | 'unsupported'>('loading');
+  const camera = useRef(homeOrbit);
+  const renderer = useRef<ReplayRenderer | null>(null);
   const [current, setCurrent] = useState(0);
   const [guide, setGuide] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -77,10 +86,11 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
   const offset = branch?.anchor.tMs ?? point.startMs ?? 0;
   const length = branch?.durationMs ?? (gap ? gapNoticeMs : playableLength(point));
   const timeline = useMemo(() => reconstruct(data, point, viewer, branch), [data, point, viewer, branch]);
+  const hasView = !gap && !!point.nearId && timeline.hits.some(h => h.viewer);
   const hasNext = current + 1 < data.points.length;
   const playback = useReplayClock(active && !dialog, length, source === 'sample' ? 2950 : 0, () => {
     if (!branch && auto && hasNext) choosePoint(current + 1, true);
-  });
+  }, hasView && rig === 'loading');
   const { clock, elapsed, pause, seek } = playback;
   const state = timeline.viewAt(offset + elapsed);
   const index = Math.max(0, state.i);
@@ -107,7 +117,7 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
     setFailed(false);
     seek(point.shots[i].tMs - point.startMs!);
   }, [point, seek]);
-  const open = useCallback((which: 'import' | 'details') => { pause(); setDialog(which); }, [pause]);
+  const open = useCallback((which: 'import' | 'details' | 'export') => { pause(); setDialog(which); }, [pause]);
   const close = () => setDialog(null);
   const restore = () => {
     setFailed(false);
@@ -117,12 +127,14 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
     }
   };
   const changeView = (id: string) => {
+    setOrbit(false);
     if (id !== viewer) { restore(); setViewer(id); }
   };
   const tryShot = (choice: Choice) => {
     const result = simulate(bundle, point, index, hit, viewer, choice);
     setFailed(!result);
     if (result) {
+      setOrbit(false);
       setVariation({ branch: result, returnMs: variation?.returnMs ?? clock.current });
       seek(0, true);
     } else pause();
@@ -168,8 +180,13 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
     <ReplayNavigation data={data} source={source} current={current} auto={auto} setAuto={setAuto} select={choosePoint} playAll={playAll} open={open}/>
     <section className="replay-player" aria-label={t('First-person replay')}>
       <div className="replay-stage">
-        {!gap && point.nearId && timeline.hits.some(h => h.viewer) ?
-          <ReplayCourt timeline={timeline} clock={clock} offset={offset} guide={guide}/> : null}
+        {dialog === 'export' || hasView ?
+          <ReplayCourt indoor={indoor} timeline={timeline} clock={clock} offset={offset} guide={guide}
+            orbit={orbit ? camera : undefined} renderer={renderer} onRigState={setRig}/> : null}
+        {orbit && !explanation && <OrbitControls camera={camera}/>}
+        {!explanation && !branch && rig !== 'ready' && rig !== 'unsupported' && <div className="replay-rig-state" role="status">
+          {rig === 'loading' ? t('Loading players…') : t('Player model unavailable. Reload to retry.')}
+        </div>}
         {explanation && <div className="replay-missing">
           <Unplug size={30}/><strong>{pointName(current)} · {pointSummary(data, current)}</strong>
           <p>{explanation}</p>
@@ -180,7 +197,10 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
           <span>{status}</span>
         </button>
         <div className="replay-segments replay-views" role="group" aria-label={t('Viewpoint')}>
-          {data.players.map(id => <button key={id} aria-pressed={id === viewer} onClick={() => changeView(id)}>{playerName(data, id)}</button>)}
+          {data.players.map(id => <button key={id} aria-pressed={!orbit && id === viewer} aria-label={playerName(data, id)}
+            onClick={() => changeView(id)}><span>{playerName(data, id)}</span><span className="replay-short-name">{data.players[0] === id ? 'A' : 'B'}</span></button>)}
+          <button className="replay-orbit-toggle" aria-pressed={orbit} title={t('3D view')} aria-label={t('3D view')}
+            onClick={() => { restore(); setOrbit(true); }}>{t('3D')}</button>
         </div>
         {expanded && branch && <button className="replay-restore" onClick={restore}><RotateCcw size={16}/>{t('Original')}</button>}
       </div>
@@ -209,7 +229,8 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
       </div>
     </section>
     {dialog === 'import' && <ImportDialog close={close} accept={(match, route) => { close(); accept(match, route); }}/>}
-    {dialog === 'details' && <MatchDetails bundle={bundle} source={source} index={current} selected={index} branch={branch}
+    {dialog === 'export' && <ReplayExportDialog data={data} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
+    {dialog === 'details' && <MatchDetails indoor={indoor} setIndoor={setIndoor} bundle={bundle} source={source} index={current} selected={index} branch={branch}
       close={close} playAll={playAll} reset={() => { close(); accept(sampleMatch, 'sample'); }}/>}
   </main>;
 }

@@ -1,0 +1,76 @@
+import { ALL_FORMATS, BlobSource, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, Input } from 'mediabunny';
+import { t } from '../i18n/locale';
+import { mediaDeadline } from '../video-comparison/mediaResources';
+import { aacClock } from './audioClock';
+import type { ExportPlan } from './exportPlan';
+
+/** Copy compressed court sound only when explicitly requested. Do not
+ * decode, play or send audio. Keep packet timestamps relative to the
+ * selected point, even if a source track starts late or has dropouts. */
+export async function openCourtSound(file: File, plan: ExportPlan, mp4: boolean, signal: AbortSignal) {
+  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  const dispose = () => input.dispose();
+  signal.addEventListener('abort', dispose, { once: true });
+  const close = () => { signal.removeEventListener('abort', dispose); dispose(); };
+  try {
+    const track = await mediaDeadline(input.getPrimaryAudioTrack(), signal);
+    const codec = track && await mediaDeadline(track.getCodec(), signal);
+    const decoderConfig = track && await mediaDeadline(track.getDecoderConfig(), signal);
+    if (!track || !decoderConfig || codec !== (mp4 ? 'aac' : 'opus')) throw new Error();
+    const clock = mp4 ? aacClock(decoderConfig.codec, decoderConfig.numberOfChannels, decoderConfig.sampleRate) : undefined;
+    if (mp4 && !clock) throw new Error();
+    const sink = new EncodedPacketSink(track);
+    const source = new EncodedAudioPacketSource(codec);
+    let cursor = -1, packet: EncodedPacket | null = null, sent = 0;
+    let copied = false;
+    const writePacket = (p: EncodedPacket) =>
+      mediaDeadline(source.add(p, sent++ ? undefined : { decoderConfig }), signal);
+    return {
+      source, close,
+      async write(frame: number, account: (bytes: number) => void) {
+        const { segment } = plan.at(frame);
+        const from = segment.startMs / 1000, start = segment.firstFrame / plan.fps;
+        if (cursor !== segment.point) {
+          cursor = segment.point;
+          packet = await mediaDeadline(sink.getPacket(from), signal)
+            ?? await mediaDeadline(sink.getFirstPacket(), signal);
+        }
+        const until = from + (frame + 1 - segment.firstFrame) / plan.fps;
+        const end = Math.min(segment.endMs / 1000, from + segment.count / plan.fps);
+        while (packet && packet.timestamp < Math.min(until, end)) {
+          signal.throwIfAborted();
+          // Never pull sound in from an adjacent, unselected interval.
+          if (packet.timestamp >= from && packet.duration > 0 && packet.timestamp + packet.duration <= end + 1e-7) {
+            const timestamp = start + (packet.timestamp - from);
+            if (clock) {
+              // Skip a short final packet cut by an edit list. Nonstandard
+              // AAC frame lengths cannot safely use our LC silence frames.
+              if (Math.abs(packet.duration - clock.seconds) > .0011 && packet.timestamp + packet.duration < end - .001) {
+                throw new Error(t('Use mono or stereo AAC-LC for MP4 or Opus for WebM. To export silently, turn off audio.'));
+              }
+              const target = clock.target(timestamp);
+              while (clock.cursor < target) {
+                signal.throwIfAborted();
+                account(clock.silence.length);
+                await writePacket(new EncodedPacket(clock.silence, 'key', clock.take(), clock.seconds));
+              }
+            }
+            if (!clock || (clock.cursor === clock.target(timestamp)
+              && Math.abs(packet.duration - clock.seconds) <= .0011
+              && clock.cursor < clock.target(plan.seconds))) {
+              account(packet.byteLength);
+              await writePacket(packet.clone({ timestamp: clock?.take() ?? timestamp, duration: clock?.seconds ?? packet.duration }));
+              copied = true;
+            }
+          }
+          packet = await mediaDeadline(sink.getNextPacket(packet), signal);
+        }
+        if (frame + 1 === plan.count && !copied) throw new Error(t('No sound in this range. Turn off court audio and retry.'));
+      },
+    };
+  } catch {
+    close();
+    signal.throwIfAborted();
+    throw new Error(t('Use mono or stereo AAC-LC for MP4 or Opus for WebM. To export silently, turn off audio.'));
+  }
+}

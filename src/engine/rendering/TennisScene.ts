@@ -1,4 +1,5 @@
-import type { ReplayReader } from '../../match-replay/guide';
+import { ReplayPartner } from './ReplayPartner';
+import type { ReplayCapture, ReplayReader } from '../../match-replay/guide';
 import type { ReplayFrame } from '../../match-replay/timeline';
 import { AdaptiveResolution, ContactShadows, courtRatio, mobileAuto } from './courtDetail';
 import { feltMap, finishBall, orientBall } from './tennisBall';
@@ -178,6 +179,14 @@ export class TennisScene {
   private readonly courtPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly courtIntersection = new THREE.Vector3();
   private replay: ReplayReader | null = null;
+  private nearPlayer?: ReplayPartner;
+  private replayCapture?: ReplayCapture;
+  private pausedFrame?: ReplayFrame;
+  private reportedVenue?: string;
+  private replayWaitUntil = 0;
+  private pausedAudience?: AudienceState;
+  private pausedAt = 0;
+  private lastRigState?: 'loading' | 'ready' | 'error';
   private trajectory: ResolvedTrajectory | null = null;
   private session: CompiledSession | null = null;
   private sessionClock: Readonly<{ current: number }> | null = null;
@@ -304,6 +313,7 @@ export class TennisScene {
     this.fallbackBallMachine = court.group.getObjectByName('temporary-ball-machine');
     void this.opponent.load().then(() => {
       this.canvas.dataset.opponentAsset = 'ready';
+      this.pausedFrame = undefined;
       this.shadows.bind(this.opponent.group);
       this.configureShadows();
       if (!this.trajectory) this.opponent.sampleMotion({
@@ -314,7 +324,8 @@ export class TennisScene {
     }).catch((error: unknown) => {
       if (error instanceof OpponentRigDisposedError) return;
       console.warn('Neutral opponent failed to load; keeping the ball-machine fallback.', error);
-      if (this.fallbackBallMachine) this.fallbackBallMachine.visible = true;
+      this.canvas.dataset.opponentAsset = 'error';
+      if (this.fallbackBallMachine) this.fallbackBallMachine.visible = !this.replay;
     });
 
     const felt = feltMap();
@@ -355,11 +366,22 @@ export class TennisScene {
   /** A replay supplies its own clock, poses and sampled path. Never leave a
    * practice flight, machine feed or editable landing target underneath it. */
   setReplay(read: ReplayReader | null): void {
+    this.pausedFrame = undefined;
+    this.lastRigState = undefined;
+    if (this.replay?.renderer && this.replay.renderer !== read?.renderer) {
+      this.replayCapture?.release();
+      this.replay.renderer.current = null;
+    }
+    if (read?.renderer) read.renderer.current = this;
+    if (!read) this.nearPlayer?.hide();
     if (read?.guide !== this.replay?.guide) {
       this.replay?.guide.release();
       if (read) this.scene.add(read.guide);
     }
     if (!!read !== !!this.replay) {
+      if (read) this.skySystem.warmRoom();
+      this.replayWaitUntil = read ? performance.now() + 2500 : 0;
+      this.reportedVenue = undefined;
       this.trajectory = this.lineTrajectory = null;
       this.previewEvent = null;
       this.linePath = [];
@@ -376,7 +398,57 @@ export class TennisScene {
     this.replay = read;
   }
 
+  replayReadiness(): 'loading' | 'ready' | 'error' {
+    const venue = this.activeAuthoredArena?.state.status;
+    if (this.contextLost || !this.replay || venue === 'error' || this.canvas.dataset.opponentAsset === 'error') return 'error';
+    return venue === 'ready' && this.canvas.dataset.opponentAsset === 'ready' && this.audience.state.status !== 'loading'
+      ? 'ready' : 'loading';
+  }
+
+  /** Borrow the existing context, venue and rig. Only the export clock can
+   * draw until release. The next interactive tick restores the viewport. */
+  beginReplayCapture(width: number, height: number): ReplayCapture {
+    if (this.replayCapture || this.captureActive || this.replayReadiness() !== 'ready') throw new Error('Court unavailable');
+    const session: ReplayCapture = {
+      draw: frame => {
+        if (this.replayCapture !== session || this.replayReadiness() !== 'ready') throw new Error('Court unavailable');
+        this.drawScene(frame.timeSeconds * 1000, frame);
+        if (this.contextLost || this.canvas.width !== width || this.canvas.height !== height) throw new Error('Frame unavailable');
+        return this.canvas;
+      },
+      release: () => {
+        if (this.replayCapture !== session) return;
+        this.replayCapture = undefined;
+        this.pausedFrame = undefined;
+        this.lastFrame = this.metricStartedAt = performance.now();
+        this.metricFrames = 0;
+        this.resize();
+      },
+    };
+    this.renderer.setDrawingBufferSize(width, height, 1);
+    this.camera.aspect = width / height;
+    this.applyCamera();
+    this.replayCapture = session;
+    return session;
+  }
+
   private renderReplay(frame: ReplayFrame | null): void {
+    if (frame?.nearMotion) {
+      if (!this.nearPlayer) {
+        this.nearPlayer = new ReplayPartner(this.scene, () => { this.pausedFrame = undefined; });
+        this.nearPlayer.light(this.sun, resolveVenueLighting(this.environmentConfiguration).fixtureScale);
+      }
+      this.nearPlayer.draw(frame);
+    } else this.nearPlayer?.hide();
+    if (!this.replayCapture) {
+      const assets = [this.canvas.dataset.opponentAsset, this.activeAuthoredArena?.state.status,
+        frame?.nearMotion ? this.nearPlayer?.state : 'ready'];
+      const rig = assets.includes('error') ? 'error' : assets.every(s => s === 'ready') ? 'ready' : 'loading';
+      if (rig !== this.lastRigState) {
+        this.lastRigState = rig;
+        this.replay?.onRigState?.(rig);
+      }
+    }
     if (frame && frame.camera !== this.cameraConfiguration) {
       this.cameraConfiguration = frame.camera;
       this.applyCamera();
@@ -384,7 +456,7 @@ export class TennisScene {
     const ball = frame?.ball, motion = frame?.motion;
     this.opponent.group.visible = !!motion;
     if (motion) {
-      this.opponent.sampleMotion(motion, receivingFocus(motion, this.elapsed, frame.sourceZ < 0 && ball ? ball : undefined));
+      this.opponent.sampleReplayMotion(motion, frame.impact, this.elapsed, receivingFocus(motion, this.elapsed, frame.sourceZ < 0 && ball ? ball : undefined));
     }
     this.canvas.dataset.ballPhase = ball ? 'replay' : 'none';
     this.ball.visible = !!ball;
@@ -605,6 +677,7 @@ export class TennisScene {
   }
 
   private syncArenaPresentation(): void {
+    this.pausedFrame = undefined;
     const arena = this.activeAuthoredArena;
     // A refracting roof triggers a second full scene render, even when
     // barely visible. Keep it for inspections of the actual canopy.
@@ -635,6 +708,7 @@ export class TennisScene {
     const covered = this.reviewRoofVisible && !this.courtOverview;
     this.audience.setDaylight(covered ? lighting.daylight * (1 - .75 * lighting.fixtureScale) : 0);
     this.shadows.setLighting(this.sun, lighting.fixtureScale);
+    this.nearPlayer?.light(this.sun, lighting.fixtureScale);
     this.sun.shadow.intensity = ready && arena ? arena.sunShadowIntensity : 1;
     this.sun.shadow.radius = this.sun.shadow.intensity < 1 ? 4 : 2;
     this.canvas.dataset.sunShadowIntensity = String(this.sun.shadow.intensity);
@@ -744,7 +818,9 @@ export class TennisScene {
     const dynamic = !compact && ((this.venueReview && this.qualityMode === 'quality') || !!this.motionPreview);
     this.skySystem.setCompact(compact);
     this.sun.shadow.autoUpdate = dynamic;
-    this.shadows.setLighting(this.sun, resolveVenueLighting(this.environmentConfiguration).fixtureScale);
+    const fixtureScale = resolveVenueLighting(this.environmentConfiguration).fixtureScale;
+    this.shadows.setLighting(this.sun, fixtureScale);
+    this.nearPlayer?.light(this.sun, fixtureScale);
     this.sun.shadow.needsUpdate = true;
     this.fallbackBallMachine?.traverse(object => { if (object instanceof THREE.Mesh) object.castShadow = dynamic; });
     this.opponent.group.traverse(object => {
@@ -924,13 +1000,28 @@ export class TennisScene {
   }
 
   private readonly animate = (now: number): void => {
-    if (this.contextLost) return;
-    this.resizeBeforeRender();
+    if (!this.contextLost && !this.replayCapture) this.drawScene(now);
+  };
+
+  private drawScene(now: number, snapshot?: ReplayFrame): void {
+    if (!snapshot) this.resizeBeforeRender();
+    // Avoid paying for a full fallback stadium and its shader set behind
+    // the loading overlay. Keep the fallback for slow/offline assets.
+    if (!snapshot && this.replay && now < this.replayWaitUntil && this.replayReadiness() === 'loading') return;
+    const replayFrame = snapshot ?? this.replay?.sample(this.camera.aspect);
+    // A paused replay returns the same immutable frame. Keep the last image
+    // instead of redrawing the court at 60 Hz behind a dialog or on a seek.
+    if (!snapshot && replayFrame && !this.captureActive && !this.profiler) {
+      if (this.pausedFrame === replayFrame && this.audience.state === this.pausedAudience &&
+          (this.replayReadiness() === 'ready' && this.lastRigState === 'ready' || now - this.pausedAt < 1000)) return;
+      this.pausedAt = now;
+      this.pausedFrame = replayFrame;
+      this.pausedAudience = this.audience.state;
+    } else this.pausedFrame = undefined;
     this.profiler?.beginFrame(now, document.visibilityState === 'visible');
     const delta = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
     const previousTime = this.elapsed;
-    const replayFrame = this.replay?.sample(this.camera.aspect);
     if (this.replay) this.elapsed = replayFrame?.timeSeconds ?? 0;
     else if (this.sessionClock) this.elapsed = this.sessionClock.current;
     else if (this.running) this.elapsed += delta * this.playbackRate;
@@ -941,7 +1032,7 @@ export class TennisScene {
     // rehearsal still reproduces the same weather at the same instant.
     if (!this.loopTrajectory) this.weatherTime = this.elapsed;
     else if (this.running) this.weatherTime += delta * this.playbackRate;
-    this.skySystem.update(now);
+    if (!snapshot || !this.scene.environment) this.skySystem.update(now);
     this.weatherSystem.update(this.weatherTime);
     if (this.pennantTime) this.pennantTime.value = this.weatherTime;
     this.profiler?.mark('environment');
@@ -1099,9 +1190,12 @@ export class TennisScene {
     this.renderer.render(this.scene, this.camera);
     this.profiler?.endGpu();
     this.profiler?.mark('renderSubmit');
+    if (snapshot) { this.profiler?.endFrame(); return; }
     this.metricFrames += 1;
     const metricElapsed = now - this.metricStartedAt;
-    if (metricElapsed >= 1000) {
+    const venueState = this.activeAuthoredArena?.state.status;
+    if (metricElapsed >= 1000 || (this.replay && venueState && venueState !== this.reportedVenue)) {
+      this.reportedVenue = venueState;
       if (this.profiler) this.canvas.dataset.rendererProfile = JSON.stringify(this.getRendererProfile());
       this.canvas.dataset.landingZone=JSON.stringify(this.lineTrajectory?.intent.landingZone??null);
       this.canvas.dataset.landingTarget=JSON.stringify(this.lineTrajectory?.intent.target??null);
@@ -1114,7 +1208,7 @@ export class TennisScene {
       this.canvas.dataset.audience = this.audience.state.status;
       this.canvas.dataset.spectators = String(this.audience.state.count);
       this.onMetrics?.({
-        fps: Math.round((this.metricFrames * 1000) / metricElapsed),
+        fps: Math.round((this.metricFrames * 1000) / Math.max(1, metricElapsed)),
         frameMs: metricElapsed / this.metricFrames,
         pixelRatio: this.renderer.getPixelRatio(),
         renderer: this.renderer.capabilities.isWebGL2 ? 'WebGL 2' : 'WebGL 1',
@@ -1126,8 +1220,8 @@ export class TennisScene {
         audience: this.audience.state,
         practiceIssue: this.practicePreview?.issue,
       });
-      const fps = (this.metricFrames * 1000) / metricElapsed;
-      if (this.qualityMode === 'auto') {
+      const fps = (this.metricFrames * 1000) / Math.max(1, metricElapsed);
+      if (this.qualityMode === 'auto' && (!this.replay || this.metricFrames > 2)) {
         const ceiling = courtRatio(this.rendererSize.x, this.rendererSize.y, Math.min(window.devicePixelRatio, 1.5), this.autoPerformance);
         const actual = this.renderer.getPixelRatio();
         const target = this.adaptation.sample(fps, actual, ceiling, !this.captureActive && metricElapsed < 1800
@@ -1182,6 +1276,7 @@ export class TennisScene {
     // A canvas size assignment clears its drawing buffer, even at the same size.
     // ResizeObserver and end-of-frame auto quality must never erase a presented frame.
     this.resizePending = true;
+    this.pausedFrame = undefined;
   }
 
   private resizeBeforeRender(): void {
@@ -1202,6 +1297,8 @@ export class TennisScene {
   }
 
   dispose(): void {
+    this.setReplay(null);
+    this.nearPlayer?.dispose();
     this.profiler?.dispose();
     this.practicePreview?.dispose();
     this.canvas.removeEventListener('webglcontextlost', this.releaseGpuResources);

@@ -11,7 +11,7 @@ export function timestamp(ms: number, digits = 3) {
 
 /** The scene reads the full-resolution clock. React only refreshes the
  * transport at 30 Hz. A seek commits immediately, including while paused. */
-export function useReplayClock(active: boolean, length: number, initial: number, onEnd: () => void) {
+export function useReplayClock(active: boolean, length: number, initial: number, onEnd: () => void, waiting = false) {
   const clock = useRef(initial);
   const [elapsed, setElapsed] = useState(initial);
   const [running, setRunning] = useState(false);
@@ -27,7 +27,10 @@ export function useReplayClock(active: boolean, length: number, initial: number,
   const finish = useEffectEvent(onEnd);
   useLayoutEffect(() => { if (!active) pause(); }, [active, pause]);
   useEffect(() => {
+    // Keep the user's Play intent while the first model and court load.
+    // The first contact should never disappear behind the loading overlay.
     if (!active || !running) return;
+    if (document.hidden) { pause(); return; }
     const from = clock.current, start = performance.now();
     let frame = 0, last = start;
     const tick = (now: number) => {
@@ -47,13 +50,13 @@ export function useReplayClock(active: boolean, length: number, initial: number,
     const onVisibility = () => { if (document.hidden) pause(); };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', pause);
-    frame = requestAnimationFrame(tick);
+    if (!waiting) frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', pause);
     };
-  }, [active, running, length, speed, restart, pause, seek]);
+  }, [active, running, length, speed, restart, pause, seek, waiting]);
   const toggle = () => running ? pause() : seek(clock.current >= length ? 0 : clock.current, true);
   return { clock, elapsed, running, speed, setSpeed, pause, seek, toggle };
 }
