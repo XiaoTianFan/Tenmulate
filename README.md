@@ -23,11 +23,11 @@ Test a larger analysis limit with both readers and document the player workflow.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v5
+`replay` · **active** · v6
 
-Session `-` · Until `-` UTC
+Session `e45c892ac0da` · Until `2026-12-22 10:48:17` UTC
 
-Live in PR 13. Both imports, end changes, alternatives, upgrade and offline checks passed. Real recordings and physical device checks remain. See issue 8.
+Verify both imports with 32 MiB synthetic analyses and derive UI size labels from the shared decoder.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
