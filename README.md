@@ -23,11 +23,11 @@ One request for latest or pinned analysis with delivery recheck. All 239 tests a
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v18
+`replay` · **active** · v19
 
-Session `14c3e9c5eb47` · Until `2026-12-22 20:28:03` UTC
+Session `14c3e9c5eb47` · Until `2026-12-22 21:04:17` UTC
 
-Testing synchronized neutral players, 3D camera, local stacked video export and earlier YM handoff. Same v1-draft.1 protocol and trust checks.
+Both views plus 3D orbit and local export ready. Checking two-sided contact timing, cold start, cancellation and release assets. Shared reader and receipt unchanged.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
