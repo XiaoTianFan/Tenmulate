@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v7
+`video` · **handoff** · v8
 
-Session `e610286093c8` · Until `2026-12-22 10:01:05` UTC
+Session `-` · Until `-` UTC
 
-Two source-bound synthetic revisions passed both release import modules, both viewpoints and 30 simulated choices. Checking the editor package and preparing the PR.
+Editor PR 3 ready for review. Both CI runs passed. Both readers confirmed 5941 bytes. Two MP4 revisions passed replay checks. See issue 6 for scope and receipts.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
