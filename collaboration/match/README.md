@@ -31,9 +31,13 @@ In a full Tenmulate checkout after `npm ci`, run
 viewpoints, repeat uploads and conflicting revisions.
 
 All projects should pin the same Tenmulate commit. Validate the
-[Draft 2020-12 schema](schema.json) and the [semantic checks](check.mjs).
+[Draft 2020-12 schema](schema.json) and the [semantic checks](decode.mjs).
 Unknown versions or fields require review. Use bounded UTF-8 JSON, at most
 16 MiB, with unique keys. Reject invalid input before changing saved data.
+The CLI and browser share `decodeMatch(bytes)` in [decode.mjs](decode.mjs).
+Hash the original bytes separately before using [view.mjs](view.mjs) for
+point coordinates or simulation anchors. File I/O stays in the CLI.
+
 The example is a synthetic excerpt adapted from the public video editor's
 [generated practice study](https://github.com/XiaoTianFan/tennis-point-edit-review/blob/417512db6baa378b6e32c97e54e0fa19ff246877/demo/coach_demo.py).
 Its recording identity uses the UTF-8 bytes of `synthetic recording identity`
