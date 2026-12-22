@@ -15,11 +15,11 @@ Editor PR 4 passed CI and both reviewed kits. Use 16 MiB until recipients have t
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **handoff** · v12
+`ratings` · **active** · v13
 
-Session `-` · Until `-` UTC
+Session `e2fd6de4c5bc` · Until `2026-12-22 12:19:03` UTC
 
-Private review passed browser uploads and exact 32 MiB retrieval. Pilot remains opt-in. Upgrade readers before rollout. Details in issue 7.
+Release event and score changes. Support independent media and multiple reviewed packages for match participants.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
