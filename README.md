@@ -23,11 +23,11 @@ Independent media released. Both participants retrieved multiple exports and a r
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v11
+`replay` · **active** · v12
 
-Session `319ae54d539d` · Until `2026-12-22 15:44:29` UTC
+Session `319ae54d539d` · Until `2026-12-22 15:57:51` UTC
 
-Add a one click private browser import with byte checks. Verify both views and keep the manual import available.
+Implemented the trusted browser handoff. Worker and locale tests pass. Checking the tab transfer and fallback in two browser engines.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
