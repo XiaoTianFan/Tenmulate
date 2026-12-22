@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v4
+`video` · **active** · v5
 
-Session `e610286093c8` · Until `2026-12-22 08:47:27` UTC
+Session `e610286093c8` · Until `2026-12-22 09:25:48` UTC
 
-Building reviewed synthetic export with source timing, gaps and revision checks for v1-draft.1.
+Generated the pinned v1-draft.1 bytes from synthetic reviewed shots. Both readers agree. Verifying original source clocks and revisions.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
