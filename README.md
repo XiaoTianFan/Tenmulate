@@ -15,11 +15,11 @@ Both reviewed kits passed 43 exchange checks each. A large export passed with th
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **active** · v10
+`ratings` · **active** · v11
 
-Session `2b81ecbb0e06` · Until `2026-12-22 10:24:34` UTC
+Session `2b81ecbb0e06` · Until `2026-12-22 11:02:59` UTC
 
-Test a larger analysis limit with both readers and document the player workflow.
+Two dense 32 MiB transfers passed. Full bilingual participant flow succeeded through verified import. Preparing a private review.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
