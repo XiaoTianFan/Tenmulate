@@ -11,6 +11,7 @@ import {
   type QualityMode,
   type SceneMetrics,
 } from '../engine/rendering/TennisScene';
+import type { ReplayReader } from '../match-replay/guide';
 import type { FlightSample, ResolvedTrajectory } from '../engine/trajectory/physics';
 import { trajectoryReadout } from '../engine/trajectory/trajectoryReadout';
 import type { CompiledRepetition, CompiledSession } from '../engine/session/compileSession';
@@ -27,7 +28,8 @@ export type SceneViewportProps = Readonly<{
   courtOverview?: boolean;
   playerCamera?: CameraConfiguration;
   onPlayerCameraChange?: (camera: CameraConfiguration) => void;
-  trajectory: ResolvedTrajectory;
+  trajectory: ResolvedTrajectory | null;
+  replay?: ReplayReader;
   surface: SurfaceId;
   environment?: EnvironmentConfiguration;
   quality?: QualityMode;
@@ -91,6 +93,7 @@ export function SceneViewport({
   courtOverview = false,
   playerCamera, onPlayerCameraChange,
   trajectory,
+  replay,
   surface,
   environment = DEFAULT_ENVIRONMENT,
   quality = 'auto',
@@ -215,6 +218,12 @@ export function SceneViewport({
 
   useLayoutEffect(() => sceneRef.current?.setCamera(camera), [camera, followSessionCamera, viewKey]);
   useLayoutEffect(() => { sceneRef.current?.playerCameraControl.configure(courtOverview ? playerCamera ?? null : null, onPlayerCameraChange ?? null); }, [courtOverview, playerCamera, onPlayerCameraChange]);
+  useEffect(() => {
+    if (!active || !replay || !audienceError) return;
+    const retry = () => sceneRef.current?.retryVenue();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [active, replay, audienceError]);
   useEffect(() => sceneRef.current?.setCourtOverview(courtOverview), [courtOverview]);
   useEffect(() => sceneRef.current?.opponentPositionControl.configure(opponentPlacement ?? null, onOpponentPositionChange ?? null), [opponentPlacement, onOpponentPositionChange]);
   useEffect(() => sceneRef.current?.setBallFocus(ballFocus), [ballFocus]);
@@ -226,7 +235,8 @@ export function SceneViewport({
   useLayoutEffect(() => sceneRef.current?.setShotPreviewPending(shotPreviewPending), [shotPreviewPending]);
   useEffect(() => sceneRef.current?.landingZoneControl.setDraftListener(onLandingZoneDraft ?? null), [onLandingZoneDraft]);
   useEffect(() => sceneRef.current?.returnLandingZoneControl.setDraftListener(onReturnLandingZoneDraft ?? null), [onReturnLandingZoneDraft]);
-  useLayoutEffect(() => sceneRef.current?.setTrajectory(trajectory), [trajectory]);
+  useLayoutEffect(() => sceneRef.current?.setReplay(replay ?? null), [replay]);
+  useLayoutEffect(() => { if (trajectory) sceneRef.current?.setTrajectory(trajectory); }, [trajectory]);
   useEffect(() => sceneRef.current?.setLandingZoneInteraction(
     onLandingZoneChange ?? null), [onLandingZoneChange]);
   useEffect(() => sceneRef.current?.setSurface(surface), [surface]);
@@ -332,10 +342,10 @@ export function SceneViewport({
 
   const visibleTooltip = showTrajectory && trajectoryTooltip && sceneRef.current?.getDisplayedTrajectories().includes(trajectoryTooltip.trajectory) ? trajectoryTooltip : null;
   const tooltipTrajectory = visibleTooltip?.trajectory ?? trajectory;
-  const bounce = tooltipTrajectory.events.find((event) => event.type === 'bounce');
-  const readout = trajectoryReadout(tooltipTrajectory);
-  const receiver = tooltipTrajectory.events.find((event) => event.type === 'receiver-plane');
-  const spinLabel = `${tooltipTrajectory.intent.spin[0]?.toUpperCase()}${tooltipTrajectory.intent.spin.slice(1)}`;
+  const bounce = tooltipTrajectory?.events.find((event) => event.type === 'bounce');
+  const readout = tooltipTrajectory && trajectoryReadout(tooltipTrajectory);
+  const receiver = tooltipTrajectory?.events.find((event) => event.type === 'receiver-plane');
+  const spinLabel = tooltipTrajectory ? `${tooltipTrajectory.intent.spin[0]?.toUpperCase()}${tooltipTrajectory.intent.spin.slice(1)}` : '';
   const tooltipSpeedKmh = visibleTooltip
     ? Math.hypot(visibleTooltip.sample.velocity.x, visibleTooltip.sample.velocity.y, visibleTooltip.sample.velocity.z) * 3.6
     : 0;
@@ -388,10 +398,13 @@ export function SceneViewport({
       {error ? <div className="renderer-error" role="alert"><strong>{t("3D renderer unavailable")}</strong><span>{translateMessage(error)}</span><small>{t("WebGL 2 and hardware acceleration are required. Setup and local drills remain available.")}</small></div> : null}
       {!error && !venueStatus.hasAsset && venueStatus.status !== 'ready' ? <div className="renderer-error" role={venueStatus.status === 'error' ? 'alert' : 'status'}><strong>{venueStatus.status === 'error' ? t("Venue unavailable") : t("Loading Blender venue…")}</strong><span>{translateMessage(venueStatus.message) || (venueStatus.totalBytes ? `${Math.round(venueStatus.loadedBytes / venueStatus.totalBytes * 100)}%` : t("Preparing the selected scene"))}</span>{venueStatus.status === 'error' ? <button onClick={() => sceneRef.current?.retryVenue()}>{t("Retry venue")}</button> : null}</div> : null}
       {!error && venueStatus.hasAsset && venueStatus.status === 'error' ? <div className="scene-audience-error" role="alert">{t("Venue quality update failed:")} {translateMessage(venueStatus.message)} <button onClick={() => sceneRef.current?.retryVenue()}>{t("Retry venue")}</button></div> : null}
-      {audienceError ? <div className="scene-audience-error" role="alert">{translateMessage(audienceError)} <button onClick={() => sceneRef.current?.retryVenue()}>{t("Retry audience")}</button></div> : null}
+      {audienceError && (replay
+        ? <button className="replay-audience-retry" title={translateMessage(audienceError)}
+            onClick={() => sceneRef.current?.retryVenue()}>{t("Retry audience")}</button>
+        : <div className="scene-audience-error" role="alert">{translateMessage(audienceError)} <button onClick={() => sceneRef.current?.retryVenue()}>{t("Retry audience")}</button></div>)}
       {interactionHint ? <div className="scene-aim-hint">{translateMessage(interactionHint)}</div> : null}
       {practiceIssue ? <div className="scene-audience-error" role="alert">{translateMessage(practiceIssue)}</div> : null}
-      {visibleTooltip ? (
+      {visibleTooltip && readout && tooltipTrajectory ? (
         <aside
           className={`trajectory-tooltip${visibleTooltip.placeBelow ? ' below' : ''}`}
           role="tooltip"

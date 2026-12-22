@@ -6,14 +6,14 @@ physics and the simulation clock supply playback. There is no runtime database,
 account service or remote motion-inference service. Optional pose and point analysis
 runs locally in browser workers.
 
-The URL owns the active section: `/quick-practice`, `/drills`, `/editor`, and
-`/video-comparison`. Native navigation links preserve modified-click behavior;
+The active section follows the URL (`/quick-practice`, `/drills`, `/editor`,
+`/video-comparison` or `/match-replay`). Native links preserve modified clicks.
 `useAppRoute` uses history pushState/popstate without remounting the shared court
-provider or an already opened comparison session. Route changes flush editor drafts
-and cancel pending session launches. Root and trailing slashes canonicalize to a
-section path. Vercel rewrites only these four paths to index.html; the service worker
-uses the same bounded navigation fallback. Assets and venue-review retain their own
-responses. Direct comparison entry avoids preloading the rehearsal runtime.
+provider or an opened comparison or replay session. Route changes flush editor
+drafts and cancel pending launches. Root and trailing slashes canonicalize to a
+section path. Vercel and the service worker use the same bounded navigation
+fallback. Assets and venue-review retain their own responses. Direct comparison
+and replay entry avoid preloading the rehearsal runtime.
 
 ## Ownership and data flow
 
@@ -26,6 +26,8 @@ responses. Direct comparison entry avoids preloading the rehearsal runtime.
 | Contact planning, recovery and session compilation | `src/engine/session/` |
 | Scene, opponent rig and rendering | `src/engine/rendering/` |
 | Sound palette, events and mixing | `src/engine/audio/` |
+| Match replay, transport and simulation | `src/match-replay/` |
+| Analysis exchange checks and coordinate conventions | `collaboration/match/` |
 | Saves, migrations and draft recovery | `src/storage/` |
 | Fixed UI and built-in content translations | `src/i18n/` |
 
@@ -516,6 +518,42 @@ its sound without inventing impacts or changing ball timing.
 Court capture reuses the canvas and post-effects audio mix across routes, with a
 720p drawing-buffer budget and 30 fps ceiling. This local media stream is separate
 from TV transport. Screen mirroring remains a device/receiver function.
+
+## First-person match replay
+
+A cancellable module worker reads a local file, checks the byte limit, computes
+SHA-256 and runs the same decoder as the [exchange CLI](../collaboration/match/README.md).
+A match download requires an independent digest before parsing. Only a successful
+result can replace the active visit. The tab holds one immutable package and no
+persistent import history. The match service owns authorization, revision
+lineage and recording verification. Files do not trigger URL fetches or writes.
+
+The simulator materializes only the selected point. `pointView` transforms the
+feet, track and floor from recording coordinates to world metres, resolving
+the selected end on every point. The camera interpolates player positions,
+eases toward near contacts and limits attention to out balls. The neutral rig
+uses source contacts as swing anchors and derives preparation cues from known
+incoming shots. Its grip, poses and movement are estimates. The reviewed
+contact time takes priority over overlapping preparation.
+
+The transport reads the presentation clock relative to the point start.
+It keeps the original millisecond origin for seeks, frame samples and labels.
+The renderer reads the clock every frame while React updates the transport
+at most 30 times per second during playback. It reuses a paused frame and
+uploads the guide only when its curve changes. Switching sections or hiding
+the document pauses playback. Gaps use a separate notice timer with no
+source time. A missing end or eye position suppresses the court view.
+
+Ball sampling uses a binary search and monotone cubic interpolation, with
+separate slopes at a bounce. A span over 400 ms remains blank. For a complete
+in-play shot ending at a known bounce, a short gravity-based rebound may
+connect it to a tracked return on that half within 850 ms. The fit must pass
+distance and speed checks. These estimates never enter the original samples.
+The impact ring uses the supplied bounce clock, holds for 400 ms and fades
+over 220 ms. Alternative strokes use `simulationAnchor` with the exact file
+digest, viewer, point, shot and source time. `resolveCourtFlight` checks the
+net and landing for a single alternative. Its transport has a separate clock
+and stores the source cursor for restoration. There is no scoring side effect.
 
 ## Local video comparison
 

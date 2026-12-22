@@ -6,6 +6,7 @@ import type { AppRoute } from './AppHeader';
 import './about.css';
 
 const routeHelp: Record<AppRoute, string> = {
+  replay: 'Import an analysis file or explore the sample. Choose a player and a point, then select a shot to seek to contact. Player movement and the view are reconstructed. Simulated alternatives stay separate from the original match. Files stay in this tab until you replace the match, reload or close the tab.',
   comparison: 'Add local videos, choose a contact frame in each clip, then review them together. Unlink timelines to adjust contacts independently. Clip speeds scale time around contact. Videos stay in this tab until removed or the app closes.',
   practice: 'Choose your camera and incoming-ball settings, then start Quick Practice. Top-down court lets you drag the opponent and landing zones. Rally also includes your configured return ball toward the blue zone.',
   drills: 'Choose a drill to run, duplicate, export or edit. Custom drills stay in this browser.',

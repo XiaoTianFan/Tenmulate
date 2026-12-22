@@ -47,7 +47,9 @@ export function SharedCourtProvider({ children, environment, quality, ballFocus,
     if (ownerRef.current !== owner) return;
     ownerRef.current = null;
     parking.current?.appendChild(host);
-    setView(previous => previous ? { ...previous, active: false } : null);
+    // A parked renderer need not retain an imported point or its guide.
+    setView(previous => previous ? { ...previous, active: false,
+      props: previous.props.replay ? { ...previous.props, replay: undefined } : previous.props } : null);
   }, [host]);
   const lease = useMemo(() => ({ publish, release }), [publish, release]);
   return <CourtCaptureContext.Provider value={capture}><CourtContext.Provider value={lease}><BallFocusContext.Provider value={focus}>

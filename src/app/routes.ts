@@ -1,5 +1,5 @@
 export const APP_PATHS = {
-  practice: '/quick-practice', drills: '/drills', editor: '/editor', comparison: '/video-comparison',
+  practice: '/quick-practice', drills: '/drills', editor: '/editor', comparison: '/video-comparison', replay: '/match-replay',
 } as const;
 export type AppRoute = keyof typeof APP_PATHS;
 export function routeFromPath(pathname: string): AppRoute {

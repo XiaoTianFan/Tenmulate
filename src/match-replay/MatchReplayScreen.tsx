@@ -1,0 +1,182 @@
+import { ArrowUp, ArrowUpRight, CircleDot, Info, RotateCcw, Unplug } from 'lucide-react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState } from 'react';
+import type { MatchPackage } from '../../collaboration/match/decode.mjs';
+import { AppHeader, type AppRoute } from '../components/AppHeader';
+import { t } from '../i18n/locale';
+import { hitterChoices, simulate, type Alternative, type Choice } from './alternative';
+import { ImportDialog, type ReplaySource } from './ImportDialog';
+import { MatchDetails } from './MatchDetails';
+import { choiceNames, playerName, pointName, pointSummary } from './labels';
+import { ReplayCourt } from './ReplayCourt';
+import { ReplayNavigation, ShotStrip } from './ReplayNavigation';
+import { sampleMatch } from './sample';
+import { playableLength, reconstruct } from './timeline';
+import { Transport } from './Transport';
+import { useReplayClock } from './useReplayClock';
+import './replay.css';
+
+type Props = { active: boolean; onRoute: (route: AppRoute) => void };
+type Visit = { bundle: MatchPackage; source: ReplaySource };
+const sample: Visit = { bundle: sampleMatch, source: 'sample' };
+const gapNoticeMs = 1500;
+
+export default function MatchReplayScreen(props: Props) {
+  const [visit, setVisit] = useState(sample);
+  const accept = (bundle: MatchPackage, source: ReplaySource) => setVisit({ bundle, source });
+  return <Player {...props} {...visit} key={visit.source + visit.bundle.sha256} accept={accept}/>;
+}
+
+function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
+  accept: (bundle: MatchPackage, source: ReplaySource) => void;
+}) {
+  const { data } = bundle;
+  const [dialog, setDialog] = useState<'import' | 'details' | null>(null);
+  const [viewer, setViewer] = useState(data.players[0]);
+  const [current, setCurrent] = useState(0);
+  const [guide, setGuide] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const [variation, setVariation] = useState<{ branch: Alternative; returnMs: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const branch = variation?.branch ?? null;
+  const point = data.points[current];
+  const gap = point.coverage === 'gap';
+  const offset = branch?.anchor.tMs ?? point.startMs ?? 0;
+  const length = branch?.durationMs ?? (gap ? gapNoticeMs : playableLength(point));
+  const timeline = useMemo(() => reconstruct(data, point, viewer, branch), [data, point, viewer, branch]);
+  const hasNext = current + 1 < data.points.length;
+  const playback = useReplayClock(active && !dialog, length, source === 'sample' ? 2950 : 0, () => {
+    if (!branch && auto && hasNext) choosePoint(current + 1, true);
+  });
+  const { clock, elapsed, pause, seek } = playback;
+  const state = timeline.viewAt(offset + elapsed);
+  const index = Math.max(0, state.i);
+  const shot = point.shots[index], hit = timeline.hits[index];
+  const choices = shot ? hitterChoices(shot, hit, viewer, data.surface) : [];
+  const choosePoint = useCallback((i: number, play = false) => {
+    setVariation(null);
+    setCurrent(i);
+    setFailed(false);
+    seek(0, play);
+  }, [seek]);
+  const togglePlayback = () => {
+    // The automatic pause on a gap has no corresponding recording to play.
+    if (gap && !playback.running && hasNext) choosePoint(current + 1, true);
+    else playback.toggle();
+  };
+  const playAll = useCallback(() => {
+    setDialog(null);
+    setAuto(true);
+    choosePoint(0, true);
+  }, [choosePoint]);
+  const chooseShot = useCallback((i: number) => {
+    setVariation(null);
+    setFailed(false);
+    seek(point.shots[i].tMs - point.startMs!);
+  }, [point, seek]);
+  const open = useCallback((which: 'import' | 'details') => { pause(); setDialog(which); }, [pause]);
+  const close = () => setDialog(null);
+  const restore = () => {
+    setFailed(false);
+    if (variation) {
+      seek(variation.returnMs);
+      setVariation(null);
+    }
+  };
+  const changeView = (id: string) => {
+    if (id !== viewer) { restore(); setViewer(id); }
+  };
+  const tryShot = (choice: Choice) => {
+    const result = simulate(bundle, point, index, hit, viewer, choice);
+    setFailed(!result);
+    if (result) {
+      setVariation({ branch: result, returnMs: variation?.returnMs ?? clock.current });
+      seek(0, true);
+    } else pause();
+  };
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (dialog || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+        document.querySelector('[role="dialog"]')) return;
+    if (event.key === 'Escape' && expanded) { setExpanded(false); return; }
+    if ((event.target as HTMLElement)?.closest?.('button, input, select, a, textarea, [contenteditable]')) return;
+    if (event.key === ' ' && (!gap || playback.running || hasNext)) {
+      event.preventDefault();
+      togglePlayback();
+    }
+    if (!gap && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+      event.preventDefault();
+      seek(Math.max(0, Math.min(length, clock.current + (event.key === 'ArrowRight' ? 100 : -100))));
+    }
+  });
+  useEffect(() => {
+    if (!active) return;
+    const key = (event: KeyboardEvent) => onKey(event);
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [active]);
+  useLayoutEffect(() => {
+    if (!active) { setDialog(null); setExpanded(false); }
+  }, [active]);
+
+  if (!active) return null;
+  const explanation = gap ? t('No shots were recorded for this point.')
+    : point.nearId === null ? t('The camera end is unknown. Only the timeline is available.')
+    : !state.feet ? t('Player position is unavailable at this time. You can still review shot timing.') : null;
+  const status = branch ? t('Simulated') + ' · ' + t(choiceNames[branch.choice])
+    : gap ? t('Gap') : explanation ? t('Timing only')
+    : state.i < 0 ? t('Before contact')
+    : state.evidence === 'sample' ? t('Measured sample')
+    : state.evidence === 'estimate' ? t('Estimated flight')
+    : state.evidence === 'rebound' ? t('Estimated rebound')
+    : state.flight?.samples ? t('Outside tracked flight') : t('No ball track');
+  const showOptions = choices.length > 0 && shot.playerId === viewer;
+  return <main className={'replay-shell' + (expanded ? ' expanded' : '')}>
+    <AppHeader route="replay" onRoute={onRoute}/>
+    <ReplayNavigation data={data} source={source} current={current} auto={auto} setAuto={setAuto} select={choosePoint} playAll={playAll} open={open}/>
+    <section className="replay-player" aria-label={t('First-person replay')}>
+      <div className="replay-stage">
+        {!gap && point.nearId && timeline.hits.some(h => h.viewer) ?
+          <ReplayCourt timeline={timeline} clock={clock} offset={offset} guide={guide}/> : null}
+        {explanation && <div className="replay-missing">
+          <Unplug size={30}/><strong>{pointName(current)} · {pointSummary(data, current)}</strong>
+          <p>{explanation}</p>
+          {gap && hasNext && <button onClick={() => choosePoint(current + 1)}>{t('Skip gap')}</button>}
+        </div>}
+        <button className={'replay-status' + (branch ? ' simulated' : '')} onClick={() => open('details')} title={t('Match details')}>
+          <strong>{pointName(current)} / {data.points.length}<Info size={14}/></strong>
+          <span>{status}</span>
+        </button>
+        <div className="replay-segments replay-views" role="group" aria-label={t('Viewpoint')}>
+          {data.players.map(id => <button key={id} aria-pressed={id === viewer} onClick={() => changeView(id)}>{playerName(data, id)}</button>)}
+        </div>
+        {expanded && branch && <button className="replay-restore" onClick={restore}><RotateCcw size={16}/>{t('Original')}</button>}
+      </div>
+      <div className="replay-dock">
+        <Transport point={point} length={length} playback={{ ...playback, toggle: togglePlayback }} branch={!!branch} guide={guide} toggleGuide={() => setGuide(!guide)}
+          expanded={expanded} expand={() => setExpanded(!expanded)}
+          prev={current === 0 ? null : () => choosePoint(current - 1)} next={hasNext ? () => choosePoint(current + 1) : null}/>
+        <ShotStrip data={data} current={current} index={state.i} select={chooseShot}/>
+        {!gap && <div className="replay-options">
+          {showOptions ? <>
+            <strong>{t('Try another shot')}</strong>
+            {choices.map(choice => <button key={choice} aria-pressed={branch?.choice === choice} onClick={() => tryShot(choice)}>
+              {choice === 'line' || choice === 't' ? <ArrowUp size={18}/> : <ArrowUpRight size={19}/>}
+              {t(choiceNames[choice])}
+            </button>)}
+            <div className="replay-divider"/>
+            <button aria-pressed={!branch} onClick={restore}>
+              {branch ? <RotateCcw size={17}/> : <CircleDot size={17}/>}{t('Original')}
+            </button>
+          </> : choices.length > 0 ? <>
+            <strong>{t('Try another shot')}</strong>
+            <button onClick={() => changeView(shot.playerId)}>{t('View as {player}', { player: playerName(data, shot.playerId) })}</button>
+          </> : <span>{t('Alternatives need a known court surface, a supported shot and a contact in your view.')}</span>}
+          {failed && <span role="alert">{t('No playable flight to that target.')}</span>}
+        </div>}
+      </div>
+    </section>
+    {dialog === 'import' && <ImportDialog close={close} accept={(match, route) => { close(); accept(match, route); }}/>}
+    {dialog === 'details' && <MatchDetails bundle={bundle} source={source} index={current} selected={index} branch={branch}
+      close={close} playAll={playAll} reset={() => { close(); accept(sampleMatch, 'sample'); }}/>}
+  </main>;
+}

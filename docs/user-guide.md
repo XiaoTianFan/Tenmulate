@@ -4,10 +4,10 @@ Tenmulate is for shadow-swing timing, incoming-ball judgment and tactical mental
 rehearsal. Use a large display and clear enough space for your full swing and
 movement. The app cannot check your room or measure your actual stroke.
 
-The main sections have their own URLs: `/quick-practice`, `/drills`, `/editor`, and
-`/video-comparison`. You can bookmark them, open them in a new tab, or use browser
-Back/Forward. Refresh keeps the current section. Local comparison videos and their
-analysis remain session-only; reselect the files after a refresh.
+You can bookmark `/quick-practice`, `/drills`, `/editor`, `/video-comparison`
+and `/match-replay`, open them in new tabs or use browser Back and Forward.
+Refreshing keeps the current section. Reselect local comparison videos and
+match analysis files after a refresh.
 
 ## Quick Practice
 
@@ -715,6 +715,63 @@ This is off by default. The label appears at contact for three seconds of output
 playback, ending earlier if the clip excerpt ends; it does not persist on held end
 frames. Export preview, video and image rows use the same rule, including clip/global
 playback speeds. Changing measurement inputs removes the option until re-estimation.
+
+## Match Replay
+
+Open **Match Replay** to explore a synthetic excerpt. Choose **Play all** to
+start at the first point. On a narrow screen, open **Match details** with the
+information icon to find **Play all**. Turn **Play next point** off to stop at
+the end of each point.
+
+![Player A's view of a forehand in the synthetic sample, with the point list, contact times and alternate shots](images/match-replay.jpg)
+
+### Open a reviewed analysis
+
+Choose **Import match** and select the original
+[`tennis-match-analysis/v1-draft.1` JSON](../collaboration/match/README.md).
+Use **Editor export** for a file from the video editor. For **Match download**,
+download the analysis from a match you can access and separately copy the
+SHA-256 displayed with that revision. Paste the 64 characters into Tenmulate.
+A digest mismatch can mean you selected another revision or a tool rewrote the
+file. Check the match record and download the original file again.
+
+The file limit is 16 MiB. Opening a valid file replaces the current replay.
+Canceling or failing validation leaves it intact. No account sign-in, video or
+recording link is needed here. Analysis stays in the current tab and survives
+switching sections. Use **Match details → Clear and show sample**, reload or
+close the tab to clear it. Practice saves and official results are independent.
+
+### Review a point
+
+- Pick a point in the list or compact point selector. Choose **Player A** or
+  **Player B** to see play from that end, even after the players change ends.
+  Match details associates A and B with the two IDs in file order.
+- The scrubber shows elapsed time within this point. Dots mark contacts. Select
+  a shot to pause at its exact contact, or use the speed menu and flight path
+  switch. The shot row scrolls for longer rallies. With focus outside controls,
+  Space toggles playback and Left or Right moves 100 ms. Escape leaves the
+  expanded court.
+- Tap the point label over the court for the source interval, recording time
+  of the selected contact, timing uncertainty, confidence and file identity.
+  A partial point contains only known shots. A gap keeps its position in the
+  match. During continuous playback a short notice marks the gap. Pressing
+  **Play** on a paused gap starts the next point.
+- Camera, body and racket movements are reconstructed. Only a supplied
+  measured sample can carry the **Measured sample** label. Interpolated flight
+  and fitted rebounds are estimates. An isolated contact has no continuous
+  track. If the camera end or player position is unknown, use the timeline.
+  No missing ball path is replaced by a practice feed.
+
+### Try another shot
+
+Select one of your own supported contacts, or switch to the hitter's view.
+Try **Crosscourt** or **Down the line**. On a supported serve, try **Wide
+serve** or **Down the T**. These choices need a supported surface, a plausible
+contact and the hitter's position. The simulated ball starts at that exact
+contact. It follows the local physics model through the bounce and stops
+without predicting the reply or declaring a winner. **Original** returns to
+the source instant you left. Neither the analysis nor the official match
+record is edited.
 
 ## View and playback
 
