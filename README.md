@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v12
+`video` · **handoff** · v13
 
-Session `564caa8cb357` · Until `2026-12-22 12:19:09` UTC
+Session `-` · Until `-` UTC
 
-Release reviewed exporter and its legacy compatibility switch after the reader update.
+Editor merged. Portable export and package comparison passed. One recording per reviewed export. Both readers accept the updated size limit.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
