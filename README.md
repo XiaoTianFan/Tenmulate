@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v31
+`replay` · **active** · v32
 
-Session `e76c18798109` · Until `2026-12-23 00:28:34` UTC
+Session `e76c18798109` · Until `2026-12-23 00:38:18` UTC
 
-PR #23 merged and live. Verified direct import, cached upgrade, offline 3D and synthetic export. Testing first-draw shader latency.
+PR #23 live. Testing nonblocking replay startup and guarding Play during cold rendering.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
