@@ -1,5 +1,5 @@
 import type { MatchPackage, Shot } from '../../collaboration/match/decode.mjs';
-import { volleySample } from './sample';
+import { parisDemo, volleySample } from './sample';
 import type { ReplayVenue } from './ReplayCourt';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n/locale';
@@ -8,9 +8,12 @@ import type { ReplaySource } from './ImportDialog';
 import { choiceNames, playerName, pointName, shotName } from './labels';
 import { timestamp } from './useReplayClock';
 
-export const sourceLabels: Record<ReplaySource, string> = {
+const sourceLabels: Record<ReplaySource, string> = {
   sample: 'Sample match', editor: 'Editor export', ratings: 'Match download', ym: 'YM Tennis Ranking',
 };
+export function replayTitle(data: MatchPackage['data'], source: ReplaySource) {
+  return data === parisDemo.data ? t('Paris Masters practice') : t(sourceLabels[source]);
+}
 const sourceNotes: Record<ReplaySource, string> = {
   sample: 'Synthetic points illustrate the file format and contain no player footage.',
   editor: 'Opened locally from the video editor.',
@@ -40,10 +43,12 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
     </>}>
     <div className="replay-details">
       <div className="replay-details-heading">
-        <h3>{t(sourceLabels[source])} · {t('Revision {n}', { n: data.revision })}</h3>
+        <h3>{replayTitle(data, source)}{bundle !== parisDemo && <> · {t('Revision {n}', { n: data.revision })}</>}</h3>
         <button className="secondary-button" onClick={playAll}>{t('Play all')}</button>
       </div>
-      <p>{t(sourceNotes[source])}</p>
+      <p>{bundle === parisDemo
+        ? t('Nine points and 58 shots from practice in Paris. Follow the estimated ball flight from either end or in 3D. Select point 2 for the forehand volley. This demo shows only the court and ball.')
+        : t(sourceNotes[source])}</p>
       {setVenue && <div className="replay-segments replay-court-setting" role="group" aria-label={t('Replay court')}>
         <button aria-pressed={venue === 'indoor'} onClick={() => setVenue('indoor')}>{t('Indoor court')}</button>
         {(data.surface === 'hard' || data.surface === 'unknown' || data.surface === 'other') &&
@@ -82,6 +87,7 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
       <p>{t('Camera and movement are reconstructed. Positions between samples and rebounds fitted to the next contact are estimates. Missing tracks stay blank.')}</p>
       {point.shots.some(s => !s.feetM || !s.opponentM) &&
         <p>{t('When positions are missing, players use nearby contacts or a neutral baseline stance. This does not supply a missing first-person view.')}</p>}
+      {bundle !== parisDemo && <>
       <h3>{t('File identity')}</h3>
       <dl>
         <div><dt>{t('Analysis ID')}</dt><dd>{data.analysisId}</dd></div>
@@ -90,6 +96,7 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
         {data.previousSha256 && <div><dt>{t('Previous SHA-256')}</dt><dd>{data.previousSha256}</dd></div>}
         <div><dt>{t('Recording SHA-256')}</dt><dd>{data.recording.sha256}</dd></div>
       </dl>
+      </>}
     </div>
   </Modal>;
 }

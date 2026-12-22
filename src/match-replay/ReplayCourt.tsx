@@ -31,7 +31,7 @@ export const ReplayCourt = memo(function ReplayCourt({ timeline, offset, clock, 
   const reader = useMemo(() => {
     let lastMs = NaN, lastAspect = NaN, frame: ReplayFrame | null = null;
     let lastOrbit: Orbit | undefined;
-    return { guide: ribbon, renderer, onRigState, sample: (aspect: number) => {
+    return { guide: ribbon, renderer, onRigState, courtOnly: timeline.courtOnly, sample: (aspect: number) => {
       const ms = offset + clock.current;
       if (lastMs !== ms || lastAspect !== aspect || lastOrbit !== orbit?.current) {
         lastOrbit = orbit?.current;

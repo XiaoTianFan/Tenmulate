@@ -1,5 +1,6 @@
 import type { Match, Point } from '../../collaboration/match/decode.mjs';
 import { pointView, type Position, type ViewShot } from '../../collaboration/match/view.mjs';
+import { parisDemo } from './sample';
 import { orbitCamera, type Orbit } from './orbit';
 import { validFeet } from './camera';
 import { eyePath, planGaze } from './gaze';
@@ -220,6 +221,7 @@ function planActor(data: Match, point: Point, hits: readonly ViewShot[], viewer:
 /** Materialize one point only. All sampling is a function of source time and
  * viewpoint, so a seek never depends on which frames have been played. */
 export function reconstruct(data: Match, point: Point, viewer: string, branch: Alternative | null = null) {
+  const courtOnly = data === parisDemo.data;
   const hits = pointView(data, point, viewer) ?? [];
   const surface = courtSurface(data.surface);
   const positions = posePositions(data, point, hits, viewer);
@@ -287,17 +289,28 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
   const frameAt = (ms: number, aspect: number, guide: boolean, orbit?: Orbit, paris = false): ReplayFrame | null => {
     const { i, feet, flight, ball, estimatedPlayers } = viewAt(ms);
     if (!feet && !(orbit && hasTrack && !branch)) return null;
-    const other = feetAt(positions, i, branch?.anchor.tMs ?? ms, 'opponent');
     const timeSeconds = ms / 1000;
-    const pose = other && sampleOpponentTimeline(events, timeSeconds);
-    const motion = pose ?? ready(other, racketHand(data, opposite));
     if (guide && cached !== flight) {
       cached = flight;
       path = flight ? flightPath(flight) : null;
     }
     const current = positions[i], next = branch ? undefined : positions[i + 1];
     const preparing = !branch && !ball && !!next && point.shots[i + 1]?.stroke === 'serve';
+    const base = {
+      timeSeconds, estimatedPlayers, camera: orbit ? orbitCamera(orbit, aspect, paris) : gaze(ms, aspect, followFeet(ms, i, feet!)),
+      sourceZ: flight?.samples?.[0]?.[3] ?? 0, path: guide && (ball || branch) ? path : null, mark: marker(flight, ms),
+    };
     const serving = preparing && next.actor === viewer;
+    if (courtOnly) {
+      // Keep the service toss and gaze timing, without handing a pose to
+      // either scene rig. The same frames feed interactive and video views.
+      const cue = preparing ? sampleOpponentTimeline(serving ? partner().events : events, timeSeconds)?.toss : null;
+      const toss = cue && serving ? { x: -cue.x, y: cue.y, z: -cue.z } : cue;
+      return { ...base, motion: null, ball: ball ?? toss ?? null };
+    }
+    const other = feetAt(positions, i, branch?.anchor.tMs ?? ms, 'opponent');
+    const pose = other && sampleOpponentTimeline(events, timeSeconds);
+    const motion = pose ?? ready(other, racketHand(data, opposite));
     const before = next?.actor === viewer ? next.tMs - ms : Infinity;
     const after = current?.actor === viewer ? ms - current.tMs : Infinity;
     const ownIndex = before < after ? i + 1 : i;
@@ -323,12 +336,11 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
     // to bridge unknown flight data. A tracked ball always takes precedence.
     const toss = near?.toss ? { x: -near.toss.x, y: near.toss.y, z: -near.toss.z } : motion?.toss;
     return {
-      timeSeconds, estimatedPlayers, camera: orbit ? orbitCamera(orbit, aspect, paris) : gaze(ms, aspect, followFeet(ms, i, feet!)),
+      ...base,
       impact: impact(motion, events, timeSeconds),
       viewerSwing, serviceCue, nearImpact: actor && near ? impact(near, actor.events, timeSeconds) : undefined,
-      motion, nearMotion, ball: ball ?? toss ?? null, sourceZ: flight?.samples?.[0]?.[3] ?? 0,
-      path: guide && (ball || branch) ? path : null, mark: marker(flight, ms),
+      motion, nearMotion, ball: ball ?? toss ?? null,
     };
   };
-  return { hits, hasTrack, surface, viewAt, frameAt };
+  return { hits, hasTrack, surface, courtOnly, viewAt, frameAt };
 }

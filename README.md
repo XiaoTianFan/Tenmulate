@@ -21,6 +21,9 @@ clear space to move and swing safely.
   frames and synchronize playback or frame stepping with independent clip speeds.
   Zoom into frames, trim excerpts and crop each clip. Preview and export arranged
   grid videos or contact sheets with selected clips and time ranges.
+- **[Match Replay](https://tenmulate.xiaotianfanx.com/match-replay)** opens
+  nine points of Paris Masters practice. Follow the estimated ball flight
+  from either end or in 3D. Import your own analysis or open a replay from YM.
 
 Six court environments, venue-aware sound, adjustable views and ball highlight
 support the rehearsal. The interface and built-in content support English and

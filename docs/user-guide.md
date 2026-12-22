@@ -718,7 +718,14 @@ playback speeds. Changing measurement inputs removes the option until re-estimat
 
 ## Match Replay
 
-Open **Match Replay** to explore a synthetic excerpt. Choose **Play all** to
+Open [**Match Replay**](https://tenmulate.xiaotianfanx.com/match-replay) to
+explore nine points and 58 shots from Paris Masters practice. The demo opens
+in the Paris practice hall on Player A’s first serve. Select **Point 2** and
+the third shot for the forehand volley. Switch to **Player B** or **3D** to
+inspect the flight from another angle. The demo and its video exports show
+the court and estimated ball flight only. The source recording is not bundled.
+
+Choose **Play all** to
 start at the first point. On a narrow screen, open **Match details** with the
 information icon to find **Play all**. Turn **Play next point** off to stop at
 the end of each point.
@@ -730,7 +737,7 @@ or choose **Match details → Try a net approach** from the sample. Press
 **Play**. Follow the short return, close in behind the approach shot and
 watch the backhand volley land to the right. Change to **Player B** or **3D**
 to review the other angles. Use **Match details → Show sample match** to go
-back to the four-point example. You can also
+back to the Paris demo. You can also
 [watch the exported clip](images/net-approach.mp4) in 1080p at 60 fps.
 
 ### Open a reviewed analysis

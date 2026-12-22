@@ -389,6 +389,9 @@ export class TennisScene {
       this.replayStartup.cancel();
       this.nearPlayer?.hide();
       this.ball.scale.setScalar(this.highContrastBall ? 1.24 : 1);
+    } else if (read.courtOnly) {
+      this.nearPlayer?.hide();
+      this.opponent.group.visible = false;
     } else if (!this.nearPlayer) {
       // Request both independent mixers together. Capture must not race a
       // delayed first stroke, even when the selected point opens on a gap.
@@ -426,9 +429,12 @@ export class TennisScene {
 
   private replayAssets(): 'loading' | 'ready' | 'error' {
     const venue = this.activeAuthoredArena?.state.status;
-    if (this.contextLost || !this.replay || this.nearPlayer?.state === 'error' || venue === 'error' || this.canvas.dataset.opponentAsset === 'error') return 'error';
-    return venue === 'ready' && this.nearPlayer?.state === 'ready' && this.canvas.dataset.opponentAsset === 'ready' && this.audience.state.status !== 'loading'
-      ? 'ready' : 'loading';
+    if (this.contextLost || !this.replay || venue === 'error') return 'error';
+    if (!this.replay.courtOnly) {
+      if (this.nearPlayer?.state === 'error' || this.canvas.dataset.opponentAsset === 'error') return 'error';
+      if (this.nearPlayer?.state !== 'ready' || this.canvas.dataset.opponentAsset !== 'ready') return 'loading';
+    }
+    return venue === 'ready' && this.audience.state.status !== 'loading' ? 'ready' : 'loading';
   }
 
   /** Borrow the existing context, venue and rig. Only the export clock can

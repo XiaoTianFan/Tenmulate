@@ -1,6 +1,7 @@
 import { Download, FileVideo, Share, Video } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Match } from '../../collaboration/match/decode.mjs';
+import { parisDemo } from './sample';
 import { Modal } from '../components/Modal';
 import { message, t } from '../i18n/locale';
 import { MAX_EXPORT_BYTES } from '../video-comparison/exportPlan';
@@ -138,12 +139,13 @@ export function ReplayExportDialog({ unavailable, data, current, viewer, rendere
         <strong>{summary} · {size(result.size)}</strong>
         {result.type === 'video/webm' && <small>{t('This browser supports WebM export. Try a browser with H.264 encoding for MP4.')}</small>}
       </> : <>
-        <div className="replay-segments replay-output" role="group" aria-label={t('Video layout')}>
+        {data === parisDemo.data ? <small>{t('The Paris demo exports the court and ball only. Original footage is not included.')}</small>
+          : <div className="replay-segments replay-output" role="group" aria-label={t('Video layout')}>
           {[false, true].map(both => <button key={String(both)} aria-pressed={stacked === both} onClick={() => patch({ stacked: both })}>
             <span className="replay-layout" aria-hidden="true">{both && <i/>}<i/></span>
             {both ? t('Original above POV') : t('First person only')}
           </button>)}
-        </div>
+        </div>}
         {stacked && <>
           <label className="replay-file"><FileVideo size={23}/><span><strong>{recording?.name || t('Choose original video')}</strong>
             <small>{t('Exact file used for analysis · {size}', { size: size(data.recording.size) })}</small></span>
