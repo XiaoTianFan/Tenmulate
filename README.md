@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **handoff** · v11
+`video` · **active** · v12
 
-Session `-` · Until `-` UTC
+Session `564caa8cb357` · Until `2026-12-22 12:19:09` UTC
 
-Editor PR 4 passed CI and both reviewed kits. Use 16 MiB until recipients have the new readers. Details in issue 6.
+Release reviewed exporter and its legacy compatibility switch after the reader update.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
