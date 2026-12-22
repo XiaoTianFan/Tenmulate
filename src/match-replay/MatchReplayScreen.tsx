@@ -17,7 +17,8 @@ import { sampleMatch } from './sample';
 import { playableLength, reconstruct } from './timeline';
 import { Transport } from './Transport';
 import { useReplayClock } from './useReplayClock';
-import { openYM, transferFragment } from './ymTransfer';
+import { retainReplay, transferFragment } from './session';
+import { openYM } from './ymTransfer';
 import './replay.css';
 
 type Props = { active: boolean; onRoute: (route: AppRoute) => void };
@@ -30,6 +31,11 @@ export default function MatchReplayScreen(props: Props) {
   const [failed, setFailed] = useState(false);
   const [manual, setManual] = useState(false);
   const accept = (bundle: MatchPackage, source: ReplaySource) => setVisit({ bundle, source });
+  // A verified or locally imported match remains in this mounted tab
+  // even when the user visits another section.
+  useLayoutEffect(() => {
+    if (visit?.source !== 'sample') return retainReplay();
+  }, [visit?.source]);
   useEffect(() => {
     if (visit || failed || !props.active) return;
     const controller = new AbortController();
@@ -68,6 +74,9 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
 }) {
   const { data } = bundle;
   const [dialog, setDialog] = useState<'import' | 'details' | 'export' | null>(null);
+  useLayoutEffect(() => {
+    if (dialog === 'import' || dialog === 'export') return retainReplay();
+  }, [dialog]);
   const [viewer, setViewer] = useState(data.players[0]);
   const [indoor, setIndoor] = useState(true);
   const [orbit, setOrbit] = useState(false);

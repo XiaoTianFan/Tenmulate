@@ -750,6 +750,8 @@ Canceling or failing validation leaves it intact. No account sign-in, video or
 recording link is needed here. Analysis stays in the current tab and survives
 switching sections. Use **Match details → Clear and show sample**, reload or
 close the tab to clear it. Practice saves and official results are independent.
+An app update can finish in the background while you review a match. Save
+your export before reopening the app to use that update.
 
 ### Review a point
 

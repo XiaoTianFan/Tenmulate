@@ -1,8 +1,8 @@
 import type { MatchPackage } from '../../collaboration/match/decode.mjs';
 import { importMatch, prepareReader } from './import';
+import { transferFragment } from './session';
 
 const ratingsOrigin = 'https://www.yemendabi.com';
-export const transferFragment = '#ym-replay';
 
 // Some browsers strip the referrer. Always send to the exact production
 // origin. A different opener cannot obtain the port even with no referrer.
