@@ -39,6 +39,7 @@ export type ReplayRenderer = {
   replayReadiness: () => 'loading' | 'ready' | 'error';
 };
 export type ReplayReader = {
+  courtOnly?: boolean;
   renderer?: { current: ReplayRenderer | null };
   onRigState?: (state: 'loading' | 'ready' | 'error' | 'unsupported') => void;
   sample: (aspect: number) => ReplayFrame | null;

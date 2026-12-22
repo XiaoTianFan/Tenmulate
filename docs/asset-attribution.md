@@ -20,6 +20,11 @@ Source verification uses [@noble/hashes](https://github.com/paulmillr/noble-hash
 2.5.1, MIT, © Paul Miller ([license](../public/licenses/noble-hashes.txt)).
 Hashing reads local video chunks without uploading them.
 
+The [Paris practice demo](../src/match-replay/paris.json) uses estimated
+trajectories fitted to the [2023 Paris Masters practice recording](https://www.youtube.com/watch?v=C4Gl-T2dtss).
+It contains anonymous A/B camera references and modeled ball paths. No source
+video, audio, player models or recording identifiers ship in this demo.
+
 The [example replay](images/net-approach.mp4) was exported from the
 [synthetic net approach](../src/match-replay/approach.json) in the Paris
 practice hall using the bundled athlete and motions. It contains no source

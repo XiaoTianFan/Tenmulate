@@ -4,7 +4,7 @@ import type { Match } from '../../collaboration/match/decode.mjs';
 import { t, useLocale } from '../i18n/locale';
 import type { ReplaySource } from './ImportDialog';
 import { letter, pointName, pointSummary, shotName } from './labels';
-import { sourceLabels } from './MatchDetails';
+import { replayTitle } from './MatchDetails';
 import { timestamp } from './useReplayClock';
 
 export function Switch({ checked }: { checked: boolean }) {
@@ -35,7 +35,7 @@ export const ReplayNavigation = memo(function ReplayNavigation({ data, source, c
       </button>
     </div>
     <button className="replay-info" aria-label={t('Match details')} title={t('Match details')} onClick={() => open('details')}>
-      <span><strong>{t(sourceLabels[source])}</strong>
+      <span><strong>{replayTitle(data, source)}</strong>
         <small>{count === 1 ? t('1 point') : t('{n} points', { n: count })} · {t(data.coverage === 'excerpt' ? 'Excerpt' : 'Full match')}</small></span>
       <Info size={17}/>
     </button>

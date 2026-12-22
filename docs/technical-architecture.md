@@ -521,6 +521,15 @@ from TV transport. Screen mirroring remains a device/receiver function.
 
 ## Match replay, free camera and video export
 
+The default Paris practice demo lives in the lazy replay bundle. Its nine
+point intervals retain the analysis clock. The bundled object alone selects
+court-only frames for both interactive replay and export. It can start once
+the venue is ready, without waiting for player models. The demo’s recording
+descriptor uses a placeholder digest of the UTF-8 string
+`Tenmulate Paris practice demo` followed by a newline. The interface hides
+file identity and original-video selection for this demo. The separate
+`#volley` example, local imports and YM transfers keep their usual behavior.
+
 A cancellable module worker reads a local file, checks the byte limit, computes
 SHA-256 and runs the same decoder as the [exchange CLI](../collaboration/match/README.md).
 A match download requires an independent digest before parsing. Only a successful

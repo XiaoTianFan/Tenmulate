@@ -15,7 +15,7 @@ import { homeOrbit, parisHomeOrbit } from './orbit';
 import { ReplayCourt, type ReplayVenue } from './ReplayCourt';
 import { ReplayExportDialog } from './ReplayExportDialog';
 import { ReplayNavigation, ShotStrip } from './ReplayNavigation';
-import { sampleMatch, volleySample } from './sample';
+import { demoFor, parisDemo, volleySample } from './sample';
 import { playableLength, reconstruct } from './timeline';
 import { Transport } from './Transport';
 import { useReplayClock } from './useReplayClock';
@@ -30,7 +30,7 @@ function initialVisit(): Visit | null {
   if (location.hash === transferFragment) return null;
   // The only sample selector is a literal fragment. Neither private files
   // nor remote resources can be opened by a link here.
-  return { bundle: location.hash === '#volley' ? volleySample : sampleMatch, source: 'sample' };
+  return { bundle: demoFor(location.hash), source: 'sample' };
 }
 const gapNoticeMs = 1500;
 
@@ -97,11 +97,12 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
   const [dropped, setDropped] = useState<File>();
   const [waiting, setWaiting] = useState(false);
   const [viewer, setViewer] = useState(data.players[0]);
-  const volley = bundle === volleySample;
-  const [venue, setVenue] = useState<ReplayVenue>(volley ? 'paris' : 'indoor');
+  const paris = bundle === parisDemo;
+  const practiceHall = paris || bundle === volleySample;
+  const [venue, setVenue] = useState<ReplayVenue>(practiceHall ? 'paris' : 'indoor');
   const [orbit, setOrbit] = useState(false);
   const [rig, setRig] = useState<'loading' | 'ready' | 'error' | 'unsupported'>('loading');
-  const camera = useRef(volley ? parisHomeOrbit : homeOrbit);
+  const camera = useRef(practiceHall ? parisHomeOrbit : homeOrbit);
   const changeVenue = (choice: ReplayVenue) => {
     if (camera.current === homeOrbit || camera.current === parisHomeOrbit) {
       camera.current = choice === 'paris' ? parisHomeOrbit : homeOrbit;
@@ -110,7 +111,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
   };
   const renderer = useRef<ReplayRenderer | null>(null);
   const [current, setCurrent] = useState(0);
-  const [guide, setGuide] = useState(!volley);
+  const [guide, setGuide] = useState(bundle !== volleySample);
   const [expanded, setExpanded] = useState(false);
   const [auto, setAuto] = useState(true);
   const [variation, setVariation] = useState<{ branch: Alternative; returnMs: number } | null>(null);
@@ -123,7 +124,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
   const timeline = useMemo(() => reconstruct(data, point, viewer, branch), [data, point, viewer, branch]);
   const hasView = !gap && !!point.nearId && (timeline.hits.some(h => h.viewer) || (orbit && timeline.hasTrack));
   const hasNext = current + 1 < data.points.length;
-  const playback = useReplayClock(active && !dialog, length, bundle === sampleMatch ? 2950 : 0, () => {
+  const playback = useReplayClock(active && !dialog, length, paris ? point.shots[0].tMs - point.startMs! : 0, () => {
     if (!branch && auto && hasNext) choosePoint(current + 1, true);
     else if (folder && auto && !branch) setWaiting(true);
   }, hasView && rig === 'loading');
@@ -253,7 +254,8 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
           active={!dialog && !branch} append={extend} stop={() => { setWaiting(false); stop(); }}/>}
         {orbit && !explanation && <OrbitControls camera={camera} home={venue === 'paris' ? parisHomeOrbit : homeOrbit}/>}
         {!explanation && !branch && rig !== 'ready' && rig !== 'unsupported' && <div className="replay-rig-state" role="status">
-          {rig === 'loading' ? t('Loading players…') : t('Player model unavailable. Reload to retry.')}
+          {paris ? (rig === 'loading' ? t('Loading court…') : t('Court unavailable. Reload to retry.'))
+            : rig === 'loading' ? t('Loading players…') : t('Player model unavailable. Reload to retry.')}
         </div>}
         {explanation && <div className="replay-missing">
           <Unplug size={30}/><strong>{pointName(current)} · {pointSummary(data, current)}</strong>
@@ -302,6 +304,6 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
       append={next => { close(); extend(next); }} accept={accept}/>}
     {dialog === 'export' && <ReplayExportDialog data={data} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
     {dialog === 'details' && <MatchDetails venue={venue} setVenue={changeVenue} bundle={bundle} source={source} index={current} selected={index} branch={branch}
-      close={close} playAll={playAll} reset={() => { close(); accept(bundle === sampleMatch ? volleySample : sampleMatch, 'sample'); }}/>}
+      close={close} playAll={playAll} reset={() => { close(); accept(paris ? volleySample : parisDemo, 'sample'); }}/>}
   </main>;
 }
