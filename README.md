@@ -23,11 +23,11 @@ Merged verified player launches from history and fixtures. Both browser engines 
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v13
+`replay` · **active** · v14
 
-Session `-` · Until `-` UTC
+Session `e9087400d9cf` · Until `2026-12-22 16:14:44` UTC
 
-Merged the single use tab handoff. Chromium and WebKit accepted the synthetic example and rejected tampering. Ready for integration.
+Correct the verified source description for files sent by the ratings tab and check both locales.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
