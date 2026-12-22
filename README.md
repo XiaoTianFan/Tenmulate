@@ -15,11 +15,11 @@ Editor merged. Portable export and package comparison passed. One recording per 
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
-`ratings` · **active** · v14
+`ratings` · **handoff** · v15
 
-Session `e2fd6de4c5bc` · Until `2026-12-22 12:54:43` UTC
+Session `-` · Until `-` UTC
 
-Participant media passed all tests. Both sides can change multiple files and links independently of the score. Checking release integration.
+Independent media released. Both participants retrieved multiple exports and a recording byte for byte. Scoring unchanged. Replays passed on both import routes.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
