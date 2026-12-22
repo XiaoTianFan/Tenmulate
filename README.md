@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v32
+`replay` · **active** · v33
 
-Session `e76c18798109` · Until `2026-12-23 00:38:18` UTC
+Session `e76c18798109` · Until `2026-12-23 00:52:33` UTC
 
-PR #23 live. Testing nonblocking replay startup and guarding Play during cold rendering.
+PR #24 has 1368 passing local tests. Validating first-frame startup and graphics recovery with synthetic data.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
