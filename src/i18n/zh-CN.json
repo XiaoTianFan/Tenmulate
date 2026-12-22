@@ -14,6 +14,7 @@
   "The points, identities or recording times are inconsistent. Check the reviewed export.": "比分顺序、标识或录像时间不一致。请检查审核后导出的文件。",
   "Could not read the analysis. Reopen the file and try again.": "无法读取分析文件。请重新打开文件再试。",
   "Open Tenmulate over HTTPS to verify this file.": "请通过 HTTPS 打开 Tenmulate 以验证该文件。",
+  "Tenmulate verified this analysis against the SHA-256 from your YM match.": "Tenmulate 已通过 YM 比赛记录中的 SHA-256 验证此分析文件。",
   "YM Tennis Ranking": "YM评分系统",
   "Opening YM replay…": "正在打开 YM 比赛回放…",
   "Could not open this replay": "无法打开本场回放",

@@ -9,6 +9,12 @@ import { timestamp } from './useReplayClock';
 export const sourceLabels: Record<ReplaySource, string> = {
   sample: 'Sample match', editor: 'Editor export', ratings: 'Match download', ym: 'YM Tennis Ranking',
 };
+const sourceNotes: Record<ReplaySource, string> = {
+  sample: 'Synthetic points illustrate the file format and contain no player footage.',
+  editor: 'Opened locally from the video editor.',
+  ratings: 'The file matched the SHA-256 you entered.',
+  ym: 'Tenmulate verified this analysis against the SHA-256 from your YM match.',
+};
 const results: Record<Shot['result'], string> = {
   in: 'Landed in', out: 'Out of bounds', net: 'Net', winner: 'Winner', ace: 'Ace', fault: 'Fault', let: 'Let', unknown: 'Unknown',
 };
@@ -31,8 +37,7 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
         <h3>{t(sourceLabels[source])} · {t('Revision {n}', { n: data.revision })}</h3>
         <button className="secondary-button" onClick={playAll}>{t('Play all')}</button>
       </div>
-      <p>{source === 'sample' ? t('Synthetic points illustrate the file format and contain no player footage.')
-        : source === 'ratings' ? t('The file matched the SHA-256 you entered.') : t('Opened locally from the video editor.')}</p>
+      <p>{t(sourceNotes[source])}</p>
       <dl>
         {data.players.map(id => <div key={id}><dt>{player(id)}</dt><dd>{id}</dd></div>)}
         <div><dt>{t('Surface')}</dt><dd>{t(surface[data.surface])}</dd></div>
