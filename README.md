@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v14
+`video` · **active** · v15
 
-Session `9257f2f66138` · Until `2026-12-22 22:27:24` UTC
+Session `9257f2f66138` · Until `2026-12-22 22:49:52` UTC
 
-Opt-in measured local acceleration, dual court checks, visual timing and progressive reviewed point exports.
+Local court and motion correction, measured GPU gate and cumulative reviewed JSON exports. Synthetic and held-out checks in progress.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
