@@ -1,4 +1,4 @@
-import type { ViewShot } from '../../collaboration/match/view.mjs';
+import type { Position, ViewShot } from '../../collaboration/match/view.mjs';
 import { cameraLookAtCourtPoint } from '../domain/camera';
 import { COURT } from '../domain/court';
 import type { Vec3 } from '../domain/vector';
@@ -8,6 +8,11 @@ import { knotPosition } from './flight';
 const deg = Math.PI / 180;
 const setback = .86;
 const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
+
+/** Keep both player positions inside the renderable half of the venue. */
+export function validFeet(p: Position | null, near: boolean): p is Position {
+  return !!p && (near ? p[2] <= 0 : p[2] >= 0) && Math.abs(p[0]) <= 10 && Math.abs(p[2]) <= 20;
+}
 
 /** Compose the contact and far player in the same frustum. Animate toward a
  * fixed contact anchor so the eye never chases a fast ball past the shoulder.

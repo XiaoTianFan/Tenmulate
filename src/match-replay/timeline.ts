@@ -1,6 +1,6 @@
 import type { Match, Point } from '../../collaboration/match/decode.mjs';
-import { pointView, type Position, type ViewShot } from '../../collaboration/match/view.mjs';
-import { playerEye } from './camera';
+import { pointView, type ViewShot } from '../../collaboration/match/view.mjs';
+import { playerEye, validFeet } from './camera';
 import type { SurfaceId } from '../domain/court';
 import type { Vec3 } from '../domain/vector';
 import type { CameraConfiguration } from '../engine/rendering/TennisScene';
@@ -23,10 +23,6 @@ const shotTime = (s: { tMs: number }) => s.tMs;
 export const shotIndex = (point: Point, ms: number) => lastAt(point.shots, ms, shotTime);
 export const playableLength = (point: Point) => (point.endMs ?? 0) - (point.startMs ?? 0);
 export const courtSurface = (surface: Match['surface']): SurfaceId => surface === 'grass' || surface === 'clay' ? surface : 'hard';
-
-function validFeet(p: Position | null, near: boolean): p is Position {
-  return !!p && (near ? p[2] <= 0 : p[2] >= 0) && Math.abs(p[0]) <= 10 && Math.abs(p[2]) <= 20;
-}
 
 function receiveCue(release: ViewShot, shot: ViewShot, lob: boolean): IncomingContact {
   const bounceMs = release.bounce?.tMs, samples = release.samples;

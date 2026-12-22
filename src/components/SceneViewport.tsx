@@ -218,6 +218,12 @@ export function SceneViewport({
 
   useLayoutEffect(() => sceneRef.current?.setCamera(camera), [camera, followSessionCamera, viewKey]);
   useLayoutEffect(() => { sceneRef.current?.playerCameraControl.configure(courtOverview ? playerCamera ?? null : null, onPlayerCameraChange ?? null); }, [courtOverview, playerCamera, onPlayerCameraChange]);
+  useEffect(() => {
+    if (!active || !replay || !audienceError) return;
+    const retry = () => sceneRef.current?.retryVenue();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [active, replay, audienceError]);
   useEffect(() => sceneRef.current?.setCourtOverview(courtOverview), [courtOverview]);
   useEffect(() => sceneRef.current?.opponentPositionControl.configure(opponentPlacement ?? null, onOpponentPositionChange ?? null), [opponentPlacement, onOpponentPositionChange]);
   useEffect(() => sceneRef.current?.setBallFocus(ballFocus), [ballFocus]);
@@ -392,7 +398,10 @@ export function SceneViewport({
       {error ? <div className="renderer-error" role="alert"><strong>{t("3D renderer unavailable")}</strong><span>{translateMessage(error)}</span><small>{t("WebGL 2 and hardware acceleration are required. Setup and local drills remain available.")}</small></div> : null}
       {!error && !venueStatus.hasAsset && venueStatus.status !== 'ready' ? <div className="renderer-error" role={venueStatus.status === 'error' ? 'alert' : 'status'}><strong>{venueStatus.status === 'error' ? t("Venue unavailable") : t("Loading Blender venue…")}</strong><span>{translateMessage(venueStatus.message) || (venueStatus.totalBytes ? `${Math.round(venueStatus.loadedBytes / venueStatus.totalBytes * 100)}%` : t("Preparing the selected scene"))}</span>{venueStatus.status === 'error' ? <button onClick={() => sceneRef.current?.retryVenue()}>{t("Retry venue")}</button> : null}</div> : null}
       {!error && venueStatus.hasAsset && venueStatus.status === 'error' ? <div className="scene-audience-error" role="alert">{t("Venue quality update failed:")} {translateMessage(venueStatus.message)} <button onClick={() => sceneRef.current?.retryVenue()}>{t("Retry venue")}</button></div> : null}
-      {audienceError ? <div className="scene-audience-error" role="alert">{translateMessage(audienceError)} <button onClick={() => sceneRef.current?.retryVenue()}>{t("Retry audience")}</button></div> : null}
+      {audienceError && (replay
+        ? <button className="replay-audience-retry" title={translateMessage(audienceError)}
+            onClick={() => sceneRef.current?.retryVenue()}>{t("Retry audience")}</button>
+        : <div className="scene-audience-error" role="alert">{translateMessage(audienceError)} <button onClick={() => sceneRef.current?.retryVenue()}>{t("Retry audience")}</button></div>)}
       {interactionHint ? <div className="scene-aim-hint">{translateMessage(interactionHint)}</div> : null}
       {practiceIssue ? <div className="scene-audience-error" role="alert">{translateMessage(practiceIssue)}</div> : null}
       {visibleTooltip && readout && tooltipTrajectory ? (

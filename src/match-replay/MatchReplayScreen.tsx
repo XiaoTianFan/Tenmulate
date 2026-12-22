@@ -3,7 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useSt
 import type { MatchPackage } from '../../collaboration/match/decode.mjs';
 import { AppHeader, type AppRoute } from '../components/AppHeader';
 import { t } from '../i18n/locale';
-import { options, simulate, type Alternative, type Choice } from './alternative';
+import { hitterChoices, simulate, type Alternative, type Choice } from './alternative';
 import { ImportDialog, type ReplaySource } from './ImportDialog';
 import { MatchDetails } from './MatchDetails';
 import { choiceNames, playerName, pointName, pointSummary } from './labels';
@@ -52,13 +52,18 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
   const state = timeline.viewAt(offset + elapsed);
   const index = Math.max(0, state.i);
   const shot = point.shots[index], hit = timeline.hits[index];
-  const choices = shot ? options(shot, hit, viewer, data.surface) : [];
+  const choices = shot ? hitterChoices(shot, hit, viewer, data.surface) : [];
   const choosePoint = useCallback((i: number, play = false) => {
     setVariation(null);
     setCurrent(i);
     setFailed(false);
     seek(0, play);
   }, [seek]);
+  const togglePlayback = () => {
+    // The automatic pause on a gap has no corresponding recording to play.
+    if (gap && !playback.running && hasNext) choosePoint(current + 1, true);
+    else playback.toggle();
+  };
   const playAll = useCallback(() => {
     setDialog(null);
     setAuto(true);
@@ -96,7 +101,7 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
     if ((event.target as HTMLElement)?.closest?.('button, input, select, a, textarea, [contenteditable]')) return;
     if (event.key === ' ' && (!gap || playback.running || hasNext)) {
       event.preventDefault();
-      playback.toggle();
+      togglePlayback();
     }
     if (!gap && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
       event.preventDefault();
@@ -124,8 +129,7 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
     : state.evidence === 'estimate' ? t('Estimated flight')
     : state.evidence === 'rebound' ? t('Estimated rebound')
     : state.flight?.samples ? t('Outside tracked flight') : t('No ball track');
-  const showOptions = choices.length > 0;
-  const changeHitter = shot && shot.playerId !== viewer && point.nearId && !showOptions;
+  const showOptions = choices.length > 0 && shot.playerId === viewer;
   return <main className={'replay-shell' + (expanded ? ' expanded' : '')}>
     <AppHeader route="replay" onRoute={onRoute}/>
     <ReplayNavigation data={data} source={source} current={current} auto={auto} setAuto={setAuto} select={choosePoint} playAll={playAll} open={open}/>
@@ -148,7 +152,7 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
         {expanded && branch && <button className="replay-restore" onClick={restore}><RotateCcw size={16}/>{t('Original')}</button>}
       </div>
       <div className="replay-dock">
-        <Transport point={point} length={length} playback={playback} branch={!!branch} guide={guide} toggleGuide={() => setGuide(!guide)}
+        <Transport point={point} length={length} playback={{ ...playback, toggle: togglePlayback }} branch={!!branch} guide={guide} toggleGuide={() => setGuide(!guide)}
           expanded={expanded} expand={() => setExpanded(!expanded)}
           prev={current === 0 ? null : () => choosePoint(current - 1)} next={hasNext ? () => choosePoint(current + 1) : null}/>
         <ShotStrip data={data} current={current} index={state.i} select={chooseShot}/>
@@ -163,7 +167,7 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
             <button aria-pressed={!branch} onClick={restore}>
               {branch ? <RotateCcw size={17}/> : <CircleDot size={17}/>}{t('Original')}
             </button>
-          </> : changeHitter && hit?.opponent && hit.samples ? <>
+          </> : choices.length > 0 ? <>
             <strong>{t('Try another shot')}</strong>
             <button onClick={() => changeView(shot.playerId)}>{t('View as {player}', { player: playerName(data, shot.playerId) })}</button>
           </> : <span>{t('Alternatives need a known court surface, a supported shot and a contact in your view.')}</span>}

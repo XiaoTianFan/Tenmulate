@@ -69,6 +69,10 @@
 .replay-player { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; }
 .replay-stage { position: relative; isolation: isolate; overflow: hidden; background: #0c1922; }
 .replay-stage > .scene-viewport-slot { position: absolute; inset: 0; }
+.replay-stage button.replay-audience-retry {
+  position: absolute; bottom: 10px; right: 10px; background: #08121ce8;
+  border-color: #8095a7; min-height: 36px; padding: 6px 10px; font-size: 12px;
+}
 .replay-stage button.replay-status, .replay-stage button.replay-restore {
   position: absolute; top: 16px; left: var(--edge); align-items: flex-start;
   border: 1px solid #becbd22e; background: #040b11e6; border-radius: 8px; text-align: left;

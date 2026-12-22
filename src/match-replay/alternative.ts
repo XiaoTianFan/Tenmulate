@@ -3,6 +3,7 @@ import { simulationAnchor, type SimulationAnchor, type ViewShot } from '../../co
 import { COURT, type SurfaceId } from '../domain/court';
 import { resolveCourtFlight } from '../engine/session/courtFlight';
 import { netHeightAt } from '../engine/trajectory/physics';
+import { validFeet } from './camera';
 import { vec, type Flight, type Knot } from './flight';
 
 export type Choice = 'cross' | 'line' | 'wide' | 't';
@@ -15,14 +16,24 @@ export type Alternative = {
 };
 
 export function options(shot: Shot, hit: ViewShot | undefined, viewer: string, surface: string): readonly Choice[] {
+  return hit?.actor === viewer ? hitterChoices(shot, hit, viewer, surface) : [];
+}
+
+// Also check the far player's evidence before inviting a switch of viewpoint.
+// Horizontal distances are invariant to switching ends. Depth changes sign.
+export function hitterChoices(shot: Shot, hit: ViewShot | undefined, viewer: string, surface: string): readonly Choice[] {
   const contact = hit?.samples?.[0];
-  if (!hit?.viewer || hit.actor !== viewer || !contact || surface === 'other' || surface === 'unknown') return [];
-  const [, x, y, z] = contact;
+  if (!hit || !contact || surface === 'other' || surface === 'unknown') return [];
+  const near = hit.actor === viewer;
+  const feet = near ? hit.viewer : hit.opponent;
+  if (!validFeet(feet, near)) return [];
+  const [, x, y, depth] = contact;
+  const z = near ? depth : -depth;
   if (z > -.3 || z < -19 || Math.abs(x) > 10 || y < .15 || y > 3.8 ||
-      Math.hypot(x - hit.viewer[0], z - hit.viewer[2]) > 2.5) return [];
+      Math.hypot(x - feet[0], depth - feet[2]) > 2.5) return [];
   if (shot.stroke === 'serve') {
     // The server's feet determine the service box, even on a toss across the centre line.
-    return Math.abs(hit.viewer[0]) > .02 && z < -9 && y >= 1.8 ? ['wide', 't'] : [];
+    return Math.abs(feet[0]) > .02 && z < -9 && y >= 1.8 ? ['wide', 't'] : [];
   }
   return ['forehand', 'backhand', 'overhead'].includes(shot.stroke) ? ['cross', 'line'] : [];
 }

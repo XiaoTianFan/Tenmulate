@@ -754,7 +754,8 @@ close the tab to clear it. Practice saves and official results are independent.
 - Tap the point label over the court for the source interval, recording time
   of the selected contact, timing uncertainty, confidence and file identity.
   A partial point contains only known shots. A gap keeps its position in the
-  match. During continuous playback a short notice marks the gap.
+  match. During continuous playback a short notice marks the gap. Pressing
+  **Play** on a paused gap starts the next point.
 - Camera, body and racket movements are reconstructed. Only a supplied
   measured sample can carry the **Measured sample** label. Interpolated flight
   and fitted rebounds are estimates. An isolated contact has no continuous

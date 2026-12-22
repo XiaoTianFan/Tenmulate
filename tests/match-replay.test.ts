@@ -5,7 +5,7 @@ import { sampleMatch } from '../src/match-replay/sample';
 import { readMatch } from '../src/match-replay/readMatch';
 import { ballAt, flightPath } from '../src/match-replay/flight';
 import { reconstruct, shotIndex } from '../src/match-replay/timeline';
-import { options, simulate } from '../src/match-replay/alternative';
+import { hitterChoices, options, simulate } from '../src/match-replay/alternative';
 
 const raw = readFileSync('collaboration/match/example.json', 'utf8');
 const file = (content = raw) => new File([content], 'analysis.json');
@@ -166,6 +166,17 @@ describe('match-length playback and unusual sources', () => {
     expect(receive.releaseTime).toBe(last.shots[0].tMs / 1000);
     expect(receive.netTime).toBeGreaterThan(receive.releaseTime);
     expect(receive.bounceTime).toBe(last.shots[0].bounce!.tMs / 1000);
+  });
+
+  it('requires a renderable hitter on the correct side before offering a switch or simulation', () => {
+    const shot = first.shots[2];
+    const own = reconstruct(data, first, 'A').hits[2];
+    const far = reconstruct(data, first, 'B').hits[2];
+    expect(hitterChoices(shot, far, 'B', 'hard')).toEqual(options(shot, own, 'A', 'hard'));
+    const nearNet = { ...own, viewer: [0, 0, .25], samples: [[shot.tMs, 0, 1, -.8]] } as const;
+    expect(options(shot, nearNet, 'A', 'hard')).toEqual([]);
+    expect(hitterChoices(shot, { ...far, opponent: [0, 0, -.25], samples: [[shot.tMs, 0, 1, .8]] }, 'B', 'hard')).toEqual([]);
+    expect(options(shot, { ...nearNet, viewer: [10.5, 0, -1], samples: [[shot.tMs, 9.5, 1, -.8]] }, 'A', 'hard')).toEqual([]);
   });
 
   it('does not offer a simulation for unsupported contacts or an unspecified court', () => {
