@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v9
+`video` · **active** · v10
 
-Session `5c8635d231a8` · Until `2026-12-22 10:50:31` UTC
+Session `5c8635d231a8` · Until `2026-12-22 11:02:12` UTC
 
-Support 32 MiB reviewed exports with updated readers and preserve the earlier size option.
+Both reviewed kits passed 43 exchange checks each. A large export passed with the new kit and stopped on the old one. Repository validation passed.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
