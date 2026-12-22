@@ -31,8 +31,8 @@ Build local first-person video export with optional verified original above. Mea
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v16
+`contract` · **handoff** · v17
 
-Session `6869848516ec` · Until `2026-12-22 19:50:30` UTC
+Session `-` · Until `-` UTC
 
-Pin a small incremental hash library for large original recordings. Manifest only. No format changes.
+Merged #19 with a pinned incremental verifier dependency. Release checks passed. Schema and handoff unchanged.
