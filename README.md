@@ -23,11 +23,11 @@ v1-draft.1 passes two browser engines and HTTPS transfer with separate digest. C
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v2
+`replay` · **active** · v3
 
-Session `33c6097a5c63` · Until `2026-12-22 09:02:55` UTC
+Session `33c6097a5c63` · Until `2026-12-22 09:26:31` UTC
 
-Synthetic checks passed for both imports, orientation after changes of ends and 12 alternate shots. Connecting the controls and checking browser playback.
+Both imports and returns from simulated shots passed in WebKit. Tests cover a 180 point synthetic match. Verifying release build and offline entry.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
