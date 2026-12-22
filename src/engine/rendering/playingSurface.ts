@@ -163,7 +163,7 @@ type Override = { colorA: { value: THREE.Color }; colorB: { value: THREE.Color }
 
 /** An authored surface and a user-selected alternative share metre-scale
  * texture coordinates, independent of each venue export's UV layout. */
-export function dressSurface(material: THREE.MeshStandardMaterial, surface: SurfaceId, override?: Override) {
+export function dressSurface(material: THREE.MeshStandardMaterial, surface: SurfaceId, override?: Override, paris?: 'court' | 'runoff') {
   if (material.userData.courtDetail === surface) return;
   const atlasTexture = material.userData.courtDetail ? atlas! : acquireAtlas(material);
   material.userData.courtDetail = surface;
@@ -174,7 +174,7 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
        float lane = abs(fract(courtPoint.x / 2.74) - .5);
        float edge = max(.001, fwidth(courtPoint.x) / 5.48);
        diffuseColor.rgb *= .82 + .36 * smoothstep(.25 - edge, .25 + edge, lane);` : '';
-  material.customProgramCacheKey = () => 'court-surface-v3-' + surface + (override ? '-alternative' : compact ? '-compact' : '');
+  material.customProgramCacheKey = () => 'court-surface-v3-' + surface + (paris ?? '') + (override ? '-alternative' : compact ? '-compact' : '');
   material.onBeforeCompile = shader => {
     shader.uniforms.courtAtlas = { value: atlasTexture };
     if (surface === 'grass' && !override) {
@@ -198,6 +198,7 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
       ` + shader.fragmentShader
       .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${NET_SUN_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
+        ${paris ? 'diffuseColor.rgb = ' + (paris === 'court' ? 'vec3(.064,.245,.171);' : 'vec3(.084,.085,.103);') : ''}
         vec2 grit = texture2D(courtAtlas, courtPoint * ${surface === 'grass' ? 'vec2(.46,.106)' : 'vec2(.46,.23)'}).rg - .5;
         vec2 coarse = texture2D(courtAtlas, courtPoint * vec2(.015,.0075)).rg - .5;
         float packedZ = .8 * courtPoint.y + 1.2 * (courtPoint.y - clamp(courtPoint.y, -10., 10.));
@@ -216,7 +217,16 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
         diffuseColor.rgb = mix(diffuseColor.rgb, chalk, paint);
         // Gentle bounce falloff. Local occlusion at equipment feet and wall
         // joints is batched separately so openings do not get a dark fringe.
-        float shade = .10 * smoothstep(8.5,12.,max(courtAbs.x,courtAbs.y - 9.));
+        ${paris ? `
+        // Wall falloff and small contact shadows for the bench and posts.
+        float shade = clamp(.066*smoothstep(4.6,10.,courtAbs.x)+.14*smoothstep(10.7,18.4,courtAbs.y)
+          +.27*pow(smoothstep(7.4,9.74,courtAbs.x),5.)+.29*pow(smoothstep(17.3,18.7,courtAbs.y),3.)
+          +.034*cos(1.23*courtAbs.y)+.064*exp(-abs(courtPoint.y)*2.1),0.,.68);
+        vec2 post = max(vec2(0.),abs(vec2(courtAbs.x-6.48,courtPoint.y))-vec2(.13,.044));
+        vec2 bench = max(vec2(0.),abs(courtPoint-vec2(-7.8,-2.94))-vec2(.12,1.));
+        shade = min(.79,shade+.52*exp(-9.*length(post))+.49*exp(-3.91*length(bench))
+          +.28*exp(-3.7*distance(courtPoint,vec2(-7.64,-.86))));` :
+        'float shade = .10 * smoothstep(8.5,12.,max(courtAbs.x,courtAbs.y - 9.));'}
         shade += .085 * (1. - smoothstep(.0,.36,courtAbs.y)) * (1. - smoothstep(6.,6.5,courtAbs.x));
         float rainFilm = ${override ? 'courtRain' : surface === 'clay'
           ? 'clamp((.98 - roughness) / .26, 0., 1.)' : 'clamp((.90 - roughness) * 2., 0., 1.)'};

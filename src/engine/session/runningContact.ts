@@ -1,4 +1,4 @@
-import { courtTravel, MAX_OPPONENT_SPEED, MAX_TRAVEL_ACCELERATION, runningTravel } from './courtTravel';
+import { courtTravel, MAX_OPPONENT_SPEED, MAX_TRAVEL_ACCELERATION, REPLAY_MOTION, runningTravel } from './courtTravel';
 import { horizontalDistance, movementRelease, type RecoveryPlan, type TravelLeg } from './opponentRecovery';
 
 const ease = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -32,7 +32,8 @@ function planThrough(leg: TravelLeg) {
   const speed = carry * Math.min(2.42, average * .96, tail * 9.6, .49 / tail) * demand * intent;
   if (speed < .32) return;
   const clock = runningTravel(d, seconds, tail, speed, leg.ramp ?? .5);
-  if (clock.peakSpeed > MAX_OPPONENT_SPEED || clock.peakAcceleration > MAX_TRAVEL_ACCELERATION) return;
+  if (clock.peakSpeed > (event.replay ? REPLAY_MOTION.maxSpeed : MAX_OPPONENT_SPEED) ||
+    clock.peakAcceleration > (event.replay ? REPLAY_MOTION.maxAcceleration : MAX_TRAVEL_ACCELERATION)) return;
   const stop = { x: leg.to.x + x * clock.carry, y: 0, z: leg.to.z + z * clock.carry };
   // Put the catching shoe between impact and the stop. Using the
   // end of the coast as the foot target overextends the braking leg,
@@ -75,7 +76,7 @@ export function afterContact(plan: RecoveryPlan, previous?: TravelLeg) {
     // or a continuous interception still owns its original deadline.
     if (flow && plan.splitStart > leg.end) {
       const distance = horizontalDistance(flow.stop, leg.to);
-      const profile = courtTravel(distance, leg.departure.movementRate ?? 1);
+      const profile = courtTravel(distance, leg.departure.movementRate ?? 1, leg.departure.replay);
       const end = Math.min(plan.splitStart, leg.start + profile.duration);
       if (end > leg.end) path = { ...path, end, ramp: profile.ramp };
     }

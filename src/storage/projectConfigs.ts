@@ -37,6 +37,7 @@ export function validatePracticeConfig(value: unknown): PracticePreferencesV1 {
   if (Number(zone.minX) >= Number(zone.maxX) || Number(zone.minZ) >= Number(zone.maxZ)) throw new Error('Invalid return landing zone.');
   const environment = fields(v.environment, ['lightDirection', 'lightIntensity', 'timeOfDay', 'weatherIntensity', 'windDirection', 'windSpeedMps']);
   if (!VENUE_IDS.includes(environment.venue as typeof VENUE_IDS[number]) || !['empty','half','full'].includes(String(environment.audience))
+    || environment.hardCourtStyle !== undefined && (environment.hardCourtStyle !== 'paris' || environment.venue !== 'timber-hall' || environment.audience !== 'empty')
     || !['day','golden-hour','night','indoor-neutral','indoor-warm','indoor-bright'].includes(String(environment.lighting))
     || !['clear','overcast','rain'].includes(String(environment.weather))) throw new Error('Invalid environment configuration.');
   if (!record(v.rallyShot) || !['groundstroke','drop-shot','volley','overhead','lob'].includes(String(v.rallyShot.type))

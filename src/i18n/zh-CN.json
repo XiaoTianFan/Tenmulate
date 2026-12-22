@@ -1453,5 +1453,21 @@
   "The player's position is missing. You can follow the ball in 3D.": "缺少该球员的站位数据。可以在 3D 视角中查看球路。",
   "Estimated positions": "估算站位",
   "When positions are missing, players use nearby contacts or a neutral baseline stance. This does not supply a missing first-person view.": "缺少站位数据时，球员会参考相邻击球的位置或在底线待球。这些估算不能用于生成缺失的第一人称视角。",
-  "Reconstruction · Estimated positions": "重建回放 · 估算站位"
+  "Reconstruction · Estimated positions": "重建回放 · 估算站位",
+  "This file changes earlier points or skips a revision. Open it separately to replace the replay.": "文件改动了之前的逐分数据，或版本不连续。可单独打开以替换当前回放。",
+  "Choose a local review folder containing r0000000001.json and allow read access.": "请选择含 r0000000001.json 的本地分析文件夹，并允许读取。",
+  "Local JSON": "本地 JSON",
+  "Choose a reviewed analysis file from your device. No YM account or recording is required.": "从设备选择已复核的分析文件。无需 YM 账号或原始视频。",
+  "Add reviewed points to this replay": "追加已复核的逐分分析",
+  "Follow a review folder": "跟随分析文件夹更新",
+  "Open the first export and add new points automatically while this tab is visible.": "打开首份分析，保持本页可见即可自动追加后续回放。",
+  "Open JSON": "打开 JSON",
+  "Open a local analysis file": "打开本地分析文件",
+  "Waiting for reviewed points": "等待新的逐分分析",
+  "Following · {n} points": "自动更新中 · {n} 分",
+  "Stop following": "停止自动更新",
+  "Paris practice hall · Hard": "巴黎训练馆 · 硬地",
+  "Paris practice hall": "巴黎训练馆",
+  "Try a net approach": "体验上网截击",
+  "Show sample match": "返回示例比赛"
 }

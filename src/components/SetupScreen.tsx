@@ -142,6 +142,7 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
   const [previewRepetition, setPreviewRepetition] = useState<{ session: CompiledSession; repetition: CompiledRepetition } | null>(null);
   const [opponentPosition, setOpponentPosition] = useState<CourtPoint>(initialPreferences.opponentPosition ?? initialPractice.opponent);
   const [venue, setVenue] = useState<VenueId>(initialPreferences.environment.venue);
+  const [paris, setParis] = useState(initialPreferences.environment.hardCourtStyle === 'paris');
   const [audience, setAudience] = useState<AudienceOccupancy>(initialPreferences.environment.audience ?? DEFAULT_ENVIRONMENT.audience);
   const [lighting, setLighting] = useState<LightingPreset>(initialPreferences.environment.lighting);
   const [lightDirection, setLightDirection] = useState(initialPreferences.environment.lightDirection);
@@ -193,7 +194,10 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
 
   const activePractice = PRACTICE_PRESETS.find((preset) => preset.id === practicePreset) ?? PRACTICE_PRESETS[0]!;
   const drill = DRILL_BY_CATEGORY.get(sessionCategory) ?? DRILL_BY_CATEGORY.get('Quick Rally')!;
-  const environment = useMemo<EnvironmentConfiguration>(() => ({ venue, audience, lighting, lightDirection, lightIntensity, timeOfDay, weather, weatherIntensity, windDirection, windSpeedMps }), [audience, lightDirection, lightIntensity, lighting, timeOfDay, venue, weather, weatherIntensity, windDirection, windSpeedMps]);
+  const environment = useMemo<EnvironmentConfiguration>(() => ({
+    venue, ...(paris ? { hardCourtStyle: 'paris' as const } : {}), audience: paris ? 'empty' : audience,
+    lighting, lightDirection, lightIntensity, timeOfDay, weather, weatherIntensity, windDirection, windSpeedMps,
+  }), [paris, audience, lightDirection, lightIntensity, lighting, timeOfDay, venue, weather, weatherIntensity, windDirection, windSpeedMps]);
   // Only wind changes the flight. An audience or lighting change must
   // leave the compiled preview, its movement clock and audio cursor intact.
   const windVelocity = useMemo(() => windVelocityFromEnvironment({ windDirection, windSpeedMps }),
@@ -422,6 +426,7 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
     setPitch(value.camera.pitch);
     setFov(value.camera.fov);
     setVenue(value.environment.venue);
+    setParis(value.environment.hardCourtStyle === 'paris');
     setAudience(value.environment.audience);
     setLighting(value.environment.lighting);
     setLightDirection(value.environment.lightDirection);
@@ -533,7 +538,9 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
     setDialog(null);
   };
 
-  const changeVenue = (next: VenueId) => {
+  const changeVenue = (choice: VenueId | 'paris-practice') => {
+    setParis(choice === 'paris-practice');
+    const next = choice === 'paris-practice' ? 'timber-hall' : choice;
     const definition = SCENE_DEFINITIONS[next];
     const preset = definition.defaultLighting;
     setVenue(next);
@@ -623,8 +630,11 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
 
           <SetupSection title={t("Opponent")} subtitle={t("Position and delivery")} open><button type="button" className="configuration-action" onClick={() => setOverview(true)}><UserRound size={16} /><span>{t("Place opponent on court")}</span><small>{opponentPosition.x.toFixed(1)}, {opponentPosition.z.toFixed(1)} {t("m")}</small></button><label className="select-field"><span>{t("Hand")}</span><select value={opponentHand} onChange={(event) => setOpponentHand(event.target.value as 'left' | 'right')}><option value="right">{t("Right-handed")}</option><option value="left">{t("Left-handed")}</option></select></label></SetupSection>
           <SetupSection title={t("Venue")} subtitle={t("Court, light, weather")}>
-            <label className="select-field"><span>{t("Venue")}</span><select value={venue} onChange={(event) => changeVenue(event.target.value as VenueId)}>{(Object.entries(VENUE_LABELS) as [VenueId, string][]).map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}</select></label>
-            <label className="select-field"><span>{t("Audience")}</span><select value={audience} onChange={event => setAudience(event.target.value as AudienceOccupancy)}><option value="empty">{t("Empty")}</option><option value="half">{t("Half seated")}</option><option value="full">{t("Fully seated")}</option></select></label>
+            <label className="select-field"><span>{t("Venue")}</span><select value={paris ? 'paris-practice' : venue} onChange={(event) => changeVenue(event.target.value as VenueId | 'paris-practice')}>
+              {(Object.entries(VENUE_LABELS) as [VenueId, string][]).map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
+              <option value="paris-practice">{t('Paris practice hall · Hard')}</option>
+            </select></label>
+            <label className="select-field"><span>{t("Audience")}</span><select value={paris ? 'empty' : audience} disabled={paris} onChange={event => setAudience(event.target.value as AudienceOccupancy)}><option value="empty">{t("Empty")}</option><option value="half">{t("Half seated")}</option><option value="full">{t("Fully seated")}</option></select></label>
             <label className="select-field"><span>{t("Surface")}</span><select value={surface} onChange={(event) => setSurface(event.target.value as SurfaceId)}><option value="hard">{t("Hard")}</option><option value="clay">{t("Clay")}</option><option value="grass">{t("Grass")}</option></select></label>
             <label className="select-field"><span>{t("Lighting")}</span><select value={lighting} onChange={(event) => { const next = event.target.value as LightingPreset; setLighting(next); if (next === 'day' || next === 'golden-hour' || next === 'night') setTimeOfDay(OUTDOOR_TIME_BY_LIGHTING[next]); }}>{isOutdoorVenue(venue) ? <><option value="day">{t("Day")}</option><option value="golden-hour">{t("Golden hour")}</option><option value="night">{t("Night floodlights")}</option></> : <><option value="indoor-neutral">{t("Neutral")}</option><option value="indoor-warm">{t("Warm")}</option><option value="indoor-bright">{t("Bright match")}</option></>}</select></label>
             {isOutdoorVenue(venue) ? <><RangeField label={t("Time of day")} value={timeOfDay} min={5} max={23} step={0.25} unit={t("h")} onChange={setTimeOfDay} /><label className="select-field"><span>{t("Weather")}</span><select value={weather} onChange={(event) => { const next = event.target.value as WeatherCondition; setWeather(next); setWeatherIntensity(next === 'clear' ? 0 : Math.max(0.45, weatherIntensity)); }}><option value="clear">{t("Clear")}</option><option value="overcast">{t("Overcast")}</option><option value="rain">{t("Rain")}</option></select></label>{weather !== 'clear' ? <RangeField label={t("Weather level")} value={weatherIntensity} min={0.1} max={1} step={0.05} unit="×" onChange={setWeatherIntensity} /> : null}</> : null}

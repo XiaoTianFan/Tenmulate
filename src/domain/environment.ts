@@ -59,6 +59,8 @@ export const SCENE_DEFINITIONS: Readonly<Record<VenueId, SceneDefinition>> = Obj
 export type EnvironmentConfiguration = Readonly<{
   audience: AudienceOccupancy;
   venue: VenueId;
+  /** A fabric practice enclosure using the registered indoor hard court. */
+  hardCourtStyle?: 'paris';
   lighting: LightingPreset;
   lightDirection: number;
   lightIntensity: number;
@@ -104,8 +106,10 @@ const clampNumber = (value: unknown, fallback: number, min: number, max: number)
 export const normalizeEnvironmentConfiguration = (value: unknown): EnvironmentConfiguration => {
   const candidate = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
   const weather = candidate.weather === 'overcast' || candidate.weather === 'rain' ? candidate.weather : 'clear';
+  const paris = candidate.venue === 'timber-hall' && candidate.hardCourtStyle === 'paris';
   return {
-    audience: normalizeAudienceOccupancy(candidate.audience),
+    audience: paris ? 'empty' : normalizeAudienceOccupancy(candidate.audience),
+    ...(paris ? { hardCourtStyle: 'paris' as const } : {}),
     venue: normalizeVenueId(candidate.venue),
     lighting: candidate.lighting === 'day' || candidate.lighting === 'golden-hour' || candidate.lighting === 'night'
       || candidate.lighting === 'indoor-neutral' || candidate.lighting === 'indoor-warm' || candidate.lighting === 'indoor-bright'

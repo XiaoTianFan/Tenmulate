@@ -40,7 +40,7 @@ export function arriveInStance(leg: TravelLeg, spare: number): TravelLeg {
   const pace = leg.movementRate ?? 1;
   const flight = incoming ? event.contactTime - incoming.releaseTime : Infinity;
   const approach = event.start - Math.max(leg.start, incoming?.releaseTime ?? leg.start);
-  const budget = Math.max(0, approach) - Math.max(.28 / pace, courtTravel(d, pace).duration);
+  const budget = Math.max(0, approach) - Math.max(.28 / pace, courtTravel(d, pace, event.replay).duration);
   // Closing from a split asks the off foot to come through after the
   // outside one. A spent or abbreviated approach leaves an open base.
   const margin = Math.max(budget, spare) * Math.sqrt(pace);

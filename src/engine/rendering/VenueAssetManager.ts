@@ -1,3 +1,4 @@
+import { installParisHall } from './parisHall';
 import { dressSurface } from './playingSurface';
 import { dressStands } from './standMaterials';
 import { installStandVisibility } from './standVisibility';
@@ -120,8 +121,9 @@ export class VenueAssetManager {
   /** The committed model remains drawable while a quality replacement loads. */
   get hasAsset(): boolean { return this.asset !== null; }
 
-  constructor(private readonly changed: () => void, readonly venueId: AuthoredVenueId = 'hard-open-arena') {
-    this.group.name = `blender-${venueId}`;
+  constructor(private readonly changed: () => void, readonly venueId: AuthoredVenueId = 'hard-open-arena',
+    private readonly paris = false) {
+    this.group.name = this.paris ? 'paris-practice' : `blender-${venueId}`;
     this.group.visible = false;
   }
 
@@ -278,7 +280,7 @@ export class VenueAssetManager {
       parsed.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
         object.receiveShadow = true;
-        dressStands(object, this.venueId, this.luminaires, variant === 'performance');
+        if (!this.paris) dressStands(object, this.venueId, this.luminaires, variant === 'performance');
         // GLTFLoader sanitises spaces to underscores. Skip both forms so
         // hundreds of thousands of seat supports stay out of each depth pass.
         object.castShadow = !(object instanceof THREE.InstancedMesh) && !/seat[ _]pedestals|net[ _]cords/i.test(object.name);
@@ -309,13 +311,17 @@ export class VenueAssetManager {
         if (object.userData.surfaceRole) {
           surfaces.set(object, object.material);
           for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
-            if (mat instanceof THREE.MeshStandardMaterial) dressSurface(mat, AUTHORED_VENUES[this.venueId].surface);
+            if (mat instanceof THREE.MeshStandardMaterial) dressSurface(mat, AUTHORED_VENUES[this.venueId].surface,
+              undefined, this.paris ? object.userData.surfaceRole : undefined);
           }
         }
       });
       installFilteredNet(parsed);
-      dressCourtFixtures(parsed, this.venueId);
-      detailArchitecture(parsed, this.venueId, variant === 'performance', this.luminaires);
+      if (this.paris) installParisHall(parsed, variant === 'performance');
+      else {
+        dressCourtFixtures(parsed, this.venueId);
+        detailArchitecture(parsed, this.venueId, variant === 'performance', this.luminaires);
+      }
       const fixtures: THREE.Object3D[] = [];
       parsed.traverse(object => { if (object.userData.role === 'venue-light') fixtures.push(object); });
       // Legacy hard-arena anchors describe only two sides; preserve its four fixtures.
@@ -339,7 +345,7 @@ export class VenueAssetManager {
       this.membranes = membranes;
       this.setRoofRefraction(this.roofRefraction);
       for (const [mesh, material] of surfaces) this.surfaces.set(mesh, material);
-      this.audienceManifest = catalog.audience;
+      this.audienceManifest = this.paris ? undefined : catalog.audience;
       this.setRoofVisible(this.roofVisible);
       this.group.add(parsed);
       // The arena has fixed court registration. Camera movement, fixture
@@ -349,7 +355,7 @@ export class VenueAssetManager {
         object.matrixAutoUpdate = false;
         object.matrixWorldAutoUpdate = false;
       });
-      installStandVisibility(parsed);
+      if (!this.paris) installStandVisibility(parsed);
       this.group.visible = this.active;
       this.readyState = { status: 'ready', loadedBytes, totalBytes: manifest.bytes };
       this.update(this.readyState);

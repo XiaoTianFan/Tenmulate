@@ -4,6 +4,11 @@
  * on the frame the player changes direction. */
 export const MAX_OPPONENT_SPEED = 7.2;
 export const MAX_TRAVEL_ACCELERATION = 12;
+// Imported contacts are fixed in time. Reserve a short faster sprint for
+// their approach. Practice sessions always keep the original envelope.
+export const REPLAY_MOTION = {
+  maxSpeed: 8.6, maxAcceleration: 14.5, maxEffort: 2.1, maxStrokeRate: 1.85,
+} as const;
 const shoulder = .15;
 
 export type TravelProfile = Readonly<{
@@ -12,25 +17,25 @@ export type TravelProfile = Readonly<{
   ramp: number;
 }>;
 
-function limits(rate: number) {
+function limits(rate: number, replay: boolean) {
   const effort = Math.min(3, Math.max(.5, rate));
   return {
-    speed: Math.min(MAX_OPPONENT_SPEED, effort < 1 ? 1 + 6.4 * (effort - .5) : 4.2 * effort),
-    acceleration: Math.min(MAX_TRAVEL_ACCELERATION, 7.8 * effort) * (1 - shoulder),
+    speed: Math.min(replay ? REPLAY_MOTION.maxSpeed : MAX_OPPONENT_SPEED, effort < 1 ? 1 + 6.4 * (effort - .5) : 4.2 * effort),
+    acceleration: Math.min(replay ? REPLAY_MOTION.maxAcceleration : MAX_TRAVEL_ACCELERATION, 7.8 * effort) * (1 - shoulder),
   };
 }
 
-export function courtTravel(distance: number, rate: number): TravelProfile {
-  const { speed, acceleration } = limits(rate);
+export function courtTravel(distance: number, rate: number, replay = false): TravelProfile {
+  const { speed, acceleration } = limits(rate, replay);
   const rampSeconds = Math.min(speed / acceleration, Math.sqrt(distance / acceleration));
   const duration = rampSeconds + Math.max(rampSeconds, distance / speed);
   return { duration: distance < .001 ? 0 : Math.max(.25, duration), ramp: duration > 0 ? rampSeconds / duration : .5 };
 }
 
 /** Exact inverse of courtTravel for the time available to recover. */
-export function reachableDistance(seconds: number, rate: number): number {
+export function reachableDistance(seconds: number, rate: number, replay = false): number {
   if (seconds < .25) return 0;
-  const { speed, acceleration } = limits(rate);
+  const { speed, acceleration } = limits(rate, replay);
   const ramp = Math.min(seconds / 2, speed / acceleration);
   return (seconds - ramp) * (ramp * acceleration);
 }

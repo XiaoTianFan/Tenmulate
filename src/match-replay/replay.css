@@ -390,3 +390,23 @@
   .replay-output button { font-size: 12px; padding-inline: 3px; }
 }
 .replay-court-setting { margin-top: 14px; }
+
+.replay-folder { display: grid; gap: 6px; border-top: 1px solid var(--divider); padding-top: 12px; }
+.replay-folder button { display: inline-flex; gap: 8px; align-items: center; justify-self: start;
+  border: 0; background: none; padding: 6px 0; color: #a6d8ff; font-weight: 600; }
+.replay-file:focus-within { outline: 2px solid var(--blue); outline-offset: 3px; }
+.replay-follow {
+  position: absolute; bottom: 12px; right: var(--edge); max-width: min(380px, 75%);
+  display: flex; background: #081521f2; border: 1px solid #86d8c177; border-radius: 8px;
+  align-items: center; font-size: 13px; gap: 6px; padding-left: 10px; color: #a8f1d8;
+}
+.replay-follow span { display: flex; align-items: center; gap: 6px; }
+.replay-follow.warning { color: #ffd5be; padding-block: 6px; }
+.replay-follow button { min-height: 34px; padding: 6px 9px; border: none; }
+.replay-stage:has(.replay-rig-state) .replay-follow { bottom: 59px; }
+@media (max-width: 640px), (max-height: 520px) {
+  .replay-follow { bottom: 6px; font-size: 12px; max-width: 60%; }
+  .replay-stage:has(.replay-rig-state) .replay-follow { bottom: 103px; }
+}
+.replay-court-setting { flex-wrap: wrap; max-width: 100%; }
+.replay-court-setting button { flex: 1 1 auto; white-space: normal; }

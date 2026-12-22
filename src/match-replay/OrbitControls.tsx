@@ -12,7 +12,7 @@ function gesture(points: Map<number, Position>) {
 
 /** Keep high-frequency gestures off React's render path. The scene observes
  * each new immutable camera pose even while the point clock is paused. */
-export function OrbitControls({ camera }: { camera: RefObject<Orbit> }) {
+export function OrbitControls({ camera, home = homeOrbit }: { camera: RefObject<Orbit>; home?: Orbit }) {
   const area = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Position>());
   const [pan, setPan] = useState(false);
@@ -66,7 +66,7 @@ export function OrbitControls({ camera }: { camera: RefObject<Orbit> }) {
           case 's': camera.current = panOrbit(o, 0, -.6); break;
           case '+': case '=': camera.current = zoomOrbit(o, .83); break;
           case '-': camera.current = zoomOrbit(o, 1.2); break;
-          case 'home': camera.current = homeOrbit; break;
+          case 'home': camera.current = home; break;
           default: return;
         }
         e.preventDefault();
@@ -77,7 +77,7 @@ export function OrbitControls({ camera }: { camera: RefObject<Orbit> }) {
       </button>
       <button aria-label={zoomOut} title={zoomOut} onClick={() => { camera.current = zoomOrbit(camera.current, 1.22); }}><Minus size={17}/></button>
       <button aria-label={zoomIn} title={zoomIn} onClick={() => { camera.current = zoomOrbit(camera.current, .82); }}><Plus size={17}/></button>
-      <button aria-label={reset} title={reset} onClick={() => { camera.current = homeOrbit; setPan(false); }}><RotateCcw size={16}/></button>
+      <button aria-label={reset} title={reset} onClick={() => { camera.current = home; setPan(false); }}><RotateCcw size={16}/></button>
     </div>
   </>;
 }

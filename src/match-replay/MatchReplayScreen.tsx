@@ -5,15 +5,17 @@ import { AppHeader, type AppRoute } from '../components/AppHeader';
 import { t } from '../i18n/locale';
 import { hitterChoices, simulate, type Alternative, type Choice } from './alternative';
 import { ImportDialog, type ReplaySource } from './ImportDialog';
+import { FollowReview } from './FollowReview';
+import type { PointFolder } from './follow';
 import { MatchDetails } from './MatchDetails';
 import { choiceNames, playerName, pointName, pointSummary } from './labels';
 import type { ReplayRenderer } from './guide';
 import { OrbitControls } from './OrbitControls';
-import { homeOrbit } from './orbit';
-import { ReplayCourt } from './ReplayCourt';
+import { homeOrbit, parisHomeOrbit } from './orbit';
+import { ReplayCourt, type ReplayVenue } from './ReplayCourt';
 import { ReplayExportDialog } from './ReplayExportDialog';
 import { ReplayNavigation, ShotStrip } from './ReplayNavigation';
-import { sampleMatch } from './sample';
+import { sampleMatch, volleySample } from './sample';
 import { playableLength, reconstruct } from './timeline';
 import { Transport } from './Transport';
 import { useReplayClock } from './useReplayClock';
@@ -22,15 +24,28 @@ import { openYM } from './ymTransfer';
 import './replay.css';
 
 type Props = { active: boolean; onRoute: (route: AppRoute) => void };
-type Visit = { bundle: MatchPackage; source: ReplaySource };
-const sample: Visit = { bundle: sampleMatch, source: 'sample' };
+type Visit = { bundle: MatchPackage; source: ReplaySource; folder?: PointFolder; serial?: number };
+type OpenMatch = (bundle: MatchPackage, source: ReplaySource, folder?: PointFolder) => void;
+function initialVisit(): Visit | null {
+  if (location.hash === transferFragment) return null;
+  // The only sample selector is a literal fragment. Neither private files
+  // nor remote resources can be opened by a link here.
+  return { bundle: location.hash === '#volley' ? volleySample : sampleMatch, source: 'sample' };
+}
 const gapNoticeMs = 1500;
 
 export default function MatchReplayScreen(props: Props) {
-  const [visit, setVisit] = useState<Visit | null>(() => location.hash === transferFragment ? null : sample);
+  const [visit, setVisit] = useState<Visit | null>(initialVisit);
   const [failed, setFailed] = useState(false);
   const [manual, setManual] = useState(false);
-  const accept = (bundle: MatchPackage, source: ReplaySource) => setVisit({ bundle, source });
+  const serial = useRef(0);
+  const accept: OpenMatch = (bundle, source, folder) => {
+    if (bundle === volleySample || location.hash === '#volley') {
+      const example = bundle === volleySample ? '#volley' : '';
+      history.replaceState(history.state, '', location.pathname + location.search + example);
+    }
+    setVisit({ bundle, source, folder: bundle.data.coverage === 'whole-match' ? undefined : folder, serial: ++serial.current });
+  };
   // A verified or locally imported match remains in this mounted tab
   // even when the user visits another section.
   useLayoutEffect(() => {
@@ -66,25 +81,36 @@ export default function MatchReplayScreen(props: Props) {
       {manual && <ImportDialog close={() => setManual(false)} accept={accept}/>}
     </section>
   </main> : null;
-  return <Player {...props} {...visit} key={visit.source + visit.bundle.sha256} accept={accept}/>;
+  return <Player {...props} {...visit} key={visit.serial ?? visit.source} accept={accept}
+    stop={() => setVisit({ ...visit, folder: undefined })} append={bundle => setVisit({ ...visit, bundle,
+      folder: bundle.data.coverage === 'whole-match' ? undefined : visit.folder })}/>;
 }
 
-function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
-  accept: (bundle: MatchPackage, source: ReplaySource) => void;
+function Player({ active, onRoute, bundle, source, accept, append, folder, stop }: Props & Visit & {
+  accept: OpenMatch; append: (bundle: MatchPackage) => void; stop: () => void;
 }) {
   const { data } = bundle;
   const [dialog, setDialog] = useState<'import' | 'details' | 'export' | null>(null);
   useLayoutEffect(() => {
     if (dialog === 'import' || dialog === 'export') return retainReplay();
   }, [dialog]);
+  const [dropped, setDropped] = useState<File>();
+  const [waiting, setWaiting] = useState(false);
   const [viewer, setViewer] = useState(data.players[0]);
-  const [indoor, setIndoor] = useState(true);
+  const volley = bundle === volleySample;
+  const [venue, setVenue] = useState<ReplayVenue>(volley ? 'paris' : 'indoor');
   const [orbit, setOrbit] = useState(false);
   const [rig, setRig] = useState<'loading' | 'ready' | 'error' | 'unsupported'>('loading');
-  const camera = useRef(homeOrbit);
+  const camera = useRef(volley ? parisHomeOrbit : homeOrbit);
+  const changeVenue = (choice: ReplayVenue) => {
+    if (camera.current === homeOrbit || camera.current === parisHomeOrbit) {
+      camera.current = choice === 'paris' ? parisHomeOrbit : homeOrbit;
+    }
+    setVenue(choice);
+  };
   const renderer = useRef<ReplayRenderer | null>(null);
   const [current, setCurrent] = useState(0);
-  const [guide, setGuide] = useState(true);
+  const [guide, setGuide] = useState(!volley);
   const [expanded, setExpanded] = useState(false);
   const [auto, setAuto] = useState(true);
   const [variation, setVariation] = useState<{ branch: Alternative; returnMs: number } | null>(null);
@@ -97,10 +123,15 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
   const timeline = useMemo(() => reconstruct(data, point, viewer, branch), [data, point, viewer, branch]);
   const hasView = !gap && !!point.nearId && (timeline.hits.some(h => h.viewer) || (orbit && timeline.hasTrack));
   const hasNext = current + 1 < data.points.length;
-  const playback = useReplayClock(active && !dialog, length, source === 'sample' ? 2950 : 0, () => {
+  const playback = useReplayClock(active && !dialog, length, bundle === sampleMatch ? 2950 : 0, () => {
     if (!branch && auto && hasNext) choosePoint(current + 1, true);
+    else if (folder && auto && !branch) setWaiting(true);
   }, hasView && rig === 'loading');
-  const { clock, elapsed, pause, seek } = playback;
+  const { clock, elapsed, pause, seek: seekClock } = playback;
+  const seek = useCallback((time: number, run?: boolean) => {
+    setWaiting(false);
+    seekClock(time, run);
+  }, [seekClock]);
   const state = timeline.viewAt(offset + elapsed);
   const index = Math.max(0, state.i);
   const shot = point.shots[index], hit = timeline.hits[index];
@@ -112,10 +143,15 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
     seek(0, play);
   }, [seek]);
   const togglePlayback = () => {
+    setWaiting(false);
     // The automatic pause on a gap has no corresponding recording to play.
     if (gap && !playback.running && hasNext) choosePoint(current + 1, true);
     else playback.toggle();
   };
+  const changeAuto = useCallback((value: boolean) => {
+    setWaiting(false);
+    setAuto(value);
+  }, []);
   const playAll = useCallback(() => {
     setDialog(null);
     setAuto(true);
@@ -126,8 +162,17 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
     setFailed(false);
     seek(point.shots[i].tMs - point.startMs!);
   }, [point, seek]);
-  const open = useCallback((which: 'import' | 'details' | 'export') => { pause(); setDialog(which); }, [pause]);
-  const close = () => setDialog(null);
+  const open = useCallback((which: 'import' | 'details' | 'export') => {
+    pause(); setWaiting(false); setDropped(undefined); setDialog(which);
+  }, [pause]);
+  const close = () => { setDialog(null); setDropped(undefined); };
+  const extend = (next: MatchPackage) => {
+    append(next);
+    if (waiting && auto && !branch && !dialog && active && !document.hidden) {
+      choosePoint(current + 1, true);
+    }
+    setWaiting(false);
+  };
   const restore = () => {
     setFailed(false);
     if (variation) {
@@ -169,7 +214,7 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
     return () => window.removeEventListener('keydown', key);
   }, [active]);
   useLayoutEffect(() => {
-    if (!active) { setDialog(null); setExpanded(false); }
+    if (!active) { setDialog(null); setDropped(undefined); setExpanded(false); setWaiting(false); }
   }, [active]);
 
   if (!active) return null;
@@ -188,15 +233,25 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
     : state.evidence === 'rebound' ? t('Estimated rebound')
     : state.flight?.samples ? t('Outside tracked flight') : t('No ball track');
   const showOptions = choices.length > 0 && shot.playerId === viewer;
-  return <main className={'replay-shell' + (expanded ? ' expanded' : '')}>
+  return <main className={'replay-shell' + (expanded ? ' expanded' : '')}
+    onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+    onDrop={e => {
+      e.preventDefault();
+      if (!dialog && e.dataTransfer.files.length === 1) {
+        open('import');
+        setDropped(e.dataTransfer.files[0]);
+      }
+    }}>
     <AppHeader route="replay" onRoute={onRoute}/>
-    <ReplayNavigation data={data} source={source} current={current} auto={auto} setAuto={setAuto} select={choosePoint} playAll={playAll} open={open}/>
+    <ReplayNavigation data={data} source={source} current={current} auto={auto} setAuto={changeAuto} select={choosePoint} playAll={playAll} open={open}/>
     <section className="replay-player" aria-label={t('First-person replay')}>
       <div className="replay-stage">
         {dialog === 'export' || hasView ?
-          <ReplayCourt indoor={indoor} timeline={timeline} clock={clock} offset={offset} guide={guide}
+          <ReplayCourt venue={venue} timeline={timeline} clock={clock} offset={offset} guide={guide}
             orbit={orbit ? camera : undefined} renderer={renderer} onRigState={setRig}/> : null}
-        {orbit && !explanation && <OrbitControls camera={camera}/>}
+        {folder && <FollowReview folder={folder} bundle={bundle} waiting={waiting}
+          active={!dialog && !branch} append={extend} stop={() => { setWaiting(false); stop(); }}/>}
+        {orbit && !explanation && <OrbitControls camera={camera} home={venue === 'paris' ? parisHomeOrbit : homeOrbit}/>}
         {!explanation && !branch && rig !== 'ready' && rig !== 'unsupported' && <div className="replay-rig-state" role="status">
           {rig === 'loading' ? t('Loading players…') : t('Player model unavailable. Reload to retry.')}
         </div>}
@@ -242,9 +297,11 @@ function Player({ active, onRoute, bundle, source, accept }: Props & Visit & {
         </div>}
       </div>
     </section>
-    {dialog === 'import' && <ImportDialog close={close} accept={(match, route) => { close(); accept(match, route); }}/>}
+    {dialog === 'import' && <ImportDialog close={close} dropped={dropped}
+      current={source === 'editor' && data.coverage === 'excerpt' ? bundle : undefined}
+      append={next => { close(); extend(next); }} accept={accept}/>}
     {dialog === 'export' && <ReplayExportDialog data={data} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
-    {dialog === 'details' && <MatchDetails indoor={indoor} setIndoor={setIndoor} bundle={bundle} source={source} index={current} selected={index} branch={branch}
-      close={close} playAll={playAll} reset={() => { close(); accept(sampleMatch, 'sample'); }}/>}
+    {dialog === 'details' && <MatchDetails venue={venue} setVenue={changeVenue} bundle={bundle} source={source} index={current} selected={index} branch={branch}
+      close={close} playAll={playAll} reset={() => { close(); accept(bundle === sampleMatch ? volleySample : sampleMatch, 'sample'); }}/>}
   </main>;
 }

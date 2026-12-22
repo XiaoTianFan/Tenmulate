@@ -31,6 +31,7 @@ export type MotionEvent = Readonly<{
   target: Readonly<{ x: number; z: number }>;
   spin?: ShotDefinitionV1['spin'];
   movementRate?: number;
+  replay?: boolean;
   /** A reviewed recording can require an early push under the finish. */
   releaseBy?: number;
   entryTime?: number;
@@ -221,7 +222,7 @@ function previewStart(next: MotionEvent): MotionEvent {
   const center = next.previewOrigin ?? { x: 0, y: 0, z: Math.max(3, Math.min(13, next.root.z)) };
   const d = Math.hypot(next.root.x - center.x, next.root.z - center.z);
   const available = next.start - start - RECEIVE_REACTION_SECONDS;
-  const fraction = d ? Math.min(1, reachableDistance(available, next.movementRate ?? 1) / d) : 0;
+  const fraction = d ? Math.min(1, reachableDistance(available, next.movementRate ?? 1, next.replay) / d) : 0;
   const root = { x: mix(next.root.x, center.x, fraction), y: 0, z: mix(next.root.z, center.z, fraction) };
   const opening = { ...next, root, home: root, yaw: Math.PI, end: 0, tossEnabled: false };
   openingBases.set(next, opening);

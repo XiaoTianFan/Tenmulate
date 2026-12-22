@@ -5,18 +5,47 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Match, Point } from '../collaboration/match/decode.mjs';
 import { COURT } from '../src/domain/court';
 import { OpponentRig } from '../src/engine/rendering/OpponentRig';
+import { replayBallScale } from '../src/engine/rendering/TennisScene';
 import { ReplayPartner } from '../src/engine/rendering/ReplayPartner';
 import { OPPONENT_MOTION, receivingFocus } from '../src/engine/session/opponentTimeline';
 import { MAX_OPPONENT_SPEED } from '../src/engine/session/courtTravel';
-import { homeOrbit, orbitCamera, panOrbit, rotateOrbit, zoomOrbit } from '../src/match-replay/orbit';
-import { sampleMatch } from '../src/match-replay/sample';
+import { homeOrbit, parisHomeOrbit, orbitCamera, panOrbit, rotateOrbit, zoomOrbit } from '../src/match-replay/orbit';
+import { sampleMatch, volleySample } from '../src/match-replay/sample';
 import { reconstruct } from '../src/match-replay/timeline';
+
+it('keeps regulation size at the strings and smoothly restores the distance highlight', () => {
+  for (const contrast of [false, true]) {
+    expect(replayBallScale(1.5, contrast) * 1.34).toBeCloseTo(1);
+    expect(replayBallScale(15, contrast)).toBeCloseTo(contrast ? 1.24 : 1);
+    for (let i = 1; i <= 100; i++) {
+      const delta = replayBallScale(i/10, contrast) - replayBallScale((i-1)/10, contrast);
+      expect(delta).toBeGreaterThanOrEqual(0);
+      expect(delta).toBeLessThan(.015);
+    }
+  }
+});
 
 const { data } = sampleMatch;
 const [first, gap, changedEnds] = data.points;
 afterEach(() => vi.restoreAllMocks());
 
 describe('movable court camera', () => {
+  it('includes both players behind the baselines in the compact practice hall', () => {
+    const rad = Math.PI / 180, aspect = 16 / 9;
+    const camera = orbitCamera(parisHomeOrbit, aspect, true);
+    const yaw = camera.yaw * rad, pitch = camera.pitch * rad;
+    expect(camera.behindBaseline + COURT.halfLength).toBeLessThan(18.5);
+    expect(camera.eyeHeight).toBeLessThan(9.3);
+    for (const z of [-13.45, 13.45]) for (const x of [-4, 4]) for (const y of [0, 2.1]) {
+      const dx = x - camera.lateral, dz = z + COURT.halfLength + camera.behindBaseline;
+      const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+      const depth = ahead * Math.cos(pitch) + (y - camera.eyeHeight) * Math.sin(pitch);
+      const u = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+      const v = (y - camera.eyeHeight) * Math.cos(pitch) - ahead * Math.sin(pitch);
+      expect(Math.max(Math.abs(u), aspect * Math.abs(v))).toBeLessThan(depth * Math.tan(camera.fov * rad / 2));
+    }
+  });
+
   it('looks at the same target while orbiting and keeps the lens inside the playable venue', () => {
     const before = { ...homeOrbit };
     for (let angle = -400; angle < 450; angle += 11) {
@@ -165,8 +194,29 @@ it('anchors the actual rigid racket on each side, including high contacts and re
   try {
     expect(near.state).toBe('ready');
     const player = scene.getObjectByName('Near replay player')!;
+    const held = scene.getObjectByName('First-person racket')!;
+    const arms = scene.getObjectByName('First-person grip')!;
     expect(player.visible).toBe(false);
-    for (const match of [data, wideMatch]) for (const point of match.points) for (const viewer of match.players) {
+    expect(held.visible).toBe(false);
+    const demo = volleySample.data, serve = demo.points[0];
+    const serving = reconstruct(demo, serve, 'A');
+    const receiving = reconstruct(demo, serve, 'B');
+    // The opening shot starts at toss release. The same palm, lift and
+    // ball position should appear on a seek, in 3D and in first person.
+    const release = serving.frameAt(0, 16 / 9, false)!;
+    expect(release.viewerSwing?.lower).toBe(0);
+    expect(release.serviceCue).toBe('near');
+    expect(receiving.frameAt(0, 16 / 9, false)?.serviceCue).toBe('far');
+    const ball = near.draw(release)!;
+    expect(ball.y).toBeGreaterThan(1);
+    expect(arms.visible).toBe(true);
+    const flight = near.draw(serving.frameAt(160, 16 / 9, false)!)!;
+    expect(flight.y).toBeGreaterThan(ball.y);
+    expect(near.draw(serving.frameAt(0, 16 / 9, false, homeOrbit)!)).toEqual(ball);
+    expect(near.draw(release)).toEqual(ball);
+    expect(serving.frameAt(serve.shots[0].tMs, 16 / 9, false)?.serviceCue).toBeUndefined();
+    near.hide();
+    for (const match of [data, wideMatch, volleySample.data]) for (const point of match.points) for (const viewer of match.players) {
       const timeline = reconstruct(match, point, viewer);
       for (const shot of [...point.shots].reverse()) {
         if (!shot.track) continue;
@@ -178,8 +228,19 @@ it('anchors the actual rigid racket on each side, including high contacts and re
         const contact = rig.getObjectByName('RacketContact')!.getWorldPosition(new Vector3());
         expect(contact.distanceTo(new Vector3().copy(f.ball!))).toBeLessThan(.001);
         expect(player.visible).toBe(true);
-        near.draw(timeline.frameAt(shot.tMs, 16 / 9, false)!);
+        expect(held.visible || arms.visible).toBe(false);
+        const eye = timeline.frameAt(shot.tMs, 16 / 9, false)!;
+        near.draw(eye);
         expect(player.visible).toBe(false);
+        expect(held.visible).toBe(!!eye.viewerSwing);
+        expect(arms.visible).toBe(held.visible);
+        if (viewer === shot.playerId) {
+          expect(held.visible).toBe(true);
+          const face = held.getObjectByName('RacketContact')!.getWorldPosition(new Vector3());
+          expect(face.distanceTo(new Vector3().copy(f.ball!))).toBeLessThan(.001);
+          near.hide();
+          expect(held.visible || arms.visible).toBe(false);
+        }
       }
     }
   } finally { near.dispose(); far.dispose(); }
