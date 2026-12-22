@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v28
+`replay` · **active** · v29
 
-Session `e76c18798109` · Until `2026-12-22 23:39:10` UTC
+Session `e76c18798109` · Until `2026-12-22 23:54:31` UTC
 
-Direct JSON and progressive playback verified locally. Reviewing 60 fps export, first-person motion, landing gaze and indoor practice hall.
+Verified reviewed revisions, Paris practice hall and 1080p 60 fps POV export. Checking stacked export and the release build.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
