@@ -31,8 +31,8 @@ Replay PR 15 passed CI and both 32 MiB browser imports with reader PR 14. Review
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **handoff** · v13
+`contract` · **active** · v14
 
-Session `-` · Until `-` UTC
+Session `ffb43d9d3e5e` · Until `2026-12-22 12:19:04` UTC
 
-Reader PR 14 verified with both 32 MiB browser import paths and the reviewed editor. All checks passed. Rollout order in issue 5.
+Recheck and release shared 32 MiB reader without changing the file format.
