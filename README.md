@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **handoff** · v3
+`video` · **active** · v4
 
-Session `-` · Until `-` UTC
+Session `e610286093c8` · Until `2026-12-22 08:47:27` UTC
 
-Contributor PR ready for review. Checks passed. Next export reviewed synthetic points and gaps using the shared draft.
+Building reviewed synthetic export with source timing, gaps and revision checks for v1-draft.1.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
