@@ -23,11 +23,11 @@ Test a larger analysis limit with both readers and document the player workflow.
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v6
+`replay` · **active** · v7
 
-Session `e45c892ac0da` · Until `2026-12-22 10:48:17` UTC
+Session `e45c892ac0da` · Until `2026-12-22 11:01:48` UTC
 
-Verify both imports with 32 MiB synthetic analyses and derive UI size labels from the shared decoder.
+Both browser imports passed with 32 MiB dense data. The larger file warning and release checks passed. Preparing the UI update.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
