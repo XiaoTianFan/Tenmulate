@@ -23,11 +23,11 @@ Two dense 32 MiB transfers passed. Full bilingual participant flow succeeded thr
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v7
+`replay` · **handoff** · v8
 
-Session `e45c892ac0da` · Until `2026-12-22 11:01:48` UTC
+Session `-` · Until `-` UTC
 
-Both browser imports passed with 32 MiB dense data. The larger file warning and release checks passed. Preparing the UI update.
+Replay PR 15 passed CI and both 32 MiB browser imports with reader PR 14. Review together. Older builds still need smaller exports.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
