@@ -44,12 +44,23 @@ export default function MatchReplayScreen(props: Props) {
   const [manual, setManual] = useState(false);
   const serial = useRef(0);
   const accept: OpenMatch = (bundle, source, folder) => {
-    if (source === 'study' || location.hash === '#paris' || location.hash === '#volley') {
-      const example = source === 'study' ? '#paris' : '';
+    if (source === 'sample' || location.hash === '#paris' || location.hash === '#volley') {
+      const example = source === 'sample' ? '#volley' : '';
       history.replaceState(history.state, '', location.pathname + location.search + example);
     }
     setVisit({ bundle, source, folder: bundle.data.coverage === 'whole-match' ? undefined : folder, serial: ++serial.current });
   };
+  // Following a bookmark in an already-open tab can change only the hash.
+  // Keep imported matches intact, including an in-progress YM transfer.
+  useEffect(() => {
+    if (!props.active || (visit?.source !== 'sample' && visit?.source !== 'study')) return;
+    const switchDemo = () => {
+      const next = initialVisit();
+      if (next && next.source !== visit.source) setVisit(next);
+    };
+    window.addEventListener('hashchange', switchDemo);
+    return () => window.removeEventListener('hashchange', switchDemo);
+  }, [props.active, visit?.source]);
   // A verified or locally imported match remains in this mounted tab
   // even when the user visits another section.
   useLayoutEffect(() => {
@@ -192,7 +203,8 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
   }, [pause]);
   const close = useCallback(() => { setDialog(null); setDropped(undefined); }, []);
   const changeDemo = useCallback(() => {
-    const next = demoFor(source === 'sample' ? '#paris' : '');
+    // Clearing a local or YM match also returns to the nine-point default.
+    const next = demoFor(source === 'study' ? '#volley' : '');
     close();
     accept(next.bundle, next.source);
   }, [accept, close, source]);

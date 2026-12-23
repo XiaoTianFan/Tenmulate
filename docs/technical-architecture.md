@@ -521,9 +521,12 @@ from TV transport. Screen mirroring remains a device/receiver function.
 
 ## Match replay, free camera and video export
 
-The initial example uses a synthetic point with two moving practice models.
-The explicit `#paris` route selects a nine-point court and ball study. Its
-recording descriptor carries a placeholder digest of the UTF-8 string
+The initial replay and `#paris` both open the nine-point Paris ball study.
+The `#volley` link opens a synthetic point with two moving practice models.
+A change to the URL fragment switches examples only while viewing a demo.
+Clearing an import restores the default.
+
+The Paris study's recording descriptor carries a placeholder digest of the UTF-8 string
 `Tenmulate Paris practice demo` followed by a newline. The visit supplies
 the presentation mode to both the viewer and the exporter. Imported packages
 from the editor, local JSON files and YM always request the players.

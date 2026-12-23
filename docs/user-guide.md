@@ -718,18 +718,19 @@ playback speeds. Changing measurement inputs removes the option until re-estimat
 
 ## Match Replay
 
-Open [**Match Replay**](https://tenmulate.xiaotianfanx.com/match-replay) to
-try a synthetic serve, approach and volley in the Paris practice hall.
-Press **Play** to follow the short return and the backhand volley to the
-right. In first person, watch the opponent across the net and your own hands
-and racket during strokes. Switch to **Player B** or **3D** for another angle.
-You can also [watch the exported example](images/net-approach.mp4) at 60 fps.
+Open [**Match Replay**](https://tenmulate.xiaotianfanx.com/match-replay)
+to review nine points and 58 estimated shots from Paris Masters practice.
+Select **Point 2** and the third shot for the forehand volley. Switch to
+**Player B** or **3D** for another angle. This study and its exports show
+the court and ball only.
 
-Choose [**Paris ball study · 9 points**](https://tenmulate.xiaotianfanx.com/match-replay#paris)
-in the sidebar or in the compact point selector to follow 58 estimated
-shots from Paris Masters practice. Select **Point 2** and the third shot
-for the forehand volley. This study and its exports show the court and ball
-only. Select **Motion demo** to return to the players.
+Choose [**Motion demo**](https://tenmulate.xiaotianfanx.com/match-replay#volley)
+in the sidebar or compact point selector for a synthetic serve, approach
+and volley. Press **Play** to follow the short return and backhand volley
+to the right. Watch the opponent and your own hands and racket in first
+person, or choose **3D** to see both players. You can also
+[watch the exported example](images/net-approach.mp4) at 60 fps.
+Select **Paris ball study · 9 points** to return to the default replay.
 
 Choose **Play all** to start at the first point. On a narrow screen, open
 **Match details** with the information icon to find **Play all**. Turn
