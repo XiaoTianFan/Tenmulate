@@ -398,12 +398,10 @@ export class TennisScene {
       this.replayStartup.cancel();
       this.nearPlayer?.hide();
       this.ball.scale.setScalar(this.highContrastBall ? 1.24 : 1);
-    } else if (read.courtOnly) {
+    } else if (!read.orbit) {
       this.nearPlayer?.hide();
-      this.opponent.group.visible = false;
     } else if (!this.nearPlayer) {
-      // Request both independent mixers together. Capture must not race a
-      // delayed first stroke, even when the selected point opens on a gap.
+      // Allocate the second skeleton and mixer only on entering 3D.
       this.nearPlayer = new ReplayPartner(this.scene, () => { this.pausedFrame = undefined; });
       this.nearPlayer.light(this.sun, resolveVenueLighting(this.environmentConfiguration).fixtureScale);
     }
@@ -439,10 +437,9 @@ export class TennisScene {
   private replayAssets(): 'loading' | 'ready' | 'error' {
     const venue = this.activeAuthoredArena?.state.status;
     if (this.contextLost || !this.replay || venue === 'error') return 'error';
-    if (!this.replay.courtOnly) {
-      if (this.nearPlayer?.state === 'error' || this.canvas.dataset.opponentAsset === 'error') return 'error';
-      if (this.nearPlayer?.state !== 'ready' || this.canvas.dataset.opponentAsset !== 'ready') return 'loading';
-    }
+    const near = this.replay.orbit ? this.nearPlayer?.state : 'ready';
+    if (near === 'error' || this.canvas.dataset.opponentAsset === 'error') return 'error';
+    if (near !== 'ready' || this.canvas.dataset.opponentAsset !== 'ready') return 'loading';
     return venue === 'ready' && this.audience.state.status !== 'loading' ? 'ready' : 'loading';
   }
 

@@ -29,13 +29,10 @@ Hashing reads local video chunks without uploading them.
 
 The [Paris practice demo](../src/match-replay/paris.json) uses estimated
 trajectories fitted to the [2023 Paris Masters practice recording](https://www.youtube.com/watch?v=C4Gl-T2dtss).
-It contains anonymous A/B camera references and modeled ball paths. No source
-video, audio, player models or recording identifiers ship in this demo.
-
-The [example replay](images/net-approach.mp4) was exported from the
-[synthetic net approach](../src/match-replay/approach.json) in the Paris
-practice hall using the bundled athlete and motions. It contains no source
-footage, personal recordings or recorded match data.
+It contains anonymous A/B positions and estimated ball paths. The bundled
+practice models perform stock strokes at the supplied contact times. Recording
+metadata supports local file verification. The source video and its audio
+are excluded from the app.
 
 ## Browser motion analysis
 

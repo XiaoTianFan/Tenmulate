@@ -6,7 +6,7 @@ import { t } from '../i18n/locale';
 import { importMatch, validDigest, type ImportSource } from './import';
 import { appendPoints, folderPicker, readRevision, type FollowError, type PointFolder } from './follow';
 
-export type ReplaySource = 'sample' | 'study' | 'ym' | ImportSource['kind'];
+export type ReplaySource = 'demo' | 'ym' | ImportSource['kind'];
 export const messages: Record<FollowError, string> = {
   continuity: 'This file changes earlier points or skips a revision. Open it separately to replace the replay.',
   folder: 'Choose a local review folder containing r0000000001.json and allow read access.',

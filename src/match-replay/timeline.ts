@@ -9,12 +9,9 @@ import type { CameraConfiguration } from '../engine/rendering/TennisScene';
 import { REPLAY_MOTION } from '../engine/session/courtTravel';
 import { movementRelease, recoveryTiming } from '../engine/session/opponentRecovery';
 import type { IncomingContact } from '../engine/session/bounceContact';
-import { motionClip, motionEvent, sampleOpponentTimeline, type MotionEvent, type MotionSample } from '../engine/session/opponentTimeline';
+import { motionEvent, sampleOpponentTimeline, type MotionEvent, type MotionSample } from '../engine/session/opponentTimeline';
 import type { Alternative } from './alternative';
 import { ballAt, flightPath, knotPosition, lastAt, originalFlight, vec, type Flight } from './flight';
-
-// Chosen by the replay UI, never inferred from an analysis ID or player name.
-export type ReplayPresentation = 'players' | 'ball-study';
 
 export type ReplayFrame = {
   timeSeconds: number;
@@ -23,8 +20,6 @@ export type ReplayFrame = {
   motion: MotionSample | null;
   /** Solved in the opposite, far-facing coordinate frame. Only needed in 3D. */
   nearMotion?: MotionSample | null;
-  /** First person draws the animated grip and racket, in the same coordinates. */
-  viewerSwing?: { sample: MotionSample; lower: number };
   /** Only before a serve with no recorded ball. The renderer has the palm pose. */
   serviceCue?: 'near' | 'far';
   impact?: MotionSample;
@@ -233,15 +228,13 @@ function planActor(data: Match, point: Point, hits: readonly ViewShot[], viewer:
 
 /** Materialize one point only. All sampling is a function of source time and
  * viewpoint, so a seek never depends on which frames have been played. */
-export function reconstruct(data: Match, point: Point, viewer: string, branch: Alternative | null = null,
-  presentation: ReplayPresentation = 'players') {
-  const courtOnly = presentation === 'ball-study';
+export function reconstruct(data: Match, point: Point, viewer: string, branch: Alternative | null = null) {
   const hits = pointView(data, point, viewer) ?? [];
   const surface = courtSurface(data.surface);
   const positions = posePositions(data, point, hits, viewer);
   const events = branch ? [] : planActor(data, point, positions, viewer, surface);
   // The same far-side IK and movement constraints work for both players.
-  // Delay the second plan until an own stroke approaches or the user orbits.
+  // Only an orbit view or the untracked service toss needs the second plan.
   const hasTrack = hits.some(hit => hit.samples?.length);
   const opposite = data.players.find(id => id !== viewer)!;
   let nearActor: { positions: readonly ViewShot[]; events: MotionEvent[] } | undefined;
@@ -324,7 +317,7 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
       cached = flight;
       path = flight ? flightPath(flight) : null;
     }
-    const current = positions[i], next = branch ? undefined : positions[i + 1];
+    const next = branch ? undefined : positions[i + 1];
     const preparing = !branch && !ball && !!next && point.shots[i + 1]?.stroke === 'serve';
     const base = {
       timeSeconds, estimatedPlayers, camera: orbit ? orbitCamera(orbit, aspect, paris) : gaze(ms, aspect, followFeet(ms, i, feet!)),
@@ -333,46 +326,26 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
       mark: marker(branch ? alternativeLanding : landings[preparing ? i + 1 : i], ms),
     };
     const serving = preparing && next.actor === viewer;
-    if (courtOnly) {
-      // Keep the service toss and gaze timing, without handing a pose to
-      // either scene rig. The same frames feed interactive and video views.
-      const cue = preparing ? sampleOpponentTimeline(serving ? partner().events : events, timeSeconds)?.toss : null;
-      const toss = cue && serving ? { x: -cue.x, y: cue.y, z: -cue.z } : cue;
-      return { ...base, motion: null, ball: ball ?? toss ?? null };
-    }
     const other = feetAt(positions, i, branch?.anchor.tMs ?? ms, 'opponent');
     const pose = other && sampleOpponentTimeline(events, timeSeconds);
     const motion = pose ?? ready(other, racketHand(data, opposite));
-    const before = next?.actor === viewer ? next.tMs - ms : Infinity;
-    const after = current?.actor === viewer ? ms - current.tMs : Infinity;
-    const ownIndex = before < after ? i + 1 : i;
-    const age = Math.min(before / 520, after / 590);
-    const actor = orbit || serving || age < 1 ? partner() : null;
+    // The near body, grip and contact solve belong to the orbit view only.
+    // In first person a serving viewer still sees the ball leave the hand.
+    const actor = orbit ? partner() : null;
     const nearFeet = actor && feetAt(actor.positions, i, ms, 'opponent');
     const near = actor && nearFeet && sampleOpponentTimeline(actor.events, timeSeconds);
-    const nearMotion = orbit && actor ? near ?? ready(nearFeet, racketHand(data, viewer)) : null;
-    // Use the same planted stroke as the orbit view. Ease the racket
-    // below the lens at the edges of the swing instead of popping it in.
-    // A server begins the toss well before the normal racket window.
-    // Follow the authored release clock for a compact or accelerated serve.
-    const server = serving ? near : motion;
-    const release = preparing && server?.event?.index === i + 1 && server.event.tossEnabled
-      ? motionClip(server.event.clip).tossRelease : undefined;
-    const serviceCue = release === undefined ? undefined : serving ? 'near' : 'far';
-    const lifting = serving && release !== undefined;
-    const own = !orbit && near && (lifting || (age < 1 && actor?.events.some(event => event.index === ownIndex)));
-    const t = lifting && near ? Math.max(0, Math.min(1, (release - near.layers[0].time) / .38))
-      : Math.max(0, (age - .42) / .58);
-    const viewerSwing = own ? { sample: near, lower: t * t * (3 - 2 * t) } : undefined;
-    // A rig's toss is an illustrative cue, never added to the analysis or used
-    // to bridge unknown flight data. A tracked ball always takes precedence.
-    const toss = near?.toss ? { x: -near.toss.x, y: near.toss.y, z: -near.toss.z } : motion?.toss;
+    const nearMotion = actor ? near ?? ready(nearFeet, racketHand(data, viewer)) : null;
+    const server = preparing ? (serving ? near ?? sampleOpponentTimeline(partner().events, timeSeconds) : motion) : null;
+    const toss = server?.toss;
+    const cue = server?.event?.index === i + 1 && server.event.tossEnabled;
     return {
       ...base,
       impact: impact(motion, events, timeSeconds),
-      viewerSwing, serviceCue, nearImpact: actor && near ? impact(near, actor.events, timeSeconds) : undefined,
-      motion, nearMotion, ball: ball ?? toss ?? null,
+      serviceCue: cue ? (serving ? (orbit ? 'near' : undefined) : 'far') : undefined,
+      nearImpact: near && actor ? impact(near, actor.events, timeSeconds) : undefined,
+      motion, nearMotion,
+      ball: ball ?? (toss && serving ? { x: -toss.x, y: toss.y, z: -toss.z } : toss ?? null),
     };
   };
-  return { hits, hasTrack, surface, courtOnly, viewAt, frameAt };
+  return { hits, hasTrack, surface, viewAt, frameAt };
 }

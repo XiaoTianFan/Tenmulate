@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { maxBytes } from '../collaboration/match/decode.mjs';
-import { sampleMatch, volleySample } from '../src/match-replay/sample';
+import { sampleMatch, volleySample } from './fixtures/replay';
 import { readMatch } from '../src/match-replay/readMatch';
 import { ballAt, flightPath } from '../src/match-replay/flight';
 import { reconstruct, shotIndex } from '../src/match-replay/timeline';
@@ -16,7 +16,7 @@ const [first, gap, third, partial] = data.points;
 
 describe('browser match imports', () => {
   it('opens the net approach example from the original JSON with an unbroken replay', async () => {
-    const bytes = readFileSync('src/match-replay/approach.json', 'utf8');
+    const bytes = readFileSync('tests/fixtures/approach.json', 'utf8');
     expect(await readMatch({ source: editor, file: file(bytes) })).toEqual({ match: volleySample });
     const { data } = volleySample, point = data.points[0];
     for (const viewer of data.players) {
@@ -24,7 +24,8 @@ describe('browser match imports', () => {
       for (const shot of point.shots) {
         const frame = replay.frameAt(shot.tMs, 16/9, false)!;
         expect(frame.ball).toBeTruthy();
-        if (shot.playerId === viewer) expect(frame.viewerSwing?.lower).toBe(0);
+        expect(frame.motion).toBeTruthy();
+        expect(frame.nearMotion).toBeNull();
       }
       for (let t = point.shots[0].tMs; t < point.shots.at(-1)!.bounce!.tMs; t += 17) {
         expect(replay.viewAt(t).ball).toBeTruthy();
@@ -132,7 +133,8 @@ describe('point reconstruction', () => {
         const simulated = reconstruct(data, point, viewer, branch);
         expect(simulated.frameAt(hit.tMs, 1.7, true)?.ball).toEqual(before.ball);
         const stroke = simulated.frameAt(hit.tMs, 1.7, false)!;
-        expect(stroke.viewerSwing?.sample.event?.index).toBe(i);
+        expect(stroke.nearMotion).toBeNull();
+        expect(stroke.nearImpact).toBeUndefined();
         expect(stroke.motion?.event).toBeNull();
         expect(stroke.path).toBeNull();
         expect(stroke.mark).toBeTruthy();

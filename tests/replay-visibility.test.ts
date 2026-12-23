@@ -1,7 +1,7 @@
 import { homeOrbit } from '../src/match-replay/orbit';
 import { expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { sampleMatch, volleySample } from '../src/match-replay/sample';
+import { sampleMatch, volleySample } from './fixtures/replay';
 import { reconstruct } from '../src/match-replay/timeline';
 import { cameraRotationRadians } from '../src/domain/camera';
 import { COURT } from '../src/domain/court';
@@ -39,7 +39,7 @@ it.each([.83, 1.85, 2.4])('keeps contacts and the other player in the first-pers
   expect(inside / count).toBeGreaterThan(.99);
 });
 
-it.each([.7, .83, 1.25, 1.55, 16 / 9])('leaves space for the racket at a wide volley at aspect %s', aspect => {
+it.each([.7, .83, 1.25, 1.55, 16 / 9])('keeps the ball in frame at a wide volley at aspect %s', aspect => {
   const { data } = volleySample;
   const point = data.points[0], shot = point.shots.at(-1)!;
   const r = reconstruct(data, point, shot.playerId);
@@ -72,7 +72,7 @@ it('hides only the trajectory when toggled at any contact, from either end and i
         expect(clear.ball).toBeTruthy();
         expect(clear.motion).toBeTruthy();
         if (orbit) expect(clear.nearMotion).toBeTruthy();
-        else if (shot.playerId === id) expect(clear.viewerSwing).toBeTruthy();
+        else expect(clear.nearMotion).toBeNull();
         expect(clear.path).toBeNull();
         expect(line.path).toBeInstanceOf(Float32Array);
         expect(!!clear.mark).toBe(!!shot.bounce);

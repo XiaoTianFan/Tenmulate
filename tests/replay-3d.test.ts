@@ -10,7 +10,8 @@ import { ReplayPartner } from '../src/engine/rendering/ReplayPartner';
 import { OPPONENT_MOTION, receivingFocus } from '../src/engine/session/opponentTimeline';
 import { MAX_OPPONENT_SPEED } from '../src/engine/session/courtTravel';
 import { homeOrbit, parisHomeOrbit, orbitCamera, panOrbit, rotateOrbit, zoomOrbit } from '../src/match-replay/orbit';
-import { sampleMatch, volleySample } from '../src/match-replay/sample';
+import { parisDemo } from '../src/match-replay/sample';
+import { sampleMatch, volleySample } from './fixtures/replay';
 import { reconstruct } from '../src/match-replay/timeline';
 
 it('keeps regulation size at the strings and smoothly restores the distance highlight', () => {
@@ -194,29 +195,29 @@ it('anchors the actual rigid racket on each side, including high contacts and re
   try {
     expect(near.state).toBe('ready');
     const player = scene.getObjectByName('Near replay player')!;
-    const held = scene.getObjectByName('First-person racket')!;
-    const arms = scene.getObjectByName('First-person grip')!;
+    expect(scene.getObjectByName('First-person racket')).toBeUndefined();
+    expect(scene.getObjectByName('First-person grip')).toBeUndefined();
     expect(player.visible).toBe(false);
-    expect(held.visible).toBe(false);
     const demo = volleySample.data, serve = demo.points[0];
     const serving = reconstruct(demo, serve, 'A');
     const receiving = reconstruct(demo, serve, 'B');
-    // The opening shot starts at toss release. The same palm, lift and
-    // ball position should appear on a seek, in 3D and in first person.
+    // The viewer sees the toss without a second rig. Orbit still follows
+    // the modeled palm, and the receiver sees the server's hand.
     const release = serving.frameAt(0, 16 / 9, false)!;
-    expect(release.viewerSwing?.lower).toBe(0);
-    expect(release.serviceCue).toBe('near');
+    expect(release.nearMotion).toBeNull();
+    expect(release.serviceCue).toBeUndefined();
     expect(receiving.frameAt(0, 16 / 9, false)?.serviceCue).toBe('far');
-    const ball = near.draw(release)!;
-    expect(ball.y).toBeGreaterThan(1);
-    expect(arms.visible).toBe(true);
-    const flight = near.draw(serving.frameAt(160, 16 / 9, false)!)!;
-    expect(flight.y).toBeGreaterThan(ball.y);
-    expect(near.draw(serving.frameAt(0, 16 / 9, false, homeOrbit)!)).toEqual(ball);
-    expect(near.draw(release)).toEqual(ball);
+    expect(near.draw(release)).toBeUndefined();
+    expect(release.ball!.y).toBeGreaterThan(1);
+    expect(serving.frameAt(160, 16 / 9, false)!.ball!.y).toBeGreaterThan(release.ball!.y);
+    const orbit = serving.frameAt(0, 16 / 9, false, homeOrbit)!;
+    expect(orbit.serviceCue).toBe('near');
+    expect(near.draw(orbit)!.y).toBeGreaterThan(1);
+    expect(near.draw(release)).toBeUndefined();
+    expect(player.visible).toBe(false);
     expect(serving.frameAt(serve.shots[0].tMs, 16 / 9, false)?.serviceCue).toBeUndefined();
     near.hide();
-    for (const match of [data, wideMatch, volleySample.data]) for (const point of match.points) for (const viewer of match.players) {
+    for (const match of [data, wideMatch, volleySample.data, parisDemo.data]) for (const point of match.points) for (const viewer of match.players) {
       const timeline = reconstruct(match, point, viewer);
       for (const shot of [...point.shots].reverse()) {
         if (!shot.track) continue;
@@ -226,21 +227,15 @@ it('anchors the actual rigid racket on each side, including high contacts and re
         near.draw(f);
         const rig = viewer === shot.playerId ? player : far.group;
         const contact = rig.getObjectByName('RacketContact')!.getWorldPosition(new Vector3());
-        expect(contact.distanceTo(new Vector3().copy(f.ball!))).toBeLessThan(.001);
+        expect(contact.distanceTo(new Vector3().copy(f.ball!)), shot.shotId).toBeLessThan(.001);
         expect(player.visible).toBe(true);
-        expect(held.visible || arms.visible).toBe(false);
         const eye = timeline.frameAt(shot.tMs, 16 / 9, false)!;
         near.draw(eye);
         expect(player.visible).toBe(false);
-        expect(held.visible).toBe(!!eye.viewerSwing);
-        expect(arms.visible).toBe(held.visible);
-        if (viewer === shot.playerId) {
-          expect(held.visible).toBe(true);
-          const face = held.getObjectByName('RacketContact')!.getWorldPosition(new Vector3());
-          expect(face.distanceTo(new Vector3().copy(f.ball!))).toBeLessThan(.001);
-          near.hide();
-          expect(held.visible || arms.visible).toBe(false);
-        }
+        expect(eye.nearMotion).toBeNull();
+        expect(eye.nearImpact).toBeUndefined();
+        expect(eye.motion).toEqual(f.motion);
+        expect(eye.ball).toEqual(f.ball);
       }
     }
   } finally { near.dispose(); far.dispose(); }

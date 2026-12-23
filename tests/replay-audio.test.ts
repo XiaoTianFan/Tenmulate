@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { pointView } from '../collaboration/match/view.mjs';
 import { simulate } from '../src/match-replay/alternative';
 import { replayCues, ReplayCueQueue, REPLAY_LOOKAHEAD_MS } from '../src/match-replay/replayCues';
-import { sampleMatch, volleySample } from '../src/match-replay/sample';
+import { sampleMatch, volleySample } from './fixtures/replay';
 
 const { data } = volleySample;
 const point = data.points[0];

@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { MatchPackage } from '../collaboration/match/decode.mjs';
 import { appendPoints, readRevision, type PointFolder } from '../src/match-replay/follow';
 import { readMatch } from '../src/match-replay/readMatch';
-import { sampleMatch } from '../src/match-replay/sample';
+import { sampleMatch } from './fixtures/replay';
 
 vi.mock('../src/match-replay/import', () => ({
   importMatch: (request: Parameters<typeof readMatch>[0]) => readMatch(request),

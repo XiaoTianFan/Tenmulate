@@ -720,23 +720,16 @@ playback speeds. Changing measurement inputs removes the option until re-estimat
 
 Open [**Match Replay**](https://tenmulate.xiaotianfanx.com/match-replay)
 to review nine points and 58 estimated shots from Paris Masters practice.
-Select **Point 2** and the third shot for the forehand volley. Switch to
-**Player B** or **3D** for another angle. This study and its exports show
-the court and ball only.
-
-Choose [**Motion demo**](https://tenmulate.xiaotianfanx.com/match-replay#volley)
-in the sidebar or compact point selector for a synthetic serve, approach
-and volley. Press **Play** to follow the short return and backhand volley
-to the right. Watch the opponent and your own hands and racket in first
-person, or choose **3D** to see both players. You can also
-[watch the exported example](images/net-approach.mp4) at 60 fps.
-Select **Paris ball study · 9 points** to return to the default replay.
+Select **Point 2** and the third shot for the forehand volley. Follow the
+opponent from either player's perspective, or choose **3D** to watch both
+players. The practice models use estimated movement timed to the contacts.
+The Paris hall opens by default. Change the venue in **Court & sound**.
 
 Choose **Play all** to start at the first point. On a narrow screen, open
 **Match details** with the information icon to find **Play all**. Turn
 **Play next point** off to stop at the end of each point.
 
-![Player A's view of a forehand in the synthetic sample, with the point list, contact times and alternate shots](images/match-replay.jpg)
+![Player A approaching the net for the forehand volley on point two in the Paris practice hall](images/match-replay.jpg)
 
 ### Open a reviewed analysis
 
@@ -763,7 +756,7 @@ For older 16 MiB readers, use a compatible export. Preserve the original bytes
 and the matching revision digest. Opening a valid file replaces the current replay.
 Canceling or failing validation leaves it intact. No account sign-in, video or
 recording link is needed here. Analysis stays in the current tab and survives
-switching sections. Use **Match details → Clear and show sample**, reload or
+switching sections. Use **Match details → Clear and show Paris practice**, reload or
 close the tab to clear it. Practice saves and official results are independent.
 An app update can finish in the background while you review a match. Save
 your export before reopening the app to use that update.
@@ -791,8 +784,8 @@ latest complete file instead.
   Match details associates A and B with the two IDs in file order. The opposite
   player uses a neutral practice model. Its stock strokes follow recorded
   contact times, with estimated recovery and preparation between hits.
-  In first person, watch the tossing hand on serves and the racket as it
-  meets the ball. The toss and arm movements are estimates.
+  First person keeps your hands and racket out of view. You can still
+  see the service toss, ball, landing marker and the opponent's swing.
   The view starts turning toward a known landing before the strike, follows
   the approach and holds through the bounce. Missing evidence can leave a
   swing or a landing cue unavailable.
@@ -846,6 +839,8 @@ latest complete file instead.
 2. For a comparison, select the exact local file used for the analysis. A watch
    link, a different edit, or a fresh transcode cannot establish the same
    timeline. A source mismatch stops export before the first frame.
+   For the Paris example, use the original 112-second practice excerpt.
+   The recording stays on your device.
    **Include racket and bounce sounds** follows your replay sound setting.
    Clear it for a silent video. If you select **Include court audio** for a
    comparison, the original sound replaces those effects. Use mono or stereo

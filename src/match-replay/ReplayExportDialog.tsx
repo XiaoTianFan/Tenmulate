@@ -1,7 +1,6 @@
 import { Download, FileVideo, Share, Video } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Match } from '../../collaboration/match/decode.mjs';
-import type { ReplayPresentation } from './timeline';
 import type { EnvironmentConfiguration } from '../domain/environment';
 import { useAudioSettings } from '../hooks/useAudioSettings';
 import { Modal } from '../components/Modal';
@@ -16,13 +15,13 @@ import type { RenderProgress } from './renderReplayVideo';
 import { timestamp } from './useReplayClock';
 
 type Props = {
-  environment: EnvironmentConfiguration; presentation: ReplayPresentation; initialGuide: boolean; demo: boolean;
+  environment: EnvironmentConfiguration; initialGuide: boolean;
   unavailable: boolean; data: Match; current: number; viewer: string;
   renderer: RefObject<ReplayRenderer | null>; close: () => void;
 };
 const size = (bytes: number) => bytes < 100000 ? t('{n} kB', { n: Math.ceil(bytes / 1000) }) : t('{n} MB', { n: (bytes / 1e6).toFixed(1) });
 
-export function ReplayExportDialog({ unavailable, environment, presentation, initialGuide, demo, data, current, viewer, renderer, close }: Props) {
+export function ReplayExportDialog({ unavailable, environment, initialGuide, data, current, viewer, renderer, close }: Props) {
   const { audioLevels, soundEnabled } = useAudioSettings();
   const hasImpacts = audioLevels.contact > 0 || audioLevels.bounce > 0;
   const [range, setRange] = useState('all');
@@ -84,7 +83,7 @@ export function ReplayExportDialog({ unavailable, environment, presentation, ini
       signal.throwIfAborted();
       const { renderReplayVideo } = await loadVideoTools(() => import('./renderReplayVideo'), signal);
       signal.throwIfAborted();
-      const file = await renderReplayVideo({ data, presentation, destination, recording: stacked ? recording : undefined, selection, plan,
+      const file = await renderReplayVideo({ data, destination, recording: stacked ? recording : undefined, selection, plan,
         mix: { environment, levels: audioLevels },
         renderer, signal, progress: value => { if (!signal.aborted) setProgress(value); } });
       if (!signal.aborted) setResult(file);
@@ -145,14 +144,12 @@ export function ReplayExportDialog({ unavailable, environment, presentation, ini
         <strong>{summary} · {size(result.size)}</strong>
         {result.type === 'video/webm' && <small>{t('This browser supports WebM export. Try a browser with H.264 encoding for MP4.')}</small>}
       </> : <>
-        {presentation === 'ball-study' ? <small>{t('The Paris demo exports the court and ball only. Original footage is not included.')}</small>
-          : demo ? <small>{t('This practice point has no original video. Open a recorded match to export a stacked comparison.')}</small>
-          : <div className="replay-segments replay-output" role="group" aria-label={t('Video layout')}>
+        <div className="replay-segments replay-output" role="group" aria-label={t('Video layout')}>
           {[false, true].map(both => <button key={String(both)} aria-pressed={stacked === both} onClick={() => patch({ stacked: both })}>
             <span className="replay-layout" aria-hidden="true">{both && <i/>}<i/></span>
             {both ? t('Original above POV') : t('First person only')}
           </button>)}
-        </div>}
+        </div>
         {stacked && <>
           <label className="replay-file"><FileVideo size={23}/><span><strong>{recording?.name || t('Choose original video')}</strong>
             <small>{t('Exact file used for analysis · {size}', { size: size(data.recording.size) })}</small></span>
@@ -201,9 +198,7 @@ export function ReplayExportDialog({ unavailable, environment, presentation, ini
               {t('Use points {first}–{last}', { first: smaller.first + 1, last: smaller.last + 1 })}
             </button>}
           </>}
-          <small>{presentation === 'ball-study'
-            ? t('Only the original point sequence is exported. Files stay on this device.')
-            : t('Only the original point sequence is exported. Player motion is approximate. Files stay on this device.')}</small>
+          <small>{t('Only the original point sequence is exported. Player motion is approximate. Files stay on this device.')}</small>
         </div>
       </>}
       {error && <strong role="alert">{error}</strong>}
