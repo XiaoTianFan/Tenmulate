@@ -3,7 +3,7 @@ import type { Match } from '../collaboration/match/decode.mjs';
 import { chooseReplayFile, diskOutput } from '../src/match-replay/exportFile';
 import { exportPlan, fitRange, type ExportSelection } from '../src/match-replay/exportPlan';
 import { aacClock } from '../src/match-replay/audioClock';
-import { sampleMatch } from '../src/match-replay/sample';
+import { sampleMatch } from './fixtures/replay';
 import { verifyRecording } from '../src/match-replay/verifyRecording';
 import { createFrameIndex, frameAt } from '../src/video-comparison/timeline';
 

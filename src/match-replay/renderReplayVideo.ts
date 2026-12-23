@@ -14,13 +14,13 @@ import { diskOutput, outputName, type ReplayCodec } from './exportFile';
 import { drawOverlay } from './exportOverlay';
 import type { ExportPlan, ExportSelection } from './exportPlan';
 import type { ReplayCapture, ReplayRenderer } from './guide';
-import { reconstruct, type ReplayPresentation } from './timeline';
+import { reconstruct } from './timeline';
 import { verifyRecording } from './verifyRecording';
 
 export type RenderProgress = { phase: 'opening' | 'verifying' | 'rendering' | 'finalizing' | 'saving'; fraction: number; remaining?: number };
 type RenderOptions = {
   destination?: { handle: FileSystemFileHandle; codec: ReplayCodec };
-  presentation: ReplayPresentation; mix: ReplayMix;
+  mix: ReplayMix;
   data: Match; selection: ExportSelection; plan: ExportPlan; recording?: File;
   renderer: { current: ReplayRenderer | null }; signal: AbortSignal; progress: (value: RenderProgress) => void;
 };
@@ -105,7 +105,7 @@ export async function renderReplayVideo(options: RenderOptions) {
       if (!file && bytes > MAX_EXPORT_BYTES) throw tooLarge();
       const { point, timeMs, tick } = plan.at(i);
       if (!timeline || previous !== point) {
-        timeline = reconstruct(data, data.points[point], selection.viewer, null, options.presentation);
+        timeline = reconstruct(data, data.points[point], selection.viewer);
         previous = point;
       }
       const original = await frames?.next();

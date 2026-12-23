@@ -4,7 +4,7 @@ import { MatchDetails } from '../src/match-replay/MatchDetails';
 import { setLocale } from '../src/i18n/locale';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { sampleMatch } from '../src/match-replay/sample';
+import { sampleMatch } from './fixtures/replay';
 import { readMatch } from '../src/match-replay/readMatch';
 import { openYM, primeYM, receiveYM, trustedReferrer } from '../src/match-replay/ymTransfer';
 

@@ -9,16 +9,12 @@ import { choiceNames, playerName, pointName, shotName } from './labels';
 import { timestamp } from './useReplayClock';
 
 const sourceLabels: Record<ReplaySource, string> = {
-  sample: 'Motion demo', study: 'Paris Masters practice', editor: 'Editor export', ratings: 'Match download', ym: 'YM Tennis Ranking',
+  demo: 'Paris Masters practice', editor: 'Editor export', ratings: 'Match download', ym: 'YM Tennis Ranking',
 };
 export function replayTitle(source: ReplaySource) { return t(sourceLabels[source]); }
 
-export function otherDemo(source: ReplaySource) {
-  return source === 'study' ? t('Motion demo') : t('Paris ball study · 9 points');
-}
 const sourceNotes: Record<ReplaySource, string> = {
-  sample: 'Follow the serve, approach and volley. Switch ends to see the other racket, or choose 3D to watch both players.',
-  study: 'Nine points and 58 shots from practice in Paris. Follow the estimated ball flight from either end or in 3D. Select point 2 for the forehand volley. This demo shows only the court and ball.',
+  demo: 'Nine points and 58 shots from Paris Masters practice. Watch the opponent from either end or choose 3D to see both players. Select point 2 for the forehand volley.',
   editor: 'Opened locally from the video editor.',
   ratings: 'The file matched the SHA-256 you entered.',
   ym: 'Tenmulate verified this analysis against the SHA-256 from your YM match.',
@@ -33,15 +29,13 @@ export function MatchDetails({ bundle, source, index, selected, branch, close, p
   bundle: MatchPackage; source: ReplaySource; index: number; selected: number; branch: Alternative | null;
   close: () => void; playAll: () => void; reset: () => void;
 }) {
-  const demo = source === 'study' || source === 'sample';
+  const demo = source === 'demo';
   const { data } = bundle, point = data.points[index], shot = point.shots[selected];
   const player = (id: string | null) => id ? playerName(data, id) : t('Unknown');
   const surface = { hard: 'Hard', clay: 'Clay', grass: 'Grass', other: 'Other', unknown: 'Unknown' };
   return <Modal title={t('Match details')} onClose={close}
     actions={<>
-      <button className="secondary-button" onClick={reset}>
-        {demo ? otherDemo(source) : t('Clear and show sample')}
-      </button>
+      {!demo && <button className="secondary-button" onClick={reset}>{t('Clear and show Paris practice')}</button>}
       <button className="primary-button inline" onClick={close}>{t('Done')}</button>
     </>}>
     <div className="replay-details">

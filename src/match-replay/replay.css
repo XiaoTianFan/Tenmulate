@@ -41,8 +41,6 @@
 .replay-rail h1 { font-size: clamp(21px, 1.85vw, 28px); letter-spacing: -.035em; }
 .replay-rail .replay-import-open { border-color: #a6b6c1; font-weight: 600; }
 .replay-rail .replay-info { text-align: left; justify-content: space-between; padding: 3px 0; border: 0; }
-.replay-rail .replay-demo-link { justify-content: space-between; color: #b9d8f0; text-align: left; font-size: 14px; padding: 8px 10px; }
-.replay-demo-link svg { flex-shrink: 0; }
 .replay-rail .replay-info svg { color: var(--secondary); }
 .replay-rail h2 { color: var(--secondary); font-weight: 600; font-size: 15px; margin: 0; }
 .replay-inventory, .replay-details-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -169,7 +167,7 @@
   .replay-shell { grid-template: 58px 56px minmax(0, 1fr) / minmax(0, 1fr); }
   .replay-rail { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 0 var(--edge); border-bottom: 1px solid var(--divider); border-right: 0; overflow: visible; }
   .replay-rail > :not(.replay-points) { margin: 0; }
-  .replay-rail h1, .replay-rail .replay-demo-link, .replay-rail .replay-inventory, .replay-rail .replay-points { display: none; }
+  .replay-rail h1, .replay-rail .replay-inventory, .replay-rail .replay-points { display: none; }
   .replay-rail .replay-info { order: -1; gap: 12px; }
   .replay-rail .replay-info small { margin-top: 0; font-size: 12px; }
   .replay-rail .replay-import-open { padding: 5px 12px; }

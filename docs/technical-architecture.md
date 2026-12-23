@@ -521,16 +521,12 @@ from TV transport. Screen mirroring remains a device/receiver function.
 
 ## Match replay, free camera and video export
 
-The initial replay and `#paris` both open the nine-point Paris ball study.
-The `#volley` link opens a synthetic point with two moving practice models.
-A change to the URL fragment switches examples only while viewing a demo.
-Clearing an import restores the default.
-
-The Paris study's recording descriptor carries a placeholder digest of the UTF-8 string
-`Tenmulate Paris practice demo` followed by a newline. The visit supplies
-the presentation mode to both the viewer and the exporter. Imported packages
-from the editor, local JSON files and YM always request the players.
-No name, analysis identifier or recording digest controls presentation.
+The nine-point Paris example opens on a fresh replay visit or when the
+user clears an import. The YM handoff takes priority. The example,
+local imports and YM transfers use a single reconstruction path for both
+interactive playback and export. The example includes the recording's size,
+duration and SHA-256 so that an exact local file can be used for stacked
+export. The recording itself stays outside the app.
 
 Replay stores only scene preferences per starting court and the trajectory
 switch in local storage. It validates preferences on read and falls back to
@@ -597,13 +593,16 @@ These visual estimates are labeled. They cannot supply a missing camera,
 substitute for observed feet when simulating a shot or create new ball samples.
 A shot can initiate recovery before the prior follow-through ends.
 
-Both players have independent mixers on the same neutral rig. The near side
-solves its strokes in the far-side coordinate frame and rotates the result
-by half a turn. First person displays the opponent and the viewer's fitted
-sleeves, forearms, hands and racket during supported swings. Orbit shows the
-complete players. For either server, the model's palm anchors the illustrative
-toss when no recorded ball is present. Its offset decays to zero at the
-recorded strike. Extra travel, acceleration and stroke speed are scoped to
+First person animates the opponent alone. The viewer's service toss comes
+from the timeline when a tracked ball is unavailable. Entering 3D creates
+the near player with an independent mixer on the same neutral rig. The
+near side solves its strokes in the far-side coordinate frame and rotates
+the result by half a turn. A visible server's palm anchors the illustrative
+toss before release. Returning to first person hides the near body and
+shadow. Video capture samples the same first-person frames even if the
+viewer opens export from 3D.
+
+Extra travel, acceleration and stroke speed are scoped to
 replay. Normal practice keeps its movement limits. The optional Paris hall
 uses the indoor hard court with a procedural enclosure, so the court scale
 and replay coordinate transform stay unchanged. Camera motion changes the immutable

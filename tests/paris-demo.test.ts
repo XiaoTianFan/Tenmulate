@@ -3,19 +3,19 @@ import { expect, it } from 'vitest';
 import { exportPlan } from '../src/match-replay/exportPlan';
 import { parisHomeOrbit } from '../src/match-replay/orbit';
 import { readMatch } from '../src/match-replay/readMatch';
-import { demoFor, parisDemo, volleySample } from '../src/match-replay/sample';
+import { parisDemo, parisVisit } from '../src/match-replay/sample';
 import { reconstruct } from '../src/match-replay/timeline';
 
 const { data } = parisDemo;
 
-it('opens the nine-point Paris pack by default, including existing Paris links', () => {
-  expect(demoFor('')).toEqual({ source: 'study', bundle: parisDemo });
-  expect(demoFor('#paris')).toBe(demoFor(''));
-  expect(demoFor('#unknown')).toBe(demoFor(''));
-  expect(demoFor('#volley')).toEqual({ source: 'sample', bundle: volleySample });
+it('opens the Paris package as the sole built-in replay', () => {
+  expect(parisVisit).toEqual({ source: 'demo', bundle: parisDemo });
+  expect(data.recording).toEqual({
+    durationMs: 112033, size: 10552855, sha256: '65be17ba5ac2bbdc722d7d513d129626e71784289732d06cbdbb2285ee731d93',
+  });
 });
 
-it('retains the original nine-point file, server order and all 58 contacts', async () => {
+it('validates the nine-point package, server order and all 58 contacts', async () => {
   const bytes = readFileSync('src/match-replay/paris.json', 'utf8');
   const file = new File([bytes], 'paris.json');
   expect(await readMatch({ source: { kind: 'editor' }, file })).toEqual({ match: parisDemo });
@@ -35,19 +35,32 @@ it('retains the second-point volley, bounce and 60 fps export timing', () => {
   }
 });
 
-it('shows only the court and ball at every demo contact in either POV and orbit', () => {
-  for (const viewer of data.players) for (const point of data.points) {
-    const timeline = reconstruct(data, point, viewer, null, 'ball-study');
-    expect(timeline.courtOnly).toBe(true);
-    for (const shot of point.shots) for (const orbit of [undefined, parisHomeOrbit]) {
-      const frame = timeline.frameAt(shot.tMs, 16 / 9, true, orbit, true)!;
-      expect(frame.ball).toBeTruthy();
-      expect(frame.motion).toBeNull();
-      expect(frame.viewerSwing).toBeUndefined();
-      expect(frame.nearMotion).toBeUndefined();
+it('uses the same opponent for first person, orbit and export across all 58 contacts', () => {
+  for (const viewer of data.players) {
+    const plan = exportPlan(data, { viewer, width: 1280, fps: 60, first: 0, last: 8, stacked: true, audio: true, guide: false });
+    let sampled = 0;
+    for (const segment of plan.segments) {
+      const point = data.points[segment.point];
+      const timeline = reconstruct(data, point, viewer);
+      for (const [i, shot] of point.shots.entries()) {
+        const tick = Math.round((shot.tMs - segment.startMs) * plan.fps / 1000);
+        const { timeMs } = plan.at(segment.firstFrame + tick);
+        expect(timeMs).toBe(shot.tMs);
+        const eye = timeline.frameAt(timeMs, 16 / 9, false)!;
+        const orbit = timeline.frameAt(timeMs, 16 / 9, true, parisHomeOrbit, true)!;
+        expect(eye.ball).toBeTruthy();
+        expect(eye.path).toBeNull();
+        expect(eye.nearMotion).toBeNull();
+        expect(eye.nearImpact).toBeUndefined();
+        expect(eye.motion).toBeTruthy();
+        expect(orbit.motion).toEqual(eye.motion);
+        expect(orbit.nearMotion).toBeTruthy();
+        const hitter = shot.playerId === viewer ? orbit.nearMotion : eye.motion;
+        expect(hitter?.event?.index, shot.shotId).toBe(i);
+        expect(hitter?.event?.contactTime, shot.shotId).toBe(timeMs / 1000);
+        sampled++;
+      }
     }
+    expect(sampled).toBe(58);
   }
-  // Metadata on an imported package must never opt it out of rendering.
-  const local = { ...volleySample.data, analysisId: data.analysisId };
-  expect(reconstruct(local, local.points[0], 'A').courtOnly).toBe(false);
 });

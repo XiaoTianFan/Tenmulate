@@ -4,15 +4,14 @@ import type { Match } from '../../collaboration/match/decode.mjs';
 import { t, useLocale } from '../i18n/locale';
 import type { ReplaySource } from './ImportDialog';
 import { letter, pointName, pointSummary, shotName } from './labels';
-import { otherDemo, replayTitle } from './MatchDetails';
+import { replayTitle } from './MatchDetails';
 import { timestamp } from './useReplayClock';
 
 export function Switch({ checked }: { checked: boolean }) {
   return <span className={'replay-switch' + (checked ? ' on' : '')} aria-hidden="true"/>;
 }
 
-export const ReplayNavigation = memo(function ReplayNavigation({ data, source, current, auto, setAuto, select, playAll, open, changeDemo }: {
-  changeDemo: () => void;
+export const ReplayNavigation = memo(function ReplayNavigation({ data, source, current, auto, setAuto, select, playAll, open }: {
   data: Match; source: ReplaySource; current: number; auto: boolean;
   setAuto: (value: boolean) => void; select: (point: number) => void; playAll: () => void; open: (dialog: 'import' | 'details' | 'export') => void;
 }) {
@@ -25,7 +24,6 @@ export const ReplayNavigation = memo(function ReplayNavigation({ data, source, c
     }
   }, [current]);
   const count = data.points.length;
-  const demoLink = source === 'sample' || source === 'study' ? otherDemo(source) : null;
   return <aside className="replay-rail" aria-label={t('Match replay')}>
     <h1>{t('Match replay')}</h1>
     <div className="replay-actions">
@@ -41,7 +39,6 @@ export const ReplayNavigation = memo(function ReplayNavigation({ data, source, c
         <small>{count === 1 ? t('1 point') : t('{n} points', { n: count })} · {t(data.coverage === 'excerpt' ? 'Excerpt' : 'Full match')}</small></span>
       <Info size={17}/>
     </button>
-    {demoLink && <button className="replay-demo-link" onClick={changeDemo}>{demoLink}<ChevronRight size={16}/></button>}
     <div className="replay-inventory"><h2>{t('Points')}</h2>
       <button onClick={playAll}><ListVideo size={17}/>{t('Play all')}</button>
     </div>
@@ -54,9 +51,8 @@ export const ReplayNavigation = memo(function ReplayNavigation({ data, source, c
     <label className="replay-point-picker">
       <List size={17}/><span>{pointName(current)} / {count}</span><ChevronDown size={15}/>
       <select aria-label={t('Choose point')} value={current}
-        onChange={e => e.currentTarget.value === 'demo' ? changeDemo() : select(Number(e.currentTarget.value))}>
+        onChange={e => select(Number(e.currentTarget.value))}>
         {data.points.map((point, i) => <option key={point.pointId} value={i}>{pointName(i)} · {pointSummary(data, i)}</option>)}
-        {demoLink && <option value="demo">{demoLink}</option>}
       </select>
     </label>
     <button className="replay-auto" role="switch" aria-checked={auto} aria-label={t('Play next point')}

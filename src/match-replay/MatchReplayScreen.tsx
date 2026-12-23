@@ -19,7 +19,7 @@ import { ReplaySettings } from './ReplaySettings';
 import { useReplayAudio } from './useReplayAudio';
 import { ReplayExportDialog } from './ReplayExportDialog';
 import { ReplayNavigation, ShotStrip } from './ReplayNavigation';
-import { demoFor } from './sample';
+import { parisVisit } from './sample';
 import { courtSurface, playableLength, reconstruct } from './timeline';
 import { Transport } from './Transport';
 import { useReplayClock } from './useReplayClock';
@@ -31,10 +31,8 @@ type Props = { active: boolean; onRoute: (route: AppRoute) => void };
 type Visit = { bundle: MatchPackage; source: ReplaySource; folder?: PointFolder; serial?: number };
 type OpenMatch = (bundle: MatchPackage, source: ReplaySource, folder?: PointFolder) => void;
 function initialVisit(): Visit | null {
-  if (location.hash === transferFragment) return null;
-  // The only sample selector is a literal fragment. Neither private files
-  // nor remote resources can be opened by a link here.
-  return demoFor(location.hash);
+  // A YM transfer must never briefly display a different match.
+  return location.hash === transferFragment ? null : parisVisit;
 }
 const gapNoticeMs = 1500;
 
@@ -44,27 +42,13 @@ export default function MatchReplayScreen(props: Props) {
   const [manual, setManual] = useState(false);
   const serial = useRef(0);
   const accept: OpenMatch = (bundle, source, folder) => {
-    if (source === 'sample' || location.hash === '#paris' || location.hash === '#volley') {
-      const example = source === 'sample' ? '#volley' : '';
-      history.replaceState(history.state, '', location.pathname + location.search + example);
-    }
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
     setVisit({ bundle, source, folder: bundle.data.coverage === 'whole-match' ? undefined : folder, serial: ++serial.current });
   };
-  // Following a bookmark in an already-open tab can change only the hash.
-  // Keep imported matches intact, including an in-progress YM transfer.
-  useEffect(() => {
-    if (!props.active || (visit?.source !== 'sample' && visit?.source !== 'study')) return;
-    const switchDemo = () => {
-      const next = initialVisit();
-      if (next && next.source !== visit.source) setVisit(next);
-    };
-    window.addEventListener('hashchange', switchDemo);
-    return () => window.removeEventListener('hashchange', switchDemo);
-  }, [props.active, visit?.source]);
   // A verified or locally imported match remains in this mounted tab
   // even when the user visits another section.
   useLayoutEffect(() => {
-    if (visit?.source !== 'sample' && visit?.source !== 'study') return retainReplay();
+    if (visit?.source !== 'demo') return retainReplay();
   }, [visit?.source]);
   useEffect(() => {
     if (visit || failed || !props.active) return;
@@ -112,10 +96,8 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
   const [dropped, setDropped] = useState<File>();
   const [waiting, setWaiting] = useState(false);
   const [viewer, setViewer] = useState(data.players[0]);
-  const study = source === 'study';
-  const practiceHall = study || source === 'sample';
-  const presentation = study ? 'ball-study' : 'players';
-  const fallback = defaultCourt(courtSurface(data.surface), practiceHall);
+  const demo = source === 'demo';
+  const fallback = defaultCourt(courtSurface(data.surface), demo);
   const [environment, setEnvironment] = useState(() => readCourt(fallback));
   const venue = courtId(environment);
   const [orbit, setOrbit] = useState(false);
@@ -149,11 +131,11 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
   const gap = point.coverage === 'gap';
   const offset = branch?.anchor.tMs ?? point.startMs ?? 0;
   const length = branch?.durationMs ?? (gap ? gapNoticeMs : playableLength(point));
-  const timeline = useMemo(() => reconstruct(data, point, viewer, branch, presentation), [data, point, viewer, branch, presentation]);
+  const timeline = useMemo(() => reconstruct(data, point, viewer, branch), [data, point, viewer, branch]);
   const hasView = !gap && !!point.nearId && (timeline.hits.some(h => h.viewer) || (orbit && timeline.hasTrack));
   const hasNext = current + 1 < data.points.length;
   const loading = hasView && rig === 'loading';
-  const playback = useReplayClock(active && !dialog, length, study ? point.shots[0].tMs - point.startMs! : 0, () => {
+  const playback = useReplayClock(active && !dialog, length, demo ? point.shots[0].tMs - point.startMs! : 0, () => {
     if (!branch && auto && hasNext) choosePoint(current + 1, true);
     else if (folder && auto && !branch) setWaiting(true);
   }, loading);
@@ -202,12 +184,10 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
     pause(); setWaiting(false); setDropped(undefined); setDialog(which);
   }, [pause]);
   const close = useCallback(() => { setDialog(null); setDropped(undefined); }, []);
-  const changeDemo = useCallback(() => {
-    // Clearing a local or YM match also returns to the nine-point default.
-    const next = demoFor(source === 'study' ? '#volley' : '');
+  const clearMatch = useCallback(() => {
     close();
-    accept(next.bundle, next.source);
-  }, [accept, close, source]);
+    accept(parisVisit.bundle, parisVisit.source);
+  }, [accept, close]);
   const extend = (next: MatchPackage) => {
     append(next);
     if (waiting && auto && !branch && !dialog && active && !document.hidden) {
@@ -285,7 +265,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
       }
     }}>
     <AppHeader route="replay" onRoute={onRoute}/>
-    <ReplayNavigation data={data} source={source} current={current} auto={auto} setAuto={changeAuto} select={choosePoint} playAll={playAll} open={open} changeDemo={changeDemo}/>
+    <ReplayNavigation data={data} source={source} current={current} auto={auto} setAuto={changeAuto} select={choosePoint} playAll={playAll} open={open}/>
     <section className="replay-player" aria-label={t('First-person replay')}>
       <div className="replay-stage">
         {dialog === 'export' || hasView ?
@@ -295,8 +275,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
           active={!dialog && !branch} append={extend} stop={() => { setWaiting(false); stop(); }}/>}
         {orbit && !explanation && <OrbitControls camera={camera} home={venue === 'paris' ? parisHomeOrbit : homeOrbit}/>}
         {!explanation && !branch && rig !== 'ready' && rig !== 'unsupported' && <div className="replay-rig-state" role="status">
-          {study ? (rig === 'loading' ? t('Loading court…') : t('Court unavailable. Reload to retry.'))
-            : rig === 'loading' ? t('Loading players…') : t('Player model unavailable. Reload to retry.')}
+          {rig === 'loading' ? t('Loading players…') : t('Player model unavailable. Reload to retry.')}
         </div>}
         {explanation && <div className="replay-missing">
           <Unplug size={30}/><strong>{pointName(current)} · {pointSummary(data, current)}</strong>
@@ -353,9 +332,9 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop 
     {dialog === 'import' && <ImportDialog close={close} dropped={dropped}
       current={source === 'editor' && data.coverage === 'excerpt' ? bundle : undefined}
       append={next => { close(); extend(next); }} accept={accept}/>}
-    {dialog === 'export' && <ReplayExportDialog data={data} environment={environment} demo={practiceHall} presentation={presentation} initialGuide={guide} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
+    {dialog === 'export' && <ReplayExportDialog data={data} environment={environment} initialGuide={guide} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
     {dialog === 'settings' && <ReplaySettings value={environment} change={changeVenue} close={close} fallback={fallback}/>}
     {dialog === 'details' && <MatchDetails venue={venue} setVenue={() => open('settings')} bundle={bundle} source={source} index={current} selected={index} branch={branch}
-      close={close} playAll={playAll} reset={changeDemo}/>}
+      close={close} playAll={playAll} reset={clearMatch}/>}
   </main>;
 }

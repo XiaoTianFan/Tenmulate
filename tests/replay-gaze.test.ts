@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Point } from '../collaboration/match/decode.mjs';
 import { cameraLookAtCourtPoint } from '../src/domain/camera';
 import { reconstruct } from '../src/match-replay/timeline';
-import { sampleMatch, volleySample } from '../src/match-replay/sample';
+import { sampleMatch, volleySample } from './fixtures/replay';
 import { REPLAY_MOTION, courtTravel, travelPeaks } from '../src/engine/session/courtTravel';
 
 const { data } = sampleMatch;
@@ -55,8 +55,11 @@ describe('source-time first-person camera', () => {
     }
     r.frameAt(1800, .8, true);
     expect(eye(2300)).toEqual(first);
-    expect(r.frameAt(2200, 1.8, false)?.viewerSwing?.lower).toBe(0);
-    expect(r.frameAt(3600, 1.8, false)?.viewerSwing).toBeUndefined();
+    for (const t of [2200, 3600]) {
+      const frame = r.frameAt(t, 1.8, false)!;
+      expect(frame.nearMotion).toBeNull();
+      expect(frame.motion).toBeTruthy();
+    }
   });
 
   it('continues a running volley into the court and brakes before the net', () => {
