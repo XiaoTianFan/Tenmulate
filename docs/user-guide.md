@@ -719,26 +719,23 @@ playback speeds. Changing measurement inputs removes the option until re-estimat
 ## Match Replay
 
 Open [**Match Replay**](https://tenmulate.xiaotianfanx.com/match-replay) to
-explore nine points and 58 shots from Paris Masters practice. The demo opens
-in the Paris practice hall on Player A’s first serve. Select **Point 2** and
-the third shot for the forehand volley. Switch to **Player B** or **3D** to
-inspect the flight from another angle. The demo and its video exports show
-the court and estimated ball flight only. The source recording is not bundled.
+try a synthetic serve, approach and volley in the Paris practice hall.
+Press **Play** to follow the short return and the backhand volley to the
+right. In first person, watch the opponent across the net and your own hands
+and racket during strokes. Switch to **Player B** or **3D** for another angle.
+You can also [watch the exported example](images/net-approach.mp4) at 60 fps.
 
-Choose **Play all** to
-start at the first point. On a narrow screen, open **Match details** with the
-information icon to find **Play all**. Turn **Play next point** off to stop at
-the end of each point.
+Choose [**Paris ball study · 9 points**](https://tenmulate.xiaotianfanx.com/match-replay#paris)
+in the sidebar or in the compact point selector to follow 58 estimated
+shots from Paris Masters practice. Select **Point 2** and the third shot
+for the forehand volley. This study and its exports show the court and ball
+only. Select **Motion demo** to return to the players.
+
+Choose **Play all** to start at the first point. On a narrow screen, open
+**Match details** with the information icon to find **Play all**. Turn
+**Play next point** off to stop at the end of each point.
 
 ![Player A's view of a forehand in the synthetic sample, with the point list, contact times and alternate shots](images/match-replay.jpg)
-
-[Try the synthetic net approach](https://tenmulate.xiaotianfanx.com/match-replay#volley)
-or choose **Match details → Try a net approach** from the sample. Press
-**Play**. Follow the short return, close in behind the approach shot and
-watch the backhand volley land to the right. Change to **Player B** or **3D**
-to review the other angles. Use **Match details → Show sample match** to go
-back to the Paris demo. You can also
-[watch the exported clip](images/net-approach.mp4) in 1080p at 60 fps.
 
 ### Open a reviewed analysis
 
@@ -807,11 +804,22 @@ latest complete file instead.
   to follow a recorded ball track. **Estimated positions** means the models
   use adjacent hits, the ball at contact or a stationary baseline stance.
   A missing first-person view stays unavailable for playback and export.
-- Open **Match details** to switch between indoor and outdoor courts. The
-  venue is illustrative. The surface comes from the analysis. For a hard
-  court or a surface marked **Other** or **Unknown**, choose **Paris
-  practice hall** to play under
-  the lights of the indoor practice court. Export uses your selected court.
+- Open **Court & sound** with the sliders icon beside the speaker. Preview
+  indoor or outdoor hard, clay and grass courts, or the Paris practice hall.
+  Choose lighting, direction, intensity and spectator seating. The Paris
+  hall has no spectator stands. Outdoors, set a time from 05:00 to 23:00
+  in 15-minute steps, weather, wind speed and direction. **Done** closes
+  the panel. **Reset court** restores the starting court. Your browser
+  remembers the scene for each starting court. The recorded flight,
+  timestamps and surface used for alternative shots stay unchanged.
+- Press **Play** to hear both rackets and known bounces. The speaker button
+  mutes or restores sound. Under **Court & sound → Sound**, adjust contact,
+  bounce, ambience and crowd levels. These controls also apply to practice
+  and drills during this visit. Seeking is silent until you play again.
+- Toggle **Trajectory** to show or hide the line. The ball stays visible
+  wherever its position is known. A ring marks each known landing and
+  pulses on impact. An unrecorded bounce gets no marker. Your browser
+  remembers the line setting and uses it to initialize the export dialog.
 - The scrubber shows elapsed time within this point. Dots mark contacts. Select
   a shot to pause at its exact contact, or use the speed menu and flight path
   switch. The shot row scrolls for longer rallies. With focus outside controls,
@@ -836,8 +844,11 @@ latest complete file instead.
    for a replay, or **Original above POV** for a synchronized comparison.
 2. For a comparison, select the exact local file used for the analysis. A watch
    link, a different edit, or a fresh transcode cannot establish the same
-   timeline. A source mismatch stops export before the first frame. Court
-   audio is optional. Use mono or stereo AAC-LC for MP4 or Opus for WebM.
+   timeline. A source mismatch stops export before the first frame.
+   **Include racket and bounce sounds** follows your replay sound setting.
+   Clear it for a silent video. If you select **Include court audio** for a
+   comparison, the original sound replaces those effects. Use mono or stereo
+   AAC-LC for MP4 or Opus for WebM.
 3. Choose A or B, all playable points, the current point or an inclusive point
    range. Pick the width and whether to show the flight path. The default
    **60 fps** gives smoother camera turns. Choose **30 fps** for fewer
@@ -855,7 +866,7 @@ latest complete file instead.
    or **Share** if available. On iPhone, try **Share → Save Video** for a
    compatible MP4. Close the dialog only after saving the file.
 
-The export follows the original shots at normal speed even if you were trying
+The export uses the selected court and follows the original shots at normal speed even if you were trying
 another shot or using slow motion. It runs on your device. The browser needs
 WebGL and a compatible video encoder. For an in-memory export over 256 MiB,
 choose the suggested range of complete points or lower the resolution.

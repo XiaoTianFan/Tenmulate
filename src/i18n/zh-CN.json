@@ -33,6 +33,9 @@
   "SHA-256 from match record": "比赛记录中的 SHA-256 校验值",
   "Paste the 64-character digest": "粘贴 64 位校验值",
   "Files stay in this tab. Opening a match replaces the current replay. Reloading clears it.": "文件仅保留在此标签页。打开比赛会替换当前回放，刷新后会清除回放。",
+  "Motion demo": "球员动作示例",
+  "Paris ball study · 9 points": "巴黎球路回放 · 9 分",
+  "Follow the serve, approach and volley. Switch ends to see the other racket, or choose 3D to watch both players.": "从发球、上网到截击，可切换至另一方的持拍视角，或选择 3D 观看双方球员的动作。",
   "Paris Masters practice": "巴黎大师赛训练",
   "Loading court…": "正在加载球场…",
   "Court unavailable. Reload to retry.": "球场加载失败，请刷新重试。",
@@ -1475,5 +1478,14 @@
   "Paris practice hall · Hard": "巴黎训练馆 · 硬地",
   "Paris practice hall": "巴黎训练馆",
   "Try a net approach": "体验上网截击",
-  "Show sample match": "返回示例比赛"
+  "Show sample match": "返回示例比赛",
+  "Court & sound": "球场与声音",
+  "Replay settings": "回放设置",
+  "Reset court": "重置球场",
+  "Venue settings change the view and sound. The recorded ball path and timing stay the same.": "场馆设置只影响画面和声音。原有球路和击球时间保持不变。",
+  "Racket contact and bounce sounds follow the replay clock. Volume settings are shared with practice and drills.": "击球和落地音效随回放同步。音量设置与快速练习、训练共用。",
+  "Sound encoding is unavailable. Turn off racket and bounce sounds and retry.": "此浏览器无法编码音频。请关闭击球和落地音效后重试。",
+  "Include racket and bounce sounds": "加入击球和落地音效",
+  "Raise contact or bounce volume in Court & sound to include effects.": "如需加入音效，请先在「球场与声音」中调高击球或落地音量。",
+  "This practice point has no original video. Open a recorded match to export a stacked comparison.": "此练习分没有原始视频。打开有录像的比赛，即可导出上下对比视频。"
 }

@@ -1,7 +1,9 @@
 import { Download, FileVideo, Share, Video } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Match } from '../../collaboration/match/decode.mjs';
-import { parisDemo } from './sample';
+import type { ReplayPresentation } from './timeline';
+import type { EnvironmentConfiguration } from '../domain/environment';
+import { useAudioSettings } from '../hooks/useAudioSettings';
 import { Modal } from '../components/Modal';
 import { message, t } from '../i18n/locale';
 import { MAX_EXPORT_BYTES } from '../video-comparison/exportPlan';
@@ -14,15 +16,18 @@ import type { RenderProgress } from './renderReplayVideo';
 import { timestamp } from './useReplayClock';
 
 type Props = {
+  environment: EnvironmentConfiguration; presentation: ReplayPresentation; initialGuide: boolean; demo: boolean;
   unavailable: boolean; data: Match; current: number; viewer: string;
   renderer: RefObject<ReplayRenderer | null>; close: () => void;
 };
 const size = (bytes: number) => bytes < 100000 ? t('{n} kB', { n: Math.ceil(bytes / 1000) }) : t('{n} MB', { n: (bytes / 1e6).toFixed(1) });
 
-export function ReplayExportDialog({ unavailable, data, current, viewer, renderer, close }: Props) {
+export function ReplayExportDialog({ unavailable, environment, presentation, initialGuide, demo, data, current, viewer, renderer, close }: Props) {
+  const { audioLevels, soundEnabled } = useAudioSettings();
+  const hasImpacts = audioLevels.contact > 0 || audioLevels.bounce > 0;
   const [range, setRange] = useState('all');
   const [settings, setSettings] = useState<ExportSelection>({
-    viewer, width: 960, fps: 60, stacked: false, audio: false, guide: false, first: current, last: current,
+    viewer, width: 960, fps: 60, stacked: false, audio: false, effects: soundEnabled && hasImpacts, guide: initialGuide, first: current, last: current,
   });
   const [direct, setDirect] = useState(false);
   const [encoder, setEncoder] = useState<{ plan: ReturnType<typeof exportPlan>; codec: ReplayCodec }>();
@@ -79,7 +84,8 @@ export function ReplayExportDialog({ unavailable, data, current, viewer, rendere
       signal.throwIfAborted();
       const { renderReplayVideo } = await loadVideoTools(() => import('./renderReplayVideo'), signal);
       signal.throwIfAborted();
-      const file = await renderReplayVideo({ data, destination, recording: stacked ? recording : undefined, selection, plan,
+      const file = await renderReplayVideo({ data, presentation, destination, recording: stacked ? recording : undefined, selection, plan,
+        mix: { environment, levels: audioLevels },
         renderer, signal, progress: value => { if (!signal.aborted) setProgress(value); } });
       if (!signal.aborted) setResult(file);
     } catch (failure) {
@@ -139,7 +145,8 @@ export function ReplayExportDialog({ unavailable, data, current, viewer, rendere
         <strong>{summary} · {size(result.size)}</strong>
         {result.type === 'video/webm' && <small>{t('This browser supports WebM export. Try a browser with H.264 encoding for MP4.')}</small>}
       </> : <>
-        {data === parisDemo.data ? <small>{t('The Paris demo exports the court and ball only. Original footage is not included.')}</small>
+        {presentation === 'ball-study' ? <small>{t('The Paris demo exports the court and ball only. Original footage is not included.')}</small>
+          : demo ? <small>{t('This practice point has no original video. Open a recorded match to export a stacked comparison.')}</small>
           : <div className="replay-segments replay-output" role="group" aria-label={t('Video layout')}>
           {[false, true].map(both => <button key={String(both)} aria-pressed={stacked === both} onClick={() => patch({ stacked: both })}>
             <span className="replay-layout" aria-hidden="true">{both && <i/>}<i/></span>
@@ -176,6 +183,10 @@ export function ReplayExportDialog({ unavailable, data, current, viewer, rendere
           </select></label>
         </div>
         <label className="check-row"><input type="checkbox" checked={guide} onChange={() => patch({ guide: !guide })}/>{t('Show flight path')}</label>
+        {!(stacked && audio) && (hasImpacts
+          ? <label className="check-row"><input type="checkbox" checked={!!settings.effects}
+              onChange={e => patch({ effects: e.target.checked })}/>{t('Include racket and bounce sounds')}</label>
+          : <small>{t('Raise contact or bounce volume in Court & sound to include effects.')}</small>)}
         {diskAvailable() && <label className="check-row"><input type="checkbox" checked={direct}
           onChange={() => { setDirect(!direct); setError(''); }}/>{t('Save directly to disk for longer videos')}</label>}
         <div className="replay-export-summary">
@@ -190,7 +201,7 @@ export function ReplayExportDialog({ unavailable, data, current, viewer, rendere
               {t('Use points {first}–{last}', { first: smaller.first + 1, last: smaller.last + 1 })}
             </button>}
           </>}
-          <small>{data === parisDemo.data
+          <small>{presentation === 'ball-study'
             ? t('Only the original point sequence is exported. Files stay on this device.')
             : t('Only the original point sequence is exported. Player motion is approximate. Files stay on this device.')}</small>
         </div>

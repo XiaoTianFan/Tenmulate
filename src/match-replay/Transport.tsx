@@ -43,7 +43,8 @@ export function Transport({ point, length, playback, branch, guide, toggleGuide,
         </select>
       </label>
       <button className="replay-guide" title={t('Show flight path')} aria-label={t('Show flight path')}
-        aria-pressed={guide} onClick={toggleGuide}><Spline size={19}/><Switch checked={guide}/></button>
+        aria-pressed={guide} onClick={toggleGuide}><Spline size={19}/><span className="replay-guide-label">{t('Trajectory')}</span>
+        <Switch checked={guide}/></button>
       <button aria-label={sizeLabel} title={sizeLabel} onClick={expand}>
         {expanded ? <Minimize size={18}/> : <Maximize size={18}/>}
       </button>

@@ -5,7 +5,7 @@ export const REPLAY_WIDTHS = [640, 960, 1280, 1920] as const;
 export type ExportSelection = {
   first: number; last: number; viewer: string;
   width: typeof REPLAY_WIDTHS[number]; fps: 30 | 60;
-  stacked: boolean; guide: boolean; audio: boolean;
+  stacked: boolean; guide: boolean; audio: boolean; effects?: boolean;
 };
 export type Segment = {
   point: number; startMs: number; endMs: number;
@@ -47,7 +47,7 @@ export function exportPlan(data: Match, selection: ExportSelection) {
   const panel = width * 9 / 16, height = stacked ? panel * 2 : panel;
   const bitrate = Math.round(width * height * (fps === 60 ? 5 : 3.6));
   const seconds = count / fps;
-  const bytes = Math.ceil(seconds * (bitrate + (stacked && selection.audio ? 192000 : 0)) / 8);
+  const bytes = Math.ceil(seconds * (bitrate + (stacked && selection.audio ? 192000 : selection.effects ? 128000 : 0)) / 8);
   const at = (index: number) => {
     if (index < 0 || index >= count) throw new RangeError('Frame outside selected points');
     let low = 0, high = segments.length;

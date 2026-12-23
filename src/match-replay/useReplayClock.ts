@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { REPLAY_LOOKAHEAD_MS } from './replayCues';
 
 export function timestamp(ms: number, digits = 3) {
   const n = Math.floor(Math.max(0, ms));
@@ -13,17 +14,23 @@ export function timestamp(ms: number, digits = 3) {
  * transport at 30 Hz. A seek commits immediately, including while paused. */
 export function useReplayClock(active: boolean, length: number, initial: number, onEnd: () => void, waiting = false) {
   const clock = useRef(initial);
+  const onTick = useRef<((from: number, to: number, includeStart: boolean) => void) | null>(null);
+  const includeStart = useRef(true);
   const [elapsed, setElapsed] = useState(initial);
   const [running, setRunning] = useState(false);
   const [restart, setRestart] = useState(0);
   const [speed, setSpeed] = useState(1);
   const seek = useCallback((ms: number, play = false) => {
+    includeStart.current = true;
     clock.current = ms;
     setElapsed(ms);
     setRunning(play);
     if (play) setRestart(id => id + 1);
   }, []);
-  const pause = useCallback(() => seek(clock.current), [seek]);
+  const pause = useCallback(() => {
+    setRunning(false);
+    setElapsed(clock.current);
+  }, []);
   const finish = useEffectEvent(onEnd);
   useLayoutEffect(() => { if (!active) pause(); }, [active, pause]);
   useEffect(() => {
@@ -32,10 +39,17 @@ export function useReplayClock(active: boolean, length: number, initial: number,
     if (!active || !running) return;
     if (document.hidden) { pause(); return; }
     const from = clock.current, start = performance.now();
-    let frame = 0, last = start;
+    let frame = 0, last = start, rendered = start;
     const tick = (now: number) => {
-      const ms = from + Math.max(0, now - start) * speed;
+      // A shader compilation or tab stall cannot jump past a stroke whose
+      // sound hasn't been scheduled. Normal frames retain the full clock.
+      const previous = clock.current;
+      const delta = Math.max(0, now - rendered);
+      rendered = Math.max(rendered, now);
+      const ms = previous + Math.min(REPLAY_LOOKAHEAD_MS, delta) * speed;
       clock.current = Math.min(length, ms);
+      onTick.current?.(previous, clock.current, includeStart.current);
+      includeStart.current = false;
       if (ms >= length) {
         seek(length);
         finish();
@@ -50,13 +64,17 @@ export function useReplayClock(active: boolean, length: number, initial: number,
     const onVisibility = () => { if (document.hidden) pause(); };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', pause);
-    if (!waiting) frame = requestAnimationFrame(tick);
+    if (!waiting) {
+      onTick.current?.(from, from, includeStart.current);
+      if (onTick.current) includeStart.current = false;
+      frame = requestAnimationFrame(tick);
+    }
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', pause);
     };
   }, [active, running, length, speed, restart, pause, seek, waiting]);
-  const toggle = () => running ? pause() : seek(clock.current >= length ? 0 : clock.current, true);
-  return { clock, elapsed, running, speed, setSpeed, pause, seek, toggle };
+  const toggle = () => running ? pause() : clock.current >= length ? seek(0, true) : setRunning(true);
+  return { clock, onTick, elapsed, running, speed, setSpeed, pause, seek, toggle };
 }

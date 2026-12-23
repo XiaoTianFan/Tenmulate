@@ -1,3 +1,4 @@
+import { homeOrbit } from '../src/match-replay/orbit';
 import { expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { sampleMatch, volleySample } from '../src/match-replay/sample';
@@ -57,4 +58,37 @@ it.each([.7, .83, 1.25, 1.55, 16 / 9])('leaves space for the racket at a wide vo
     const f = r.frameAt(shot.tMs + dt, aspect, false)!;
     expect(Math.abs(f.camera.fov - eye.fov)).toBeLessThan(.2);
   }
+});
+
+it('hides only the trajectory when toggled at any contact, from either end and in 3D', () => {
+  const { data } = volleySample;
+  const point = data.points[0];
+  for (const id of data.players) {
+    const r = reconstruct(data, point, id);
+    for (const shot of [...point.shots].reverse()) {
+      for (const orbit of [undefined, homeOrbit]) {
+        const clear = r.frameAt(shot.tMs, 1.7, false, orbit)!;
+        const line = r.frameAt(shot.tMs, 1.7, true, orbit)!;
+        expect(clear.ball).toBeTruthy();
+        expect(clear.motion).toBeTruthy();
+        if (orbit) expect(clear.nearMotion).toBeTruthy();
+        else if (shot.playerId === id) expect(clear.viewerSwing).toBeTruthy();
+        expect(clear.path).toBeNull();
+        expect(line.path).toBeInstanceOf(Float32Array);
+        expect(!!clear.mark).toBe(!!shot.bounce);
+        expect({ ...line, path: null }).toEqual(clear);
+        expect(r.frameAt(shot.tMs, 1.7, false, orbit)?.path).toBeNull();
+      }
+    }
+  }
+});
+
+it('can mark a measured bounce with no floor annotation and never guesses one from a different time', () => {
+  const { data } = volleySample, point = data.points[0], serve = point.shots[0];
+  const bounce = { tMs: serve.bounce!.tMs, xyM: null };
+  const marker = (tMs: number) => reconstruct(data, { ...point,
+    shots: [{ ...serve, bounce: { ...bounce, tMs } }, ...point.shots.slice(1)] }, 'A').frameAt(serve.tMs, 1.7, false)!.mark;
+  const [x, z] = serve.bounce!.xyM!;
+  expect(marker(bounce.tMs)?.point).toEqual({ x: -x, y: 0, z });
+  expect(marker(bounce.tMs - 1)).toBeNull();
 });

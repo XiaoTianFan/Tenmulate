@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Match, Point } from '../collaboration/match/decode.mjs';
 import { COURT } from '../src/domain/court';
 import { OpponentRig } from '../src/engine/rendering/OpponentRig';
-import { replayBallScale } from '../src/engine/rendering/TennisScene';
+import { replayBallScale, replayRingScale } from '../src/engine/rendering/TennisScene';
 import { ReplayPartner } from '../src/engine/rendering/ReplayPartner';
 import { OPPONENT_MOTION, receivingFocus } from '../src/engine/session/opponentTimeline';
 import { MAX_OPPONENT_SPEED } from '../src/engine/session/courtTravel';
@@ -245,3 +245,13 @@ it('anchors the actual rigid racket on each side, including high contacts and re
     }
   } finally { near.dispose(); far.dispose(); }
 }, 30_000);
+
+it('keeps the near ball true to size and bounds the distant ball and landing pulse', () => {
+  expect(replayBallScale(1, true, 200) * 1.34).toBeCloseTo(1);
+  expect(replayBallScale(20, true, 35)).toBeGreaterThan(1.24);
+  expect(replayBallScale(20, true, 1000)).toBe(3);
+  expect(replayRingScale(1, 0)).toBe(1.25);
+  expect(replayRingScale(20, 0, .8)).toBeGreaterThan(replayRingScale(20, 0, 1.78));
+  expect(replayRingScale(1000, 0)).toBe(5.5);
+  expect(replayRingScale(30, 1) / replayRingScale(30, 0)).toBeCloseTo(1.35);
+});

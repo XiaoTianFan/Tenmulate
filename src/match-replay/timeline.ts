@@ -1,6 +1,5 @@
 import type { Match, Point } from '../../collaboration/match/decode.mjs';
 import { pointView, type Position, type ViewShot } from '../../collaboration/match/view.mjs';
-import { parisDemo } from './sample';
 import { orbitCamera, type Orbit } from './orbit';
 import { validFeet } from './camera';
 import { eyePath, planGaze } from './gaze';
@@ -13,6 +12,9 @@ import type { IncomingContact } from '../engine/session/bounceContact';
 import { motionClip, motionEvent, sampleOpponentTimeline, type MotionEvent, type MotionSample } from '../engine/session/opponentTimeline';
 import type { Alternative } from './alternative';
 import { ballAt, flightPath, knotPosition, lastAt, originalFlight, vec, type Flight } from './flight';
+
+// Chosen by the replay UI, never inferred from an analysis ID or player name.
+export type ReplayPresentation = 'players' | 'ball-study';
 
 export type ReplayFrame = {
   timeSeconds: number;
@@ -30,7 +32,7 @@ export type ReplayFrame = {
   ball: Vec3 | null;
   sourceZ: number;
   path: Float32Array | null;
-  mark: { point: Vec3; opacity: number } | null;
+  mark: { point: Vec3; opacity: number; pulse: number } | null;
 };
 
 const shotTime = (s: { tMs: number }) => s.tMs;
@@ -172,11 +174,22 @@ const ready = (feet: Vec3 | null, hand: MotionEvent['hand']): MotionSample => ({
   event: null, verticalCorrection: 0, toss: null,
 });
 
-function marker(flight: Flight | undefined, ms: number) {
-  const bounce = flight?.bounce;
-  if (!bounce?.floor) return null;
-  const age = ms - bounce.tMs;
-  return age >= 0 && age < 620 ? { point: vec(bounce.floor), opacity: Math.min(1, (620 - age) / 220) } : null;
+// Keep the current stroke's known landing visible independently of the
+// guide. A marked bounce may have a tracked floor sample but no xyM.
+function landing(flight: Flight) {
+  const bounce = flight.bounce;
+  if (!bounce) return null;
+  if (bounce.floor) return { point: vec(bounce.floor), tMs: bounce.tMs };
+  const sample = flight.samples?.find(k => k[0] === bounce.tMs);
+  return sample && sample[2] <= .1
+    ? { point: { x: sample[1], y: 0, z: sample[3] }, tMs: bounce.tMs } : null;
+}
+
+function marker(target: ReturnType<typeof landing> | undefined, ms: number) {
+  if (!target) return null;
+  const age = ms - target.tMs;
+  const pulse = age >= 0 && age < 340 ? Math.sin(Math.PI * age / 340) : 0;
+  return { point: target.point, opacity: age < 0 ? .77 : 1, pulse };
 }
 
 function planActor(data: Match, point: Point, hits: readonly ViewShot[], viewer: string, surface: SurfaceId) {
@@ -220,8 +233,9 @@ function planActor(data: Match, point: Point, hits: readonly ViewShot[], viewer:
 
 /** Materialize one point only. All sampling is a function of source time and
  * viewpoint, so a seek never depends on which frames have been played. */
-export function reconstruct(data: Match, point: Point, viewer: string, branch: Alternative | null = null) {
-  const courtOnly = data === parisDemo.data;
+export function reconstruct(data: Match, point: Point, viewer: string, branch: Alternative | null = null,
+  presentation: ReplayPresentation = 'players') {
+  const courtOnly = presentation === 'ball-study';
   const hits = pointView(data, point, viewer) ?? [];
   const surface = courtSurface(data.surface);
   const positions = posePositions(data, point, hits, viewer);
@@ -233,7 +247,21 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
   let nearActor: { positions: readonly ViewShot[]; events: MotionEvent[] } | undefined;
   const partner = () => {
     if (!nearActor) {
-      const roots = posePositions(data, point, pointView(data, point, opposite) ?? [], opposite);
+      let roots = posePositions(data, point, pointView(data, point, opposite) ?? [], opposite);
+      if (branch) {
+        // The near rig works in the other player's coordinates. It still
+        // strikes the alternative, with no invented reply or future motion.
+        const i = shotIndex(point, branch.anchor.tMs);
+        roots = roots.slice(0, i + 1);
+        if (roots[i]) {
+          const bounce = branch.flight.bounce;
+          const floor = bounce?.floor;
+          roots[i] = {
+            ...roots[i], samples: branch.flight.samples?.map(([t, x, y, z]) => [t, -x, y, -z]) ?? null,
+            bounce: bounce && { tMs: bounce.tMs, floor: floor ? [-floor[0], floor[1], -floor[2]] : null },
+          };
+        }
+      }
       nearActor = { positions: roots, events: planActor(data, point, roots, opposite, surface) };
     }
     return nearActor;
@@ -257,6 +285,8 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
     const connects = point.coverage === 'complete' && point.shots[i].result === 'in';
     return originalFlight(hit, connects ? hits[i + 1] : undefined);
   });
+  const landings = flights.map(landing);
+  const alternativeLanding = branch ? landing(branch.flight) : null;
   const indexAt = (ms: number) => shotIndex(point, branch?.anchor.tMs ?? ms);
   const viewAt = (ms: number) => {
     const i = indexAt(ms);
@@ -298,7 +328,9 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
     const preparing = !branch && !ball && !!next && point.shots[i + 1]?.stroke === 'serve';
     const base = {
       timeSeconds, estimatedPlayers, camera: orbit ? orbitCamera(orbit, aspect, paris) : gaze(ms, aspect, followFeet(ms, i, feet!)),
-      sourceZ: flight?.samples?.[0]?.[3] ?? 0, path: guide && (ball || branch) ? path : null, mark: marker(flight, ms),
+      sourceZ: flight?.samples?.[0]?.[3] ?? 0,
+      path: guide && (ball || branch) ? path : null,
+      mark: marker(branch ? alternativeLanding : landings[preparing ? i + 1 : i], ms),
     };
     const serving = preparing && next.actor === viewer;
     if (courtOnly) {
@@ -315,7 +347,7 @@ export function reconstruct(data: Match, point: Point, viewer: string, branch: A
     const after = current?.actor === viewer ? ms - current.tMs : Infinity;
     const ownIndex = before < after ? i + 1 : i;
     const age = Math.min(before / 520, after / 590);
-    const actor = !branch && (orbit || serving || age < 1) ? partner() : null;
+    const actor = orbit || serving || age < 1 ? partner() : null;
     const nearFeet = actor && feetAt(actor.positions, i, ms, 'opponent');
     const near = actor && nearFeet && sampleOpponentTimeline(actor.events, timeSeconds);
     const nearMotion = orbit && actor ? near ?? ready(nearFeet, racketHand(data, viewer)) : null;

@@ -44,7 +44,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,glb,json,txt}'],
         globIgnores: ['licenses/mediabunny-replay-source.txt', 'assets/analysis/**', 'assets/{analyze,analysis.worker,pose.worker,poseRuntime,tfjs}*', 'assets/venues/**', 'assets/audience/**',
           // Optional video tools should not compete with first-page downloads.
-          'assets/{renderReplayVideo,verifyRecording.worker,ComparisonExportModal,decodedVideo,nativeVideo,videoFrames,previewFrames,reviewSession,previewFilmstrip,indexVideo.worker,speed.worker,data.worker}-*'],
+          'assets/{renderReplayVideo,encodeReplayAac,verifyRecording.worker,ComparisonExportModal,decodedVideo,nativeVideo,videoFrames,previewFrames,reviewSession,previewFilmstrip,indexVideo.worker,speed.worker,data.worker}-*'],
         manifestTransforms: [async (entries) => ({
           manifest: entries.filter(({ url }) => !url.startsWith('assets/opponents/')
             || !url.endsWith('.glb') || url === opponentMotion.url.slice(1)),

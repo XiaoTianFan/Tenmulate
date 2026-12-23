@@ -521,14 +521,19 @@ from TV transport. Screen mirroring remains a device/receiver function.
 
 ## Match replay, free camera and video export
 
-The default Paris practice demo lives in the lazy replay bundle. Its nine
-point intervals retain the analysis clock. The bundled object alone selects
-court-only frames for both interactive replay and export. It can start once
-the venue is ready, without waiting for player models. The demo’s recording
-descriptor uses a placeholder digest of the UTF-8 string
-`Tenmulate Paris practice demo` followed by a newline. The interface hides
-file identity and original-video selection for this demo. The separate
-`#volley` example, local imports and YM transfers keep their usual behavior.
+The initial example uses a synthetic point with two moving practice models.
+The explicit `#paris` route selects a nine-point court and ball study. Its
+recording descriptor carries a placeholder digest of the UTF-8 string
+`Tenmulate Paris practice demo` followed by a newline. The visit supplies
+the presentation mode to both the viewer and the exporter. Imported packages
+from the editor, local JSON files and YM always request the players.
+No name, analysis identifier or recording digest controls presentation.
+
+Replay stores only scene preferences per starting court and the trajectory
+switch in local storage. It validates preferences on read and falls back to
+in-memory state if storage is unavailable. The selected venue provides the
+visible surface and acoustics. The analysis surface still drives the
+alternative-shot solver. The same court instance renders exported frames.
 
 A cancellable module worker reads a local file, checks the byte limit, computes
 SHA-256 and runs the same decoder as the [exchange CLI](../collaboration/match/README.md).
@@ -636,8 +641,19 @@ separate slopes at a bounce. A span over 400 ms remains blank. For a complete
 in-play shot ending at a known bounce, a short gravity-based rebound may
 connect it to a tracked return on that half within 850 ms. The fit must pass
 distance and speed checks. These estimates never enter the original samples.
-The impact ring uses the supplied bounce clock, holds for 400 ms and fades
-over 220 ms. Alternative strokes use `simulationAnchor` with the exact file
+A known landing stays marked throughout the stroke. The ring pulses for
+340 ms at impact. A floor sample at the exact bounce can fill a missing
+horizontal coordinate pair. The trajectory switch affects only the path.
+Distance scaling helps the ball and ring survive downsampling.
+
+The replay clock schedules contacts and bounces up to 360 ms ahead in Web
+Audio. A graphics stall advances at most one such interval per frame.
+Seeking, speed changes, muting and route changes cancel pending voices.
+The practice palette selects a strike using stroke type and approximate
+pace. The current camera determines spatial balance. The scene owns the
+listener pose and the active route owns the audio graph.
+
+Alternative strokes use `simulationAnchor` with the exact file
 digest, viewer, point, shot and source time. `resolveCourtFlight` checks the
 net and landing for a single alternative. Its transport has a separate clock
 and stores the source cursor for restoration. There is no scoring side effect.
@@ -668,8 +684,15 @@ the extension and destination for a 2 MiB chunked stream. Only a successful
 finalize commits the browser's writable file. Cancellation aborts it even
 when the muxer closes its own target. No file handle is persisted.
 
-Audio is opt-in and copies only complete packets within selected
-spans. Opus retains its point-relative presentation timestamps. Mono and
+Replay effects use the same impact palette, camera orientation and venue
+response as playback. The exporter renders stereo at 48 kHz in two-second
+blocks with up to two seconds of preceding reverb from the same point.
+It interleaves 100 ms chunks with the video and discards history at cuts.
+MP4 uses native AAC when available and loads a local WASM encoder on demand
+otherwise. WebM uses Opus. Ambient and audience loops stay in live playback.
+
+Original sound is opt-in. It replaces effects and copies only complete
+packets within selected spans. Opus retains its point-relative presentation timestamps. Mono and
 stereo AAC-LC use the nearest absolute 1024-sample position. Silent AAC
 packets fill holes at edits to prevent sample-counting decoders from playing
 later impacts early. Preview URLs are revoked when the result is replaced or

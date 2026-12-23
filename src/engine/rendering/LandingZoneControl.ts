@@ -68,8 +68,9 @@ export class LandingZoneControl {
   /** A new compiled session acknowledges the one completed edit. */
   acceptModel(): void { this.pending = false; }
   setDraftListener(listener: ((zone: LandingZone | null) => void) | null): void { this.onDraft = listener; }
-  setBounce(point: Readonly<{ x: number; z: number }> | null, zone = this.canonicalZone, opacity = 1): void {
+  setBounce(point: Readonly<{ x: number; z: number }> | null, zone = this.canonicalZone, opacity = 1, scale = 1): void {
     this.bounceMarker.material.opacity = opacity;
+    this.bounceMarker.scale.set(scale, scale, .5);
     this.bounceZone = zone;
     if (!point) this.bouncePoint = null;
     else if (point.x !== this.bouncePoint?.x || point.z !== this.bouncePoint.z) {

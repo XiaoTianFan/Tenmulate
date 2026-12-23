@@ -8,9 +8,10 @@ import { reconstruct } from '../src/match-replay/timeline';
 
 const { data } = parisDemo;
 
-it('starts with the Paris practice demo and keeps the separate approach link', async () => {
-  expect(demoFor('')).toBe(parisDemo);
-  expect(demoFor('#volley')).toBe(volleySample);
+it('opens on player motion and keeps the Paris study available as a separate view', async () => {
+  expect(demoFor('').bundle).toBe(volleySample);
+  expect(demoFor('#volley').source).toBe('sample');
+  expect(demoFor('#paris')).toEqual({ source: 'study', bundle: parisDemo });
   const bytes = readFileSync('src/match-replay/paris.json', 'utf8');
   const file = new File([bytes], 'paris.json');
   expect(await readMatch({ source: { kind: 'editor' }, file })).toEqual({ match: parisDemo });
@@ -32,7 +33,7 @@ it('retains the second-point volley, bounce and 60 fps export timing', () => {
 
 it('shows only the court and ball at every demo contact in either POV and orbit', () => {
   for (const viewer of data.players) for (const point of data.points) {
-    const timeline = reconstruct(data, point, viewer);
+    const timeline = reconstruct(data, point, viewer, null, 'ball-study');
     expect(timeline.courtOnly).toBe(true);
     for (const shot of point.shots) for (const orbit of [undefined, parisHomeOrbit]) {
       const frame = timeline.frameAt(shot.tMs, 16 / 9, true, orbit, true)!;
@@ -42,6 +43,7 @@ it('shows only the court and ball at every demo contact in either POV and orbit'
       expect(frame.nearMotion).toBeUndefined();
     }
   }
-  const local = structuredClone(data);
+  // Metadata on an imported package must never opt it out of rendering.
+  const local = { ...volleySample.data, analysisId: data.analysisId };
   expect(reconstruct(local, local.points[0], 'A').courtOnly).toBe(false);
 });
