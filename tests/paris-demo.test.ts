@@ -8,10 +8,14 @@ import { reconstruct } from '../src/match-replay/timeline';
 
 const { data } = parisDemo;
 
-it('opens on player motion and keeps the Paris study available as a separate view', async () => {
-  expect(demoFor('').bundle).toBe(volleySample);
-  expect(demoFor('#volley').source).toBe('sample');
-  expect(demoFor('#paris')).toEqual({ source: 'study', bundle: parisDemo });
+it('opens the nine-point Paris pack by default, including existing Paris links', () => {
+  expect(demoFor('')).toEqual({ source: 'study', bundle: parisDemo });
+  expect(demoFor('#paris')).toBe(demoFor(''));
+  expect(demoFor('#unknown')).toBe(demoFor(''));
+  expect(demoFor('#volley')).toEqual({ source: 'sample', bundle: volleySample });
+});
+
+it('retains the original nine-point file, server order and all 58 contacts', async () => {
   const bytes = readFileSync('src/match-replay/paris.json', 'utf8');
   const file = new File([bytes], 'paris.json');
   expect(await readMatch({ source: { kind: 'editor' }, file })).toEqual({ match: parisDemo });

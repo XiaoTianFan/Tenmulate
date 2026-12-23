@@ -23,6 +23,8 @@ export const volleySample: MatchPackage = {
   sha256: 'fc5a99f18024ea1bea1c7b0ea726e6b0a25e7c2e1310978c93ecf0f8b1186fc6',
 };
 
-export const demoFor = (hash: string) => hash === '#paris'
-  ? { source: 'study', bundle: parisDemo } as const
-  : { source: 'sample', bundle: volleySample } as const;
+// A bare replay URL and existing #paris bookmarks both open the full pack.
+// Only an explicit #volley selects the single synthetic practice point.
+const parisVisit = { source: 'study', bundle: parisDemo } as const;
+const volleyVisit = { source: 'sample', bundle: volleySample } as const;
+export const demoFor = (hash: string) => hash === '#volley' ? volleyVisit : parisVisit;
