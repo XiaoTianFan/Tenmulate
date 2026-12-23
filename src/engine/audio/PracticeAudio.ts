@@ -1,7 +1,7 @@
-import { ContactSelector } from './contactSelection';
+import { ImpactPalette } from './ImpactPalette';
 import type { SurfaceId } from '../../domain/court';
 import { DEFAULT_ENVIRONMENT, type EnvironmentConfiguration } from '../../domain/environment';
-import { ACOUSTICS, BounceSelector, SURFACE_SOUND, audienceGain, cueVariation, environmentalLevels } from './acoustics';
+import { ACOUSTICS, audienceGain, environmentalLevels } from './acoustics';
 import { AudioPalette } from './AudioPalette';
 import { SoundscapeGraph } from './SoundscapeGraph';
 import type { SpatialCue } from './spatialCues';
@@ -28,8 +28,7 @@ export class AudioCueEngine {
   private loops = new Map<string, NonNullable<ReturnType<SoundscapeGraph['play']>>>();
   private cleanupTimer: ReturnType<typeof setTimeout> | null = null;
   private sequence = 0;
-  private readonly bounces = new BounceSelector();
-  private readonly contacts = new ContactSelector();
+  private readonly impacts = new ImpactPalette();
   private generation = 0;
   private captureLeases = 0;
   private dispatches: { id: string; eventTime: number; clockTime: number; latencyMs: number; source?: string }[] = [];
@@ -124,7 +123,7 @@ export class AudioCueEngine {
     this.audible = true;
     if (!this.context) { this.status = 'locked'; this.listeners.forEach(listener => listener()); return; }
     this.graph!.setMaster(!this.enabled, true); this.applyVenue();
-    if (previous === 'idle') { this.contacts.reset(); this.bounces.reset(); this.dispatches = []; }
+    if (previous === 'idle') { this.impacts.reset(); this.dispatches = []; }
     // A preview can enter its route while compilation is still paused.
     if (this.palette?.status === 'idle') void this.prepare();
     if (playback === 'completed') {
@@ -181,23 +180,18 @@ export class AudioCueEngine {
     else this.graph.play(this.palette.training(sound), 'training', { gain: volume * .22 });
   }
 
-  playCue(cue: SpatialCue, volume: number, seed: number, spatial: { gain: number; pan: number; brightness?: number } = { gain: 1, pan: 0 }, clockTime = cue.time) {
+  get liveTime() {
+    return this.enabled && this.audible && this.context?.state === 'running' ? this.context.currentTime : null;
+  }
+
+  playCue(cue: SpatialCue, volume: number, seed: number, spatial: { gain: number; pan: number; brightness?: number } = { gain: 1, pan: 0 }, clockTime = cue.time, when?: number) {
     if (!this.graph || !this.palette || !this.enabled || !this.audible || volume <= 0 || this.context?.state !== 'running') return;
     if (cue.kind === 'footwork') { this.play('footwork', volume); return; }
-    const variation = cueVariation(cue.id, seed);
-    // A second landing retains horizontal speed but has a weaker normal impact.
-    const speed = Math.max(.45, Math.min(1, (cue.speedKmh ?? 85) / 140)) * (cue.secondaryBounce ? .65 : 1);
-    const contact = cue.kind === 'contact' ? this.contacts.select(cue, seed) : null;
-    const source = contact ? this.palette.contactSource(contact.index) : undefined;
-    const buffer = cue.kind === 'contact' ? this.palette.contact(contact!.index) : this.palette.bounce(this.surface, this.bounces.select(variation));
-    const surface = SURFACE_SOUND[this.surface];
-    const brightness = spatial.brightness ?? 1;
-    const cutoff = (contact?.cutoff ?? surface.cutoff * (.65 + .65 * speed)) * brightness;
-    this.graph.play(buffer, cue.kind, { gain: volume * .42 * (contact?.gain ?? speed) * variation.gain * spatial.gain,
-      rate: contact?.rate ?? variation.rate * (.95 + .08 * speed), cutoff,
-      decay: contact?.decay ?? surface.decay * (3 + 3 * speed), pan: spatial.pan });
+    const { buffer, options, source } = this.impacts.select(this.palette, this.surface, cue, volume, seed, spatial);
+    const voice = this.graph.play(buffer, cue.kind, { ...options, when });
     this.dispatches.push({ id: cue.id, eventTime: cue.time, clockTime, latencyMs: (clockTime - cue.time) * 1000, ...(source ? { source } : {}) });
     if (this.dispatches.length > 512) this.dispatches.shift();
+    return voice;
   }
 
   setAmbience(volume: number) { this.levels = { ...this.levels, ambience: volume }; this.syncLoops(); }
@@ -205,7 +199,7 @@ export class AudioCueEngine {
   tick() { this.graph?.sweep(); }
   resetTimeline() {
     this.generation++; this.clearTimer(); this.dispatches = [];
-    this.graph?.silence(); this.loops.clear(); this.sequence = 0; this.contacts.reset(); this.bounces.reset();
+    this.graph?.silence(); this.loops.clear(); this.sequence = 0; this.impacts.reset();
     this.applyVenue(true);
     this.syncLoops();
   }

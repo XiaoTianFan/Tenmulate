@@ -9,16 +9,18 @@ import { mediaDeadline } from '../video-comparison/mediaResources';
 import { frameAt } from '../video-comparison/timeline';
 import { readVideoFrames } from '../video-comparison/videoFrames';
 import { openCourtSound } from './exportAudio';
+import { openReplayEffects, type ReplayMix } from './exportEffects';
 import { diskOutput, outputName, type ReplayCodec } from './exportFile';
 import { drawOverlay } from './exportOverlay';
 import type { ExportPlan, ExportSelection } from './exportPlan';
 import type { ReplayCapture, ReplayRenderer } from './guide';
-import { reconstruct } from './timeline';
+import { reconstruct, type ReplayPresentation } from './timeline';
 import { verifyRecording } from './verifyRecording';
 
 export type RenderProgress = { phase: 'opening' | 'verifying' | 'rendering' | 'finalizing' | 'saving'; fraction: number; remaining?: number };
 type RenderOptions = {
   destination?: { handle: FileSystemFileHandle; codec: ReplayCodec };
+  presentation: ReplayPresentation; mix: ReplayMix;
   data: Match; selection: ExportSelection; plan: ExportPlan; recording?: File;
   renderer: { current: ReplayRenderer | null }; signal: AbortSignal; progress: (value: RenderProgress) => void;
 };
@@ -81,14 +83,16 @@ export async function renderReplayVideo(options: RenderOptions) {
     onEncodedPacket(packet) { account(packet.byteLength); packets++; } });
   output.addVideoTrack(source, { frameRate: fps, maximumPacketCount: plan.count + 1 });
   let capture: ReplayCapture | undefined, frames: Awaited<ReturnType<typeof originalFrames>>;
-  let sound: Awaited<ReturnType<typeof openCourtSound>> | undefined;
+  let sound: Awaited<ReturnType<typeof openCourtSound | typeof openReplayEffects>> | undefined;
   try {
     frames = await originalFrames(options);
     signal.throwIfAborted();
     if (recording && selection.stacked && selection.audio) {
       sound = await openCourtSound(recording, plan, mp4, signal);
-      output.addAudioTrack(sound.source, { maximumPacketCount: Math.ceil(plan.seconds * 192) + 2 });
+    } else if (selection.effects) {
+      sound = await openReplayEffects(data, plan, mp4, options.mix, signal, account);
     }
+    if (sound) output.addAudioTrack(sound.source, { maximumPacketCount: Math.ceil(plan.seconds * 192) + 2 });
     progress({ phase: 'opening', fraction: 0 });
     if (file) await file.start();
     capture = await acquireCourt(options);
@@ -101,7 +105,7 @@ export async function renderReplayVideo(options: RenderOptions) {
       if (!file && bytes > MAX_EXPORT_BYTES) throw tooLarge();
       const { point, timeMs, tick } = plan.at(i);
       if (!timeline || previous !== point) {
-        timeline = reconstruct(data, data.points[point], selection.viewer);
+        timeline = reconstruct(data, data.points[point], selection.viewer, null, options.presentation);
         previous = point;
       }
       const original = await frames?.next();
@@ -118,10 +122,10 @@ export async function renderReplayVideo(options: RenderOptions) {
         const frame = timeline.frameAt(timeMs, width / panel, selection.guide);
         // Copy the default WebGL buffer synchronously before yielding.
         if (frame) pen.drawImage(capture.draw(frame), 0, height - panel, width, panel);
-        drawOverlay(pen, data, plan, selection, i, timeline, frame);
+        drawOverlay(pen, data, plan, selection, i, frame);
       } finally { original?.value.close(); }
       await mediaDeadline(source.add(i / fps, 1 / fps, { keyFrame: tick === 0 }), signal, 30_000);
-      if (sound) await sound.write(i, account);
+      if (sound) await sound.write(i, account, timeline);
       const now = performance.now();
       if (now - lastUpdate > 100) {
         lastUpdate = now;

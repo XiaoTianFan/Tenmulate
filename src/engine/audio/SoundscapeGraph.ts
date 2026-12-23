@@ -3,7 +3,7 @@ import { impulsePcm } from './synthesis';
 import type { VenueId } from '../../domain/environment';
 
 export type AudioBus = 'contact' | 'bounce' | 'training' | 'ambience' | 'crowd';
-type Voice = { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; filter?: BiquadFilterNode;
+type Voice = { when: number; source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; filter?: BiquadFilterNode;
   bus: AudioBus; loop: boolean; stopping: boolean; disposed: boolean };
 type Effect = { convolver: ConvolverNode; gain: GainNode; disposeAt: number; bytes: number };
 
@@ -129,7 +129,7 @@ export class SoundscapeGraph {
       gain.gain.setValueAtTime(level, when + .012);
       gain.gain.exponentialRampToValueAtTime(Math.max(.00001, level * .015), when + Math.max(.03, options.decay));
     }
-    const voice: Voice = { source, gain, pan, filter, bus, loop: source.loop, stopping: false, disposed: false };
+    const voice: Voice = { when, source, gain, pan, filter, bus, loop: source.loop, stopping: false, disposed: false };
     this.voices.add(voice);
     source.onended = () => this.releaseVoice(voice);
     source.start(when);
@@ -140,7 +140,7 @@ export class SoundscapeGraph {
   private stopVoice(voice: Voice, fade: number) {
     if (voice.disposed || voice.stopping) return;
     voice.stopping = true;
-    if (fade <= 0) { this.releaseVoice(voice); return; }
+    if (fade <= 0 || voice.when > this.context.currentTime) { this.releaseVoice(voice); return; }
     this.ramp(voice.gain.gain, 0, fade);
     voice.source.stop(this.context.currentTime + fade + .002);
   }

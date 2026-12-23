@@ -41,6 +41,8 @@
 .replay-rail h1 { font-size: clamp(21px, 1.85vw, 28px); letter-spacing: -.035em; }
 .replay-rail .replay-import-open { border-color: #a6b6c1; font-weight: 600; }
 .replay-rail .replay-info { text-align: left; justify-content: space-between; padding: 3px 0; border: 0; }
+.replay-rail .replay-demo-link { justify-content: space-between; color: #b9d8f0; text-align: left; font-size: 14px; padding: 8px 10px; }
+.replay-demo-link svg { flex-shrink: 0; }
 .replay-rail .replay-info svg { color: var(--secondary); }
 .replay-rail h2 { color: var(--secondary); font-weight: 600; font-size: 15px; margin: 0; }
 .replay-inventory, .replay-details-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -110,6 +112,9 @@
 .replay-speed { margin-left: auto; display: inline-flex; min-height: 40px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; }
 .replay-speed select, .replay-point-picker select, .replay-file input { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .replay-speed:focus-within, .replay-point-picker:focus-within, .replay-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 1090px), (max-height: 600px) {
+  .replay-guide-label { display: none; }
+}
 .replay-guide[aria-pressed=true] svg { color: var(--accent); }
 .replay-shots { display: flex; position: relative; overflow-x: auto; padding: 3px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; gap: 10px; margin: 14px -3px; }
 .replay-shots button { flex: 1 0 168px; align-items: flex-start; text-align: left; justify-content: flex-start; padding: 11px 14px; gap: 15px; border-color: #405462; background: var(--panel); }
@@ -164,7 +169,7 @@
   .replay-shell { grid-template: 58px 56px minmax(0, 1fr) / minmax(0, 1fr); }
   .replay-rail { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 0 var(--edge); border-bottom: 1px solid var(--divider); border-right: 0; overflow: visible; }
   .replay-rail > :not(.replay-points) { margin: 0; }
-  .replay-rail h1, .replay-rail .replay-inventory, .replay-rail .replay-points { display: none; }
+  .replay-rail h1, .replay-rail .replay-demo-link, .replay-rail .replay-inventory, .replay-rail .replay-points { display: none; }
   .replay-rail .replay-info { order: -1; gap: 12px; }
   .replay-rail .replay-info small { margin-top: 0; font-size: 12px; }
   .replay-rail .replay-import-open { padding: 5px 12px; }
@@ -389,7 +394,6 @@
   .replay-export-fields select { padding: 7px 3px; font-size: 14px; }
   .replay-output button { font-size: 12px; padding-inline: 3px; }
 }
-.replay-court-setting { margin-top: 14px; }
 
 .replay-folder { display: grid; gap: 6px; border-top: 1px solid var(--divider); padding-top: 12px; }
 .replay-folder button { display: inline-flex; gap: 8px; align-items: center; justify-self: start;
@@ -408,5 +412,62 @@
   .replay-follow { bottom: 6px; font-size: 12px; max-width: 60%; }
   .replay-stage:has(.replay-rig-state) .replay-follow { bottom: 103px; }
 }
-.replay-court-setting { flex-wrap: wrap; max-width: 100%; }
-.replay-court-setting button { flex: 1 1 auto; white-space: normal; }
+
+.replay-stage-settings {
+  position: absolute; right: var(--edge); top: 66px; display: flex; gap: 6px;
+}
+.replay-stage-settings button {
+  background: #07111ce8; border-color: #aec0ce70; padding: 7px 10px;
+  gap: 7px; min-width: 38px; min-height: 38px; font-size: 13px;
+}
+.replay-stage-settings button:hover { background: #14293b; }
+.modal-backdrop:has(.replay-settings) {
+  place-items: center end; background: linear-gradient(90deg, transparent, #0610191a 65%, #07111cca); padding: 16px;
+}
+.modal:has(.replay-settings) {
+  display: flex; flex-direction: column; width: min(388px, 100%); max-height: calc(100dvh - 32px);
+  overflow: hidden; background: #0c141afc; border-color: #3c5263;
+}
+.modal:has(.replay-settings) .modal-body {
+  min-height: 0; padding: 16px 18px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+}
+.modal:has(.replay-settings) .modal-actions { padding: 12px 16px; border-top: 1px solid var(--divider); }
+.modal:has(.replay-settings) .modal-actions button,
+.replay-settings .secondary-button { display: inline-flex; align-items: center; gap: 7px; justify-content: center; }
+.modal:has(.replay-settings) .secondary-button { margin-right: auto; }
+.replay-settings, .replay-setting-pair { display: grid; gap: 14px; }
+.replay-settings * { min-width: 0; }
+.replay-setting-pair { grid-template-columns: 1fr 1fr; gap: 10px; }
+.replay-settings label:not(.check-row) { display: grid; gap: 5px; }
+.replay-settings label.replay-adjust { grid-template-columns: 1fr auto; align-items: center; gap: 0; }
+.replay-settings .replay-segments button { padding: 7px 10px; }
+.replay-settings select {
+  width: 100%; background: #080f16; color: #eef7ff; padding: 9px 8px;
+  border: 1px solid var(--line); border-radius: 6px; font-size: 15px; height: 41px; cursor: pointer;
+}
+.replay-settings output { color: #d1ebff; font-variant-numeric: tabular-nums; }
+.replay-settings input[type=range] {
+  grid-column: 1 / -1; width: 100%; accent-color: var(--accent); height: 24px; margin: 0; cursor: pointer;
+}
+.replay-settings :disabled { opacity: .5; cursor: default; }
+.replay-settings p { font-size: 13px; color: var(--secondary); margin: 0; }
+.replay-settings .check-row { align-items: center; margin: 0; }
+@media (max-width: 680px), (max-height: 600px) {
+  .replay-stage-settings { top: 55px; }
+  .replay-stage-settings button span { display: none; }
+  .modal-backdrop:has(.replay-settings) { padding: 8px; }
+  .modal:has(.replay-settings) { max-height: calc(100dvh - 16px); }
+  .modal:has(.replay-settings) > header { min-height: 45px; padding-inline: 14px; }
+  .modal:has(.replay-settings) .modal-body { padding: 12px 14px; }
+  .modal:has(.replay-settings) .modal-actions { padding: 9px 12px; }
+  .modal:has(.replay-settings) .modal-actions button { padding-inline: 10px; }
+  .replay-settings { gap: 10px; }
+  .replay-settings select { font-size: 16px; }
+}
+@media (max-width: 580px) and (min-height: 501px) {
+  .modal-backdrop:has(.replay-settings) { place-items: end center; background: linear-gradient(transparent 22%, #061019a8); }
+  .modal:has(.replay-settings) { width: 100%; max-height: 66dvh; }
+}
+@media (max-height: 500px) and (min-width: 725px) {
+  .replay-stage-settings { right: calc(var(--edge) + 235px); top: 7px; }
+}

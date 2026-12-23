@@ -188,3 +188,13 @@ describe('local recording verification', () => {
     expect(terminate).toHaveBeenCalledTimes(2);
   });
 });
+
+it('budgets exactly one audio track and leaves the edit clock untouched', () => {
+  const silent = exportPlan(data, all);
+  const effects = exportPlan(data, { ...all, effects: true });
+  const original = exportPlan(data, { ...all, audio: true });
+  expect(effects.bytes - silent.bytes).toBe(Math.round(effects.seconds * 16000));
+  expect(effects.segments).toEqual(silent.segments);
+  expect(exportPlan(data, { ...all, audio: true, effects: true }).bytes).toBe(original.bytes);
+  expect(original.bytes).toBeGreaterThan(effects.bytes);
+});

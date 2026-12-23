@@ -22,10 +22,11 @@ clear space to move and swing safely.
   Zoom into frames, trim excerpts and crop each clip. Preview and export arranged
   grid videos or contact sheets with selected clips and time ranges.
 - **[Match Replay](https://tenmulate.xiaotianfanx.com/match-replay)** opens
-  nine points of Paris Masters practice. Follow the estimated ball flight
-  from either end or in 3D. Import your own analysis or open a replay from YM.
+  with a synthetic serve, approach and volley. Watch from either end or see
+  both players in 3D. Import your own analysis, open a replay from YM or try
+  the [nine-point Paris ball study](https://tenmulate.xiaotianfanx.com/match-replay#paris).
 
-Six court environments, venue-aware sound, adjustable views and ball highlight
+Six venues plus the Paris practice hall, spatial sound and ball highlighting
 support the rehearsal. The interface and built-in content support English and
 Simplified Chinese; your own content stays in the language you wrote it.
 

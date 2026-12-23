@@ -34,8 +34,12 @@ describe('landing-zone edit gestures', () => {
   it('can show the fading impact alone in timed practice without exposing or enabling the target', () => {
     const { control, project } = setup();
     control.setVisible(false, true);
-    control.setBounce({ x: 0, z: -8 }, null, .5);
+    control.setBounce({ x: 0, z: -8 }, null, .5, 3.25);
     control.update();
+    const marker = control.root.getObjectByName('ActualBounce')!;
+    expect(marker.scale.toArray()).toEqual([3.25, 3.25, .5]);
+    control.setBounce({ x: 0, z: -8 }, null, .5);
+    expect(marker.scale.toArray()).toEqual([1, 1, .5]);
     expect(control.displayedBounce).toEqual({ x: 0, z: -8 });
     expect(control.root.getObjectByName('LandingZoneArea')!.visible).toBe(false);
     expect((control.root.getObjectByName('ActualBounce') as THREE.Mesh).material).toMatchObject({ opacity: .5 });

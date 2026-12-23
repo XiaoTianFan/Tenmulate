@@ -80,9 +80,13 @@ describe('point reconstruction', () => {
           expect(frame.motion?.event?.source).toEqual(frame.ball);
         }
         const bounce = shot.bounce!, [x, y] = bounce.xyM!;
-        expect(replay.frameAt(bounce.tMs - 1, 1.6, false)?.mark).toBeNull();
-        expect(replay.frameAt(bounce.tMs, 1.6, false)?.mark?.point).toEqual({ x: -sign * x, y: 0, z: sign * y });
-        expect(replay.frameAt(bounce.tMs + 621, 1.6, false)?.mark).toBeNull();
+        const target = { x: -sign * x, y: 0, z: sign * y };
+        const next = point.shots[i + 1]?.tMs ?? point.endMs!;
+        for (const ms of [shot.tMs, bounce.tMs - 1, bounce.tMs, next - 1]) {
+          expect(replay.frameAt(ms, 1.6, false)?.mark?.point).toEqual(target);
+          expect(replay.frameAt(ms, 1.6, true)?.mark?.point).toEqual(target);
+        }
+        expect(replay.frameAt(bounce.tMs + 170, 1.6, false)?.mark?.pulse).toBeCloseTo(1);
         expect(replay.frameAt(shot.tMs, 1.6, true)).toEqual(frame);
       }
     }
@@ -127,6 +131,11 @@ describe('point reconstruction', () => {
           shotId: shot.shotId, pointId: point.pointId, tMs: hit.tMs });
         const simulated = reconstruct(data, point, viewer, branch);
         expect(simulated.frameAt(hit.tMs, 1.7, true)?.ball).toEqual(before.ball);
+        const stroke = simulated.frameAt(hit.tMs, 1.7, false)!;
+        expect(stroke.viewerSwing?.sample.event?.index).toBe(i);
+        expect(stroke.motion?.event).toBeNull();
+        expect(stroke.path).toBeNull();
+        expect(stroke.mark).toBeTruthy();
         const [x, , z] = branch!.flight.bounce!.floor!;
         expect(Math.abs(x)).toBeLessThan(4.115);
         expect(z).toBeGreaterThan(0);

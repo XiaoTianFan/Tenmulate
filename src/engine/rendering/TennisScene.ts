@@ -133,9 +133,18 @@ const BALL_DISPLAY_SCALE = 1.34;
 
 // Close to the strings use the measured ball radius. Ease back to the
 // standard distance boost so it remains legible at the opposite baseline.
-export function replayBallScale(distance: number, highContrast: boolean) {
-  const far = highContrast ? 1.24 : 1;
+export function replayBallScale(distance: number, highContrast: boolean, span = 0) {
+  // Give a distant ball a minimum apparent size without moving its centre.
+  // Cap the boost in overhead views and keep the real radius at the grip.
+  const far = highContrast ? THREE.MathUtils.clamp(.003 * span / (COURT.ballRadius * BALL_DISPLAY_SCALE), 1.24, 3) : 1;
   return THREE.MathUtils.lerp(1 / BALL_DISPLAY_SCALE, far, THREE.MathUtils.smoothstep(distance, 2.2, 7.5));
+}
+
+// The floor reference stays at the reviewed position. Pulse its diameter
+// briefly on impact without scaling the thickness above the playing surface.
+export function replayRingScale(span: number, pulse: number, aspect = 16 / 9) {
+  const portrait = THREE.MathUtils.clamp(1.5 / aspect, 1, 1.8);
+  return THREE.MathUtils.clamp(span * .009 * portrait / .075, 1.25, 5.5) * (1 + .35 * pulse);
 }
 
 export class TennisScene {
@@ -471,6 +480,12 @@ export class TennisScene {
     }
   }
 
+  // World-space width at the subject. The projection also accounts for
+  // zoom and aspect changes when the capture borrows this context.
+  private replaySpan(distance: number): number {
+    return 2 * distance / this.camera.projectionMatrix.elements[0];
+  }
+
   private renderReplay(frame: ReplayFrame | null): void {
     const nearToss = frame ? this.nearPlayer?.draw(frame) : undefined;
     if (!frame) this.nearPlayer?.hide();
@@ -489,7 +504,8 @@ export class TennisScene {
     this.ball.visible = !!ball;
     if (frame && ball) {
       this.ball.position.set(ball.x, ball.y, ball.z);
-      this.ball.scale.setScalar(replayBallScale(this.camera.position.distanceTo(this.ball.position), this.highContrastBall));
+      const distance = this.camera.position.distanceTo(this.ball.position);
+      this.ball.scale.setScalar(replayBallScale(distance, this.highContrastBall, this.replaySpan(distance)));
       this.ball.quaternion.identity();
       this.ball.userData.focusSourceZ = frame.sourceZ;
     }
@@ -597,7 +613,7 @@ export class TennisScene {
   setLandingZonesVisible(visible: boolean): void {
     // The incoming impact ring remains available even with both targets hidden.
     this.landingZoneControl.setVisible(visible, true);
-    this.returnLandingZoneControl.setVisible(visible);
+    this.returnLandingZoneControl.setVisible(visible, !!this.replay);
     this.canvas.dataset.returnLandingZoneVisible = String(visible);
     this.canvas.dataset.opponentLandingZoneVisible = String(visible);
   }
@@ -625,8 +641,11 @@ export class TennisScene {
       ? sessionBounceMarker(session, elapsed, rep, 'player') : null;
     const incoming = mark && mark.point.z <= 0 ? mark : near;
     const outgoing = mark && mark.point.z > 0 ? mark : far;
-    this.landingZoneControl.setBounce(incoming?.point ?? null, near?.zone, incoming?.opacity);
-    this.returnLandingZoneControl.setBounce(outgoing?.point ?? null, far?.zone, outgoing?.opacity);
+    const eye = this.camera.position;
+    const scale = mark ? replayRingScale(this.replaySpan(Math.hypot(
+      eye.x - mark.point.x, eye.y, eye.z - mark.point.z)), mark.pulse, this.camera.aspect) : 1;
+    this.landingZoneControl.setBounce(incoming?.point ?? null, near?.zone, incoming?.opacity, scale);
+    this.returnLandingZoneControl.setBounce(outgoing?.point ?? null, far?.zone, outgoing?.opacity, scale);
     this.landingZoneControl.update();
     this.returnLandingZoneControl.update();
     const actual = this.landingZoneControl.displayedBounce;

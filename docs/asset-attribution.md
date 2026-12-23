@@ -16,6 +16,13 @@ for multitrack MP4 exports with reserved metadata space. The app ships the
 modified muxer source at `/licenses/mediabunny-replay-source.txt`.
 User-selected videos are private local inputs and are not distributed with it.
 
+When a browser lacks native AAC encoding, MP4 exports with generated
+effects can load the [Mediabunny AAC encoder](https://www.npmjs.com/package/@mediabunny/aac-encoder/v/1.66.8)
+1.66.8 by Vanilagy (MPL-2.0). Its WASM module includes an unmodified
+[FFmpeg build](https://github.com/FFmpeg/FFmpeg/tree/60a2818f76dcd1fee3155b1791304af104a0fc1b)
+under LGPL-2.1-or-later. See the [source links, build instructions and
+license](../public/licenses/replay-aac.txt).
+
 Source verification uses [@noble/hashes](https://github.com/paulmillr/noble-hashes)
 2.5.1, MIT, © Paul Miller ([license](../public/licenses/noble-hashes.txt)).
 Hashing reads local video chunks without uploading them.
