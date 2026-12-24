@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v46
+`replay` · **active** · v47
 
-Session `11afb74dfb0b` · Until `2026-12-25 02:19:45` UTC
+Session `11afb74dfb0b` · Until `2026-12-25 03:19:51` UTC
 
-PR #30 adds stable framing behind the baseline, separate optical zoom, numeric controls and optional native browser presets. Testing direct handoff and fresh builds.
+PR #30 testing half open approved picture intervals, exact editor clocks, continuous court sound and timing only opening serves. No change to shared analysis.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
