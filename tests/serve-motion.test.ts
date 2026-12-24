@@ -54,6 +54,7 @@ describe('two source pictures', () => {
       expect(input).toEqual(copy);
       expect(result.motion?.extrapolated).toBe(false);
       expect(result.motion!.driftPixels).toBeGreaterThan(20);
+      expect(result.motion!.withinMarkError).toBe(false);
       expect(result.launchKph).toBeCloseTo(reconstruct(distance, 0.55, 2.6).kph, 4);
       expect(result.bounce3D[1]).toBeCloseTo(reverse ? 3.77 : 20, 4);
       expect(result.contact3D[2]).toBeCloseTo(2.6, 4);
@@ -76,6 +77,18 @@ describe('two source pictures', () => {
     b.p = b.p.map((row) => row.map((x) => x * 5.3));
     const motion = cameraMotion(setup, input.index, width, height, a, b);
     expect(project(cameraAt(a, motion, 1).p, result.bounce3D).x).toBeCloseTo(setup.bounce!.x, 5);
+  });
+  it('compares the measured shift to marking noise before extrapolating the two views', () => {
+    const input = two(fixture(), 21, 32);
+    const { setup } = input;
+    const first = calibrate(setup, width, height);
+    const second = structuredClone(first);
+    // 1.5 px over the middle third extrapolates to 4.5 px across the flight.
+    second.p[0] = first.p[0].map((x, j) => x + (1.5 * first.p[2][j]) / width);
+    const m = cameraMotion(setup, input.index, width, height, first, second);
+    expect(m.referenceDriftPixels).toBeCloseTo(1.5);
+    expect(m.driftPixels).toBeCloseTo(4.5);
+    expect(m.withinMarkError).toBe(true);
   });
   it('keeps legacy single-frame fits and ignores disabled marks', () => {
     const input = fixture();

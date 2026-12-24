@@ -361,3 +361,11 @@
 .serve-marking .serve-marking-warning { color: #ffcca2; }
 .serve-marking-navigation > strong { color: #8be3ee; font-size: 12px; }
 .serve-marking footer small.serve-marking-warning { display: block; }
+.serve-marking .serve-streak-zoom { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; }
+.serve-marking-navigation output .serve-streak-lock { font-size: 11px; font-weight: 500; color: #8be3ee; }
+@media (max-width: 441px), (max-height: 550px) {
+  .serve-marking-navigation output .serve-streak-lock { display: block; }
+}
+@media (min-width: 442px) and (min-height: 551px) {
+  .serve-marking-navigation .serve-streak-lock::after { content: ' · '; }
+}

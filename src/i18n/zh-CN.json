@@ -1540,5 +1540,8 @@
   "Two-tone green": "深浅绿",
   "Venue & court colors": "场馆与配色",
   "Shared with Quick Practice in this session. Changing the surface also changes bounce. Colors only affect the view.": "本次练习与快速练习共用场馆设置。更换场地材质会影响弹跳，调色仅改变外观。",
-  "Court colors": "场地配色"
+  "Court colors": "场地配色",
+  "Full view": "查看全景",
+  "Enlarge contact": "放大击球点",
+  "The shift between reference frames is within marking uncertainty. Compare with Fixed camera before interpreting it as movement.": "两帧间的位移在标线误差范围内，可能来自标注偏差。可切回固定机位对照。"
 }

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Crosshair, RotateCcw, SkipBack, SkipForward, X } from 'lucide-react';
+import { Crosshair, RotateCcw, SkipBack, SkipForward, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { t } from '../../i18n/locale';
 import { ClipTimeline } from '../ClipTimeline';
 import { normalizeCrop } from '../crop';
@@ -14,8 +14,8 @@ import {
   type ServeSetup,
   type SpeedSelection as Selection
 } from './types';
-import { markingBounds, markingToSurface, type ServeMark } from './marking';
-import { mappingLines } from './cameraMotion';
+import { markingBounds, markingToSurface, streakDetailCrop, type ServeMark } from './marking';
+import { mappingLines, proposedReferenceIssue } from './cameraMotion';
 import { useMarkingPreview } from './useMarkingPreview';
 import { MAX_LENS } from './lens';
 import './marking.css';
@@ -41,6 +41,8 @@ export function SpeedMarkingModal({
   const [frame, setFrame] = useState(() => clamp(selection.frame, bounds.start, bounds.end));
   const [span, setSpan] = useState<'full' | 'half'>(() => lines[selection.kind as CourtLine]?.span ?? 'full');
   const [lens, setLens] = useState(setup.lens ?? 0);
+  const streak = selection.kind === 'streak';
+  const [detail, setDetail] = useState(streak);
   const [waiting, setWaiting] = useState(false);
   const [draft, setDraft] = useState<ServeMark | null>(null),
     [revision, setRevision] = useState(0);
@@ -58,7 +60,18 @@ export function SpeedMarkingModal({
     const timer = window.setTimeout(() => setWaiting(true), 250);
     return () => window.clearTimeout(timer);
   }, [picture.ready, frame]);
-  const crop = normalizeCrop(clip.crop);
+  const displayCrop = normalizeCrop(clip.crop);
+  const crop =
+    detail && setup.contact
+      ? streakDetailCrop(
+          displayCrop,
+          setup.contact,
+          lens,
+          picture.width,
+          picture.height,
+          size.width / size.height
+        )
+      : displayCrop;
   const sourceAspect =
     ((picture.width && picture.height ? picture.width / picture.height : 16 / 9) * crop.width) / crop.height;
   const width = Math.min(size.width, size.height * sourceAspect),
@@ -72,7 +85,8 @@ export function SpeedMarkingModal({
     contact:
       clip.contact !== null && clip.contact >= bounds.start && clip.contact <= bounds.end ? clip.contact : null
   };
-  const canSave = picture.ready && (frameOnly || draft?.frame === frame);
+  const frameIssue = frameOnly ? proposedReferenceIssue(setup, clip.index!, anchor, frame) : undefined;
+  const canSave = picture.ready && !frameIssue && (frameOnly || draft?.frame === frame);
   const discarded = frameOnly && Object.values(lines).some((mark) => mark?.frame !== frame);
   useLayoutEffect(() => {
     const element = dialog.current!,
@@ -300,7 +314,12 @@ export function SpeedMarkingModal({
           </label>
         ) : null}
         <div className="serve-marking-navigation">
-          {locked ? (
+          {streak ? (
+            <button type="button" className="serve-streak-zoom" onClick={() => setDetail((value) => !value)}>
+              {detail ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+              {t(detail ? 'Full view' : 'Enlarge contact')}
+            </button>
+          ) : locked ? (
             <strong>{t('Frame locked')}</strong>
           ) : (
             <div>
@@ -334,6 +353,7 @@ export function SpeedMarkingModal({
             </div>
           )}
           <output>
+            {streak && <strong className="serve-streak-lock">{t('Frame locked')}</strong>}
             {t('Frame {frame} / {total}', {
               frame: frame + 1,
               total: clip.index!.timestamps.length
@@ -361,7 +381,11 @@ export function SpeedMarkingModal({
         <div id={hintId}>
           <p>{t(instruction)}</p>
           {frameOnly ? (
-            discarded ? (
+            frameIssue ? (
+              <small className="serve-marking-warning" role="alert">
+                {t(frameIssue)}
+              </small>
+            ) : discarded ? (
               <small className="serve-marking-warning" role="alert">
                 {t(
                   'Saving removes lines from other frames in this mapping. The other mapping stays unchanged.'

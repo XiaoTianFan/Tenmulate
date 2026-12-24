@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { markingBounds, markingToSource, markingToSurface, applyServeMark, type ServeMark } from '../src/video-comparison/speed/marking';
+import { proposedReferenceIssue } from '../src/video-comparison/speed/cameraMotion';
+import { streakDetailCrop, markingBounds, markingToSource, markingToSurface, applyServeMark, type ServeMark } from '../src/video-comparison/speed/marking';
 import { FULL_CROP } from '../src/video-comparison/crop';
 import { correctLens } from '../src/video-comparison/speed/lens';
 import { newServeSetup } from '../src/video-comparison/speed/types';
@@ -138,6 +139,26 @@ describe('two-frame serve annotation ownership', () => {
     expect(b.motion?.secondFrame).toBeUndefined();
     expect(applyServeMark(c, 'near', line(52), 'second').motion?.lines.near?.frame).toBe(52);
   });
+  it('checks elapsed time before the user replaces an existing mapping', () => {
+    const s = applyServeMark(setup(), 'courtFrame', mark(52), 'second');
+    const index = clip.index!;
+    // A quarter of the total PTS span is 7.5 frames at 60 fps.
+    expect(proposedReferenceIssue(s, index, 'first', 44)).toBeUndefined();
+    expect(proposedReferenceIssue(s, index, 'first', 45)).toMatch(/too close/);
+    expect(proposedReferenceIssue(s, index, 'first', 54)).toMatch(/in order/);
+    const changed = applyServeMark(s, 'courtFrame', mark(44));
+    expect(proposedReferenceIssue(changed, index, 'second', 51)).toMatch(/too close/);
+    expect(proposedReferenceIssue(changed, index, 'second', 52)).toBeUndefined();
+    const t = index.timestamps.slice();
+    t[51] += 0.015;
+    expect(proposedReferenceIssue(changed, { ...index, timestamps: t }, 'second', 51)).toBeUndefined();
+    // Editing the hit or bounce can leave either anchor outside its valid range.
+    const older = applyServeMark(changed, 'bounce', mark(41));
+    expect(proposedReferenceIssue(older, index, 'second', 41)).toBeUndefined();
+    expect(proposedReferenceIssue(older, index, 'first', 30)).toBeUndefined();
+    expect(s.motion!.secondFrame).toBe(52);
+  });
+
   it('keeps same-frame marks when switching a mixed fixed set to two pictures', () => {
     const s = setup();
     s.motion!.enabled = false;
@@ -148,4 +169,28 @@ describe('two-frame serve annotation ownership', () => {
     expect(Object.keys(grouped.lines)).toEqual(['near']);
     expect(markingBounds(clip, grouped, 'far')).toEqual({ start: 31, end: 31 });
   });
+});
+
+describe('contact detail on a small display', () => {
+  it.each([[1280, 720, 0.62], [720, 1280, 1.8], [3840, 2160, 1.45]])(
+    'preserves original coordinates and the display crop at %i by %i', (w, h, aspect) => {
+      const crop = { x: 0.1, y: 0.12, width: 0.8, height: 0.7 };
+      for (const lens of [-0.4, 0, 0.55]) for (const mirror of [false, true]) {
+        for (const pos of [{ x: 0.55, y: 0.45 }, { x: 0.001, y: 0.1 }, { x: .98, y: .996 }]) {
+          const detail = streakDetailCrop(crop, pos, lens, w, h, aspect);
+          expect(detail.width).toBeLessThan(crop.width);
+          expect(detail.height).toBeLessThanOrEqual(crop.height);
+          const point = markingToSurface(pos, detail, mirror, lens, w, h);
+          for (const v of [point.x, point.y]) {
+            expect(v).toBeGreaterThanOrEqual(0);
+            expect(v).toBeLessThanOrEqual(1);
+          }
+          const saved = markingToSource(point, detail, mirror, lens, w, h);
+          expect(saved.x).toBeCloseTo(pos.x, 6);
+          expect(saved.y).toBeCloseTo(pos.y, 6);
+        }
+      }
+      expect(crop).toEqual({ x: 0.1, y: 0.12, width: 0.8, height: 0.7 });
+    }
+  );
 });

@@ -1,5 +1,5 @@
 import { mappingFrame, mappingLines } from './cameraMotion';
-import { clipFrameRange } from '../timeline';
+import { clamp, clipFrameRange } from '../timeline';
 import type { CropRect } from '../crop';
 import { correctLens, distortLens } from './lens';
 import type { ComparisonClip } from '../types';
@@ -55,6 +55,35 @@ export function markingToSurface(
   const corrected = correctLens(p, lens, width, height);
   const x = (corrected.x - crop.x) / crop.width;
   return { x: mirrored ? 1 - x : x, y: (corrected.y - crop.y) / crop.height };
+}
+
+/**
+ * A streak can be only a few screen pixels long on a phone. Focus a temporary
+ * corrected-image window around the contact. No bitmap resampling, rotation or
+ * change to the user's saved display crop. Mirroring still happens at display.
+ */
+export function streakDetailCrop(
+  base: CropRect,
+  contact: Point,
+  lens: number,
+  width: number,
+  height: number,
+  aspect: number
+): CropRect {
+  if (!(width > 0 && height > 0 && aspect > 0)) return base;
+  const p = correctLens(contact, lens, width, height);
+  const visible = p.x >= base.x && p.y >= base.y && p.x <= base.x + base.width && p.y <= base.y + base.height;
+  // A later change to the comparison crop can put the original mark outside it.
+  const area = visible ? base : { x: 0, y: 0, width: 1, height: 1 };
+  const side = Math.min(0.25 * Math.max(width, height), 0.55 * Math.min(width, height));
+  const w = Math.min(area.width, side / width);
+  const h = Math.min(area.height, side / (height * clamp(aspect, 0.68, 1.55)));
+  return {
+    x: clamp(p.x - w / 2, area.x, area.x + area.width - w),
+    y: clamp(p.y - h / 2, area.y, area.y + area.height - h),
+    width: w,
+    height: h
+  };
 }
 
 /** All marking respects the card excerpt; ball marks also respect flight order. */

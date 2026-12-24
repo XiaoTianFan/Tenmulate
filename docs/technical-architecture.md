@@ -1087,7 +1087,11 @@ to unit depth at net centre on the ground, then interpolate all 12 coefficients
 by elapsed source PTS before lens distortion. This preserves height-dependent
 projection of the airborne ball. Interior anchor times imply extrapolation at
 one or both ends. A nine-landmark RMS court displacement above 20% of the image
-diagonal rejects incompatible maps. Both sets are perturbed independently and
+diagonal rejects incompatible maps. The shift measured between the two actual
+reference pictures is also compared to the root sum of squares of their
+marking errors. This diagnostic precedes extrapolation so a short span cannot
+amplify a tiny difference into apparent evidence of movement. Both sets are
+perturbed independently and
 re-fitted in sensitivity trials. When the optical centre is assumed, both views
 share each trial's offset. The overlay reprojects world samples into the current
 camera and displays observations on their own frames.

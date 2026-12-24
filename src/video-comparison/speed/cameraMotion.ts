@@ -30,20 +30,56 @@ export function mappingIssue(s: ServeSetup, index: FrameIndex): string | undefin
   if (mappingFrames(s, 'first').length > 1 || mappingFrames(s, 'second').length > 1)
     return 'Each mapping must use one picture. Choose a reference frame and redraw lines from other frames.';
   if (!s.contact || !s.bounce) return 'Mark contact and the first bounce before mapping a moving camera.';
-  const time = index.timestamps;
+  return referenceSpacing(index.timestamps, s.contact.frame, s.bounce.frame, a, b);
+}
+
+function referenceSpacing(
+  time: FrameIndex['timestamps'],
+  hit: number,
+  land: number,
+  a: number | undefined,
+  b: number | undefined
+) {
   if (
     a === undefined ||
     b === undefined ||
     !Number.isInteger(a) ||
     !Number.isInteger(b) ||
-    a < s.contact.frame ||
-    b > s.bounce.frame ||
+    a < hit ||
+    b > land ||
     a >= b ||
     !(time[b] > time[a])
   )
     return 'Choose two different frames in order from contact to bounce.';
-  if (time[b] - time[a] < (time[s.bounce.frame] - time[s.contact.frame]) * 0.25 - 1e-9)
+  if (time[b] - time[a] < (time[land] - time[hit]) * 0.25 - 1e-9)
     return 'The reference frames are too close. Space them at least a quarter of the flight apart.';
+}
+
+/** Check a replacement before clearing any lines. If an older reference
+ * is unusable after an endpoint change, allow repairing either set first. */
+export function proposedReferenceIssue(s: ServeSetup, index: FrameIndex, anchor: CourtAnchor, frame: number) {
+  if (!s.contact || !s.bounce) return mappingIssue(s, index);
+  const hit = s.contact.frame,
+    land = s.bounce.frame,
+    time = index.timestamps;
+  if (anchor === 'first') {
+    const other = mappingFrame(s, 'second');
+    return referenceSpacing(
+      time,
+      hit,
+      land,
+      frame,
+      referenceSpacing(time, hit, land, hit, other) ? land : other
+    );
+  }
+  const other = mappingFrame(s, 'first');
+  return referenceSpacing(
+    time,
+    hit,
+    land,
+    referenceSpacing(time, hit, land, other, land) ? hit : other,
+    frame
+  );
 }
 
 // A 3×4 camera is homogeneous. Full DLT and sparse pinhole fits may have
@@ -84,6 +120,7 @@ export function cameraMotion(
     end = t[s.bounce!.frame];
   if (!(scale(first.p) > 1e-6 && scale(second.p) > 1e-6 && end > start))
     throw new Error('The two court mappings disagree. Check the framing and line labels.');
+  const referenceDriftPixels = landmarkShift(first, second, width, height);
   const motion: CameraMotion = {
     method: 'two-frame',
     firstFrame,
@@ -92,12 +129,24 @@ export function cameraMotion(
     firstFraction: (t[firstFrame] - start) / (end - start),
     secondFraction: (t[secondFrame] - start) / (end - start),
     extrapolated: firstFrame !== s.contact!.frame || secondFrame !== s.bounce!.frame,
-    driftPixels: 0
+    referenceDriftPixels,
+    withinMarkError: referenceDriftPixels <= Math.hypot(first.pixelError, second.pixelError),
+    driftPixels: referenceDriftPixels
   };
   // Compare fixed landmarks over the entire estimated movement, including
   // any extrapolated ends. Two frames cannot compensate a cut or a large pan.
-  const from = cameraAt(first, motion, 0),
-    to = cameraAt(first, motion, 1);
+  if (motion.extrapolated) {
+    motion.driftPixels = landmarkShift(cameraAt(first, motion, 0), cameraAt(first, motion, 1), width, height);
+  }
+  if (
+    !Number.isFinite(motion.driftPixels + referenceDriftPixels) ||
+    motion.driftPixels > 0.2 * Math.hypot(width, height)
+  )
+    throw new Error('The two court mappings disagree. Check the framing and line labels.');
+  return motion;
+}
+
+function landmarkShift(from: Camera, to: Camera, width: number, height: number) {
   let sum = 0;
   for (const y of [COURT.nearService, COURT.net, COURT.farService]) {
     for (const x of [-COURT.halfWidth, 0, COURT.halfWidth]) {
@@ -106,8 +155,5 @@ export function cameraMotion(
       sum += ((a.x - b.x) * width) ** 2 + ((a.y - b.y) * height) ** 2;
     }
   }
-  motion.driftPixels = Math.sqrt(sum / 9);
-  if (!Number.isFinite(motion.driftPixels) || motion.driftPixels > 0.2 * Math.hypot(width, height))
-    throw new Error('The two court mappings disagree. Check the framing and line labels.');
-  return motion;
+  return Math.sqrt(sum / 9);
 }

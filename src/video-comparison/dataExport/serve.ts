@@ -104,6 +104,8 @@ export function serveSpeedData(request: DataExportRequest) {
         'camera rms/checkError/residuals/pixelError and flightRms: source pixels. netClearance/contact3D/contactHeightRange/bounce3D: metres.',
       assumptions:
         'contactDepth/depthError: metres; frameError: frames per endpoint; slowdown: source-seconds / physical-second; drag/dragError/liftError and fitted lift/liftRange: 1/m. Negative lift bends the flight downward (topspin); this is not a spin-rate measurement. lens: dimensionless radial correction, held fixed in the sensitivity trials. flightFit reports per-point residuals and excluded outliers.',
+      cameraMotion:
+        'driftPixels covers the estimated contact-to-bounce shift. referenceDriftPixels covers the selected frames. Both use RMS over nine ground landmarks in source pixels. withinMarkError compares the latter to the two marking errors in quadrature.',
       streak:
         'Two ball centres on the contact image. Physical frame interval bounds visible travel, exposure is unknown. Positive advanceSeconds places contact before the nominal frame centre. Ignored marks leave timing unchanged.',
       trajectory:
@@ -138,6 +140,8 @@ export function serveSpeedData(request: DataExportRequest) {
           fit: motion
             ? {
                 driftPixels: motion.driftPixels,
+                referenceDriftPixels: motion.referenceDriftPixels,
+                withinMarkError: motion.withinMarkError,
                 extrapolated: motion.extrapolated,
                 firstFraction: motion.firstFraction,
                 secondFraction: motion.secondFraction

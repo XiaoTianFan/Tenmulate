@@ -636,6 +636,13 @@ export function SpeedPanel({
                     )}
                   </p>
                 ) : null}
+                {result.motion?.withinMarkError ? (
+                  <p className="motion-help">
+                    {t(
+                      'The shift between reference frames is within marking uncertainty. Compare with Fixed camera before interpreting it as movement.'
+                    )}
+                  </p>
+                ) : null}
                 {result.flightFit?.method === 'flight-points' ? (
                   <p className="motion-help">
                     {t('Curvature fitted from {count} ball point(s).', {

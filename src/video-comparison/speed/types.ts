@@ -122,7 +122,11 @@ export type CameraMotion = {
   firstFraction: number;
   secondFraction: number;
   second: Camera;
+  /** RMS displacement from contact to bounce, including extrapolation. */
   driftPixels: number;
+  /** RMS between the two actual reference pictures, before extrapolation. */
+  referenceDriftPixels: number;
+  withinMarkError: boolean;
   extrapolated: boolean;
 };
 export type StreakFit = {

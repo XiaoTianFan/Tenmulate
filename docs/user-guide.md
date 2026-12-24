@@ -609,7 +609,10 @@ strong or off-centre fisheye views may still be unsuitable.
    be no earlier bounce or net touch.
 
    If the contact image shows an outgoing streak, use **Mark streak end**. A cyan
-   ring marks the original contact centre. Tap the centre of the furthest visible
+   ring marks the original contact centre. The dialog starts with an
+   [enlarged view of contact](images/serve-contact-detail.jpg).
+   **Full view** and **Enlarge contact** change only your view while marking.
+   Tap the centre of the furthest visible
    ball on that same image, a ball radius inside the tip of the streak. Skip this
    step for a sharp ball or when the streak belongs to the racket. Changing contact
    to another frame removes this optional point. The result shows the estimated
@@ -632,6 +635,9 @@ strong or off-centre fisheye views may still be unsuitable.
    least a quarter of the flight apart. Saving a new reference clears only
    incompatible lines in that set. Cancel keeps all marks. The further the frames
    are from contact and bounce, the more camera motion needs extrapolation.
+   If the shift between the two pictures is small enough to come from marking
+   error, compare the result with **Fixed camera**. Switching modes retains
+   both mappings. A fixed view uses the first one.
 
    For reduced mapping, draw the **Near centre service line**, the **far baseline**,
    **one other baseline or service line**, and the **net-centre top-to-ground line**.

@@ -96,6 +96,12 @@ export function CourtMappingControls({
             <p role="status" className="motion-help">
               {t('Estimated court shift · {pixels} px RMS', { pixels: maps.motion.driftPixels.toFixed(1) })}
               {maps.motion.extrapolated ? ' · ' + t('Motion outside the two frames is extrapolated.') : ''}
+              {maps.motion.withinMarkError
+                ? ' ' +
+                  t(
+                    'The shift between reference frames is within marking uncertainty. Compare with Fixed camera before interpreting it as movement.'
+                  )
+                : ''}
             </p>
           ) : null}
         </div>
