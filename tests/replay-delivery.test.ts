@@ -315,6 +315,16 @@ describe('measured and drawing layers', () => {
 
 describe('large private output', () => {
   afterEach(() => vi.unstubAllGlobals());
+  it('keeps short offline renders independent of a pending browser file', async () => {
+    const storage = { getDirectory: vi.fn(), estimate: vi.fn(async () => ({ quota: 1e9 })) };
+    vi.stubGlobal('navigator', { storage });
+    const short = { ...exportPlan(data, selection), bytes: 32 * 1024 * 1024 };
+    await expect(scratchMovie(short, 'avc', new AbortController().signal)).resolves.toBeUndefined();
+    await expect(scratchMovie(short, 'avc', AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
+    expect(storage.estimate).not.toHaveBeenCalled();
+    expect(storage.getDirectory).not.toHaveBeenCalled();
+  });
+
   it('supports the complete selection beyond 256 MB without splitting or buffering the movie', async () => {
     const handle = { kind: 'file' };
     const root = { getFileHandle: vi.fn(async () => handle), removeEntry: vi.fn(async () => undefined) };

@@ -101,7 +101,6 @@ export async function renderReplayVideo(options: RenderOptions) {
     }
     if (sound) output.addAudioTrack(sound.source, { maximumPacketCount: Math.ceil(plan.seconds * 192) + 2 });
     progress({ phase: 'opening', fraction: 0 });
-    if (file) await file.start();
     if (plan.coverage.selected) capture = await acquireCourt(options);
     await mediaDeadline(output.start(), signal);
     let previous = -1;

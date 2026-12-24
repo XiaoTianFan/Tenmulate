@@ -30,29 +30,43 @@ export async function chooseReplayFile(codec: ReplayCodec, recording?: File, dem
 }
 
 // Mediabunny closes its target even on cancellation. Forward positional
-// writes only. Commit the browser's temporary file *after* finalization.
+// writes only. The picker runs in the user gesture, but defer opening the
+// writable until the muxer actually flushes its first chunk. A 3D encode
+// may take minutes before that write. Commit only after finalization.
 export function diskOutput(handle: FileSystemFileHandle, signal: AbortSignal) {
   let file: FileSystemWritableFileStream | undefined;
+  let closed = false;
+  const discard = async (stream: FileSystemWritableFileStream) => { await stream.abort().catch(() => {}); };
   const writable = new WritableStream<StreamTargetChunk>({
     async write(chunk) {
       signal.throwIfAborted();
-      if (!file) throw new Error(t('Could not save the video. Check disk space and retry.'));
+      if (closed) throw new DOMException('Aborted', 'AbortError');
+      if (!file) {
+        const stream = await mediaDeadline(handle.createWritable(), signal, 30_000, late => { void discard(late); });
+        if (closed || signal.aborted) {
+          await discard(stream);
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        file = stream;
+      }
       await file.write({ type: 'write', position: chunk.position, data: chunk.data });
     },
   });
   return {
     writable,
-    async start() {
-      signal.throwIfAborted();
-      file = await mediaDeadline(handle.createWritable(), signal, 30_000, late => { void late.abort().catch(() => {}); });
-    },
     async commit() {
       signal.throwIfAborted();
-      if (!file) throw new Error(t('Could not save the video. Check disk space and retry.'));
+      if (closed || !file) throw new Error(t('Could not save the video. Check disk space and retry.'));
+      closed = true;
       await file.close();
       file = undefined;
       return handle.getFile();
     },
-    async abort() { await file?.abort().catch(() => {}); },
+    async abort() {
+      closed = true;
+      const pending = file;
+      file = undefined;
+      if (pending) await discard(pending);
+    },
   };
 }

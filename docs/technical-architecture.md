@@ -806,12 +806,17 @@ Mediabunny, preferring AVC in MP4, then VP9 or VP8 in WebM. In-memory output has
 a 256 MiB encoded size budget checked at selection,
 during encoding and after muxing. A narrower range can fit the budget.
 Where the File System Access API allows, a separate user gesture selects
-the extension and destination for a 2 MiB chunked stream. Only a successful
+the extension and destination for a 2 MiB chunked stream. A file writer
+opens on the first actual chunk, after verification and scene setup. Only a successful
 finalize commits the browser's writable file. Cancellation aborts it even
 when the muxer closes its own target. A second route uses an origin-private
-temporary file on compatible browsers and checks estimated quota first. The
-dialog removes it when closed and the agent removes it on cancellation or
-release. A browser crash can leave temporary files. No user file handle is
+temporary file on compatible browsers and checks estimated quota first.
+Agent exports estimated at up to 32 MiB use the bounded in-memory route,
+so a long 3D render of a short clip need not hold a writable file open.
+Larger agent jobs prefer temporary storage and enforce the same 256 MiB
+ceiling if they have to fall back to memory. The dialog removes temporary
+files when closed and the agent removes them on cancellation or release.
+A browser crash can leave temporary files. No user file handle is
 persisted. Large jobs fail explicitly if no adequate destination is available.
 
 Replay effects use the same impact palette, camera orientation and venue
