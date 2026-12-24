@@ -83,6 +83,21 @@ it lands, no ring appears.
 Top-down editing shows incoming trajectories; the illustrative Quick Practice
 return never shows its own trajectory line.
 
+### Adjust hard court colors
+
+Open **Venue** and select a hard surface. On a small screen, tap **Court colors**
+in the court preview to adjust the colors while keeping the ball and court in
+view. In **Hard court colors** choose one of eight combinations or edit the
+two swatches. **Inside court** covers the marked court, including the doubles
+alleys. **Surround** covers the run-off area. Each accepts a six-digit hex
+value such as `#164D8F`. Both update the live scene. **Reset colors** brings
+back the venue's original finish. Sun, shadow, lamps and wetness still affect
+the colors you see.
+
+Switching to clay or grass hides the palette. Returning to hard brings back
+your selection. Colors are visual only. To change how the ball bounces in
+practice, change **Surface**. Save the practice setup to keep your pair.
+
 ### Read the opening feed
 
 When the opponent starts a point without serving, watch the free hand.
@@ -134,6 +149,11 @@ per set or the number of sets switches that setup to complete sets.
 Drills rehearse a sequence of **your shots**, with opponent feeds/returns and
 movement between views. Choose an existing drill and **Edit drill**, or select
 **Create new drill**. A fresh editor with no recovered draft is blank.
+
+Open **Venue & court colors** in the drill library or editor to choose the court,
+surface and lighting. Hard courts include the [same color controls](#adjust-hard-court-colors).
+The editor preview and the next run share the current practice settings with
+Quick Practice. Editing these controls leaves the drill file unchanged.
 
 - Add shots from the library to the timeline. Configure your blue landing zone,
   the opponent's yellow return zone, each ball's settings and your shot view.
@@ -566,9 +586,11 @@ range, sampling density, or resolution if a limit is reached.
 
 Open **Serve speed** below **Motion plots** on a comparison card. This is available
 for portrait and landscape source clips. For slight camera drift, use **Two frames**.
-Each court mapping needs at least four segments, the complete near centre service line,
-the far baseline, one other baseline/service line, and the net-centre vertical.
-Both transverse lines may use half or full width.
+Each mapping needs its own set of visible references. The four-line option
+uses the complete near centre service line, the far baseline, one other
+baseline or service line, and the net-centre vertical. Both transverse lines
+may use half or full width. Wider views can use three transverse lines, the
+net-centre vertical and at least one side support.
 Partial views can work when these references and
 the contact/first-bounce ball positions are visible. Use standard court and net dimensions. Mild centred lens distortion can be corrected manually;
 strong or off-centre fisheye views may still be unsuitable.
@@ -825,11 +847,17 @@ latest complete file instead.
 - Open **Court & sound** with the sliders icon beside the speaker. Preview
   indoor or outdoor hard, clay and grass courts, or the Paris practice hall.
   Choose lighting, direction, intensity and spectator seating. The Paris
-  hall has no spectator stands. Outdoors, set a time from 05:00 to 23:00
+  hall has no spectator stands. For a hard surface, choose a preset or adjust
+  [both court colors](#adjust-hard-court-colors) live, including while paused.
+  Outdoors, set a time from 05:00 to 23:00
   in 15-minute steps, weather, wind speed and direction. **Done** closes
   the panel. **Reset court** restores the starting court. Your browser
   remembers the scene for each starting court. The recorded flight,
-  timestamps and surface used for alternative shots stay unchanged.
+  timestamps and surface used for alternative shots stay unchanged. Replay
+  settings are independent of practice. **Reset colors** restores the current
+  venue's colors without resetting the time or other scene settings. In
+  [portrait view](images/court-colors-phone.jpg), the court stays above
+  the settings panel as you scroll.
 - Press **Play** to hear both rackets and known bounces. The speaker button
   mutes or restores sound. Under **Court & sound → Sound**, adjust contact,
   bounce, ambience and crowd levels. These controls also apply to practice
@@ -932,8 +960,9 @@ your session or [look around the hall](https://tenmulate.xiaotianfanx.com/venue-
 Drag to look around, then pinch or use the wheel to zoom. Choose a camera
 to return to its starting view. You can change the time of day outdoors
 or the lamp settings indoors. Copy the address to share the selected
-court, camera preset, quality, crowd and lighting. Viewer settings are
-separate from your practice setup.
+court, camera preset, quality, crowd, lighting and any hard-court colors.
+[Preview a two-tone blue court](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=hard-open-arena&court=%2315539b&runoff=%23378cc3&camera=corner).
+Viewer settings are separate from your practice setup.
 
 **Sound** is available while configuring and during playback. If prompted, select
 **Tap to enable sound**. Adjust contact, bounce, training cues, ambience and crowd

@@ -168,12 +168,13 @@ function AppRoutes({ appData }: { appData: ReturnType<typeof useAppData> }) {
         if (launch.session.drill.schemaVersion === 2) void drillLaunch(launch.session.drill, { rerun: launch });
         else void randomizePractice(launch);
       }}/>
-      : route === 'drills' ? <DrillLibraryScreen route={route} drills={drills} projectIds={projectIds}
+      : route === 'drills' ? <DrillLibraryScreen environment={appData.data.preferences.environment} surface={appData.data.preferences.surface}
+        onCourtChange={appData.setPracticeCourt} route={route} drills={drills} projectIds={projectIds}
         projectStatus={storageStatus} writable={true} onRoute={navigate}
         playerHand={appData.data.drillPlayerHand} onPlayerHandChange={appData.saveDrillPlayerHand} onPrepare={prepareDrill}
         onRun={(drill, rhythm, interval, movement, practiceSet) => void drillLaunch(drill, { rhythm, interval, movement, practiceSet, defaultContent: projectIds.includes(drill.id) })} onEdit={editDrill} onSave={saveDrill}
         onDelete={async id => { if (import.meta.env.DEV && project.writable && projectIds.includes(id)) await project.remove(id); appData.deleteDrill(id); drafts.remove(id); }}/>
-      : route === 'editor' ? editorDrill ? <DrillEditorScreen environment={appData.data.preferences.environment} key={editorDrill.id} route={route} launching={busy} initialDrill={editorDrill} initialPlayerHand={appData.data.drillPlayerHand} onPlayerHandChange={appData.saveDrillPlayerHand} surface={appData.data.preferences.surface}
+      : route === 'editor' ? editorDrill ? <DrillEditorScreen onCourtChange={appData.setPracticeCourt} environment={appData.data.preferences.environment} key={editorDrill.id} route={route} launching={busy} initialDrill={editorDrill} initialPlayerHand={appData.data.drillPlayerHand} onPlayerHandChange={appData.saveDrillPlayerHand} surface={appData.data.preferences.surface}
         initialDraft={drafts.get(editorDrill.id)} onDraftChange={cacheDraft} writable={true} projectStatus={storageStatus}
         savedShots={shots} shotsWritable={true} shotsStatus={storageStatus}
         projectShotIds={projectShotIds} onSaveShot={saveShot}

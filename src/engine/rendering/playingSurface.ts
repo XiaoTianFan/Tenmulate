@@ -159,6 +159,22 @@ function compactFinish(shader: { vertexShader: string; fragmentShader: string },
     .replace('#include <normal_fragment_maps>', '');
 }
 
+// Keep the same uniform object across shader cache hits, material changes
+// and GPU restoration. A zero scale selects the original authored albedo.
+const pigments = new WeakMap<THREE.MeshStandardMaterial, THREE.Vector4>();
+const luminance = (color: THREE.Color) => .2126 * color.r + .7152 * color.g + .0722 * color.b;
+export function setHardCourtPigment(material: THREE.MeshStandardMaterial, original: string, hex?: string) {
+  const tint = pigments.get(material);
+  if (!tint) return;
+  if (!hex || hex.toLowerCase() === original) {
+    tint.set(0, 0, 0, 0);
+    return;
+  }
+  const linear = new THREE.Color(hex);
+  const mean = luminance(new THREE.Color(original));
+  tint.set(linear.r, linear.g, linear.b, 1 / Math.max(.001, mean));
+}
+
 type Override = { colorA: { value: THREE.Color }; colorB: { value: THREE.Color }; wetness: { value: number } };
 
 /** An authored surface and a user-selected alternative share metre-scale
@@ -169,14 +185,16 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
   material.userData.courtDetail = surface;
   const compact = !override && material.map?.width === 256 && material.map.height === 256;
   if (material.map && (!compact || surface === 'grass')) material.map.anisotropy = 4;
+  if (surface === 'hard' && !pigments.has(material)) pigments.set(material, new THREE.Vector4(0, 0, 0, 0));
   const stripes = override && surface === 'grass'
     ? `float lawnMean = .5 * (courtColorA.g + courtColorB.g);
        float lane = abs(fract(courtPoint.x / 2.74) - .5);
        float edge = max(.001, fwidth(courtPoint.x) / 5.48);
        diffuseColor.rgb *= .82 + .36 * smoothstep(.25 - edge, .25 + edge, lane);` : '';
-  material.customProgramCacheKey = () => 'court-surface-v3-' + surface + (paris ?? '') + (override ? '-alternative' : compact ? '-compact' : '');
+  material.customProgramCacheKey = () => 'court-surface-v4-' + surface + (paris ?? '') + (override ? '-alternative' : compact ? '-compact' : '');
   material.onBeforeCompile = shader => {
     shader.uniforms.courtAtlas = { value: atlasTexture };
+    if (surface === 'hard') shader.uniforms.hardCourtPigment = { value: pigments.get(material)! };
     if (surface === 'grass' && !override) {
       // Authored turf has a fixed green reflectance. Surface overrides
       // share their uniform set across cached programs and compute the
@@ -192,6 +210,7 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
       '#include <begin_vertex>\ncourtPoint = (modelMatrix * vec4(position, 1.)).xz;');
     shader.fragmentShader = `varying vec2 courtPoint;
       uniform sampler2D courtAtlas;
+      ${surface === 'hard' ? 'uniform vec4 hardCourtPigment;' : ''}
       ${surface === 'grass' && !override ? 'uniform float lawnMean;' : ''}
       ${COURT_PAINT_GLSL}
       ${override ? 'uniform vec3 courtColorA, courtColorB; uniform float courtRain;' : ''}
@@ -211,6 +230,12 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
         vec2 offset = vec2(courtPoint.x * .194, (courtAbs.y - 12.20) * .993);
         float traffic = (1. - smoothstep(.0, 1.42, dot(offset,offset))) * (.77 + .52 * turf + .26 * coarse.y);
         ${override ? 'diffuseColor.rgb = mix(courtColorA, courtColorB, .48 + .095 * turf);' : ''}
+        ${surface === 'hard' ? `
+        if (hardCourtPigment.w > 0.) {
+          // Carry the source slab's fine value variation into the new pigment.
+          float grain = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722)) * hardCourtPigment.w;
+          diffuseColor.rgb = hardCourtPigment.rgb * clamp(grain, .58, 1.55);
+        }` : ''}
         ${stripes}
         ${treatment[surface]}
         float paint = courtMarking(courtPoint);

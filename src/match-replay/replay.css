@@ -440,7 +440,7 @@
 .replay-settings label.replay-adjust { grid-template-columns: 1fr auto; align-items: center; gap: 0; }
 .replay-settings .replay-segments button { padding: 7px 10px; }
 .replay-settings select {
-  width: 100%; background: #080f16; color: #eef7ff; padding: 9px 8px;
+  width: 100%; background: #080f16; color: #eef7ff; padding: 0 8px; line-height: 1.25;
   border: 1px solid var(--line); border-radius: 6px; font-size: 15px; height: 41px; cursor: pointer;
 }
 .replay-settings output { color: #d1ebff; font-variant-numeric: tabular-nums; }
@@ -462,9 +462,21 @@
   .replay-settings { gap: 10px; }
   .replay-settings select { font-size: 16px; }
 }
-@media (max-width: 580px) and (min-height: 501px) {
-  .modal-backdrop:has(.replay-settings) { place-items: end center; background: linear-gradient(transparent 22%, #061019a8); }
-  .modal:has(.replay-settings) { width: 100%; max-height: 66dvh; }
+/* On phones the original stage starts below two toolbars. Give the same
+   canvas a complete live preview above the sheet, including the playing floor. */
+@media (max-width: 680px) and (min-height: 501px) {
+  .replay-shell:has(.replay-settings) .replay-stage {
+    position: fixed; inset: 0 0 auto; height: 38dvh; z-index: 20;
+  }
+  .replay-shell:has(.replay-settings) .replay-stage > :not(.scene-viewport-slot, .replay-missing, .replay-rig-state) {
+    visibility: hidden;
+  }
+  .modal-backdrop:has(.replay-settings) { place-items: end center; padding: 0; background: transparent; }
+  .modal:has(.replay-settings) {
+    width: 100%; height: 62dvh; max-height: 62dvh; border-radius: 12px 12px 0 0;
+    padding-bottom: env(safe-area-inset-bottom); box-shadow: none;
+  }
+  .modal:has(.replay-settings) .modal-body { flex: 1; }
 }
 @media (max-height: 500px) and (min-width: 725px) {
   .replay-stage-settings { right: calc(var(--edge) + 235px); top: 7px; }

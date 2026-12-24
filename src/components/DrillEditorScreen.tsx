@@ -1,6 +1,7 @@
 import { AudioSettings } from './AudioSettings';
 import { usePreviewAudio } from '../hooks/usePreviewAudio';
-import type { EnvironmentConfiguration } from '../domain/environment';
+import { CourtColorShortcut } from './CourtColorShortcut';
+import { DrillCourtOptions, type DrillCourtProps } from './DrillCourtOptions';
 import { t, message as translateMessage } from '../i18n/locale';
 import { SaveCancelled } from '../storage/savePolicy';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -12,7 +13,6 @@ import type { DrillDefinitionV2, OpponentHand, PlayerShotEventV2, SavedShotV2 } 
 import { openingZoneSource, playerDrillForHand, playerEventForHand } from '../content/playerHandedness';
 import { PlayerHandControls } from './PlayerHandControls';
 import { DEFAULT_CAMERA } from '../app/defaults';
-import type { SurfaceId } from '../domain/court';
 import { landingZoneLimits, landingZoneCenter, resolveLandingZone, type LandingZone } from '../engine/trajectory/landingZone';
 import type { CameraConfiguration } from '../engine/rendering/TennisScene';
 import { AppHeader, type AppRoute } from './AppHeader';
@@ -29,10 +29,9 @@ import { CameraTransitionControls } from './CameraTransitionControls';
 import { CourtViewport } from './SharedCourt';
 import type { EditorDraft } from '../storage/editorDrafts';
 
-type Props = {
-  environment: EnvironmentConfiguration;
+type Props = DrillCourtProps & {
   launching?: boolean;
-  route: AppRoute; initialDrill: DrillDefinitionV2; surface: SurfaceId;
+  route: AppRoute; initialDrill: DrillDefinitionV2;
   initialPlayerHand: OpponentHand; onPlayerHandChange: (hand: OpponentHand) => void;
   onRoute: (route: AppRoute) => void; onSave: (drill: DrillDefinitionV2) => Promise<DrillDefinitionV2>; onTest: (drill: DrillDefinitionV2, showTrajectory: boolean) => void;
   initialDraft?: EditorDraft; onDraftChange: (draft: EditorDraft, previousId?: string) => void;
@@ -44,7 +43,7 @@ const cloneEvent = (event: PlayerShotEventV2) => ({ ...structuredClone(event), i
 const noMetrics = () => undefined;
 
 const START_CLOCK = Object.freeze({ current: 0 });
-export function DrillEditorScreen({ environment, route, launching = false, initialDrill, initialDraft, onDraftChange, writable, projectStatus, initialPlayerHand, onPlayerHandChange, surface, onRoute, onSave, onTest, savedShots, shotsWritable, shotsStatus, projectShotIds, onSaveShot, onDeleteShot }: Props) {
+export function DrillEditorScreen({ environment, onCourtChange, route, launching = false, initialDrill, initialDraft, onDraftChange, writable, projectStatus, initialPlayerHand, onPlayerHandChange, surface, onRoute, onSave, onTest, savedShots, shotsWritable, shotsStatus, projectShotIds, onSaveShot, onDeleteShot }: Props) {
   const [drill, setDrill] = useState<DrillDefinitionV2>(() => {
     const copy = structuredClone(playerDrillForHand(initialDraft?.drill ?? initialDrill, initialPlayerHand));
     const fov = copy.events[0]?.camera.fov ?? DEFAULT_CAMERA.fov;
@@ -230,7 +229,7 @@ export function DrillEditorScreen({ environment, route, launching = false, initi
         onDelete={async id => { const name = savedShots.find(shot => shot.id === id)?.name; await onDeleteShot(id); setShotNotice(`Deleted “${name}” from the shot library.`); }}/>
       <section className="editor-stage">
         <div className="editor-scene" ref={sceneContainer}>
-          {trajectory && events.length ? <CourtViewport onPreviewAudioFrame={onPreviewAudioFrame} camera={displayCamera} courtOverview={overview} playerCamera={previewCamera} onPlayerCameraChange={overview && selected && !sequence ? commitCamera : undefined} trajectory={trajectory} surface={surface} running={!launching} resetToken={0} showTrajectory={showTrajectory || overview} showLandingZones={editingShot} session={launching ? undefined : session!} sessionClock={launching ? START_CLOCK : clock} followSessionCamera={sequence && !overview}
+          {trajectory && events.length ? <CourtViewport environment={environment} onPreviewAudioFrame={onPreviewAudioFrame} camera={displayCamera} courtOverview={overview} playerCamera={previewCamera} onPlayerCameraChange={overview && selected && !sequence ? commitCamera : undefined} trajectory={trajectory} surface={surface} running={!launching} resetToken={0} showTrajectory={showTrajectory || overview} showLandingZones={editingShot} session={launching ? undefined : session!} sessionClock={launching ? START_CLOCK : clock} followSessionCamera={sequence && !overview}
             shotPreviewPending={launching || (sequence ? !preview.current : !shotPreview.current)}
             nearLandingZone={nearZone} nearLandingZoneLimits={nearLimits} returnLandingZone={zoneDraft?.role === 'player' ? zoneDraft.zone : selected?.landingZone}
             onLandingZoneDraft={!editingShot ? undefined : zone => setZoneDraft(zone ? { role: 'opponent', zone } : null)}
@@ -248,6 +247,8 @@ export function DrillEditorScreen({ environment, route, launching = false, initi
               onClick={() => { setSequenceRange({ start: Math.max(0, compiled.startTime - 1.5), end: compiled.responseIndex === undefined
                 ? preview.session!.scheduledFlights!.find(flight => flight.phase === 'player' && flight.eventIndex === compiled.index)!.endTime
                 : Math.min(nextCompiled?.startTime ?? preview.session!.duration, compiled.startTime + 1.2) }); setOverview(false); setSequence(true); }}>{t("Preview actual shot")} </button> : null}
+            {surface === 'hard' && events.length > 0 && <CourtColorShortcut scene={sceneContainer} environment={environment}
+              onChange={hardCourtColors => onCourtChange({ ...environment, hardCourtColors }, surface)} />}
             {editingShot ? <span><i className="return-swatch"/>{t("Your landing")} <i className="landing-swatch"/>{isOpening ? t("Opening landing") : t("Opponent return")}</span> : null}</div>
           <div className="editor-preview-status" role="status">{sequence ? t("Actual sequence") : shotPreview.pending ? t("Updating shot…") : shotPreview.error || (shotIssues.length ? t("Shot needs adjustment") : issues.length ? t("Isolated shot · Sequence needs adjustment") : isOpening ? t("Opening preview") : t("Isolated shot · Estimated contact"))}</div>
         </div>
@@ -257,6 +258,7 @@ export function DrillEditorScreen({ environment, route, launching = false, initi
       </section>
       <aside className="event-inspector">
         <PlayerHandControls hand={playerHand} onChange={changePlayerHand}/>
+        <DrillCourtOptions environment={environment} surface={surface} onCourtChange={onCourtChange}/>
         <details className="editor-section"><summary data-section-key="Drill configuration">{t("Drill configuration")}</summary>
           <label className="stack-field"><span>{t("Drill title")}</span><input value={drill.title} maxLength={100} onChange={e => updateDrill({ title: e.target.value })}/></label>
           <label className="stack-field"><span>{t("Description")}</span><textarea aria-label={t("Description")} value={drill.description} maxLength={400} rows={3} onChange={e => updateDrill({ description: e.target.value })}/></label>

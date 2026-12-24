@@ -1,5 +1,6 @@
 import { installParisHall } from './parisHall';
-import { dressSurface } from './playingSurface';
+import { venueHardCourtColors, type HardCourtColors } from '../../domain/hardCourtColors';
+import { dressSurface, setHardCourtPigment } from './playingSurface';
 import { dressStands } from './standMaterials';
 import { installStandVisibility } from './standVisibility';
 import * as THREE from 'three';
@@ -187,15 +188,17 @@ export class VenueAssetManager {
     this.roofTransmission = 0;
   }
 
-  applySurface(surface: SurfaceId, bundle: SceneMaterialBundle, wetness: number): void {
+  applySurface(surface: SurfaceId, bundle: SceneMaterialBundle, wetness: number, colors?: HardCourtColors): void {
+    const originalColors = venueHardCourtColors(this.venueId, this.paris);
     for (const [mesh, original] of this.surfaces) {
       const nativeSurface = surface === AUTHORED_VENUES[this.venueId].surface;
       mesh.material = nativeSurface ? original
         : mesh.userData.surfaceRole === 'court' ? bundle.materials.court : bundle.materials.runoff;
-      if (nativeSurface) {
-        for (const material of Array.isArray(original) ? original : [original]) {
-          if (material instanceof THREE.MeshStandardMaterial) material.roughness = THREE.MathUtils.lerp(surface === 'clay' ? .98 : .9, surface === 'clay' ? .72 : .4, wetness);
-        }
+      const role = mesh.userData.surfaceRole === 'court' ? 'court' : 'runoff';
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+        if (nativeSurface) material.roughness = THREE.MathUtils.lerp(surface === 'clay' ? .98 : .9, surface === 'clay' ? .72 : .4, wetness);
+        if (surface === 'hard') setHardCourtPigment(material, originalColors[role], colors?.[role]);
       }
     }
   }

@@ -453,6 +453,16 @@ bounce path use court dimensions from the simulation. Hardware, cloth, seams
 and local occlusion are batched at venue load. The stadium board advances its
 atlas coordinates only when the most recent launch speed changes.
 
+The optional `environment.hardCourtColors` pair contains six-digit sRGB hex
+colors for the court and run-off. The renderer keeps a linear RGB vector and
+a luminance scale on each hard material. A zero scale preserves the authored
+texture for that region. A custom pigment retains local texture variation
+before applying wear, paint, light and shadow. Updating the uniform redraws
+a paused frame without rebuilding the venue, shader, lighting or crowd. This
+works on native hard slabs and alternate hard surfaces. Clay and grass
+ignore the pair. The shared inspector and the compact preview dialog edit the
+same state and use the existing WebGL context. A drill never owns the pair.
+
 The hard-court Open Arena uses the glazed concourse as the visible front
 of the second tier. The Blender generator omits the buried concrete face.
 `standMaterials.ts` also removes it once at load time from existing exports,
@@ -532,7 +542,9 @@ Replay stores only scene preferences per starting court and the trajectory
 switch in local storage. It validates preferences on read and falls back to
 in-memory state if storage is unavailable. The selected venue provides the
 visible surface and acoustics. The analysis surface still drives the
-alternative-shot solver. The same court instance renders exported frames.
+alternative-shot solver. Venue lighting, time and colors belong to this view
+only. They never enter the imported package, reconstruction inputs, branch
+solver or playback clock. The same court instance renders exported frames.
 
 A cancellable module worker reads a local file, checks the byte limit, computes
 SHA-256 and runs the same decoder as the [exchange CLI](../collaboration/match/README.md).

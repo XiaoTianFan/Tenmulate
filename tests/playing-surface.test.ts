@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { createSurfaceAtlas, dressSurface } from '../src/engine/rendering/playingSurface';
+import { createSurfaceAtlas, dressSurface, setHardCourtPigment } from '../src/engine/rendering/playingSurface';
 import { applyCourtSurface, createSceneMaterialBundle } from '../src/engine/rendering/sceneMaterials';
 
 it('packs non-repeating baseline abrasion into a bounded mipmapped atlas', () => {
@@ -48,4 +48,35 @@ it('shares one atlas across surface changes and releases it with the last materi
   expect(dispose).not.toHaveBeenCalled();
   native.dispose();
   expect(dispose).toHaveBeenCalledOnce();
+});
+
+it('changes linear hard-court pigment in place and restores the unmodified source material', () => {
+  const material = new THREE.MeshStandardMaterial();
+  const compile = () => {
+    const shader = { vertexShader: '', fragmentShader: '#include <map_fragment>', uniforms: {} as Record<string, THREE.IUniform> };
+    material.onBeforeCompile(shader as never, {} as never);
+    return shader;
+  };
+  dressSurface(material, 'hard');
+  const initial = compile(), key = material.customProgramCacheKey(), version = material.version;
+  const tint = initial.uniforms.hardCourtPigment.value as THREE.Vector4;
+  expect(tint.w).toBe(0);
+  expect(initial.fragmentShader).toContain('hardCourtPigment.rgb');
+  for (const hex of ['#ffffff', '#123a87', '#000000']) {
+    setHardCourtPigment(material, '#23668d', hex);
+    expect(tint.toArray().slice(0, 3)).toEqual(new THREE.Color(hex).toArray());
+    expect(tint.w).toBeGreaterThan(0);
+    expect(compile().uniforms.hardCourtPigment.value).toBe(tint);
+    expect(material.customProgramCacheKey()).toBe(key);
+    expect(material.version).toBe(version);
+  }
+  setHardCourtPigment(material, '#23668d', '#23668D');
+  expect(tint.w).toBe(0);
+  for (const surface of ['clay', 'grass'] as const) {
+    dressSurface(material, surface);
+    const shader = compile();
+    expect(shader.uniforms.hardCourtPigment).toBeUndefined();
+    expect(shader.fragmentShader).not.toContain('hardCourtPigment');
+  }
+  material.dispose();
 });

@@ -16,7 +16,9 @@ import { AppHeader, type AppRoute } from './AppHeader';
 import { Modal } from './Modal';
 import { maxDrillRepetitions, type DrillPracticeSet } from '../app/drillPracticeSet';
 
-type Props = {
+import { DrillCourtOptions, type DrillCourtProps } from './DrillCourtOptions';
+
+type Props = DrillCourtProps & {
   route: AppRoute; drills: readonly DrillDefinitionV2[]; projectIds: readonly string[];
   writable: boolean; projectStatus: string;
   playerHand: OpponentHand; onPlayerHandChange: (hand: OpponentHand) => void;
@@ -28,7 +30,7 @@ type Props = {
   onDelete: (id: string) => Promise<void>;
 };
 
-export function DrillLibraryScreen({ route, drills, projectIds, writable, projectStatus, playerHand, onPlayerHandChange, onRoute, onRun, onPrepare, onEdit, onSave, onDelete }: Props) {
+export function DrillLibraryScreen({ environment, surface, onCourtChange, route, drills, projectIds, writable, projectStatus, playerHand, onPlayerHandChange, onRoute, onRun, onPrepare, onEdit, onSave, onDelete }: Props) {
   const [selectedId, setSelectedId] = useState(drills[0]?.id ?? '');
   const [rhythmOverride, setRhythmOverride] = useState<number | null>(null);
   const [intervalOverride, setIntervalOverride] = useState<number | null>(null);
@@ -50,7 +52,7 @@ export function DrillLibraryScreen({ route, drills, projectIds, writable, projec
   const validSet = repetitionValue.trim() !== '' && Number.isInteger(repetitions) && repetitions >= 1 && repetitions <= maxRepetitions
     && restInput.trim() !== '' && Number.isFinite(restSeconds) && restSeconds >= 0 && restSeconds <= 120;
   const [preparedKey, setPreparedKey] = useState('');
-  const prepareKey = JSON.stringify([selected, rhythm, interval, movement, repetitions, restSeconds]);
+  const prepareKey = JSON.stringify([selected, surface, rhythm, interval, movement, repetitions, restSeconds]);
   useEffect(() => {
     if (!selected || !validSet) return;
     const controller = new AbortController();
@@ -121,6 +123,7 @@ export function DrillLibraryScreen({ route, drills, projectIds, writable, projec
               <small aria-live="polite">{validSet ? t("{0} complete {1} · {2} player shots{3}", {"0": repetitions, "1": repetitions === 1 ? t('run') : t('runs'), "2": repetitions * selected.events.length, "3": repetitions > 1 ? t(' · {0}s rest between runs', { '0': restSeconds }) : t(' · no rest needed')})
                 : t("Enter 1–{0} whole repetitions and 0–120 seconds of rest.", {"0": maxRepetitions})}</small>
             </fieldset>
+            <DrillCourtOptions environment={environment} surface={surface} onCourtChange={onCourtChange}/>
             <AudioSettings />
             <button className="primary-button" type="button" disabled={busy || !validSet || !selected.events.length} onClick={() => onRun(selected, rhythm, interval, movement, { repetitions, restSeconds })}><Play size={17}/> {t("Run drill")}</button>
             <button className="secondary-button full-width" type="button" disabled={busy} onClick={() => onEdit(selected)}><PencilLine size={16}/> {t("Edit drill")}</button>

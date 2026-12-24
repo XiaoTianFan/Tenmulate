@@ -13,6 +13,8 @@ import { DRILL_BY_CATEGORY } from '../content/bundled';
 import type { SessionCategory } from '../content/types';
 import { CAMERA_FOV_MAX, CAMERA_FOV_MIN, clampCameraFov, type CameraLook } from '../domain/camera';
 import { CAMERA_EYE_HEIGHT_MAX, CAMERA_EYE_HEIGHT_MIN, DEFAULT_RALLY_OPPONENT_POSITION, cameraHeightMovementKey, cameraMovementForKeys, isCameraHeightShortcut, type CameraMoveKey, type SurfaceId } from '../domain/court';
+import { CourtColorShortcut } from './CourtColorShortcut';
+import { HardCourtControls } from './HardCourtControls';
 import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, VENUE_LABELS, isOutdoorVenue, windVelocityFromEnvironment, type AudienceOccupancy, type EnvironmentConfiguration, type LightingPreset, type VenueId, type WeatherCondition } from '../domain/environment';
 import { RETURN_SERVE_PATTERN, RETURN_SERVE_PLACEMENT_LABELS, returnReceiverSideForCameraPreset, returnServerPosition, type ReturnReceiverSide } from '../domain/returnPractice';
 import type { CameraConfiguration, QualityMode, SceneMetrics } from '../engine/rendering/TennisScene';
@@ -142,6 +144,7 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
   const [previewRepetition, setPreviewRepetition] = useState<{ session: CompiledSession; repetition: CompiledRepetition } | null>(null);
   const [opponentPosition, setOpponentPosition] = useState<CourtPoint>(initialPreferences.opponentPosition ?? initialPractice.opponent);
   const [venue, setVenue] = useState<VenueId>(initialPreferences.environment.venue);
+  const [hardCourtColors, setHardCourtColors] = useState(initialPreferences.environment.hardCourtColors);
   const [paris, setParis] = useState(initialPreferences.environment.hardCourtStyle === 'paris');
   const [audience, setAudience] = useState<AudienceOccupancy>(initialPreferences.environment.audience ?? DEFAULT_ENVIRONMENT.audience);
   const [lighting, setLighting] = useState<LightingPreset>(initialPreferences.environment.lighting);
@@ -195,9 +198,9 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
   const activePractice = PRACTICE_PRESETS.find((preset) => preset.id === practicePreset) ?? PRACTICE_PRESETS[0]!;
   const drill = DRILL_BY_CATEGORY.get(sessionCategory) ?? DRILL_BY_CATEGORY.get('Quick Rally')!;
   const environment = useMemo<EnvironmentConfiguration>(() => ({
-    venue, ...(paris ? { hardCourtStyle: 'paris' as const } : {}), audience: paris ? 'empty' : audience,
+    venue, ...(hardCourtColors ? { hardCourtColors } : {}), ...(paris ? { hardCourtStyle: 'paris' as const } : {}), audience: paris ? 'empty' : audience,
     lighting, lightDirection, lightIntensity, timeOfDay, weather, weatherIntensity, windDirection, windSpeedMps,
-  }), [paris, audience, lightDirection, lightIntensity, lighting, timeOfDay, venue, weather, weatherIntensity, windDirection, windSpeedMps]);
+  }), [hardCourtColors, paris, audience, lightDirection, lightIntensity, lighting, timeOfDay, venue, weather, weatherIntensity, windDirection, windSpeedMps]);
   // Only wind changes the flight. An audience or lighting change must
   // leave the compiled preview, its movement clock and audio cursor intact.
   const windVelocity = useMemo(() => windVelocityFromEnvironment({ windDirection, windSpeedMps }),
@@ -427,6 +430,7 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
     setFov(value.camera.fov);
     setVenue(value.environment.venue);
     setParis(value.environment.hardCourtStyle === 'paris');
+    setHardCourtColors(value.environment.hardCourtColors);
     setAudience(value.environment.audience);
     setLighting(value.environment.lighting);
     setLightDirection(value.environment.lightDirection);
@@ -576,7 +580,9 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
               opponentPlacement={overview ? { ...opponentPosition, hand: opponentHand } : undefined} onOpponentPositionChange={overview ? changeRecoveryCenter : undefined}
               onCameraFovChange={overview ? zoomOverview : updateCameraFov} onCameraLookChange={overview ? undefined : updateCameraLook} onMetrics={onMetrics} />
             {!overview ? <CameraMotionControl onCourt /> : null}
-            <div className="editor-view-tools"><button type="button" aria-pressed={overview} onClick={() => setOverview(value => !value)}>{overview ? t("Back to player view") : t("Top-down court")}</button>{overview ? <span><i className="return-swatch"/>{t("Your return")} <i className="landing-swatch"/>{t("Opponent landing")}</span> : null}</div>
+            <div className="editor-view-tools"><button type="button" aria-pressed={overview} onClick={() => setOverview(value => !value)}>{overview ? t("Back to player view") : t("Top-down court")}</button>
+              {surface === 'hard' && <CourtColorShortcut scene={overviewContainer} environment={environment} onChange={setHardCourtColors}/>}
+              {overview ? <span><i className="return-swatch"/>{t("Your return")} <i className="landing-swatch"/>{t("Opponent landing")}</span> : null}</div>
             <div className="court-metadata" aria-live="polite">{metrics ? t("{0} · {1} fps · {2}× {3}", {"0": metrics.renderer, "1": metrics.fps, "2": metrics.pixelRatio.toFixed(2), "3": t(metrics.quality)}) : t("Starting renderer")} {t("· Stroke")} {resolvedStroke}%{previewGap ? t(" · {0} s between shots", {"0": previewGap.toFixed(2)}) : ''}</div>
           </div>
           <div className="preset-toolbar">
@@ -636,6 +642,7 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
             </select></label>
             <label className="select-field"><span>{t("Audience")}</span><select value={paris ? 'empty' : audience} disabled={paris} onChange={event => setAudience(event.target.value as AudienceOccupancy)}><option value="empty">{t("Empty")}</option><option value="half">{t("Half seated")}</option><option value="full">{t("Fully seated")}</option></select></label>
             <label className="select-field"><span>{t("Surface")}</span><select value={surface} onChange={(event) => setSurface(event.target.value as SurfaceId)}><option value="hard">{t("Hard")}</option><option value="clay">{t("Clay")}</option><option value="grass">{t("Grass")}</option></select></label>
+            {surface === 'hard' && <HardCourtControls environment={environment} onChange={setHardCourtColors}/>}
             <label className="select-field"><span>{t("Lighting")}</span><select value={lighting} onChange={(event) => { const next = event.target.value as LightingPreset; setLighting(next); if (next === 'day' || next === 'golden-hour' || next === 'night') setTimeOfDay(OUTDOOR_TIME_BY_LIGHTING[next]); }}>{isOutdoorVenue(venue) ? <><option value="day">{t("Day")}</option><option value="golden-hour">{t("Golden hour")}</option><option value="night">{t("Night floodlights")}</option></> : <><option value="indoor-neutral">{t("Neutral")}</option><option value="indoor-warm">{t("Warm")}</option><option value="indoor-bright">{t("Bright match")}</option></>}</select></label>
             {isOutdoorVenue(venue) ? <><RangeField label={t("Time of day")} value={timeOfDay} min={5} max={23} step={0.25} unit={t("h")} onChange={setTimeOfDay} /><label className="select-field"><span>{t("Weather")}</span><select value={weather} onChange={(event) => { const next = event.target.value as WeatherCondition; setWeather(next); setWeatherIntensity(next === 'clear' ? 0 : Math.max(0.45, weatherIntensity)); }}><option value="clear">{t("Clear")}</option><option value="overcast">{t("Overcast")}</option><option value="rain">{t("Rain")}</option></select></label>{weather !== 'clear' ? <RangeField label={t("Weather level")} value={weatherIntensity} min={0.1} max={1} step={0.05} unit="×" onChange={setWeatherIntensity} /> : null}</> : null}
             <RangeField label={isOutdoorVenue(venue) ? t("Sun direction") : t("Light direction")} value={lightDirection} min={-180} max={180} step={5} unit="°" onChange={setLightDirection} /><RangeField label={t("Light level")} value={lightIntensity} min={0.35} max={1.5} step={0.05} unit="×" onChange={setLightIntensity} /><RangeField label={t("Wind direction")} value={windDirection} min={-180} max={180} step={5} unit="°" onChange={setWindDirection} /><RangeField label={t("Wind speed")} value={windSpeedMps} min={0} max={15} step={0.5} unit={t("m/s")} onChange={setWindSpeedMps} />

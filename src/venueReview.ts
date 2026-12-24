@@ -2,6 +2,7 @@ import { TennisScene, type CameraConfiguration, type QualityMode } from './engin
 import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, normalizeAudienceOccupancy, normalizeVenueId, type EnvironmentConfiguration, type LightingPreset } from './domain/environment';
 import { bindVenueGestures, reviewCamera } from './engine/rendering/venueGestures';
 import { getLocale, message, t } from './i18n/locale';
+import { normalizeHardCourtColors, type HardCourtColors } from './domain/hardCourtColors';
 import { registerPwa } from './app/registerPwa';
 
 const canvas = document.querySelector('canvas')!;
@@ -11,6 +12,9 @@ const clock = document.querySelector<HTMLSelectElement>('[aria-label="Time of da
 const lamps = document.querySelector<HTMLSelectElement>('[aria-label="Lighting"]')!;
 const quality = document.querySelector<HTMLSelectElement>('[aria-label="Render quality"]')!;
 const occupancy = document.querySelector<HTMLSelectElement>('[aria-label="Audience"]')!;
+const menu = document.querySelector<HTMLDetailsElement>('#color-menu')!;
+const panel = document.querySelector<HTMLElement>('#color-panel')!;
+menu.querySelector('summary')!.textContent = t('Hard court colors');
 const retry = document.querySelector<HTMLButtonElement>('#retry')!;
 
 if (navigator.maxTouchPoints > 0) {
@@ -57,6 +61,7 @@ if (clockChoice && hasOption(clock, clockChoice)) clock.value = clockChoice;
 let environment: EnvironmentConfiguration = {
   ...DEFAULT_ENVIRONMENT, venue: initialVenue, timeOfDay: Number(clock.value),
   lighting: lightingForVenue(initialVenue, parameters.get('lighting')),
+  hardCourtColors: normalizeHardCourtColors({ court: parameters.get('court'), runoff: parameters.get('runoff') }),
   hardCourtStyle: initialParis ? 'paris' : undefined,
   audience: initialParis ? 'empty' : normalizeAudienceOccupancy(parameters.get('audience')),
 };
@@ -128,7 +133,39 @@ lamps.addEventListener('change', () => {
   rememberReviewChoice('lighting', lamps.value);
   scene.setEnvironment(environment);
 });
+let palette: ReturnType<typeof import('./venueReviewColors').createReviewColors> | undefined;
+let urlTimer: number | undefined;
+function applyPalette(hardCourtColors?: HardCourtColors) {
+  environment = { ...environment, hardCourtColors };
+  scene.setEnvironment(environment);
+  palette?.draw(environment);
+  // Avoid flooding Safari's history API while the picker is dragged.
+  clearTimeout(urlTimer);
+  urlTimer = window.setTimeout(() => {
+    const url = new URL(location.href);
+    for (const key of ['court', 'runoff'] as const) {
+      if (hardCourtColors) url.searchParams.set(key, hardCourtColors[key]);
+      else url.searchParams.delete(key);
+    }
+    history.replaceState(null, '', url);
+  }, 200);
+}
+menu.addEventListener('toggle', async () => {
+  if (!menu.open) return;
+  const { createReviewColors } = await import('./venueReviewColors');
+  if (!menu.open || !menu.isConnected) return;
+  (palette ??= createReviewColors(panel, applyPalette)).draw(environment);
+});
+menu.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    menu.open = false;
+    menu.querySelector('summary')?.focus();
+  }
+});
 function updateReviewIdentity() {
+  menu.hidden = SCENE_DEFINITIONS[environment.venue].defaultSurface !== 'hard';
+  if (menu.hidden) menu.open = false;
+  else palette?.draw(environment);
   occupancy.hidden = environment.hardCourtStyle === 'paris';
   const name = t(occupancy.hidden ? 'Paris practice hall' : SCENE_DEFINITIONS[environment.venue].label);
   document.title = t('{0} — Tenmulate review', { 0: name });
@@ -169,6 +206,9 @@ const unbind = bindVenueGestures(canvas, (dx, dy, zoom) => {
   scene.setCamera(view);
 });
 function dispose() {
+  menu.open = false;
+  palette?.dispose();
+  clearTimeout(urlTimer);
   unbind();
   scene.dispose();
 }

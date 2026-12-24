@@ -1,3 +1,4 @@
+import { normalizeHardCourtColors, type HardCourtColors } from './hardCourtColors.ts';
 import type { SurfaceId } from './court.ts';
 
 export const VENUE_IDS = [
@@ -61,6 +62,8 @@ export type EnvironmentConfiguration = Readonly<{
   venue: VenueId;
   /** A fabric practice enclosure using the registered indoor hard court. */
   hardCourtStyle?: 'paris';
+  /** Optional appearance only. Ignored while the active surface is clay or grass. */
+  hardCourtColors?: HardCourtColors;
   lighting: LightingPreset;
   lightDirection: number;
   lightIntensity: number;
@@ -106,8 +109,10 @@ const clampNumber = (value: unknown, fallback: number, min: number, max: number)
 export const normalizeEnvironmentConfiguration = (value: unknown): EnvironmentConfiguration => {
   const candidate = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
   const weather = candidate.weather === 'overcast' || candidate.weather === 'rain' ? candidate.weather : 'clear';
+  const colors = normalizeHardCourtColors(candidate.hardCourtColors);
   const paris = candidate.venue === 'timber-hall' && candidate.hardCourtStyle === 'paris';
   return {
+    ...(colors ? { hardCourtColors: colors } : {}),
     audience: paris ? 'empty' : normalizeAudienceOccupancy(candidate.audience),
     ...(paris ? { hardCourtStyle: 'paris' as const } : {}),
     venue: normalizeVenueId(candidate.venue),

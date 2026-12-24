@@ -46,7 +46,9 @@ export const useAppData = () => {
     ? { ...data, cameraPresetOverrides: data.cameraPresetOverrides?.filter(value => value !== id), cameraPositionPresets: data.cameraPositionPresets.filter(item => item.id !== id) }
     : { ...data, perspectivePresetOverrides: data.perspectivePresetOverrides?.filter(value => value !== id), perspectivePresets: data.perspectivePresets.filter(item => item.id !== id) }); };
   const savePreferences = useCallback((value: Omit<PracticePreferencesV1, 'ballFocus'>) => setPreferences(current => ({ ...value, ballFocus: current.ballFocus })), []);
+  const setPracticeCourt = useCallback((environment: PracticePreferencesV1['environment'], surface: PracticePreferencesV1['surface']) =>
+    setPreferences(current => ({ ...current, environment, surface })), []);
   const saveBallFocus = useCallback((ballFocus: BallFocusSettings) => setPreferences(current => ({ ...current, ballFocus: normalizeBallFocus(ballFocus) })), []);
   return { data: { ...stored, preferences }, saveDrill, deleteDrill, saveShot, deleteShot, saveCameraPositionPreset, savePerspectivePreset,
-    savePreferences, saveBallFocus, saveDrillPlayerHand, saveConfig, clearConfigOverride, clearPresetOverride, clearDrillOverride, clearShotOverride };
+    savePreferences, setPracticeCourt, saveBallFocus, saveDrillPlayerHand, saveConfig, clearConfigOverride, clearPresetOverride, clearDrillOverride, clearShotOverride };
 };
