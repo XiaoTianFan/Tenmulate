@@ -961,7 +961,10 @@ Neither changing the camera nor enabling estimates changes the score or stats.
    when the ball disappears. **Compact** keeps the shorter windows.
    **Full points** and **Editor cut** keep the supplied intervals. The diagram
    marks recorded contacts and bounces as they happen. It cannot recover a
-   missing flight. Points with no timed shot stay out.
+   missing flight. Points with no timed shot stay out. If the local file
+   includes camera marks, the small 2D panel shows the positions seen so
+   far in the original picture. The dots stay in the camera's orientation
+   when you switch court ends. Hide them with **Show flight path**.
 4. For a longer selection, enable **Save directly to disk for longer videos**
    if your browser offers it. Choose **Choose file and render** and pick a new
    destination. For a normal export choose **Render video** and preview

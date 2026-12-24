@@ -134,7 +134,7 @@ export async function renderReplayVideo(options: RenderOptions) {
           courtId(options.mix.environment));
         // Copy the default WebGL buffer synchronously before yielding.
         if (frame && capture) pen.drawImage(capture.draw(frame), 0, height - panel, width, panel);
-        drawOverlay(pen, data, plan, selection, i, frame);
+        drawOverlay(pen, data, plan, selection, i, frame, options.cues);
       } finally { original?.value.close(); }
       await mediaDeadline(source.add(i / fps, 1 / fps, { keyFrame: tick === 0 }), signal, 30_000);
       if (sound) await sound.write(i, account, timeline);

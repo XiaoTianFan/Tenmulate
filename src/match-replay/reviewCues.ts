@@ -5,6 +5,7 @@ type Hand = 'right' | 'left' | 'unknown';
 type Direction = 'left' | 'right' | 'forward' | 'backward' | null;
 export type ReviewShot = {
   projection?: Projection;
+  imageMarks?: { width: number; height: number; marks: [number, number, number][] };
   shotId: string; phase: 'serve' | 'return' | 'plusOne' | 'rally' | 'net' | 'unknown';
   spin: 'flat' | 'topspin' | 'slice' | 'kick' | 'unknown';
   spinBasis: 'inferred' | 'measured' | 'reported' | 'unknown';
@@ -31,7 +32,8 @@ function fields(value: unknown, keys: string, optional = '') {
   check(value && typeof value === 'object' && !Array.isArray(value));
   const required = keys.split(' ');
   check(required.every(key => Object.hasOwn(value, key)));
-  check(Object.keys(value).every(key => required.includes(key) || (!!optional && optional === key)));
+  const allowed = optional ? optional.split(' ') : [];
+  check(Object.keys(value).every(key => required.includes(key) || allowed.includes(key)));
 }
 const pair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
 const direction = (d: unknown) => d === null || ['left', 'right', 'forward', 'backward'].includes(d as string);
@@ -112,7 +114,7 @@ function validatePoint(row: ReviewPoint, point: Point, players: readonly string[
   let cut = 0;
   row.shots.forEach((cue, i) => {
     const shot = point.shots[i];
-    fields(cue, 'shotId phase spin spinBasis sourceClock linked response support launch secondBounceMs', 'projection');
+    fields(cue, 'shotId phase spin spinBasis sourceClock linked response support launch secondBounceMs', 'projection imageMarks');
     check(cue.shotId === shot.shotId && typeof cue.sourceClock === 'boolean' && typeof cue.linked === 'boolean');
     check(['serve', 'return', 'plusOne', 'rally', 'net', 'unknown'].includes(cue.phase) &&
       (cue.phase === 'serve') === (shot.stroke === 'serve'));
@@ -126,6 +128,22 @@ function validatePoint(row: ReviewPoint, point: Point, players: readonly string[
     check(!cue.linked || (prev && prev.tMs >= range[0] && !row.shots[i - 1].secondBounceMs &&
       shot.stroke !== 'serve' && prev.playerId !== shot.playerId && ['in', 'unknown'].includes(prev.result)));
     const stop = Math.min(range[1], point.shots[i + 1]?.tMs ?? Infinity);
+    if (Object.hasOwn(cue, 'imageMarks')) {
+      const image = cue.imageMarks!;
+      fields(image, 'width height marks');
+      const { width, height, marks } = image;
+      check(!shot.track && shot.confidence !== 'low' && cue.sourceClock &&
+        [width, height].every(n => Number.isSafeInteger(n) && n >= 1 && n <= 32768) &&
+        Array.isArray(marks) && marks.length >= 2 && marks.length <= 64);
+      let previous = shot.tMs - 1;
+      const limit = Math.min(stop, shot.bounce?.tMs ?? Infinity);
+      for (const mark of marks) {
+        check(Array.isArray(mark) && mark.length === 3 && mark.every(Number.isFinite));
+        const [ms, x, y] = mark;
+        check(Number.isSafeInteger(ms) && ms > previous && ms < limit && x >= 0 && x <= width && y >= 0 && y <= height);
+        previous = ms;
+      }
+    }
     if (cue.projection !== undefined) {
       check(cue.sourceClock);
       validateProjection(cue.projection, shot, point.nearId, stop);

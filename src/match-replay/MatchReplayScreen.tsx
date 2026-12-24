@@ -83,8 +83,13 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
 
   const [guide, setGuide] = useState(() => {
     if (preset) return preset.guide;
-    try { return window.localStorage.getItem('tenmulate.replay.flightPath') === 'on'; }
-    catch { return false; }
+    // Keep a prior choice. For a new visit with observed 2D dots, make
+    // those marks discoverable even when the entire match lacks 3D.
+    try {
+      const previous = window.localStorage.getItem('tenmulate.replay.flightPath');
+      if (previous !== null) return previous === 'on';
+    } catch { /* Use the evidence in the current file. */ }
+    return !!cues?.data.points.some(p => p.shots.some(s => s.imageMarks));
   });
   const toggleGuide = () => {
     setGuide(!guide);
@@ -293,6 +298,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
           {rig === 'loading' ? t('Loading players…') : t('Player model unavailable. Reload to retry.')}
         </div>}
         {diagram ? <TimingReview data={data} index={current} viewer={viewer} ms={offset + elapsed}
+          row={guide ? cues?.data.points[current] : undefined}
           start={offset} end={offset + length} demo={demo}/> : explanation && <div className="replay-missing">
           <Unplug size={30}/><strong>{pointName(current)} · {pointSummary(data, current)}</strong>
           <p>{explanation}</p>

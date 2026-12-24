@@ -782,6 +782,14 @@ unknown attempt can appear before a linked return in a partial point. This
 presentation-only serve keeps a null ordinal. It cannot change coverage in
 the source, issue a chart identity or anchor a simulated branch.
 
+The optional `imageMarks` on a local shot contains `width`, `height` and
+2–64 `[tMs, xPx, yPx]` observations before the bounce, next hit or cut.
+Pixels are in the original camera image, measured right and down from the
+top left. The marks require a source clock and a shot without a 3D track.
+Only the timing diagram reads them. The camera panel draws discrete samples
+up to the current time, regardless of the selected court end. No sample
+provides a height, speed, depth, camera position or synthetic reply.
+
 `projections` defaults to false. When explicitly enabled it can draw labelled,
 lower-confidence estimates from the local file. A sensitivity screen and a
 held-out image check can reject a projection even when its trajectory looks

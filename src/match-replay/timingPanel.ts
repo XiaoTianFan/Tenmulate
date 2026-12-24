@@ -3,6 +3,7 @@ import { t } from '../i18n/locale';
 import { letter, playerName, shotName } from './labels';
 import { shotIndex } from './timeline';
 import { timestamp } from './useReplayClock';
+import type { ReviewPoint } from './reviewCues';
 
 type Pen = CanvasRenderingContext2D;
 const lime = '#dcff54', mint = '#73f1d0', grey = '#a2b5c2';
@@ -14,27 +15,64 @@ export function timingEvidence(point: Point, start: number, ms: number) {
   return { hit, index, landed: !!hit.bounce && hit.bounce.tMs <= ms };
 }
 
+/** Original image coordinates stay independent of court orientation, camera
+ * depth and the optional 3D solve. Only show marks observed by this tick. */
+export function visibleMarks(row: ReviewPoint | undefined, event: ReturnType<typeof timingEvidence>, ms: number) {
+  if (!event) return;
+  const cue = row?.shots[event.index];
+  if (!cue?.imageMarks || cue.shotId !== event.hit.shotId) return;
+  const { width, height, marks } = cue.imageMarks;
+  const visible = marks.filter(m => m[0] <= ms);
+  return visible.length ? { width, height, marks: visible } : undefined;
+}
+
 /** A stacked export can retain real footage across a missing flight.
  * Keep marks discrete. Feet are at impact and no arc connects them. */
 export function drawTiming(ctx: Pen, data: Match, i: number, viewer: string, ms: number,
-  start: number, end: number, demo: boolean) {
+  start: number, end: number, demo: boolean, row?: ReviewPoint) {
   const p = data.points[i];
   const event = timingEvidence(p, start, ms);
-  const ink = (x: number, y: number, value: string, size: number, color = '#fff') => {
+  const image = visibleMarks(row, event, ms);
+  const ink = (x: number, y: number, value: string, size: number, color = '#fff', max = 500) => {
     ctx.fillStyle = color;
     ctx.font = '600 ' + size + 'px system-ui, sans-serif';
-    ctx.fillText(value, x, y, 500);
+    ctx.fillText(value, x, y, max);
   };
   ctx.textBaseline = 'middle';
   ink(34, 36, (demo ? t('Demo') + ' · ' : '') + t('Timing diagram'), 21, lime);
   ink(34, 121, t('Recording time'), 20, grey);
-  ink(34, 169, timestamp(ms), 45);
+  ink(34, 169, timestamp(ms), 38, '#fff', 218);
   const lead = event?.hit;
-  ink(34, 263, lead ? t('Shot {n}', { n: event.index + 1 }) : t('Before contact'), 19, grey);
+  ink(34, 234, lead ? t('Shot {n}', { n: event.index + 1 }) : t('Before contact'), 19, grey);
   if (lead) {
-    ink(34, 309, playerName(data, lead.playerId) + '  ·  ' + shotName(lead), 29);
-    ink(34, 358, event.landed ? t('Bounce') + '  ·  ' + timestamp(lead.bounce!.tMs) :
-      t('Contact') + '  ·  ' + timestamp(lead.tMs), 22, mint);
+    ink(34, 274, playerName(data, lead.playerId), 26);
+    ink(34, 310, shotName(lead), 24, '#fff', 218);
+    ink(34, 370, event.landed ? t('Bounce') + '  ·  ' + timestamp(lead.bounce!.tMs) :
+      t('Contact') + '  ·  ' + timestamp(lead.tMs), 20, mint, 223);
+  }
+  if (image) {
+    const scale = Math.min(348 / image.width, 236 / image.height);
+    const w = image.width * scale, h = image.height * scale, x = 455 - w / 2, y = 265 - h / 2;
+    ink(271, 108, t('Camera view · 2D marks') + '  ·  ' + image.marks.length, 19, grey, 360);
+    ctx.fillStyle = '#102432';
+    ctx.fillRect(x, y, w, h);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#304858';
+    ctx.strokeRect(x, y, w, h);
+    for (const f of [1 / 3, 2 / 3]) {
+      ctx.fillStyle = '#223b4b';
+      ctx.fillRect(x + f * w, y, 1, h);
+      ctx.fillRect(x, y + f * h, w, 1);
+    }
+    // Dots only, no extrapolation through missing observations. An old
+    // sample is never highlighted as the live ball after a gap.
+    for (const [tMs, u, v] of image.marks) {
+      const live = ms - tMs <= 48 && !event?.landed;
+      ctx.fillStyle = live ? lime : '#74cfd8';
+      ctx.beginPath();
+      ctx.arc(x + u * scale, y + v * scale, live ? 4.5 : 2.4, 0, 2 * Math.PI);
+      ctx.fill();
+    }
   }
   ink(34, 446, p.nearId ? t('Positions at contact') + '  ·  ' + t('{player} end', { player: playerName(data, viewer) })
     : t('Court end unknown'), 18, grey);

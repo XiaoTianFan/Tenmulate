@@ -7,7 +7,7 @@ import { exportPlan, fitRange, type ExportSelection } from '../src/match-replay/
 import { originalFlight, ballAt } from '../src/match-replay/flight';
 import { outputName } from '../src/match-replay/exportFile';
 import { drawOverlay } from '../src/match-replay/exportOverlay';
-import { timingEvidence } from '../src/match-replay/timingPanel';
+import { timingEvidence, visibleMarks } from '../src/match-replay/timingPanel';
 import { replayView, validateCues, type ReviewCues } from '../src/match-replay/reviewCues';
 import { hitterChoices } from '../src/match-replay/alternative';
 import { scratchMovie } from '../src/match-replay/movieStorage';
@@ -100,6 +100,47 @@ describe('one edit for inspection, POV and comparison', () => {
       expect(s.startMs).toBeLessThanOrEqual(point.shots[i].tMs);
       expect(s.endMs).toBeGreaterThan(point.shots[i].tMs);
     }
+  });
+
+  it('shows only observed image marks by this tick and never uses them as a 3D track', () => {
+    const sparse = { ...point, shots: point.shots.map((s, i) => i === 1 ? { ...s, track: null } : s) };
+    const bundle = { ...sampleMatch, data: { ...data, points: [sparse] } };
+    const input = cues(bundle);
+    const row = input.points[0], hit = row.shots[1];
+    hit.imageMarks = { width: 1920, height: 1080, marks: [[1470, 1560, 622], [1550, 1412, 592], [1950, 1100, 400]] };
+    const valid = validateCues(input, bundle);
+    const before = timingEvidence(sparse, 401, 1469);
+    const at = timingEvidence(sparse, 401, 1550);
+    expect(visibleMarks(row, before, 1469)).toBeUndefined();
+    expect(visibleMarks(row, at, 1550)?.marks).toEqual(hit.imageMarks.marks.slice(0, 2));
+    expect(visibleMarks(row, at, 1900)?.marks).toHaveLength(2);
+    expect(visibleMarks(row, timingEvidence(sparse, 401, 2910), 2910)).toBeUndefined();
+    expect(visibleMarks(row, timingEvidence(sparse, 1600, 1710), 1710)).toBeUndefined();
+    const opt = { ...options, viewer: 'B', last: 1, cut: 'highlights', stroke: 'return', actor: 'viewer' };
+    const local = { data: valid, digest: '0'.repeat(64) };
+    expect(inspectRender(bundle, opt, local).summary.frames).toBe(0);
+    const { plan, selection: chosen } = prepareRender(bundle, { ...opt, layout: 'comparison', retainTiming: true }, local);
+    expect(plan.coverage.selected).toBe(0);
+    const stamp = Math.floor((1555 - plan.segments[0].startMs) * plan.fps / 1000);
+    for (const guide of [false, true]) {
+      const labels: string[] = [];
+      const pen = new Proxy({ measureText: () => ({ width: 20 }), fillText: (label: string) => labels.push(label) },
+        { get: (obj, k) => Reflect.get(obj, k) ?? (() => {}) });
+      drawOverlay(pen as unknown as CanvasRenderingContext2D, bundle.data, plan, { ...chosen, guide }, stamp, null, valid);
+      expect(labels.some(label => label.includes('Camera view'))).toBe(guide);
+    }
+    for (const change of [
+      { sourceClock: false }, { imageMarks: null }, { imageMarks: { ...hit.imageMarks, width: 0 } },
+      ...[[[1469, 1, 1], [1500, 1, 1]], [[1500, 1, 1], [1500, 1, 1]],
+        [[1500, 1, 1], [1700, 2000, 0]], [[1500, 1, 1], [sparse.shots[1].bounce!.tMs, 1, 1]],
+        [[1500, 1, 1], [1599, 1, NaN]], [[1500, 1, 1]], Array.from({ length: 65 }, (_, i) => [1500 + i, 1, 1])]
+        .map(marks => ({ imageMarks: { ...hit.imageMarks, marks } })),
+    ]) {
+      const copy = structuredClone(input);
+      Object.assign(copy.points[0].shots[1], change);
+      expect(() => validateCues(copy, bundle)).toThrow();
+    }
+    expect(() => validateCues(input, { ...bundle, data: { ...data, points: [point] } })).toThrow();
   });
 
   it('keeps scorecards, captions and speed readouts in the upper panel unobstructed', () => {

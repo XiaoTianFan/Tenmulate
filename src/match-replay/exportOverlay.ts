@@ -5,6 +5,7 @@ import type { ExportPlan, ExportSelection } from './exportPlan';
 import { letter, playerName, pointName, shotName } from './labels';
 import { shotIndex, type ReplayFrame } from './timeline';
 import { drawTiming } from './timingPanel';
+import type { ReviewCues } from './reviewCues';
 
 const yellow = '#ffeb36';
 const dark = 'rgba(4, 13, 23, .86)';
@@ -53,7 +54,7 @@ function highlightBall(ctx: Pen, frame: ReplayFrame) {
 }
 
 export function drawOverlay(ctx: Pen, data: Match, plan: ExportPlan, selection: ExportSelection, frameIndex: number,
-  frame: ReplayFrame | null) {
+  frame: ReplayFrame | null, cues?: ReviewCues) {
   const { point: index, timeMs, tick, segment } = plan.at(frameIndex);
   const point = data.points[index], shot = point.shots[shotIndex(point, timeMs)];
   const { viewer, stacked } = selection;
@@ -73,7 +74,8 @@ export function drawOverlay(ctx: Pen, data: Match, plan: ExportPlan, selection: 
   const source = !stacked ? '' : (plan.editor ? t('Editor cut') : t('Original recording')) + ' · ';
   label(ctx, source + pointName(index) + role, 18, undefined, true);
   if (timing) {
-    drawTiming(ctx, data, index, viewer, timeMs, segment.startMs, segment.endMs, !!selection.demo);
+    drawTiming(ctx, data, index, viewer, timeMs, segment.startMs, segment.endMs, !!selection.demo,
+      selection.guide ? cues?.points[index] : undefined);
     ctx.restore();
     return;
   }
