@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **handoff** · v32
+`video` · **active** · v33
 
-Session `-` · Until `-` UTC
+Session `9674eefe323d` · Until `2026-12-25 04:50:20` UTC
 
-Skill v29.1 merged in PR #8. Main validation and signed out production video export passed.
+Package analysis and edit timing in one local file and expose replay camera controls to agents.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
