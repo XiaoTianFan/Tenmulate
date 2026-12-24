@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v31
+`video` · **handoff** · v32
 
-Session `415c0633257f` · Until `2026-12-25 04:16:31` UTC
+Session `-` · Until `-` UTC
 
-Owner requested merge of skill PR #8 and release check against main.
+Skill v29.1 merged in PR #8. Main validation and signed out production video export passed.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
