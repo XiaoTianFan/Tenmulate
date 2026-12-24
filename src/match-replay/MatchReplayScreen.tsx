@@ -54,8 +54,15 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   const venue = courtId(environment);
   const [orbit, setOrbit] = useState(!!preset?.orbit);
   const [rig, setRig] = useState<'loading' | 'ready' | 'error' | 'unsupported'>('loading');
-  const camera = useRef(preset?.orbit ?? (venue === 'paris' ? parisHomeOrbit : homeOrbit));
-  const [exportOrbit, setExportOrbit] = useState<Orbit>();
+  const home = venue === 'paris' ? parisHomeOrbit : homeOrbit;
+  const camera = useRef(preset?.orbit ?? home);
+  // Snapshot the drag controls only on entry to a dialog. A numeric edit
+  // updates both the live renderer and the export selection.
+  const [dialogOrbit, setDialogOrbit] = useState<Orbit>(preset?.orbit ?? home);
+  const changeOrbit = (pose?: Orbit) => {
+    camera.current = pose ?? home;
+    setDialogOrbit(camera.current);
+  };
   const [exportCourt, needCourt] = useState(false);
   const changeVenue = (next: EnvironmentConfiguration) => {
     if (camera.current === homeOrbit || camera.current === parisHomeOrbit) {
@@ -194,7 +201,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   }, [point, current, ranges, seek]);
   const open = useCallback((which: 'import' | 'details' | 'export' | 'settings' | 'tuning') => {
     if (which === 'import' && demo) { clear(true); return; }
-    if (which === 'export') setExportOrbit(camera.current);
+    if (which === 'export' || which === 'tuning') setDialogOrbit(camera.current);
     pause(); setWaiting(false); setDropped(undefined); setDialog(which);
   }, [pause, demo, clear]);
   const close = useCallback(() => { setDialog(null); setDropped(undefined); }, []);
@@ -293,12 +300,12 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
             orbit={orbit ? camera : undefined} renderer={renderer} onRigState={setRig}/> : null}
         {folder && <FollowReview folder={folder} bundle={bundle} waiting={waiting}
           active={!dialog && !branch} append={extend} stop={() => { setWaiting(false); stop(); }}/>}
-        {orbit && !explanation && !diagram && <OrbitControls camera={camera} home={venue === 'paris' ? parisHomeOrbit : homeOrbit}/>}
+        {orbit && !explanation && !diagram && <OrbitControls camera={camera} home={home} lens={sound.camera}/>}
         {!explanation && !diagram && !branch && rig !== 'ready' && rig !== 'unsupported' && <div className="replay-rig-state" role="status">
           {rig === 'loading' ? t('Loading players…') : t('Player model unavailable. Reload to retry.')}
         </div>}
         {diagram ? <TimingReview data={data} index={current} viewer={viewer} ms={offset + elapsed}
-          row={guide ? cues?.data.points[current] : undefined}
+          row={cues?.data.points[current]} guide={guide}
           start={offset} end={offset + length} demo={demo}/> : explanation && <div className="replay-missing">
           <Unplug size={30}/><strong>{pointName(current)} · {pointSummary(data, current)}</strong>
           <p>{explanation}</p>
@@ -340,7 +347,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
           expanded={expanded} expand={() => setExpanded(!expanded)}
           prev={current === 0 ? null : () => choosePoint(current - 1)} next={hasNext ? () => choosePoint(current + 1) : null}/>
         <ShotStrip data={data} current={current} index={state.i} select={chooseShot}/>
-        {!gap && <div className="replay-options">
+        {!gap && timeline.hasTrack && point.nearId !== null && <div className="replay-options">
           {showOptions ? <>
             <strong>{t('Try another shot')}</strong>
             {choices.map(choice => <button key={choice} aria-pressed={branch?.choice === choice} onClick={() => tryShot(choice)}>
@@ -368,7 +375,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
     </>}>
       <div className="replay-settings replay-cuts">
         <EditControls value={tuning} change={tune} expanded estimates={hasProjections(cues?.data.points)} editor={!!cues?.data.editor}
-          court={orbit} changeCamera={changeCamera}/>
+          orbit={orbit ? dialogOrbit : undefined} changeOrbit={changeOrbit} changeCamera={changeCamera}/>
         <div className="replay-export-fields">
           <label>{t('First point')}<select value={span?.first ?? 0} onChange={e => {
             const first = Number(e.target.value);
@@ -387,7 +394,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
     </Modal>}
     {dialog === 'export' && <ReplayExportDialog data={data} source={source} sha256={bundle.sha256} cues={cues}
       analysisName={analysisName} needCourt={needCourt} preset={preset} presetRecording={initial?.recording}
-      span={span} orbit={orbit ? exportOrbit : undefined} changeCamera={changeCamera}
+      span={span} orbit={orbit ? dialogOrbit : undefined} changeOrbit={changeOrbit} changeCamera={changeCamera}
       tuning={tuning} tune={tune} environment={environment} initialGuide={guide} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
     {dialog === 'settings' && <ReplaySettings value={environment} change={changeVenue} close={close} fallback={fallback}/>}
     {dialog === 'details' && <MatchDetails cues={cues} venue={venue} setVenue={() => open('settings')} data={data} sha256={bundle.sha256} source={source} index={current} selected={index} branch={branch}

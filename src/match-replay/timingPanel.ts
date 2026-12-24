@@ -26,34 +26,63 @@ export function visibleMarks(row: ReviewPoint | undefined, event: ReturnType<typ
   return visible.length ? { width, height, marks: visible } : undefined;
 }
 
+/** A sensitivity range is a readout, never a ball track or a point estimate. */
+export function heightLabels(row: ReviewPoint | undefined, event: ReturnType<typeof timingEvidence>, ms: number) {
+  if (!event || ms < event.hit.tMs) return [];
+  const cue = row?.shots[event.index];
+  if (!cue?.heightBands || cue.shotId !== event.hit.shotId) return [];
+  const { contactCm, clearanceCm, visibleFromMs } = cue.heightBands;
+  const labels: { name: string; value: string; slot: number }[] = [];
+  const cm = ([lo, hi]: [number, number]) => lo + '–' + hi + ' ' + t('cm');
+  if (contactCm) labels.push({ name: t('Est. contact height'), value: cm(contactCm), slot: 0 });
+  if (clearanceCm && visibleFromMs !== null && ms >= visibleFromMs) {
+    labels.push({ name: t('Est. net clearance'), value: cm(clearanceCm), slot: 1 });
+  }
+  return labels;
+}
+
 /** A stacked export can retain real footage across a missing flight.
  * Keep marks discrete. Feet are at impact and no arc connects them. */
 export function drawTiming(ctx: Pen, data: Match, i: number, viewer: string, ms: number,
-  start: number, end: number, demo: boolean, row?: ReviewPoint) {
+  start: number, end: number, demo: boolean, row?: ReviewPoint, guide = true, compact = false) {
   const p = data.points[i];
   const event = timingEvidence(p, start, ms);
-  const image = visibleMarks(row, event, ms);
+  const image = guide && visibleMarks(row, event, ms);
   const ink = (x: number, y: number, value: string, size: number, color = '#fff', max = 500) => {
     ctx.fillStyle = color;
     ctx.font = '600 ' + size + 'px system-ui, sans-serif';
     ctx.fillText(value, x, y, max);
   };
   ctx.textBaseline = 'middle';
-  ink(34, 36, (demo ? t('Demo') + ' · ' : '') + t('Timing diagram'), 21, lime);
-  ink(34, 121, t('Recording time'), 20, grey);
-  ink(34, 169, timestamp(ms), 38, '#fff', 218);
+  const title = (demo ? t('Demo') + ' · ' : '') + t('Timing diagram');
   const lead = event?.hit;
-  ink(34, 234, lead ? t('Shot {n}', { n: event.index + 1 }) : t('Before contact'), 19, grey);
-  if (lead) {
-    ink(34, 274, playerName(data, lead.playerId), 26);
-    ink(34, 310, shotName(lead), 24, '#fff', 218);
-    ink(34, 370, event.landed ? t('Bounce') + '  ·  ' + timestamp(lead.bounce!.tMs) :
-      t('Contact') + '  ·  ' + timestamp(lead.tMs), 20, mint, 223);
+  const number = lead ? t('Shot {n}', { n: event.index + 1 }) : t('Before contact');
+  const action = !lead ? '' : event.landed ? t('Bounce') + '  ·  ' + timestamp(lead.bounce!.tMs) :
+    t('Contact') + '  ·  ' + timestamp(lead.tMs);
+  if (compact) {
+    ink(22, 24, title, 21, lime, 330);
+    ink(22, 68, timestamp(ms), 36, '#fff', 195);
+    ink(242, 68, number, 22, grey, 130);
+    if (lead) {
+      ink(22, 115, playerName(data, lead.playerId) + ' · ' + shotName(lead), 24, '#fff', 340);
+      ink(390, 43, action, 21, mint, 230);
+    }
+  } else {
+    ink(34, 36, title, 21, lime);
+    ink(34, 121, t('Recording time'), 20, grey);
+    ink(34, 169, timestamp(ms), 38, '#fff', 218);
+    ink(34, 234, number, 19, grey);
+    if (lead) {
+      ink(34, 274, playerName(data, lead.playerId), 26);
+      ink(34, 310, shotName(lead), 24, '#fff', 218);
+      ink(34, 370, action, 20, mint, 223);
+    }
   }
   if (image) {
-    const scale = Math.min(348 / image.width, 236 / image.height);
-    const w = image.width * scale, h = image.height * scale, x = 455 - w / 2, y = 265 - h / 2;
-    ink(271, 108, t('Camera view · 2D marks') + '  ·  ' + image.marks.length, 19, grey, 360);
+    const scale = Math.min(348 / image.width, (compact ? 202 : 236) / image.height);
+    const w = image.width * scale, h = image.height * scale;
+    const x = (compact ? 196 : 455) - w / 2, y = (compact ? 295 : 265) - h / 2;
+    ink(compact ? 22 : 271, compact ? 165 : 108, t('Camera view · 2D marks') + '  ·  ' + image.marks.length, 20, grey, 350);
     ctx.fillStyle = '#102432';
     ctx.fillRect(x, y, w, h);
     ctx.lineWidth = 1;
@@ -74,10 +103,25 @@ export function drawTiming(ctx: Pen, data: Match, i: number, viewer: string, ms:
       ctx.fill();
     }
   }
-  ink(34, 446, p.nearId ? t('Positions at contact') + '  ·  ' + t('{player} end', { player: playerName(data, viewer) })
-    : t('Court end unknown'), 18, grey);
+  const labels = heightLabels(row, event, ms);
+  for (const { name, value, slot } of labels) {
+    const x = compact ? 22 + 186 * slot : 271 + 195 * slot;
+    ink(x, compact ? 424 : 417, name, compact ? 20 : 18, grey, 172);
+    ink(x, compact ? 461 : 450, value, compact ? 26 : 25, '#fff', 172);
+  }
+  if (compact) {
+    ink(393, 424, p.nearId ? t('Positions at contact') : t('Court end unknown'), 20, grey, 225);
+    if (p.nearId) ink(393, 461, t('{player} end', { player: playerName(data, viewer) }), 21, grey, 225);
+  } else if (p.nearId && labels.length) {
+    ink(34, 417, t('Positions at contact'), 18, grey, 218);
+    ink(34, 450, t('{player} end', { player: playerName(data, viewer) }), 20, grey, 218);
+  } else {
+    ink(34, 446, p.nearId ? t('Positions at contact') + '  ·  ' + t('{player} end', { player: playerName(data, viewer) })
+      : t('Court end unknown'), 18, grey);
+  }
   if (p.nearId) {
-    const scale = 12.4, cx = 744, cy = 278, sign = viewer === p.nearId ? 1 : -1;
+    const scale = compact ? 9.3 : 12.4, cx = compact ? 504 : 744, cy = compact ? 235 : 278;
+    const sign = viewer === p.nearId ? 1 : -1;
     const x = (v: number) => cx + v * scale * sign, y = (v: number) => cy - v * scale * sign;
     ctx.fillStyle = '#143844';
     ctx.fillRect(cx - 5.485 * scale, cy - 11.885 * scale, 10.97 * scale, 23.77 * scale);
@@ -104,11 +148,12 @@ export function drawTiming(ctx: Pen, data: Match, i: number, viewer: string, ms:
       if (event.landed) mark(lead.bounce!.xyM);
     }
   }
-  const at = (t: number) => 34 + 892 * (t - start) / (end - start);
+  const left = compact ? 22 : 34, span = compact ? 596 : 892;
+  const at = (t: number) => left + span * (t - start) / (end - start);
   ctx.fillStyle = '#354958';
-  ctx.fillRect(34, 498, 892, 4);
+  ctx.fillRect(left, 498, span, 4);
   ctx.fillStyle = lime;
-  ctx.fillRect(34, 498, at(ms) - 34, 4);
+  ctx.fillRect(left, 498, at(ms) - left, 4);
   for (const hit of p.shots) {
     if (hit.tMs < start || hit.tMs > ms) continue;
     ctx.fillStyle = hit.playerId === viewer ? lime : mint;

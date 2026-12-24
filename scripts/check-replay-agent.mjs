@@ -80,7 +80,8 @@ try {
     const status = await tool('replay_status');
     assert.equal(status.canPrepare, true);
     assert.equal(status.delivery, 'unverified');
-    const staged = await tool('prepare_replay', { sha256, viewer: 'B', layout: 'pov', first: 1, last: 1 });
+    const staged = await tool('prepare_replay', { sha256, viewer: 'B', layout: 'pov', first: 1, last: 1,
+      leadMs: 350, tailMs: 550, minShots: 1, guide: false, camera: options.camera });
     assert.deepEqual(staged, { state: 'awaiting-local-files', files: ['analysis'], opened: false, rendered: false });
     await waitFor('manual');
     assert.equal((await tool('replay_status')).canPrepare, false);
@@ -100,6 +101,11 @@ try {
     assert.equal(await selectValue('Viewpoint'), 'B');
     assert.equal(await selectValue('First point'), '0');
     assert.equal(await selectValue('Last point'), '0');
+    const dialog = page.getByRole('dialog');
+    assert.equal(await dialog.getByRole('slider', { name: 'Before contact', exact: true }).inputValue(), '350');
+    await dialog.locator('summary', { hasText: 'First-person camera' }).click();
+    assert.equal(await dialog.getByRole('slider', { name: 'Field of view', exact: true }).inputValue(), '96');
+    assert.equal(await dialog.getByRole('slider', { name: 'Head tracking', exact: true }).inputValue(), '0.65');
     await button('Cancel').click();
     await button('Close match').click();
     await waitFor('empty');

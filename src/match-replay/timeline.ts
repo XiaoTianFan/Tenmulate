@@ -1,6 +1,6 @@
 import type { Match, Point } from '../../collaboration/match/decode.mjs';
 import { pointView, type Position, type ViewShot } from '../../collaboration/match/view.mjs';
-import { orbitCamera, type Orbit } from './orbit';
+import { planOrbit, type Orbit } from './orbit';
 import type { ReplayCourtId } from './replayEnvironment';
 import { validFeet, type EyeSettings } from './camera';
 import type { ReviewCues, ReviewPoint } from './reviewCues';
@@ -314,6 +314,7 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
     hits.at(-1)?.actor === viewer && point.shots.at(-1)?.form === 'volley' &&
     !['net', 'out', 'fault', 'let'].includes(point.shots.at(-1)!.result));
   const observed = reviewedMovement(point, viewer, positions, options.row, connected);
+  const courtCamera = planOrbit(hits);
   const followFeet = (ms: number, i: number, feet: Vec3) => observed(ms, i, stepPath(ms, i, feet));
   const gaze = planGaze(branch?.anchor.tMs ?? point.startMs ?? 0,
     branch ? branch.anchor.tMs + branch.durationMs : point.endMs ?? 0, readGaze, options.camera);
@@ -345,7 +346,7 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
     const base = {
       projection, beforeHit: i < 0, hasFlight: !!flight?.samples && flight.samples.length >= 2 &&
         flight.samples[1][0] - flight.samples[0][0] <= 400,
-      timeSeconds, estimatedPlayers, camera: orbit ? orbitCamera(orbit, aspect, venue) : gaze(ms, aspect, followFeet(ms, i, feet!)),
+      timeSeconds, estimatedPlayers, camera: orbit ? courtCamera(orbit, aspect, venue) : gaze(ms, aspect, followFeet(ms, i, feet!)),
       sourceZ: flight?.samples?.[0]?.[3] ?? 0,
       path: guide && (ball || branch) ? path : null,
       mark: marker(branch ? alternativeLanding : landings[preparing ? i + 1 : i], ms),

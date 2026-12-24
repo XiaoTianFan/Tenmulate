@@ -26,7 +26,7 @@ type Props = {
   source: ReplaySource; sha256: string; cues?: LocalCues;
   preset?: ExportSelection; presetRecording?: File; span?: { first: number; last: number };
   analysisName?: string; needCourt: (enabled: boolean) => void;
-  orbit?: Orbit; changeCamera: (court: boolean) => void;
+  orbit?: Orbit; changeOrbit: (pose?: Orbit) => void; changeCamera: (court: boolean) => void;
   tuning: Tuning; tune: (value: Tuning) => void;
   environment: EnvironmentConfiguration; initialGuide: boolean;
   unavailable: boolean; data: Match; current: number; viewer: string;
@@ -35,7 +35,7 @@ type Props = {
 const size = (bytes: number) => bytes < 100000 ? t('{n} kB', { n: Math.ceil(bytes / 1000) }) : t('{n} MB', { n: (bytes / 1e6).toFixed(1) });
 
 export function ReplayExportDialog({ unavailable, environment, initialGuide, data, current, viewer, renderer, close,
-  source, sha256, cues, tuning, tune, preset, presetRecording, span, orbit, changeCamera, analysisName, needCourt }: Props) {
+  source, sha256, cues, tuning, tune, preset, presetRecording, span, orbit, changeOrbit, changeCamera, analysisName, needCourt }: Props) {
   const { audioLevels, soundEnabled } = useAudioSettings();
   const hasImpacts = audioLevels.contact > 0 || audioLevels.bounce > 0;
   const [range, setRange] = useState(span ? 'custom' : 'all');
@@ -245,7 +245,8 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
           if ((tuning.edit.cut === 'editor') !== (value.edit.cut === 'editor')) setRecording(undefined);
           tune(value); setError('');
         }} estimates={hasProjections(cues?.data.points)}
-          court={!!orbit} changeCamera={court => { changeCamera(court); setError(''); }}/>
+          orbit={orbit} changeOrbit={pose => { changeOrbit(pose); setError(''); }}
+          changeCamera={court => { changeCamera(court); setError(''); }}/>
         <div className="replay-export-fields">
           <label>{t('Viewpoint')}<select value={selection.viewer} onChange={e => patch({ viewer: e.target.value })}>
             {data.players.map(id => <option key={id} value={id}>{playerName(data, id)}</option>)}

@@ -3,7 +3,7 @@ import type { EyeSettings } from './camera';
 import { actors, cuts, strokes, type Edit } from './cuts';
 import { exportPlan, REPLAY_WIDTHS, type ExportSelection } from './exportPlan';
 import { replayView, type LocalCues } from './reviewCues';
-import { homeOrbit, parisHomeOrbit, type Orbit } from './orbit';
+import { homeOrbit, lensLimits, parisHomeOrbit, type Orbit } from './orbit';
 
 // The optional opening serve changes the displayed shot number. Keep the
 // stable file IDs and exact output clock for every contact, including cuts.
@@ -46,6 +46,23 @@ export function onlyKeys(value: unknown, allowed: string) {
     Object.keys(value).every(k => allowed.split(' ').includes(k));
 }
 
+export function validOrbit(orbit: Orbit) {
+  return onlyKeys(orbit, 'x z azimuth elevation radius fov') &&
+    (orbit.fov === undefined || between(orbit.fov, lensLimits.min, lensLimits.max)) &&
+    between(orbit.x, -9, 9) && between(orbit.z, -18, 18) && between(orbit.azimuth, -180, 180) &&
+    between(orbit.elevation, 1, 86) && between(orbit.radius, 1.5, 29);
+}
+export function validEye(camera: EyeSettings) {
+  return onlyKeys(camera, 'height setback fov tracking') &&
+    between(camera.height, 1.1, 2.3) && between(camera.setback, 0, 2.5) &&
+    (camera.fov === 0 || between(camera.fov, 50, 135)) && between(camera.tracking, 0, 1);
+}
+export function validCut({ cut, speed, leadMs, tailMs, minShots, actor, stroke }: Edit) {
+  return cuts.includes(cut) && between(speed, .25, 2) && whole(leadMs, 0, 10000) && whole(tailMs, 0, 10000) &&
+    whole(minShots, 1, 512) && actors.includes(actor) && strokes.includes(stroke) &&
+    (cut === 'highlights' || (actor === 'both' && stroke === 'all'));
+}
+
 /** Public options are one-based. Copy every submitted value before any
  * await and never read settings back from the interactive controls. */
 export function inspectRender(bundle: MatchPackage, input: unknown, cues?: LocalCues, paris = false) {
@@ -56,9 +73,7 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
   const stacked = layout === 'comparison' || layout === 'court-comparison';
   const court = layout === 'court' || layout === 'court-comparison';
   const orbit = options.orbit;
-  if (orbit !== undefined && (!court || !onlyKeys(orbit, 'x z azimuth elevation radius') ||
-      !between(orbit.x, -9, 9) || !between(orbit.z, -18, 18) || !between(orbit.azimuth, -180, 180) ||
-      !between(orbit.elevation, 1, 86) || !between(orbit.radius, 1.5, 29))) {
+  if (orbit !== undefined && (!court || !validOrbit(orbit))) {
     throw new RangeError('Use a valid 3D camera for a court layout');
   }
   if ((!stacked && !court && layout !== 'pov') || !bundle.data.players.includes(viewer) || !REPLAY_WIDTHS.includes(width) ||
@@ -68,11 +83,7 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
       (cut === 'editor' && !cues?.data.editor) ||
       (options.retainTiming !== undefined && (typeof options.retainTiming !== 'boolean' ||
         (options.retainTiming && !stacked))) ||
-      !cuts.includes(cut) || !between(speed, .25, 2) || !whole(leadMs, 0, 10000) || !whole(tailMs, 0, 10000) ||
-      !whole(minShots, 1, 512) || !actors.includes(actor) || !strokes.includes(stroke) ||
-      (cut !== 'highlights' && (actor !== 'both' || stroke !== 'all')) ||
-      !between(camera.height, 1.1, 2.3) || !between(camera.setback, 0, 2.5) ||
-      (camera.fov !== 0 && !between(camera.fov, 50, 135)) || !between(camera.tracking, 0, 1)) {
+      !validCut(options) || !validEye(camera)) {
     throw new RangeError('Invalid replay options for this analysis');
   }
   const selection: ExportSelection = {

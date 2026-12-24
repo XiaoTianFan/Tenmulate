@@ -654,6 +654,11 @@ the document pauses playback. Gaps use a separate notice timer with no
 source time. A missing end suppresses the court view. A missing eye
 position disables that first-person view but can still allow orbit mode.
 
+The home orbit fits the available strikes once per uncut run, aspect and
+venue. It uses the same lens through the run, with a 135° horizontal cap.
+Contacts behind the lens cannot be fitted. Manual or explicit orbit
+settings keep their own framing. Only enabled projections can affect the fit.
+
 Ball sampling uses a binary search and monotone cubic interpolation, with
 separate slopes at a bounce. A span over 400 ms remains blank. For a complete
 in-play shot ending at a known bounce, a short gravity-based rebound may
@@ -701,6 +706,11 @@ For example, supply the exact analysis digest in `sha256`, `viewer: 'B'`
 (the second player in file order), `layout: 'comparison'`, `cut: 'highlights'`,
 `actor: 'viewer'`, `stroke: 'return'` and `speed: 0.75`. Supply `cuesSha256`
 when using a companion. The first and last point are one-based and inclusive.
+Optional `leadMs` and `tailMs` apply only to compact and highlight cuts.
+The native tool accepts `minShots`, `guide`, an explicit `projections` opt-in
+with a cues digest, and either `camera` for first person or `orbit` for court
+layouts. These follow the file API ranges below. It stages the selection
+at 960 pixels and 30 fps with sound off. Review or adjust it before export.
 The staged dialog uses the same analysis importer, approved selection
 checks and media verifier. Select the requested local files there and
 choose **Open match**. A digest supplied by an agent proves byte identity,
@@ -787,7 +797,7 @@ Failed verification leaves the agent in control so it can correct the input.
 | `actor`, `stroke` | `both`, `viewer` or `opponent`. `all`, `serve`, `return`, `forehand`, `backhand`, `volley` or `overhead`. Filters apply only to highlights. |
 | Output | Width 640, 960, 1280 or 1920, 30 or 60 fps, 0.25–2× speed. Audio requires a comparison at 1×. |
 | `camera` | Eye height 1.1–2.3 m, setback 0–2.5 m, horizontal field 50–135° or 0 for automatic, tracking 0–1. |
-| `orbit` | Optional in court views. Target `x` ±9 m and `z` ±18 m, `azimuth` ±180°, `elevation` 1–86°, `radius` 1.5–29 m. |
+| `orbit` | Optional in court views. Target `x` ±9 m and `z` ±18 m, `azimuth` ±180°, `elevation` 1–86°, `radius` 1.5–29 m. An optional `fov` locks the horizontal lens at 35–135° independently of `camera.fov`. Omit `orbit` for home framing. |
 
 `render` checks media bytes before encoding. `cancel(key)` interrupts the
 current render. A successful receipt includes the plan, byte count, codec,
@@ -816,6 +826,16 @@ top left. The marks require a source clock and a shot without a 3D track.
 Only the timing diagram reads them. The camera panel draws discrete samples
 up to the current time, regardless of the selected court end. No sample
 provides a height, speed, depth, camera position or synthetic reply.
+
+Another optional shot field, `heightBands`, carries separate estimates from
+the calibrated source. `contactCm` and `clearanceCm` are outward-rounded
+integer pairs in centimetres or null. At least one is present. Contact is the
+ball centre above the court. Clearance measures the bottom of the ball above
+the cord. `visibleFromMs` is null without clearance. Otherwise it is a source
+timestamp after the supporting net observations and before the bounce in the
+same cut. The diagram gates each value on its own clock, even after a seek.
+The ranges are sensitivity scenarios. They never drive the renderer, camera,
+coverage or scoring. They may be present without `imageMarks`.
 
 `projections` defaults to false. When explicitly enabled it can draw labelled,
 lower-confidence estimates from the local file. A sensitivity screen and a

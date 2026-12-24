@@ -75,7 +75,7 @@ export function drawOverlay(ctx: Pen, data: Match, plan: ExportPlan, selection: 
   label(ctx, source + pointName(index) + role, 18, undefined, true);
   if (timing) {
     drawTiming(ctx, data, index, viewer, timeMs, segment.startMs, segment.endMs, !!selection.demo,
-      selection.guide ? cues?.points[index] : undefined);
+      cues?.points[index], selection.guide);
     ctx.restore();
     return;
   }

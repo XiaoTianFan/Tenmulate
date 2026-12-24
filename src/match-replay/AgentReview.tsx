@@ -48,8 +48,8 @@ export function AgentReview({ view, discard, takeOver }: { view: AgentView; disc
     </div>
     <div className="replay-stage">
       {first?.timing ? <TimingReview data={data} index={index} viewer={viewer} start={first.startMs}
-        row={prepared?.selection.guide ? cues?.data.points[index] : undefined}
-        end={first.endMs} ms={point.shots.find(s => s.tMs >= first.startMs)?.tMs ?? first.startMs}/> :
+        row={cues?.data.points[index]} guide={prepared?.selection.guide ?? true}
+        end={first.endMs} ms={point.shots.find(s => s.tMs >= first.startMs && s.tMs < first.endMs)?.tMs ?? first.startMs}/> :
         !prepared ? <div className="replay-missing"><strong>{t('Analysis verified')}</strong></div> :
         <ReplayCourt environment={environment} listener={listener} timeline={timeline} clock={clock} orbit={orbit}
         offset={first?.startMs ?? point.shots[0]?.tMs ?? 0} guide={prepared?.selection.guide ?? true}

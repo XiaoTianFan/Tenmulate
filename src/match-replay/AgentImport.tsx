@@ -77,6 +77,10 @@ export function AgentImport({ request: r, accept, close }: {
         <small>{t('Points')} {r.first}–{r.last ?? t('End of match')}
           {r.cut === 'highlights' && ' · ' + filterName(r.actor, r.stroke)}
           {r.retainTiming && ' · ' + t('Timing diagram')}</small>
+        {r.projections && <small>{t('Include less certain estimates from replay cues')}</small>}
+        {r.orbit && <small>{t('3D camera')} · {r.orbit.azimuth}° / {r.orbit.elevation}° · {r.orbit.radius + ' m'}
+          {r.orbit.fov && ' · ' + t('Field of view') + ' ' + r.orbit.fov + '°'}</small>}
+        {r.camera && <small>{t('Eye height')} {r.camera.height + ' m'} · {t('Field of view')} {r.camera.fov ? r.camera.fov + '°' : t('Auto')}</small>}
       </p>
       <Pick label={t('Choose analysis file')} digest={r.sha256} disabled={reading} change={setAnalysis}/>
       {r.cuesSha256 && <Pick label={t('Replay cues')} digest={r.cuesSha256} disabled={reading} change={setCues}/>}

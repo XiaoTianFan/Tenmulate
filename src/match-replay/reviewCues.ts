@@ -6,6 +6,11 @@ type Direction = 'left' | 'right' | 'forward' | 'backward' | null;
 export type ReviewShot = {
   projection?: Projection;
   imageMarks?: { width: number; height: number; marks: [number, number, number][] };
+  heightBands?: {
+    contactCm: [number, number] | null;
+    clearanceCm: [number, number] | null;
+    visibleFromMs: number | null;
+  };
   shotId: string; phase: 'serve' | 'return' | 'plusOne' | 'rally' | 'net' | 'unknown';
   spin: 'flat' | 'topspin' | 'slice' | 'kick' | 'unknown';
   spinBasis: 'inferred' | 'measured' | 'reported' | 'unknown';
@@ -36,6 +41,11 @@ function fields(value: unknown, keys: string, optional = '') {
   check(Object.keys(value).every(key => required.includes(key) || allowed.includes(key)));
 }
 const pair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
+// Outward rounding can add up to two centimetres to a source interval.
+function band(value: unknown, min: number, max: number, span: number) {
+  return pair(value) && value.every(Number.isSafeInteger) && value[0] >= min &&
+    value[0] < value[1] && value[1] <= max && value[1] - value[0] <= span + 2;
+}
 const direction = (d: unknown) => d === null || ['left', 'right', 'forward', 'backward'].includes(d as string);
 
 function includeOpening(row: ReviewPoint, point: Point) {
@@ -114,7 +124,7 @@ function validatePoint(row: ReviewPoint, point: Point, players: readonly string[
   let cut = 0;
   row.shots.forEach((cue, i) => {
     const shot = point.shots[i];
-    fields(cue, 'shotId phase spin spinBasis sourceClock linked response support launch secondBounceMs', 'projection imageMarks');
+    fields(cue, 'shotId phase spin spinBasis sourceClock linked response support launch secondBounceMs', 'projection imageMarks heightBands');
     check(cue.shotId === shot.shotId && typeof cue.sourceClock === 'boolean' && typeof cue.linked === 'boolean');
     check(['serve', 'return', 'plusOne', 'rally', 'net', 'unknown'].includes(cue.phase) &&
       (cue.phase === 'serve') === (shot.stroke === 'serve'));
@@ -128,6 +138,17 @@ function validatePoint(row: ReviewPoint, point: Point, players: readonly string[
     check(!cue.linked || (prev && prev.tMs >= range[0] && !row.shots[i - 1].secondBounceMs &&
       shot.stroke !== 'serve' && prev.playerId !== shot.playerId && ['in', 'unknown'].includes(prev.result)));
     const stop = Math.min(range[1], point.shots[i + 1]?.tMs ?? Infinity);
+    if (Object.hasOwn(cue, 'heightBands')) {
+      const ranges = cue.heightBands!;
+      fields(ranges, 'contactCm clearanceCm visibleFromMs');
+      const { contactCm, clearanceCm, visibleFromMs } = ranges;
+      check(!shot.track && cue.sourceClock && shot.confidence !== 'low' && shot.result !== 'net' &&
+        (contactCm !== null || clearanceCm !== null));
+      if (contactCm !== null) check(band(contactCm, 3, 420, 85));
+      if (clearanceCm === null) check(visibleFromMs === null);
+      else check(band(clearanceCm, 0, 600, 100) && visibleFromMs !== null && Number.isSafeInteger(visibleFromMs) &&
+        shot.bounce && shot.tMs < visibleFromMs && visibleFromMs < shot.bounce.tMs && shot.bounce.tMs < stop);
+    }
     if (Object.hasOwn(cue, 'imageMarks')) {
       const image = cue.imageMarks!;
       fields(image, 'width height marks');

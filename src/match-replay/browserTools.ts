@@ -1,6 +1,7 @@
 import { defaultEdit, actors, cuts, strokes, type Edit } from './cuts';
-import { defaultEye } from './camera';
-import { onlyKeys } from './agentPlan';
+import { defaultEye, type EyeSettings } from './camera';
+import { lensLimits, type Orbit } from './orbit';
+import { onlyKeys, validCut, validEye, validOrbit } from './agentPlan';
 
 // The browser's model interface transports JSON. Native File objects stay
 // in the existing local picker or the separate file-capable replay API.
@@ -8,32 +9,46 @@ const hash = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 const index = { type: 'integer', minimum: 1 };
 const choices = (values: readonly string[]) => ({ type: 'string', enum: values });
 const layouts = ['pov', 'court', 'comparison', 'court-comparison'] as const;
+const range = (minimum: number, maximum: number) => ({ type: 'number', minimum, maximum });
+const handle = { type: 'integer', minimum: 0, maximum: 10000 };
 const fields = {
   sha256: { ...hash, description: 'Expected SHA-256 of the exact analysis JSON bytes.' },
   cuesSha256: { ...hash, description: 'Digest of the local cues file, required for editor cuts.' },
   viewer: { ...choices(['A', 'B']), description: 'A is the first listed player. B is the second.' },
   layout: choices(layouts), cut: choices(cuts), first: index, last: index,
-  speed: { type: 'number', minimum: .25, maximum: 2 },
+  speed: range(.25, 2), leadMs: handle, tailMs: handle, minShots: { ...index, maximum: 512 },
   actor: choices(actors), stroke: choices(strokes),
+  guide: { type: 'boolean', description: 'Show the flight path or available camera marks.' },
+  projections: { type: 'boolean', description: 'Explicit opt-in to labelled lower-confidence estimates. Requires cues.' },
+  camera: { type: 'object', description: 'First-person view only. Height and setback in metres. Set fov to 0 for adaptive framing.',
+    properties: { height: range(1.1, 2.3), setback: range(0, 2.5), fov: { anyOf: [{ const: 0 }, range(50, 135)] },
+      tracking: range(0, 1) }, required: ['height', 'setback', 'fov', 'tracking'], additionalProperties: false },
+  orbit: { type: 'object', description: 'Court view only. Target and radius in metres. Angles and optional horizontal fov in degrees.',
+    properties: { x: range(-9, 9), z: range(-18, 18), radius: range(1.5, 29), azimuth: range(-180, 180),
+      elevation: range(1, 86), fov: range(lensLimits.min, lensLimits.max) },
+    required: ['x', 'z', 'azimuth', 'elevation', 'radius'], additionalProperties: false },
   retainTiming: { type: 'boolean', description: 'Keep timing-only clips in comparisons if requested.' },
 };
-export type BrowserRequest = Pick<Edit, 'speed' | 'cut' | 'actor' | 'stroke'> & {
+export type BrowserRequest = Edit & {
   sha256: string; cuesSha256?: string; viewer: 'A' | 'B'; layout: typeof layouts[number];
-  first: number; last?: number; retainTiming: boolean;
+  first: number; last?: number; retainTiming: boolean; guide: boolean; camera?: EyeSettings; orbit?: Orbit;
 };
 export const needsMovie = (r: BrowserRequest) => r.layout === 'comparison' || r.layout === 'court-comparison';
 
 export function browserRequest(input: unknown): BrowserRequest {
   const invalid = () => { throw new TypeError('Check file digests, viewpoint, layout, range and cut.'); };
   if (!onlyKeys(input, Object.keys(fields).join(' '))) return invalid();
-  const v = { cut: 'compact', speed: 1, actor: 'both', stroke: 'all', first: 1, retainTiming: false,
-    ...input as Partial<BrowserRequest> } as BrowserRequest;
+  const supplied = structuredClone(input) as Partial<BrowserRequest>;
+  const v = { ...defaultEdit, first: 1, retainTiming: false, guide: true, ...supplied } as BrowserRequest;
+  const court = v.layout === 'court' || v.layout === 'court-comparison';
   const valid = (s: string) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
   if (!valid(v.sha256) || (v.cuesSha256 !== undefined && !valid(v.cuesSha256)) ||
-      !['A', 'B'].includes(v.viewer) || !layouts.includes(v.layout) || !cuts.includes(v.cut) ||
-      !actors.includes(v.actor) || !strokes.includes(v.stroke) ||
-      (v.cut !== 'highlights' && (v.actor !== 'both' || v.stroke !== 'all')) ||
-      (v.cut === 'editor' && !v.cuesSha256) || !Number.isFinite(v.speed) || v.speed < .25 || v.speed > 2 ||
+      !['A', 'B'].includes(v.viewer) || !layouts.includes(v.layout) || !validCut(v) ||
+      (v.camera !== undefined && (court || !validEye(v.camera))) ||
+      (v.orbit !== undefined && (!court || !validOrbit(v.orbit))) ||
+      (v.projections !== undefined && typeof v.projections !== 'boolean') ||
+      ((v.cut === 'editor' || v.projections) && !v.cuesSha256) || typeof v.guide !== 'boolean' ||
+      (['full', 'editor'].includes(v.cut) && ('leadMs' in supplied || 'tailMs' in supplied)) ||
       !Number.isSafeInteger(v.first) || v.first < 1 ||
       (v.last !== undefined && (!Number.isSafeInteger(v.last) || v.last < v.first)) ||
       typeof v.retainTiming !== 'boolean' || (v.retainTiming && !needsMovie(v))) return invalid();
@@ -44,7 +59,9 @@ export function browserOptions(r: BrowserRequest, players: readonly string[], co
   return {
     ...defaultEdit, viewer: players[r.viewer === 'A' ? 0 : 1], layout: r.layout,
     first: r.first, last: r.last ?? count, cut: r.cut, speed: r.speed, actor: r.actor, stroke: r.stroke,
-    retainTiming: r.retainTiming, camera: { ...defaultEye }, width: 960, fps: 30, guide: true, audio: false,
+    leadMs: r.leadMs, tailMs: r.tailMs, minShots: r.minShots, projections: r.projections,
+    retainTiming: r.retainTiming, camera: { ...(r.camera ?? defaultEye) }, orbit: r.orbit,
+    width: 960, fps: 30, guide: r.guide, audio: false,
   };
 }
 
@@ -85,7 +102,7 @@ export function registerReplayTools(root: Document, state: () => string, prepare
     });
     register({
       name: 'tenmulate_prepare_replay',
-      description: 'Stage the local file picker for a specific reviewed match on an empty page. Supply digests only. ' +
+      description: 'Stage the local file picker for a specific reviewed match on an empty page. Supply digests and settings only. ' +
         'Select local files and open the match to continue. Use the file API for automatic verified rendering.',
       inputSchema: { type: 'object', properties: fields, required: ['sha256', 'viewer', 'layout'], additionalProperties: false },
       annotations: { readOnlyHint: false },

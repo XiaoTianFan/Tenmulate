@@ -30,6 +30,28 @@ describe('browser tools on the empty match page', () => {
     expect(summary.coverage.selected).toBe(0);
   });
 
+  it('carries fixed camera, cuts and explicit estimates across the native file picker', () => {
+    const orbit = { x: -1, z: -7, azimuth: 5, elevation: 30, radius: 18, fov: 110 };
+    const source = { ...request, layout: 'court-comparison', guide: false, leadMs: 170, tailMs: 601, minShots: 3, orbit };
+    const r = browserRequest(source);
+    orbit.fov = 85;
+    const { selection, summary } = inspectRender(sampleMatch, browserOptions(r, sampleMatch.data.players, 1));
+    expect(selection.orbit?.fov).toBe(110);
+    expect(summary.options.guide).toBe(false);
+    expect(summary.options).toMatchObject({ leadMs: 170, tailMs: 601, minShots: 3 });
+    const eye = { height: 1.7, setback: .6, fov: 93, tracking: .42 };
+    const near = browserRequest({ ...request, camera: eye, projections: true, cuesSha256: 'f'.repeat(64) });
+    expect(browserOptions(near, ['A', 'B'], 4)).toMatchObject({ camera: eye, projections: true });
+    for (const extra of [{ orbit: null }, { orbit: { ...orbit, fov: 15 } }, { orbit: { ...orbit, url: 'bad' } },
+      { guide: 1 }, { leadMs: 1.5 }, { tailMs: 10001 }, { minShots: 0 }, { projections: true },
+      { cut: 'full' }, { camera: eye }, { layout: 'comparison' }]) {
+      expect(() => browserRequest({ ...source, ...extra })).toThrow();
+    }
+    for (const camera of [{ ...eye, height: -1 }, { ...eye, fov: 1 }, { ...eye, tracking: 2 }, { ...eye, path: 'x' }]) {
+      expect(() => browserRequest({ ...request, camera })).toThrow();
+    }
+  });
+
   it('rejects filenames, URLs, sample shortcuts and contradictory settings before opening any UI', () => {
     for (const extra of [{ sha256: null }, { sha256: 'a'.repeat(63) }, { cuesSha256: 'b' },
       { first: 0 }, { first: 3, last: 2 }, { viewer: 'C' }, { url: 'https://example.org/' }, { path: 'file.json' },

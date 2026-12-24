@@ -540,6 +540,9 @@
 @media (max-width: 724px) {
   .replay-player .replay-diagram canvas { top: 50px; height: calc(100% - 90px); }
 }
+@media (max-width: 680px) and (min-height: 601px) {
+  .replay-player .replay-diagram canvas { top: 99px; height: calc(100% - 103px); }
+}
 .replay-agent { display: grid; grid-template-columns: minmax(224px, 22%) 1fr; min-height: 0; background: var(--panel); }
 .replay-agent-info { display: flex; flex-direction: column; align-items: stretch; overflow: auto; padding: 20px; gap: 12px; }
 .replay-agent-info strong { color: var(--accent); }

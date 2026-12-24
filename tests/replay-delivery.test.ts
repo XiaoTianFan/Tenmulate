@@ -7,7 +7,7 @@ import { exportPlan, fitRange, type ExportSelection } from '../src/match-replay/
 import { originalFlight, ballAt } from '../src/match-replay/flight';
 import { outputName } from '../src/match-replay/exportFile';
 import { drawOverlay } from '../src/match-replay/exportOverlay';
-import { timingEvidence, visibleMarks } from '../src/match-replay/timingPanel';
+import { heightLabels, timingEvidence, visibleMarks } from '../src/match-replay/timingPanel';
 import { replayView, validateCues, type ReviewCues } from '../src/match-replay/reviewCues';
 import { hitterChoices } from '../src/match-replay/alternative';
 import { scratchMovie } from '../src/match-replay/movieStorage';
@@ -141,6 +141,64 @@ describe('one edit for inspection, POV and comparison', () => {
       expect(() => validateCues(copy, bundle)).toThrow();
     }
     expect(() => validateCues(input, { ...bundle, data: { ...data, points: [point] } })).toThrow();
+  });
+
+  it('shows height estimates only at impact and after net evidence, independent of the graphic guide', () => {
+    const sparse = { ...point, shots: point.shots.map((s, i) => i === 1 ? { ...s, track: null } : s) };
+    const bundle = { ...sampleMatch, data: { ...data, points: [sparse] } };
+    const input = cues(bundle);
+    const row = input.points[0], hit = row.shots[1];
+    hit.heightBands = { contactCm: [80, 117], clearanceCm: [13, 46], visibleFromMs: 2055 };
+    const checked = validateCues(input, bundle);
+    const at = (ms: number, start = 400) => heightLabels(row, timingEvidence(sparse, start, ms), ms).map(l => l.value);
+    expect(at(1469)).toEqual([]);
+    expect(at(1470)).toEqual(['80–117 cm']);
+    expect(at(2054)).toEqual(['80–117 cm']);
+    expect(at(2055)).toEqual(['80–117 cm', '13–46 cm']);
+    expect(at(2460)).toHaveLength(2);
+    expect(at(2460, 1750)).toHaveLength(0);
+    expect(at(2910)).toHaveLength(0);
+    const request = { ...options, viewer: 'B', last: 1, cut: 'highlights', stroke: 'return', actor: 'viewer' };
+    const local = { data: checked, digest: 'a'.repeat(64) };
+    expect(inspectRender(bundle, request, local).summary.frames).toBe(0);
+    const { plan, selection: chosen } = prepareRender(bundle,
+      { ...request, layout: 'comparison', retainTiming: true, guide: false }, local);
+    const stamp = (ms: number) => Math.floor((ms - plan.segments[0].startMs) * plan.fps / 1000);
+    expect(plan.coverage.selected).toBe(0);
+    const labels: string[] = [];
+    const pen = new Proxy({ measureText: () => ({ width: 20 }), fillText: (label: string) => labels.push(label) },
+      { get: (obj, k) => Reflect.get(obj, k) ?? (() => {}) });
+    drawOverlay(pen as unknown as CanvasRenderingContext2D, bundle.data, plan, chosen, stamp(2020), null, checked);
+    expect(labels).toContain('80–117 cm');
+    expect(labels).not.toContain('13–46 cm');
+    drawOverlay(pen as unknown as CanvasRenderingContext2D, bundle.data, plan, chosen, stamp(2150), null, checked);
+    expect(labels).toContain('13–46 cm');
+    expect(labels).not.toContain('Camera view · 2D marks');
+    const bands = hit.heightBands;
+    for (const part of [{ contactCm: null }, { clearanceCm: null, visibleFromMs: null }]) {
+      hit.heightBands = { ...bands, ...part };
+      expect(validateCues(input, bundle)).toBe(input);
+      expect(at(2250)).toHaveLength(1);
+    }
+    hit.heightBands = bands;
+    for (const change of [
+      { sourceClock: false }, { heightBands: null }, { heightBands: {} },
+      ...[{ extra: 0 }, { contactCm: [0, 5] }, { contactCm: [180, 180] }, { contactCm: [80, 220] },
+        { contactCm: ['90', 110] }, { contactCm: [400, 425] }, { contactCm: null, clearanceCm: null, visibleFromMs: null },
+        { clearanceCm: [-1, 5] }, { clearanceCm: [17, 12] }, { clearanceCm: [65, 200] }, { clearanceCm: [44, 65.5] },
+        { clearanceCm: null }, { visibleFromMs: null }, { visibleFromMs: 1470 }, { visibleFromMs: 2440 },
+        { visibleFromMs: 1950.5 }].map(delta => ({ heightBands: { ...bands, ...delta } })),
+    ]) {
+      const copy = structuredClone(input);
+      Object.assign(copy.points[0].shots[1], change);
+      expect(() => validateCues(copy, bundle)).toThrow();
+    }
+    for (const change of [{ confidence: 'low' as const }, { track: point.shots[1].track },
+      { bounce: null }, { result: 'net' as const }]) {
+      const copy = structuredClone(bundle);
+      Object.assign(copy.data.points[0].shots[1], change);
+      expect(() => validateCues(input, copy)).toThrow();
+    }
   });
 
   it('keeps scorecards, captions and speed readouts in the upper panel unobstructed', () => {
@@ -278,6 +336,15 @@ describe('one edit for inspection, POV and comparison', () => {
     expect(replay.frameAt(630, 16 / 9, true, orbit)?.ball).toBeTruthy();
     expect(() => prepareRender(bundle, { ...one, orbit })).toThrow(/camera/);
     expect(() => prepareRender(bundle, { ...one, layout: 'court', orbit: { ...orbit, z: -19 } })).toThrow(/camera/);
+    for (const fov of [35, 102.5, 135]) {
+      const locked = prepareRender(bundle, { ...one, layout: 'court', orbit: { ...orbit, fov } });
+      expect(locked.summary.orbit).toEqual({ ...orbit, fov });
+      expect(locked.plan.orbit?.fov).toBe(fov);
+      expect(locked.selection.camera?.fov).toBe(one.camera.fov);
+    }
+    for (const fov of [34.9, 135.1, null, Infinity, NaN, '80']) {
+      expect(() => prepareRender(bundle, { ...one, layout: 'court', orbit: { ...orbit, fov } })).toThrow(/camera/);
+    }
     expect(() => prepareRender({ ...bundle, data: { ...data, points: [{ ...missing, nearId: null }] } },
       { ...one, layout: 'court' })).toThrow(/No selected/);
   });

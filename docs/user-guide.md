@@ -880,8 +880,14 @@ Neither changing the camera nor enabling estimates changes the score or stats.
 - Choose **3D** to see both players. Drag to rotate, Shift-drag or drag with two
   fingers to move, and scroll or pinch to zoom. The **Orbit** button changes
   dragging to **Pan**. With the court focused, arrow keys rotate, WASD moves,
-  + and − zoom, and Home resets the view. Switching back to **A** or **B**
-  keeps the point and playback time.
+  + and − zoom, and Home resets the view. The home camera widens for deep
+  returns and holds that framing until the cut. A manual camera takes priority.
+  Switching back to **A** or **B** keeps the point and playback time.
+- In **Camera and cuts** or **Export video**, open **3D camera** to adjust
+  azimuth, elevation, target (X across the court, Z towards the far end),
+  orbit radius and horizontal field of view. Walls and the roof limit camera
+  travel. Widen the lens to see more without moving the camera. **Reset view**
+  restores home framing without changing cuts or speed.
 - If the camera end is known but player positions are missing, choose **3D**
   to follow a recorded ball track. **Estimated positions** means the models
   use adjacent hits, the ball at contact or a stationary baseline stance.
@@ -972,6 +978,11 @@ Neither changing the camera nor enabling estimates changes the score or stats.
    includes camera marks, the small 2D panel shows the positions seen so
    far in the original picture. The dots stay in the camera's orientation
    when you switch court ends. Hide them with **Show flight path**.
+   **Est. contact height** and **Est. net clearance** show ranges in cm when
+   the camera supports them. The first measures the ball centre above the
+   court. The second measures the gap below the ball at the net and appears
+   after the supporting observations. A missing range is unknown. Switching
+   off the dots leaves these estimates visible.
 4. For a longer selection, enable **Save directly to disk for longer videos**
    if your browser offers it. Choose **Choose file and render** and pick a new
    destination. For a normal export choose **Render video** and preview

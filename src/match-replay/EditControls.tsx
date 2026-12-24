@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { t } from '../i18n/locale';
 import { defaultEye, type EyeSettings } from './camera';
 import { actors, cuts, defaultEdit, strokes, type Edit } from './cuts';
+import { lensLimits, type Orbit } from './orbit';
 
 export type Tuning = { edit: Edit; camera: EyeSettings; retainTiming?: boolean };
 export const defaults = { edit: defaultEdit, camera: defaultEye };
@@ -25,11 +26,12 @@ export const cutName = (mode: Edit['cut']) => t(cutLabel[mode]);
 export const filterName = (actor: Edit['actor'], stroke: Edit['stroke']) =>
   t(actorLabel[actor]) + ' · ' + t(strokeLabel[stroke]);
 
-export function EditControls({ value, change, expanded = false, estimates, editor, court, changeCamera }: {
+export function EditControls({ value, change, expanded = false, estimates, editor, orbit, changeOrbit, changeCamera }: {
   value: Tuning; change: (v: Tuning) => void; expanded?: boolean; estimates?: boolean;
-  court: boolean; changeCamera: (court: boolean) => void; editor?: boolean;
+  orbit?: Orbit; changeOrbit: (pose?: Orbit) => void; changeCamera: (court: boolean) => void; editor?: boolean;
 }) {
   const { edit, camera } = value;
+  const court = !!orbit;
   const set = (fields: Partial<Edit>) => change({ ...value, edit: { ...edit, ...fields } });
   const eye = (fields: Partial<EyeSettings>) => change({ ...value, camera: { ...camera, ...fields } });
   return <div className="replay-tuning">
@@ -73,7 +75,27 @@ export function EditControls({ value, change, expanded = false, estimates, edito
       <button aria-pressed={!court} onClick={() => changeCamera(false)}>{t('First person')}</button>
       <button aria-pressed={court} onClick={() => changeCamera(true)}>{t('3D court')}</button>
     </div>
-    {court ? <small>{t('Uses the current 3D angle. Drag on the court to adjust it.')}</small> :
+    {orbit ? <details open={expanded || undefined}>
+      <summary>{t('3D camera')}</summary>
+      <div className="replay-export-fields">
+        <Scale name={t('Azimuth')} low={-180} high={180} step={1} value={orbit.azimuth}
+          display={Math.round(orbit.azimuth) + '°'} change={azimuth => changeOrbit({ ...orbit, azimuth })}/>
+        <Scale name={t('Elevation')} low={1} high={86} step={1} value={orbit.elevation}
+          display={Math.round(orbit.elevation) + '°'} change={elevation => changeOrbit({ ...orbit, elevation })}/>
+        <Scale name={t('Aim X')} low={-9} high={9} step={.1} value={orbit.x}
+          display={orbit.x.toFixed(1) + ' m'} change={x => changeOrbit({ ...orbit, x })}/>
+        <Scale name={t('Aim Z')} low={-18} high={18} step={.1} value={orbit.z}
+          display={orbit.z.toFixed(1) + ' m'} change={z => changeOrbit({ ...orbit, z })}/>
+        <Scale name={t('Orbit radius')} low={1.5} high={29} step={.1} value={orbit.radius}
+          display={orbit.radius.toFixed(1) + ' m'} change={radius => changeOrbit({ ...orbit, radius })}/>
+        <Scale name={t('Field of view')} low={lensLimits.min - 1} high={lensLimits.max} step={1} value={orbit.fov ?? lensLimits.min - 1}
+          display={orbit.fov ? Math.round(orbit.fov) + '°' : t('Auto')}
+          change={fov => changeOrbit({ ...orbit, fov: fov < lensLimits.min ? undefined : fov })}/>
+      </div>
+      <button type="button" className="replay-reset" onClick={() => changeOrbit()}>
+        <RotateCcw size={14}/>{t('Reset view')}
+      </button>
+    </details> :
     <details open={expanded || undefined}>
       <summary>{t('First-person camera')}</summary>
       <div className="replay-export-fields">
@@ -87,7 +109,7 @@ export function EditControls({ value, change, expanded = false, estimates, edito
           display={Math.round(100 * camera.tracking) + '%'} change={tracking => eye({ tracking })}/>
       </div>
     </details>}
-    <button type="button" className="replay-reset" onClick={() => change(defaults)}>
+    <button type="button" className="replay-reset" onClick={() => { changeOrbit(); change(defaults); }}>
       <RotateCcw size={14}/>{t('Reset camera and cuts')}
     </button>
   </div>;
