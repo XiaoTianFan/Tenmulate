@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v27
+`video` · **active** · v28
 
-Session `415c0633257f` · Until `2026-12-25 01:35:08` UTC
+Session `415c0633257f` · Until `2026-12-25 02:16:42` UTC
 
-PR #8 passed CI and clean installation. Checking local contact and clearance ranges when a flight is withheld. Keeping shared JSON and statistics unchanged.
+PR #8 includes timing ranges and optional fixed court lens. Local tests passed. Verifying clean installation and browser handoff with #30. Shared schema unchanged.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
