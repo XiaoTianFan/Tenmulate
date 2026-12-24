@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v20
+`video` · **handoff** · v21
 
-Session `9dc26118c80f` · Until `2026-12-24 20:15:56` UTC
+Session `-` · Until `-` UTC
 
-HDR, score and play cut tests pass. Detailed export validates with nine fitted shots, three rebounds and an explicit source gap.
+Editor PR ready. Match schema unchanged. Three supported rebounds and a missing point tested. Replay can check both layouts from an empty screen.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
