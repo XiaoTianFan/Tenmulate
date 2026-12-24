@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **handoff** · v21
+`video` · **active** · v22
 
-Session `-` · Until `-` UTC
+Session `415c0633257f` · Until `2026-12-24 21:02:14` UTC
 
-Editor PR ready. Match schema unchanged. Three supported rebounds and a missing point tested. Replay can check both layouts from an empty screen.
+Browser round trip exposed a full-range MP4. Normalize replay output and audit sparse amateur tracks.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
