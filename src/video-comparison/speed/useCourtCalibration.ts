@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { type CalibrationInput, type Camera, type MeasurementIssue } from './types';
+import type { FrameIndex } from '../timeline';
+import { cameraMotion, forAnchor, mappingIssue } from './cameraMotion';
 import { courtRequirement } from './courtCoverage';
 type Status = {
   key: string;
@@ -62,3 +64,22 @@ export function useCourtCalibration(input: CalibrationInput, active: boolean): S
     ? { ...state, busy: active && state.busy }
     : { key, busy: active && complete };
 }
+
+export function useServeCalibration(input: CalibrationInput, index: FrameIndex | undefined, active: boolean) {
+  const { setup, width, height } = input;
+  const moving = !!setup.motion?.enabled;
+  const first = useCourtCalibration(input, active);
+  const second = useCourtCalibration({ ...input, setup: forAnchor(setup, 'second') }, active && moving);
+  const pair = useMemo(() => {
+    if (!moving || !index) return {};
+    const issue = mappingIssue(setup, index);
+    if (issue || !first.camera || !second.camera) return { issue };
+    try {
+      return { motion: cameraMotion(setup, index, width, height, first.camera, second.camera) };
+    } catch (error) {
+      return { issue: (error as Error).message };
+    }
+  }, [moving, setup, index, first.camera, second.camera, width, height]);
+  return { first, second, ...pair };
+}
+export type ServeCalibration = ReturnType<typeof useServeCalibration>;

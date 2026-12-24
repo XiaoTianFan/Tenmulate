@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { options, simulate } from '../src/match-replay/alternative';
+import { reconstruct } from '../src/match-replay/timeline';
+import { sampleMatch } from './fixtures/replay';
 import { isOutdoorVenue } from '../src/domain/environment';
 import {
   clockLabel, courtId, courtIds, courtMaterial, defaultCourt, lightingPreset, storedCourt, switchCourt, timePreset, venueKey,
@@ -31,6 +34,39 @@ describe('replay courts', () => {
     expect(clockLabel(21.25)).toBe('21:15');
     expect(clockLabel(5)).toBe('05:00');
   });
+  it('retains the selected hard pair across indoor/outdoor changes and ignores invalid saved colors', () => {
+    const colors = { court: '#133c68', runoff: '#257245' };
+    const paris = { ...switchCourt('paris'), hardCourtColors: colors };
+    const clay = switchCourt('clay-stadium', paris);
+    const restored = switchCourt('hard-open-arena', storedCourt('paris', JSON.stringify(clay)));
+    expect(courtMaterial(clay)).toBe('clay');
+    expect(restored.hardCourtColors).toEqual(colors);
+    const invalid = { ...paris, hardCourtColors: { court: '#135', runoff: '#cccccc' } };
+    expect(storedCourt('paris', JSON.stringify(invalid))).toEqual(switchCourt('paris'));
+  });
+
+  it('preserves tracked and alternative flight samples and the replay clock across visual changes', () => {
+    const input = JSON.stringify(sampleMatch);
+    const { data } = sampleMatch, point = data.points[0], viewer = point.shots[0].playerId;
+    const original = reconstruct(data, point, viewer);
+    const hit = original.hits[0], choice = options(point.shots[0], hit, viewer, data.surface)[0];
+    const branch = simulate(sampleMatch, point, 0, hit, viewer, choice);
+    expect(branch).not.toBeNull();
+    for (const timeline of [original, reconstruct(data, point, viewer, branch)]) {
+      const moments = [hit.tMs, hit.tMs + 120, hit.tMs + 360];
+      const baseline = moments.map(ms => timeline.frameAt(ms, 1.7, true));
+      expect(baseline[1]?.ball).toBeTruthy();
+      for (const id of courtIds) {
+        const view = { ...switchCourt(id), ...lightingPreset('night'), hardCourtColors: { court: '#114477', runoff: '#2f7521' } };
+        const env = storedCourt('paris', JSON.stringify(view));
+        const now = moments.map(ms => timeline.frameAt(ms, 1.7, true, undefined, courtId(env) === 'paris'));
+        expect(now).toEqual(baseline);
+        expect(timeline.surface).toBe(data.surface);
+      }
+    }
+    expect(JSON.stringify(sampleMatch)).toBe(input);
+  });
+
   it('sanitizes stale or corrupted local settings without changing defaults', () => {
     for (const value of [null, '{', 'false', '{"venue":"obsolete"}']) {
       expect(storedCourt('paris', value)).toEqual(switchCourt('paris'));

@@ -86,14 +86,9 @@ export function fitReducedCamera(
       for (let iteration = 0; iteration < 80; iteration++) {
         const w = weights(r),
           j = jacobian(a, r).map((row, i) => row.map((v) => v * w[i]));
-        const norms = a.map((_, k) => Math.hypot(...j.map((row) => row[k])) || 1);
         let improvement = 0;
         for (let attempt = 0; attempt < 8; attempt++) {
-          const regularizer = norms.map((n, k) => a.map((_, l) => (k === l ? n * Math.sqrt(damping) : 0)));
-          const delta = leastSquares(
-            [...j, ...regularizer],
-            [...r.map((v, i) => -v * w[i]), ...a.map(() => 0)]
-          );
+          const delta = leastSquares(j, r.map((v, i) => -v * w[i]), damping);
           const trial = a.map((v, i) => v + delta[i]);
           try {
             const next = residuals(trial),

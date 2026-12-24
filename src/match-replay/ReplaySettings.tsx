@@ -1,5 +1,6 @@
 import { MapPin, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
+import { HardCourtControls } from '../components/HardCourtControls';
 import { Modal } from '../components/Modal';
 import {
   isOutdoorVenue, VENUE_LABELS, type AudienceOccupancy, type EnvironmentConfiguration,
@@ -8,7 +9,7 @@ import {
 import { practiceAudio } from '../engine/audio/AudioCueEngine';
 import { useAudioSettings } from '../hooks/useAudioSettings';
 import { t } from '../i18n/locale';
-import { clockLabel, courtId, courtIds, lightingPreset, switchCourt, timePreset, type ReplayCourtId } from './replayEnvironment';
+import { clockLabel, courtId, courtIds, courtMaterial, lightingPreset, switchCourt, timePreset, type ReplayCourtId } from './replayEnvironment';
 
 type EnvironmentProps = {
   value: EnvironmentConfiguration;
@@ -60,6 +61,8 @@ function CourtOptions({ value: env, change }: EnvironmentProps) {
     </div>
     {outdoor && <Range name={t('Time of day')} value={env.timeOfDay} min={5} max={23} step={.25}
       text={clockLabel(env.timeOfDay)} change={timeOfDay => patch({ timeOfDay, lighting: timePreset(timeOfDay) })}/>}
+    {courtMaterial(env) === 'hard' && <HardCourtControls environment={env}
+      onChange={hardCourtColors => patch({ hardCourtColors })}/>}
     <Range name={outdoor ? t('Sun direction') : t('Light direction')} value={env.lightDirection} min={-180} max={180} step={5}
       text={env.lightDirection + '°'} change={lightDirection => patch({ lightDirection })}/>
     <Range name={t('Light level')} value={env.lightIntensity} min={.35} max={1.5} step={.05}

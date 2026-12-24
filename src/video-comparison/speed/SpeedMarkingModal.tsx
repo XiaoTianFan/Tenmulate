@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Crosshair, RotateCcw, SkipBack, SkipForward, X } from 'lucide-react';
+import { Crosshair, RotateCcw, SkipBack, SkipForward, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { t } from '../../i18n/locale';
 import { ClipTimeline } from '../ClipTimeline';
 import { normalizeCrop } from '../crop';
@@ -14,10 +14,15 @@ import {
   type ServeSetup,
   type SpeedSelection as Selection
 } from './types';
-import { markingBounds, markingToSurface, type ServeMark } from './marking';
+import { markingBounds, markingToSurface, streakDetailCrop, type ServeMark } from './marking';
+import { mappingLines, proposedReferenceIssue } from './cameraMotion';
 import { useMarkingPreview } from './useMarkingPreview';
 import { MAX_LENS } from './lens';
 import './marking.css';
+
+// A small open centre leaves the chosen ball pixel visible. The dark
+// underlay separates the yellow crosshair from a bright ball or court line.
+const crosshair = 'M-7 0H-3 M3 0H7 M0 -7V-3 M0 3V7';
 
 export function SpeedMarkingModal({
   clip,
@@ -32,12 +37,16 @@ export function SpeedMarkingModal({
   onSave: (mark: ServeMark) => void;
   onClose: () => void;
 }) {
-  const bounds = markingBounds(clip, setup, selection.kind)!;
+  const anchor = selection.anchor ?? 'first';
+  const bounds = markingBounds(clip, setup, selection.kind, anchor)!;
+  const locked = bounds.start === bounds.end,
+    frameOnly = selection.kind === 'courtFrame';
+  const lines = mappingLines(setup, anchor);
   const [frame, setFrame] = useState(() => clamp(selection.frame, bounds.start, bounds.end));
-  const [span, setSpan] = useState<'full' | 'half'>(
-    () => setup.lines[selection.kind as CourtLine]?.span ?? 'full'
-  );
+  const [span, setSpan] = useState<'full' | 'half'>(() => lines[selection.kind as CourtLine]?.span ?? 'full');
   const [lens, setLens] = useState(setup.lens ?? 0);
+  const streak = selection.kind === 'streak';
+  const [detail, setDetail] = useState(streak);
   const [waiting, setWaiting] = useState(false);
   const [draft, setDraft] = useState<ServeMark | null>(null),
     [revision, setRevision] = useState(0);
@@ -48,21 +57,41 @@ export function SpeedMarkingModal({
     titleId = useId(),
     hintId = useId();
   const [size, setSize] = useState({ width: 1, height: 1 });
-  const picture = useMarkingPreview(clip.file, clip.index!, frame, canvas, lens);
+  const picture = useMarkingPreview(clip.file, clip.index!, frame, canvas, lens, bounds.start === bounds.end);
   useEffect(() => {
     setWaiting(false);
     if (picture.ready) return;
     const timer = window.setTimeout(() => setWaiting(true), 250);
     return () => window.clearTimeout(timer);
   }, [picture.ready, frame]);
-  const crop = normalizeCrop(clip.crop);
-  const sourceAspect = (picture.width && picture.height ? picture.width / picture.height : 16 / 9) * crop.width / crop.height;
+  const displayCrop = normalizeCrop(clip.crop);
+  const crop =
+    detail && setup.contact
+      ? streakDetailCrop(
+          displayCrop,
+          setup.contact,
+          lens,
+          picture.width,
+          picture.height,
+          size.width / size.height
+        )
+      : displayCrop;
+  const sourceAspect =
+    ((picture.width && picture.height ? picture.width / picture.height : 16 / 9) * crop.width) / crop.height;
   const width = Math.min(size.width, size.height * sourceAspect),
     height = width / sourceAspect;
   const line = isCourtSelection(selection.kind),
     mirrored = !!clip.mirrored;
-  const reviewClip = { ...clip, trim: bounds };
-  const canSave = picture.ready && draft?.frame === frame;
+  // The modal's navigation bounds are not an edit to the user's excerpt.
+  const reviewClip = {
+    ...clip,
+    trim: bounds,
+    contact:
+      clip.contact !== null && clip.contact >= bounds.start && clip.contact <= bounds.end ? clip.contact : null
+  };
+  const frameIssue = frameOnly ? proposedReferenceIssue(setup, clip.index!, anchor, frame) : undefined;
+  const canSave = picture.ready && !frameIssue && (frameOnly || draft?.frame === frame);
+  const discarded = frameOnly && Object.values(lines).some((mark) => mark?.frame !== frame);
   useLayoutEffect(() => {
     const element = dialog.current!,
       overflow = document.body.style.overflow;
@@ -95,18 +124,23 @@ export function SpeedMarkingModal({
   };
   const imagePoint = (p: { x: number; y: number }) => {
     const visible = markingToSurface(p, crop, mirrored, lens, picture.width, picture.height);
-    return { x: visible.x * 100, y: visible.y * 100 };
+    return { x: visible.x * width, y: visible.y * height };
   };
   const marked = draft?.frame === frame ? draft.points.map(imagePoint) : [];
-  const instruction = line
-    ? isNetLine(selection.kind)
-      ? 'Set the net top first, then the ground directly beneath it. Hold and move to refine either point.'
-      : selection.kind === 'nearCenter'
-        ? 'Set the near service-line T intersection first, then the ground beneath the net centre. Mark the full 6.4 m line, not a short visible fragment. Use another clear frame if needed.'
-        : span === 'half'
-          ? 'Set the centre mark first, then either singles sideline. The other court references identify the half automatically.'
-          : 'Set one singles endpoint, then the other. Hold and move to refine each point; a third press starts a new line.'
-    : 'Hold to magnify and move the crosshair onto the ball centre.';
+  const reference = selection.kind === 'streak' && setup.contact ? imagePoint(setup.contact) : undefined;
+  const instruction = frameOnly
+    ? 'Choose a clear picture for this mapping. All its lines will use this frame.'
+    : selection.kind === 'streak'
+      ? 'The ring marks contact. Mark the last visible ball centre along the outgoing streak, just inside its tip.'
+      : line
+        ? isNetLine(selection.kind)
+          ? 'Set the net top first, then the ground directly beneath it. Hold and move to refine either point.'
+          : selection.kind === 'nearCenter'
+            ? 'Set the near service-line T intersection first, then the ground beneath the net centre. Mark the full 6.4 m line, not a short visible fragment. Use another clear frame if needed.'
+            : span === 'half'
+              ? 'Set the centre mark first, then either singles sideline. The other court references identify the half automatically.'
+              : 'Set one singles endpoint, then the other. Hold and move to refine each point; a third press starts a new line.'
+        : 'Hold to magnify and move the crosshair onto the ball centre.';
   return createPortal(
     <dialog
       ref={dialog}
@@ -139,7 +173,12 @@ export function SpeedMarkingModal({
     >
       <header>
         <div>
-          <h2 id={titleId}>{t(selectionName(selection.kind))}</h2>
+          <h2 id={titleId}>
+            {setup.motion?.enabled && (frameOnly || line)
+              ? t(anchor === 'first' ? 'First mapping' : 'Second mapping') + ' · '
+              : ''}
+            {t(selectionName(selection.kind))}
+          </h2>
           <p title={clip.name}>{clip.name}</p>
         </div>
         <button type="button" onClick={onClose} aria-label={t('Close dialog')}>
@@ -149,49 +188,67 @@ export function SpeedMarkingModal({
       <div className="serve-marking-view">
         <div className="serve-marking-stage" ref={stage}>
           <div className={`serve-marking-picture${mirrored ? ' is-mirrored' : ''}`} style={{ width, height }}>
-            <div className="serve-marking-source" style={{
-              width: `${100 / crop.width}%`, height: `${100 / crop.height}%`,
-              left: `${-crop.x / crop.width * 100}%`, top: `${-crop.y / crop.height * 100}%`,
-              transform: mirrored ? 'scaleX(-1)' : undefined,
-              transformOrigin: mirrored ? `${(crop.x + crop.width / 2) * 100}% 50%` : undefined
-            }}>
+            <div
+              className="serve-marking-source"
+              style={{
+                width: `${100 / crop.width}%`,
+                height: `${100 / crop.height}%`,
+                left: `${(-crop.x / crop.width) * 100}%`,
+                top: `${(-crop.y / crop.height) * 100}%`,
+                transform: mirrored ? 'scaleX(-1)' : undefined,
+                transformOrigin: mirrored ? `${(crop.x + crop.width / 2) * 100}% 50%` : undefined
+              }}
+            >
               <canvas ref={canvas} aria-label={t('Measurement video preview')} />
             </div>
+            {reference && picture.ready ? (
+              <svg
+                className="serve-marking-draft serve-contact-reference"
+                viewBox={`0 0 ${width} ${height}`}
+                aria-hidden="true"
+              >
+                {marked.length ? (
+                  <line x1={reference.x} y1={reference.y} x2={marked[0].x} y2={marked[0].y} />
+                ) : null}
+                <circle cx={reference.x} cy={reference.y} r="7" />
+              </svg>
+            ) : null}
             {marked.length && picture.ready ? (
               <svg
                 className="serve-marking-draft"
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
+                viewBox={`0 0 ${width} ${height}`}
                 aria-label={t('Unsaved measurement')}
               >
                 {line ? <line x1={marked[0].x} y1={marked[0].y} x2={marked[1].x} y2={marked[1].y} /> : null}
                 {marked.map((p, i) => (
-                  <path key={i} d={`M ${p.x - 500 / width} ${p.y} H ${p.x + 500 / width} M ${p.x} ${p.y - 500 / height} V ${p.y + 500 / height}`} />
+                  <g key={i} transform={`translate(${p.x} ${p.y})`}>
+                    <path className="serve-marking-outline" d={crosshair} />
+                    <path d={crosshair} />
+                  </g>
                 ))}
               </svg>
             ) : null}
-            <SpeedSelection
-              key={revision}
-              selection={selection}
-              crop={crop}
-              mirrored={mirrored}
-              width={picture.width}
-              height={picture.height}
-              frame={frame}
-              ready={picture.ready}
-              canvas={canvas}
-              lens={lens}
-              onStart={() => setDraft(null)}
-              onSelect={(points, radius, selectedFrame, pixelFloor) =>
-                setDraft({ points, radius, frame: selectedFrame, pixelFloor })
-              }
-            />
+            {!frameOnly ? (
+              <SpeedSelection
+                key={revision}
+                selection={selection}
+                crop={crop}
+                mirrored={mirrored}
+                width={picture.width}
+                height={picture.height}
+                frame={frame}
+                ready={picture.ready}
+                canvas={canvas}
+                lens={lens}
+                onStart={() => setDraft(null)}
+                onSelect={(points, radius, selectedFrame, pixelFloor) =>
+                  setDraft({ points, radius, frame: selectedFrame, pixelFloor })
+                }
+              />
+            ) : null}
           </div>
           {!picture.width && !picture.ready && (waiting || picture.error) ? (
-            <div
-              className="serve-marking-status"
-              role={picture.error ? 'alert' : 'status'}
-            >
+            <div className="serve-marking-status" role={picture.error ? 'alert' : 'status'}>
               <span>{t(picture.error || 'Preparing frame…')}</span>
               {picture.error ? (
                 <button type="button" onClick={picture.retry}>
@@ -255,33 +312,46 @@ export function SpeedMarkingModal({
           </label>
         ) : null}
         <div className="serve-marking-navigation">
-          <div>
-            <button
-              type="button"
-              disabled={frame <= bounds.start}
-              aria-label={t('Previous preview frame')}
-              onClick={() => seek(frame - 1)}
-            >
-              <SkipBack size={18} />
+          {streak ? (
+            <button type="button" className="serve-streak-zoom" onClick={() => setDetail((value) => !value)}>
+              {detail ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+              {t(detail ? 'Full view' : 'Enlarge contact')}
             </button>
-            <button
-              type="button"
-              disabled={frame >= bounds.end}
-              aria-label={t('Next preview frame')}
-              onClick={() => seek(frame + 1)}
-            >
-              <SkipForward size={18} />
-            </button>
-            <button
-              type="button"
-              disabled={clip.contact === null || clip.contact < bounds.start || clip.contact > bounds.end}
-              onClick={() => seek(clip.contact!)}
-            >
-              <Crosshair size={16} />
-              {t('Contact frame')}
-            </button>
-          </div>
+          ) : locked ? (
+            <strong>{t('Frame locked')}</strong>
+          ) : (
+            <div>
+              <button
+                type="button"
+                disabled={frame <= bounds.start}
+                aria-label={t('Previous preview frame')}
+                onClick={() => seek(frame - 1)}
+              >
+                <SkipBack size={18} />
+              </button>
+              <button
+                type="button"
+                disabled={frame >= bounds.end}
+                aria-label={t('Next preview frame')}
+                onClick={() => seek(frame + 1)}
+              >
+                <SkipForward size={18} />
+              </button>
+              <button
+                type="button"
+                disabled={
+                  !frameOnly &&
+                  (clip.contact === null || clip.contact < bounds.start || clip.contact > bounds.end)
+                }
+                onClick={() => seek(frameOnly && anchor === 'second' ? setup.bounce!.frame : clip.contact!)}
+              >
+                <Crosshair size={16} />
+                {t(frameOnly && anchor === 'second' ? 'Bounce frame' : 'Contact frame')}
+              </button>
+            </div>
+          )}
           <output>
+            {streak && <strong className="serve-streak-lock">{t('Frame locked')}</strong>}
             {t('Frame {frame} / {total}', {
               frame: frame + 1,
               total: clip.index!.timestamps.length
@@ -289,31 +359,57 @@ export function SpeedMarkingModal({
             <span>{formatTime(clip.index!.timestamps[frame])}</span>
           </output>
         </div>
-        <div className={mirrored ? 'is-mirrored' : undefined}>
-          <ClipTimeline clip={reviewClip} frame={frame} onFrame={seek} bounds={bounds} />
-        </div>
+        {!locked ? (
+          <div className={mirrored ? 'is-mirrored' : undefined}>
+            <ClipTimeline clip={reviewClip} frame={frame} onFrame={seek} bounds={bounds} />
+          </div>
+        ) : null}
         <div className="serve-marking-seek-status" role={picture.error ? 'alert' : 'status'}>
-          {picture.width > 0 && !picture.ready && (waiting || picture.error) ? t(picture.error || 'Seeking frame…') : ''}
-          {picture.error ? <button type="button" onClick={picture.retry}>{t('Try again')}</button> : null}
+          {picture.width > 0 && !picture.ready && (waiting || picture.error)
+            ? t(picture.error || 'Seeking frame…')
+            : ''}
+          {picture.error ? (
+            <button type="button" onClick={picture.retry}>
+              {t('Try again')}
+            </button>
+          ) : null}
         </div>
       </div>
       <footer>
         <div id={hintId}>
           <p>{t(instruction)}</p>
-          <small>
-            {t('Release to set, or hold still for 5 seconds. Lift before placing another point.')}{' '}
-            {t(
-              selection.kind === 'contact'
-                ? 'Saving also sets this clip’s contact frame.'
-                : 'Use the timeline to choose a clear frame. Save when the mark is ready.'
-            )}
-          </small>
+          {frameOnly ? (
+            frameIssue ? (
+              <small className="serve-marking-warning" role="alert">
+                {t(frameIssue)}
+              </small>
+            ) : discarded ? (
+              <small className="serve-marking-warning" role="alert">
+                {t(
+                  'Saving removes lines from other frames in this mapping. The other mapping stays unchanged.'
+                )}
+              </small>
+            ) : null
+          ) : (
+            <small>
+              {t('Release to set, or hold still for 5 seconds. Lift before placing another point.')}{' '}
+              {t(
+                selection.kind === 'contact'
+                  ? 'Saving also sets this clip’s contact frame.'
+                  : locked
+                    ? 'Save when the mark is ready.'
+                    : 'Use the timeline to choose a clear frame. Save when the mark is ready.'
+              )}
+            </small>
+          )}
         </div>
         <div className="serve-marking-actions">
-          <button type="button" onClick={reset} aria-label={t('Redraw measurement')}>
-            <RotateCcw size={16} />
-            {t('Redraw')}
-          </button>
+          {!frameOnly ? (
+            <button type="button" onClick={reset} aria-label={t('Redraw measurement')}>
+              <RotateCcw size={16} />
+              {t('Redraw')}
+            </button>
+          ) : null}
           <button type="button" onClick={onClose}>
             {t('Cancel')}
           </button>
@@ -324,13 +420,15 @@ export function SpeedMarkingModal({
             onClick={() => {
               if (canSave)
                 onSave({
-                  ...draft!,
+                  ...(frameOnly ? { frame, points: [], radius: 0, pixelFloor: 1 } : draft!),
                   lens,
                   ...(supportsHalf(selection.kind) ? { span } : {})
                 });
             }}
           >
-            {t('Save measurement')}
+            {t(
+              frameOnly ? (discarded ? 'Change frame and clear lines' : 'Use this frame') : 'Save measurement'
+            )}
           </button>
         </div>
       </footer>

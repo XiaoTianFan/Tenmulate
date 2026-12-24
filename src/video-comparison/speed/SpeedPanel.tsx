@@ -6,16 +6,19 @@ import {
   COURT_LINES,
   COURT_KEYS,
   type ServeSetup,
+  type CourtAnchor,
   type SpeedSelection,
   type MeasurementIssue
 } from './types';
 import { clipFrameRange } from '../timeline';
 import type { SpeedControls } from './useServeEstimate';
-import { useCourtCalibration } from './useCourtCalibration';
+import type { ServeCalibration } from './useCourtCalibration';
+import { cameraAt, forAnchor, mappingFrame } from './cameraMotion';
+import { CourtMappingControls } from './CourtMappingControls';
 import { atDepth } from './projective';
 import { contactCourtDepth } from './geometry';
 import { DataExportButton } from '../dataExport/DataExportButton';
-import { markingBounds } from './marking';
+import { markingBounds, withLines } from './marking';
 import { courtCoverage, courtRequirement } from './courtCoverage';
 import './speed.css';
 
@@ -29,6 +32,7 @@ type NumberKey =
   | 'dragError'
   | 'liftError';
 export function SpeedPanel({
+  maps,
   active,
   sourceReady,
   clip,
@@ -41,6 +45,7 @@ export function SpeedPanel({
   onSelect,
   onPause
 }: {
+  maps: ServeCalibration;
   active: boolean;
   sourceReady: boolean;
   clip: ComparisonClip;
@@ -57,20 +62,31 @@ export function SpeedPanel({
     id = useId();
   const { result, busy, error, progress } = controls;
   const range = clip.index ? clipFrameRange({ ...clip, index: clip.index }) : { start: 0, end: 0 };
-  const calibration = useCourtCalibration({ setup, width, height }, active && open);
-  const coverage = courtCoverage(setup),
-    requirement = courtRequirement(setup);
+  const [selected, setSelected] = useState<CourtAnchor>('first');
+  const moving = !!setup.motion?.enabled;
+  const anchor = moving ? selected : 'first';
+  const group = forAnchor(setup, anchor);
+  const calibration = maps[anchor];
+  const coverage = courtCoverage(group),
+    requirement = courtRequirement(group);
+  const mappingBusy = maps.first.busy || (moving && maps.second.busy);
+  const timing = result?.streakFit;
+  const first = maps.first.camera;
+  const contactCamera =
+    first && (!moving || maps.motion)
+      ? cameraAt(first, maps.motion, timing ? -timing.advanceSeconds / timing.nominalFlightSeconds : 0)
+      : undefined;
   const issueText = (issue: MeasurementIssue) =>
     t(issue.message, {
       mark: issue.mark ? t(COURT_LINES[issue.mark]) : '',
       error: issue.pixels?.toFixed(1)
     });
   let derivedHeight: number | undefined;
-  if (calibration.camera && setup.contact?.frame === clip.contact) {
+  if (contactCamera && setup.contact?.frame === clip.contact) {
     try {
       derivedHeight = atDepth(
-        calibration.camera.p,
-        cameraPoint(calibration.camera, setup.contact!),
+        contactCamera.p,
+        cameraPoint(contactCamera, setup.contact!),
         contactCourtDepth(setup)
       )[2];
     } catch {
@@ -94,21 +110,23 @@ export function SpeedPanel({
       />
     </label>
   );
-  const select = (kind: SpeedSelection['kind']) =>
-    onSelect({
-      kind,
-      frame:
-        kind === 'contact'
-          ? (clip.contact ?? frame)
+  const select = (kind: SpeedSelection['kind']) => {
+    const court = kind === 'courtFrame' || kind in COURT_LINES;
+    const target =
+      court && moving
+        ? mappingFrame(setup, anchor)
+        : kind === 'contact' || kind === 'streak'
+          ? clip.contact
           : kind === 'bounce'
-            ? (setup.bounce?.frame ?? frame)
-            : kind in COURT_LINES
-              ? (setup.lines[kind as keyof typeof COURT_LINES]?.frame ?? frame)
-              : frame
-    });
+            ? setup.bounce?.frame
+            : court
+              ? group.lines[kind as keyof typeof COURT_LINES]?.frame
+              : frame;
+    onSelect({ kind, anchor, frame: target ?? frame });
+  };
   const canEstimate =
-    !!calibration.camera &&
-    !calibration.busy &&
+    !!contactCamera &&
+    !mappingBusy &&
     clip.contact !== null &&
     setup.contact?.frame === clip.contact &&
     !!setup.bounce;
@@ -130,18 +148,23 @@ export function SpeedPanel({
         <DataExportButton
           section="serve-speed"
           {...{ active, clip, width, height, setup, result, onPause }}
-          calibration={calibration.camera}
-          issue={error ?? calibration.error}
-          disabled={!sourceReady || busy || calibration.busy || !!clip.error}
+          calibration={first}
+          secondCalibration={moving ? maps.second.camera : undefined}
+          cameraMotion={maps.motion}
+          issue={
+            error ??
+            maps.first.error ??
+            (moving ? maps.second.error : undefined) ??
+            (maps.issue ? { message: maps.issue } : undefined)
+          }
+          disabled={!sourceReady || busy || mappingBusy || !!clip.error}
         />
       </div>
       {open ? (
         <div id={id} className="motion-panel-body">
           <>
             <p className="motion-help">
-              {t(
-                'Estimate launch speed from court geometry and contact-to-first-bounce timing. Portrait and landscape clips work with enough visible court references. Keep the camera fixed.'
-              )}
+              {t('Estimate launch speed from court geometry and the time from contact to first bounce.')}
             </p>
             <fieldset>
               <legend>{t('1. Mark the ball')}</legend>
@@ -167,6 +190,31 @@ export function SpeedPanel({
                   {setup.bounce ? ` · ${setup.bounce.frame + 1} ✓` : ''}
                 </button>
               </div>
+              <div className="speed-streak">
+                <button
+                  type="button"
+                  disabled={!markingBounds(clip, setup, 'streak')}
+                  aria-haspopup="dialog"
+                  onClick={() => select('streak')}
+                >
+                  {t('Mark streak end · optional')}
+                  {setup.streak && setup.streak.frame === clip.contact ? ' ✓' : ''}
+                </button>
+                {setup.streak ? (
+                  <button
+                    type="button"
+                    aria-label={t('Remove streak end')}
+                    onClick={() => onEdit((s) => ({ ...s, streak: undefined }))}
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
+              <p className="motion-help">
+                {t(
+                  'If the ball streaks away from the racket, mark its last visible centre in the contact frame. The frame interval limits the time estimate. Leave blank if unsure.'
+                )}
+              </p>
               {clip.contact === null ? (
                 <p className="motion-help">{t('Mark contact first; saving also sets the contact frame.')}</p>
               ) : null}
@@ -221,9 +269,18 @@ export function SpeedPanel({
             </fieldset>
             <fieldset>
               <legend>{t('2. Map the court')}</legend>
+              <CourtMappingControls
+                setup={setup}
+                clip={clip}
+                maps={maps}
+                anchor={anchor}
+                onSwitch={setSelected}
+                onEdit={onEdit}
+                chooseFrame={() => select('courtFrame')}
+              />
               <p className="motion-help">
                 {t(
-                  'Reduced minimum: the complete near centre service line, the far baseline, one other baseline or service line, and the net-centre vertical. Baselines and service lines may use half or full width. Extra lines and side supports improve calibration. Each mark can use a different clear frame.'
+                  'Reduced minimum: the complete near centre service line, the far baseline, one other baseline or service line, and the net-centre vertical. Baselines and service lines may use half or full width. Extra lines and side supports improve calibration.'
                 )}
               </p>
               <label>
@@ -248,7 +305,7 @@ export function SpeedPanel({
               </p>
               <div className="speed-court-marks">
                 {COURT_KEYS.map((kind) => {
-                  const mark = setup.lines[kind],
+                  const mark = group.lines[kind],
                     outside = mark && (mark.frame < range.start || mark.frame > range.end);
                   const half = calibration.camera?.mapping?.halves[kind as 'near' | 'nearService'];
                   const shownHalf = clip.mirrored
@@ -270,6 +327,7 @@ export function SpeedPanel({
                       <button
                         type="button"
                         aria-haspopup="dialog"
+                        disabled={!markingBounds(clip, setup, kind, anchor)}
                         onClick={() => select(kind)}
                         aria-label={t(COURT_LINES[kind])}
                       >
@@ -292,7 +350,8 @@ export function SpeedPanel({
                                 )
                               : undefined
                           }
-                          onClick={() => onSelect({ kind, frame: mark.frame })}
+                          disabled={!markingBounds(clip, setup, kind, anchor)}
+                          onClick={() => onSelect({ kind, anchor, frame: mark.frame })}
                         >
                           {t('Frame {frame}', { frame: mark.frame + 1 })}
                         </button>
@@ -306,9 +365,9 @@ export function SpeedPanel({
                           })}
                           onClick={() =>
                             onEdit((previous) => {
-                              const lines = { ...previous.lines };
+                              const lines = { ...forAnchor(previous, anchor).lines };
                               delete lines[kind];
-                              return { ...previous, lines };
+                              return withLines(previous, anchor, lines);
                             })
                           }
                         >
@@ -330,8 +389,8 @@ export function SpeedPanel({
                   );
                 })}
               </div>
-              {Object.keys(setup.lines).length ? (
-                <button type="button" onClick={() => onEdit((s) => ({ ...s, lines: {} }))}>
+              {Object.keys(group.lines).length ? (
+                <button type="button" onClick={() => onEdit((s) => withLines(s, anchor, {}))}>
                   {t('Reset court marks')}
                 </button>
               ) : null}
@@ -356,7 +415,9 @@ export function SpeedPanel({
                 <div className="speed-calibration" role="status">
                   {calibration.camera.reduced ? (
                     <p className="motion-help">
-                      {t('Reduced mapping assumes square pixels and an optical centre near the image centre. Cropped views can violate this assumption. Speed uncertainty includes optical-centre variation; add full-width lines and a side-support vertical for stronger calibration.')}
+                      {t(
+                        'Reduced mapping assumes square pixels and an optical centre near the image centre. Cropped views can violate this assumption. Speed uncertainty includes optical-centre variation; add full-width lines and a side-support vertical for stronger calibration.'
+                      )}
                     </p>
                   ) : null}
                   <span>
@@ -364,7 +425,8 @@ export function SpeedPanel({
                       error: calibration.camera.rms.toFixed(1)
                     })}
                   </span>
-                  {!calibration.camera.reduced && (coverage.halfLines > 0 || coverage.netLines < 3 || !setup.lines.near) ? (
+                  {!calibration.camera.reduced &&
+                  (coverage.halfLines > 0 || coverage.netLines < 3 || !group.lines.near) ? (
                     <p className="motion-help">
                       {t(
                         'Partial court mapping uses fewer references. Add visible full lines or the other net support to reduce sensitivity.'
@@ -522,6 +584,26 @@ export function SpeedPanel({
                   <dd>{result.horizontalMeanKph.toFixed(1)} km/h</dd>
                   <dt>{t('Physical flight time')}</dt>
                   <dd>{result.flightSeconds.toFixed(3)} s</dd>
+                  {result.motion ? (
+                    <>
+                      <dt>{t('Court shift (RMS)')}</dt>
+                      <dd>{result.motion.driftPixels.toFixed(1)} px</dd>
+                    </>
+                  ) : null}
+                  {timing?.status === 'used' ? (
+                    <>
+                      <dt>{t('Streak travel / frame')}</dt>
+                      <dd>
+                        {(timing.travelSeconds! * 1000).toFixed(1)} / {(timing.frameSeconds * 1000).toFixed(1)}{' '}
+                        ms
+                      </dd>
+                      <dt>{t('Flight time correction')}</dt>
+                      <dd>
+                        {timing.advanceSeconds > 0 ? '+' : ''}
+                        {(timing.advanceSeconds * 1000).toFixed(1)} ms
+                      </dd>
+                    </>
+                  ) : null}
                   <dt>{t('Horizontal travel')}</dt>
                   <dd>{result.distance.toFixed(2)} m</dd>
                   <dt>{t('Model net clearance')}</dt>
@@ -533,7 +615,9 @@ export function SpeedPanel({
                     {result.contactHeightRange[0].toFixed(2)}–{result.contactHeightRange[1].toFixed(2)} m
                   </dd>
                   <dt>{t('Court fit error (maximum)')}</dt>
-                  <dd>{result.camera.checkError.toFixed(1)} px</dd>
+                  <dd>
+                    {Math.max(result.camera.checkError, result.motion?.second.checkError ?? 0).toFixed(1)} px
+                  </dd>
                   <dt>{t('Flight fit error (RMS)')}</dt>
                   <dd>
                     {result.flightRms === null
@@ -541,6 +625,24 @@ export function SpeedPanel({
                       : `${result.flightRms.toFixed(1)} px · ${result.flightFit?.observations.filter((o) => o.used).length ?? result.checkedPoints}`}
                   </dd>
                 </dl>
+                {timing ? (
+                  <p className={timing.status === 'used' ? 'motion-help' : 'motion-help speed-warning'}>
+                    {t(
+                      timing.status === 'used'
+                        ? 'Timing uses the outgoing streak within one frame. Actual exposure is unknown, so the full timing uncertainty is retained.'
+                        : timing.status === 'too-short'
+                          ? 'Streak ignored. The two marks are too close to distinguish.'
+                          : 'Streak ignored. Check the direction and distance from the racket within one frame.'
+                    )}
+                  </p>
+                ) : null}
+                {result.motion?.withinMarkError ? (
+                  <p className="motion-help">
+                    {t(
+                      'The shift between reference frames is within marking uncertainty. Compare with Fixed camera before interpreting it as movement.'
+                    )}
+                  </p>
+                ) : null}
                 {result.flightFit?.method === 'flight-points' ? (
                   <p className="motion-help">
                     {t('Curvature fitted from {count} ball point(s).', {

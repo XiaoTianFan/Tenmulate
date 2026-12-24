@@ -361,6 +361,43 @@ describe('authored venue boundary', () => {
     hard.dispose();
     clay.dispose();
   });
+  it.each([manifest, clayManifest])('updates both $id hard surface regions without loading a new asset', async catalog => {
+    serve(catalog);
+    const scene = registeredScene();
+    parse.mockResolvedValue({ scene });
+    const manager = new VenueAssetManager(vi.fn(), catalog.id as 'hard-open-arena' | 'clay-sunset-arena');
+    const bundle = createSceneMaterialBundle('hard');
+    manager.setActive(true);
+    await vi.waitFor(() => expect(manager.state.status).toBe('ready'));
+    const meshes = scene.children.filter(o => o.userData.surfaceRole) as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>[];
+    const original = meshes.map(mesh => mesh.material);
+    const pigment = (material: THREE.MeshStandardMaterial) => {
+      const shader = { vertexShader: '', fragmentShader: '', uniforms: {} as Record<string, THREE.IUniform> };
+      material.onBeforeCompile(shader as never, {} as never);
+      return shader.uniforms.hardCourtPigment.value as THREE.Vector4;
+    };
+    const requests = vi.mocked(fetch).mock.calls.length;
+    const colors = { court: '#ff0011', runoff: '#31848a' };
+    manager.applySurface('hard', bundle, 0, colors);
+    const materials = meshes.map(mesh => mesh.material);
+    expect(materials).toHaveLength(2);
+    expect(materials[0]).toBe(catalog === manifest ? original[0] : bundle.materials.court);
+    expect(materials[1]).toBe(catalog === manifest ? original[1] : bundle.materials.runoff);
+    const [inside, outside] = materials.map(pigment);
+    expect(inside.toArray().slice(0, 3)).toEqual(new THREE.Color(colors.court).toArray());
+    expect(outside.toArray().slice(0, 3)).toEqual(new THREE.Color(colors.runoff).toArray());
+    const previous = outside.clone();
+    manager.applySurface('hard', bundle, 0, { ...colors, court: '#123456' });
+    expect(inside.toArray().slice(0, 3)).toEqual(new THREE.Color('#123456').toArray());
+    expect(outside).toEqual(previous);
+    manager.applySurface('hard', bundle, 0);
+    expect([inside.w, outside.w]).toEqual([0, 0]);
+    expect(fetch).toHaveBeenCalledTimes(requests);
+    expect(parse).toHaveBeenCalledOnce();
+    manager.dispose();
+    for (const material of Object.values(bundle.materials)) material.dispose();
+  });
+
   it('preserves native clay materials, uses fixed light anchors and never disposes borrowed surfaces', async () => {
     serve(clayManifest);
     const scene = registeredScene();

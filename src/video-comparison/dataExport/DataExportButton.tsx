@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { t } from '../../i18n/locale';
 import type { ComparisonClip } from '../types';
-import type { Camera, MeasurementIssue, ServeSetup, SpeedResult } from '../speed/types';
+import type { Camera, CameraMotion, MeasurementIssue, ServeSetup, SpeedResult } from '../speed/types';
 import type { DataExportRequest, DataSection } from './types';
 const labels: Record<DataSection, string> = {
   'motion-analysis': 'Export motion analysis JSON',
@@ -19,6 +19,8 @@ export function DataExportButton({
   setup,
   result,
   calibration,
+  secondCalibration,
+  cameraMotion,
   issue,
   active,
   disabled = false,
@@ -32,6 +34,8 @@ export function DataExportButton({
   setup?: ServeSetup;
   result?: SpeedResult;
   calibration?: Camera;
+  secondCalibration?: Camera;
+  cameraMotion?: CameraMotion;
   issue?: MeasurementIssue;
   disabled?: boolean;
   onPause: () => void;
@@ -73,6 +77,8 @@ export function DataExportButton({
     height,
     result,
     calibration,
+    secondCalibration,
+    cameraMotion,
     issue
   ]);
   useEffect(() => {
@@ -151,6 +157,8 @@ export function DataExportButton({
         },
         result,
         calibration,
+        secondCalibration,
+        cameraMotion,
         issue
       };
       job.postMessage(request); // Clone buffers; transferring would detach the live analysis.

@@ -178,3 +178,24 @@
   min-width: 36px;
   padding-inline: 9px;
 }
+.speed-panel .speed-camera-pair {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #34424a;
+  background: #0b1217;
+  border-radius: 6px;
+}
+.speed-panel .speed-camera-pair .speed-court-actions button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.speed-panel .speed-court-actions button[aria-pressed="true"] {
+  border-color: #85d9e9;
+  background: #12303b;
+  color: #ccf8ff;
+}
+.speed-panel .speed-camera-pair small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.speed-panel .speed-streak { display: flex; gap: 6px; }
+.speed-panel .speed-streak > :first-child { flex: 1; }

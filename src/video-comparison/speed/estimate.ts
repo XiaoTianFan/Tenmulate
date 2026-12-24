@@ -1,5 +1,8 @@
-import { cameraPoint, projectImage } from './lens';
-import { fitFlight, refitFlight, type FlightObservation } from './flightFit';
+import { cameraPoint } from './lens';
+import { cameraMotion, forAnchor, mappingIssue } from './cameraMotion';
+import { flightProjection, type Projection } from './projection';
+import { measureStreak, refineAdvance } from './streak';
+import { fitFlight, flightResidual, refitFlight, type FlightObservation } from './flightFit';
 import { calibrate, atHeight, atDepth, contactCourtDepth, COURT } from './geometry';
 import { reconstruct } from './physics';
 import {
@@ -8,7 +11,8 @@ import {
   type SpeedInput,
   type SpeedResult,
   type Camera,
-  type CourtMapping
+  type CourtAnchor,
+  type StreakFit
 } from './types';
 import { courtRequirement, markedCourtKeys } from './courtCoverage';
 const clone = (s: ServeSetup): ServeSetup => ({
@@ -16,7 +20,9 @@ const clone = (s: ServeSetup): ServeSetup => ({
   lines: Object.fromEntries(
     Object.entries(s.lines).map(([k, line]) => [k, { ...line!, points: line!.points.map((p) => ({ ...p })) }])
   ),
+  motion: s.motion?.enabled ? { ...s.motion, lines: structuredClone(s.motion.lines) } : s.motion,
   contact: s.contact && { ...s.contact },
+  streak: s.streak && { ...s.streak },
   bounce: s.bounce && { ...s.bounce },
   flight: s.flight.map((p) => ({ ...p }))
 });
@@ -28,20 +34,19 @@ function frameHalfSpan(input: SpeedInput, f: number) {
   );
 }
 function candidate(
-  input: SpeedInput,
   setup: ServeSetup,
+  projection: ReturnType<typeof flightProjection>,
   duration: number,
   depth: number,
   drag: number,
-  lift: number,
-  validate: boolean,
-  fitted?: Camera,
-  mapping?: CourtMapping,
-  reference?: Camera
+  lift: number
 ) {
-  const camera = fitted ?? calibrate(setup, input.width, input.height, validate, mapping, { reference }),
-    contact = atDepth(camera.p, cameraPoint(camera, setup.contact!), contactCourtDepth(setup, depth)),
-    bounce = atHeight(camera.p, cameraPoint(camera, setup.bounce!), COURT.ballRadius);
+  const contact = atDepth(
+      projection.contact.p,
+      cameraPoint(projection.contact, setup.contact!),
+      contactCourtDepth(setup, depth)
+    ),
+    bounce = atHeight(projection.bounce.p, cameraPoint(projection.bounce, setup.bounce!), COURT.ballRadius);
   const height = contact[2];
   if (!(height >= 0.3 && height <= 5.5))
     throw new Error(
@@ -67,7 +72,7 @@ function candidate(
       contact[1] + (dy * q.distance) / distance,
       q.z
     ];
-    return { ...projectImage(camera, xyz), z: q.z, time: q.time, world: xyz };
+    return { ...projection.pixel(xyz, q.time / duration), z: q.z, time: q.time, world: xyz };
   });
   const crossing = ((COURT.net - contact[1]) / dy) * distance;
   let clearance = Infinity;
@@ -85,12 +90,9 @@ function candidate(
         (COURT.centerHeight + (COURT.postHeight - COURT.centerHeight) * (x / support) ** 2);
       break;
     }
-  if (validate && (clearance < 0 || model.path.slice(0, -1).some((q) => q.z < COURT.ballRadius - 1e-4)))
-    throw new Error(
-      'The model reaches the net or ground before the marked bounce. Check for an earlier collision or revise the annotations.'
-    );
-  return { camera, contact, bounce, distance, model, path, clearance };
+  return { contact, bounce, distance, model, path, clearance };
 }
+
 export function estimateServe(
   input: SpeedInput,
   progress: (fraction: number) => void = () => {}
@@ -99,9 +101,8 @@ export function estimateServe(
     times = input.index.timestamps;
   if (!(input.width > 0 && input.height > 0))
     throw new Error('Read the video dimensions before mapping the court.');
-  const requirement = courtRequirement(s);
-  if (requirement) throw new Error(requirement);
-  const courtKeys = markedCourtKeys(s);
+  const moving = !!s.motion?.enabled;
+  const anchors: CourtAnchor[] = moving ? ['first', 'second'] : ['first'];
   if (input.contact === null || !s.contact || s.contact.frame !== input.contact)
     throw new Error('Mark the ball on the selected contact frame.');
   if (
@@ -115,13 +116,18 @@ export function estimateServe(
     !Number.isInteger(input.contact)
   )
     throw new Error('Mark the first bounce after contact, inside the excerpt.');
-  if (
-    !courtKeys.every((k) => {
-      const m = s.lines[k];
-      return m && Number.isInteger(m.frame) && m.frame >= 0 && m.frame < times.length;
-    })
-  )
-    throw new Error('Each court line needs a valid source frame.');
+  for (const anchor of anchors) {
+    const group = forAnchor(s, anchor),
+      requirement = courtRequirement(group);
+    if (requirement) throw new Error(requirement);
+    for (const key of markedCourtKeys(group)) {
+      const frame = group.lines[key]!.frame;
+      if (!Number.isInteger(frame) || frame < 0 || frame >= times.length)
+        throw new Error('Each court line needs a valid source frame.');
+    }
+  }
+  const issue = mappingIssue(s, input.index);
+  if (issue) throw new Error(issue);
   if (
     ![
       s.contactDepth,
@@ -152,7 +158,9 @@ export function estimateServe(
     s.liftError > 0.02
   )
     throw new Error('Check the measurement uncertainties and physical assumptions.');
-  const marks = [s.contact, s.bounce, ...s.flight];
+  if (s.streak && s.streak.frame !== s.contact.frame)
+    throw new Error('Mark the end of the streak on the same frame as contact.');
+  const marks = [s.contact, s.bounce, ...s.flight, ...(s.streak ? [s.streak] : [])];
   if (
     s.flight.length > 24 ||
     !marks.every(
@@ -169,107 +177,155 @@ export function estimateServe(
     )
   )
     throw new Error('Ball checks must lie between contact and the first bounce.');
-  const duration = (times[s.bounce.frame] - times[input.contact]) / s.slowdown;
+  const nominal = (times[s.bounce.frame] - times[input.contact]) / s.slowdown;
   const timeError =
-    (s.frameError * (frameHalfSpan(input, input.contact) + frameHalfSpan(input, s.bounce.frame))) /
-    s.slowdown;
-  if (duration - timeError <= 0.03 || duration + timeError > 3)
+    (s.frameError * (frameHalfSpan(input, input.contact) + frameHalfSpan(input, s.bounce.frame))) / s.slowdown;
+  if (!Number.isFinite(nominal + timeError) || nominal - timeError <= 0.03 || nominal + timeError > 3)
     throw new Error('Contact and bounce timing is too uncertain. Check the frames and recording slowdown.');
-  const camera = calibrate(s, input.width, input.height);
-  const flightPoints = s.flight.filter((p) => p.frame > input.contact! && p.frame < s.bounce!.frame);
-  const observations = (setup: ServeSetup): FlightObservation[] =>
+  const { width, height, index } = input;
+  const camera = calibrate(s, width, height);
+  const second = moving ? calibrate(forAnchor(s, 'second'), width, height) : undefined;
+  const motion = second && cameraMotion(s, index, width, height, camera, second);
+  const cameras = { camera, motion };
+  const annotationError = Math.max(camera.pixelError, second?.pixelError ?? 0);
+  const observations = (setup: ServeSetup, advance: number): FlightObservation[] =>
     setup.flight
       .filter((p) => p.frame > input.contact! && p.frame < s.bounce!.frame)
       .map((p) => ({
         ...p,
-        fraction: (times[p.frame] - times[input.contact!]) / (times[s.bounce!.frame] - times[input.contact!]),
-        sigma: Math.max(1, camera.pixelError, p.radius)
+        fraction: ((times[p.frame] - times[input.contact!]) / s.slowdown + advance) / (nominal + advance),
+        sigma: Math.max(1, annotationError, p.radius)
       }));
-  const { value: base, fit } = fitFlight(
-    (lift) => candidate(input, s, duration, s.contactDepth, s.drag, lift, false, camera),
-    observations(s),
-    input.width,
-    input.height
-  );
+  const solve = (advance: number, strict: boolean) => {
+    const projection = flightProjection(cameras, advance / nominal);
+    return fitFlight(
+      (lift) => candidate(s, projection, nominal + advance, s.contactDepth, s.drag, lift),
+      observations(s, advance),
+      width,
+      height,
+      strict
+    );
+  };
+
+  // Locate the visible end on a trial flight. The implied travel changes
+  // contact time, which in turn changes the path. Reproject until stable.
+  let advance = 0,
+    streakFit: StreakFit | undefined;
+  if (s.streak) {
+    let trial = solve(0, false);
+    for (let i = 0; i < 4; i++) {
+      streakFit = measureStreak(input, s, nominal, trial.value.path, annotationError);
+      if (streakFit.status !== 'used') {
+        advance = 0;
+        break;
+      }
+      let next = streakFit.advanceSeconds;
+      if (trial.fit.observations.length) {
+        const initial = trial.fit.lift;
+        next = refineAdvance(streakFit, (offset) => {
+          const projection = flightProjection(cameras, offset / nominal);
+          const points = observations(s, offset);
+          const make = (lift: number) =>
+            candidate(s, projection, nominal + offset, s.contactDepth, s.drag, lift);
+          const fitted = refitFlight(
+            make,
+            points.filter((_, j) => trial.fit.observations[j].used),
+            width,
+            height,
+            initial
+          );
+          return points.reduce(
+            (sum, p) => sum + Math.min(16, (flightResidual(fitted.path, p, width, height) / p.sigma) ** 2),
+            0
+          );
+        });
+      }
+      const settled = Math.abs(next - advance) < 0.00002;
+      advance = next;
+      if (settled || i === 3) break;
+      trial = solve(advance, false);
+    }
+    if (streakFit) streakFit.advanceSeconds = advance;
+  }
+  const duration = nominal + advance;
+  const { value: base, fit } = solve(advance, true);
   // A curved solution may clear the net even when the zero-lift solution would not.
   if (base.clearance < 0 || base.model.path.slice(0, -1).some((q) => q.z < COURT.ballRadius - 1e-4))
     throw new Error(
       'The model reaches the net or ground before the marked bounce. Check for an earlier collision or revise the annotations.'
     );
   const speeds = [base.model.kph],
-    heights = [base.contact[2]],
-    annotationError = camera.pixelError;
+    heights = [base.contact[2]];
   const accepted = fit.observations.filter((o) => o.used);
   const flightRms = accepted.length
     ? Math.hypot(...accepted.map((o) => o.residualPixels)) / Math.sqrt(accepted.length)
     : null;
   const usedFrames = new Set(accepted.map((o) => o.frame));
-  // Corners of timing/depth/drag/lift, followed by independent and correlated
-  // annotation perturbations. This is a sensitivity envelope, never a probability CI.
-  const variants: {
-    setup: ServeSetup;
-    duration: number;
-    depth: number;
-    drag: number;
-    lift: number;
-    camera?: Camera;
-  }[] = [];
+  // Keep the original full-frame timing envelope even with a streak. The
+  // shutter phase is inferred, and may not constrain the true contact.
+  const centre = { setup: s, duration: nominal, depth: s.contactDepth, drag: s.drag, lift: fit.lift };
+  type Variant = typeof centre & { cameras?: Projection; refit?: CourtAnchor; nominalClock?: boolean };
+  const variants: Variant[] = [];
   for (const a of [-1, 1])
     for (const b of [-1, 1])
       for (const c of [-1, 1])
         for (const d of [-1, 1])
           variants.push({
             setup: s,
-            duration: duration + a * timeError,
+            duration: nominal + a * timeError,
             depth: s.contactDepth + b * s.depthError,
             drag: s.drag + c * s.dragError,
             lift: (d < 0 ? fit.liftRange[0] : fit.liftRange[1]) + d * s.liftError,
-            camera: base.camera
+            cameras,
+            nominalClock: true
           });
   const perturb = (p: Point, axis: 'x' | 'y', delta: number) => {
-    p[axis] += delta / (axis === 'x' ? input.width : input.height);
+    p[axis] += delta / (axis === 'x' ? width : height);
   };
-  // The optical centre is assumed, not measured, in a sparse pinhole fit. Include
-  // a deterministic pixel-space offset envelope; this does not validate arbitrary crops.
-  if (camera.reduced) {
-    const { principal, principalErrorPixels: delta } = camera.reduced;
-    for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
-      if (!x && !y) continue;
-      const shifted = calibrate(s, input.width, input.height, false, camera.mapping, {
-        reference: camera,
-        principal: { x: principal.x + x * delta / input.width, y: principal.y + y * delta / input.height }
+  // Both photos use the same device. Shift their assumed principal points
+  // together, even if one has enough controls for an unrestricted fit.
+  if (camera.reduced || second?.reduced) {
+    const shifted = (reference: Camera, anchor: CourtAnchor, x: number, y: number) => {
+      if (!reference.reduced) return reference;
+      const { principal, principalErrorPixels: d } = reference.reduced;
+      return calibrate(forAnchor(s, anchor), width, height, false, reference.mapping, {
+        reference,
+        principal: { x: principal.x + (x * d) / width, y: principal.y + (y * d) / height }
       });
-      variants.push({ setup: s, duration, depth: s.contactDepth, drag: s.drag, lift: fit.lift, camera: shifted });
-    }
+    };
+    for (const x of [-1, 0, 1])
+      for (const y of [-1, 0, 1]) {
+        if (!x && !y) continue;
+        const a = shifted(camera, 'first', x, y);
+        const b = second && shifted(second, 'second', x, y);
+        variants.push({
+          ...centre,
+          cameras: { camera: a, motion: b && cameraMotion(s, index, width, height, a, b) }
+        });
+      }
   }
-  for (const mark of courtKeys)
-    for (let endpoint = 0; endpoint < 2; endpoint++)
-      for (const axis of ['x', 'y'] as const)
-        for (const sign of [-1, 1]) {
-          const setup = clone(s),
-            annotation = setup.lines[mark]!;
-          perturb(annotation.points[endpoint], axis, sign * Math.max(annotationError, annotation.pixelFloor));
-          variants.push({
-            setup,
-            duration,
-            depth: s.contactDepth,
-            drag: s.drag,
-            lift: fit.lift
-          });
-        }
-  for (const key of ['contact', 'bounce'] as const)
+  for (const anchor of anchors)
+    for (const mark of markedCourtKeys(forAnchor(s, anchor)))
+      for (let endpoint = 0; endpoint < 2; endpoint++)
+        for (const axis of ['x', 'y'] as const)
+          for (const sign of [-1, 1]) {
+            const setup = clone(s);
+            const annotation = forAnchor(setup, anchor).lines[mark]!;
+            perturb(
+              annotation.points[endpoint],
+              axis,
+              sign * Math.max(annotationError, annotation.pixelFloor)
+            );
+            variants.push({ ...centre, setup, refit: anchor });
+          }
+  const ballKeys: ('contact' | 'bounce' | 'streak')[] = ['contact', 'bounce'];
+  if (streakFit?.status === 'used') ballKeys.push('streak');
+  for (const key of ballKeys)
     for (const axis of ['x', 'y'] as const)
       for (const sign of [-1, 1]) {
         const setup = clone(s);
         perturb(setup[key]!, axis, sign * Math.max(annotationError, s[key]!.radius));
-        variants.push({
-          setup,
-          duration,
-          depth: s.contactDepth,
-          drag: s.drag,
-          lift: fit.lift,
-          camera: base.camera
-        });
+        variants.push({ ...centre, setup, cameras });
       }
   let seed = 0x1472abcd;
   const random = () => {
@@ -277,15 +333,17 @@ export function estimateServe(
     return (seed / 4294967296) * 2 - 1;
   };
   for (let i = 0; i < 64; i++) {
-    const setup = clone(s),
-      biasX = random(),
-      biasY = random();
-    for (const line of Object.values(setup.lines))
-      for (const p of line!.points) {
-        perturb(p, 'x', (i % 2 ? random() : biasX) * Math.max(annotationError, line!.pixelFloor));
-        perturb(p, 'y', (i % 2 ? random() : biasY) * Math.max(annotationError, line!.pixelFloor));
-      }
-    for (const key of ['contact', 'bounce'] as const) {
+    const setup = clone(s);
+    for (const anchor of anchors) {
+      const biasX = random(),
+        biasY = random();
+      for (const line of Object.values(forAnchor(setup, anchor).lines))
+        for (const p of line!.points) {
+          perturb(p, 'x', (i % 2 ? random() : biasX) * Math.max(annotationError, line!.pixelFloor));
+          perturb(p, 'y', (i % 2 ? random() : biasY) * Math.max(annotationError, line!.pixelFloor));
+        }
+    }
+    for (const key of ballKeys) {
       perturb(setup[key]!, 'x', random() * Math.max(annotationError, setup[key]!.radius));
       perturb(setup[key]!, 'y', random() * Math.max(annotationError, setup[key]!.radius));
     }
@@ -295,36 +353,60 @@ export function estimateServe(
     }
     variants.push({
       setup,
-      duration: duration + random() * timeError,
+      duration: nominal + random() * timeError,
       depth: s.contactDepth + random() * s.depthError,
       drag: s.drag + random() * s.dragError,
       lift: fit.lift + random() * s.liftError
     });
   }
+
+  const refitCameras = (v: Variant): Projection => {
+    if (v.cameras) return v.cameras;
+    const a =
+      v.refit === 'second'
+        ? camera
+        : calibrate(v.setup, width, height, false, camera.mapping, { reference: camera });
+    const b =
+      !second || v.refit === 'first'
+        ? second
+        : calibrate(forAnchor(v.setup, 'second'), width, height, false, second.mapping, { reference: second });
+    return { camera: a, motion: b && cameraMotion(v.setup, index, width, height, a, b) };
+  };
   let collisionVariants = 0;
   variants.forEach((v, i) => {
     try {
-      const r = candidate(
-        input,
-        v.setup,
-        v.duration,
-        v.depth,
-        v.drag,
-        v.lift,
-        false,
-        v.camera,
-        base.camera.mapping,
-        base.camera
-      );
+      const fitted = refitCameras(v);
+      let phase = v.nominalClock ? 0 : advance;
+      if (streakFit?.status === 'used' && !v.nominalClock) {
+        const trial = candidate(
+          v.setup,
+          flightProjection(fitted, phase / nominal),
+          v.duration + phase,
+          v.depth,
+          v.drag,
+          v.lift
+        );
+        const mark = measureStreak(input, v.setup, nominal, trial.path, annotationError);
+        // Move with the perturbed endpoint, keeping the fitted phase inside
+        // its feasible interval. If the cue is no longer resolved, use PTS.
+        phase =
+          mark.travelSeconds === null
+            ? 0
+            : Math.max(
+                mark.travelSeconds - mark.frameSeconds / 2,
+                Math.min(mark.frameSeconds / 2, advance + (mark.travelSeconds - streakFit.travelSeconds!) / 2)
+              );
+      }
+      const projection = flightProjection(fitted, phase / nominal);
+      const make = (lift: number) => candidate(v.setup, projection, v.duration + phase, v.depth, v.drag, lift);
+      const r = make(v.lift);
       let collision = r.clearance < 0;
-      // Refit the accepted observations under changed camera/timing/ball marks as
-      // well as retaining the independent lift-envelope trial above.
       if (accepted.length) {
         const refit = refitFlight(
-          (lift) => candidate(input, v.setup, v.duration, v.depth, v.drag, lift, false, r.camera),
-          observations(v.setup).filter((o) => usedFrames.has(o.frame)),
-          input.width,
-          input.height,
+          make,
+          observations(v.setup, phase).filter((o) => usedFrames.has(o.frame)),
+          width,
+          height,
           fit.lift
         );
         speeds.push(refit.model.kph);
@@ -355,10 +437,12 @@ export function estimateServe(
     contactHeightRange: [Math.min(...heights), Math.max(...heights)],
     bounce3D: base.bounce,
     velocity: base.model.velocity,
-    camera: base.camera,
+    camera,
+    ...(motion && { motion }),
+    ...(streakFit && { streakFit }),
     netClearance: base.clearance,
     flightRms,
-    checkedPoints: flightPoints.length,
+    checkedPoints: fit.observations.length,
     flightFit: fit,
     variants: variants.length,
     collisionVariants,

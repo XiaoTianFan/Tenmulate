@@ -14,6 +14,13 @@ footer{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:20px;rig
 footer span{background:#0c1b24d9;padding:6px 9px;border-radius:4px;font-variant-numeric:tabular-nums;text-wrap:balance}
 @media(pointer:coarse){button,select,a{min-height:40px}a{display:flex;align-items:center}}
 @media(max-width:650px){header{inset:10px 10px auto}h1{font-size:13px}nav{gap:0}button,select,a{padding:7px}footer{left:12px;font-size:11px}}
+nav{position:relative}
+#color-menu summary{cursor:pointer;padding:8px 12px;min-height:36px;display:flex;align-items:center;gap:6px}
+#color-menu summary::-webkit-details-marker{display:none}
+#color-menu summary::after{content:'▾'}
+#color-menu[open] summary{background:#426475;border-radius:4px}
+#color-panel{position:absolute;right:0;top:calc(100% + 6px);width:min(350px,100%);background:#0e1c26fa;border:1px solid #405364;border-radius:7px;padding:4px 16px;max-height:calc(100dvh - 210px);overflow:auto}
+@media(max-height:540px){#color-panel{position:fixed;top:54px;right:12px;max-height:calc(100dvh - 66px);width:min(350px,90vw)}}
 </style></head><body><canvas aria-label="Blender-authored hard open arena"></canvas>
 <header><h1>Hard Open Arena <span style="opacity:.55">/ venue study 01</span></h1>
 <nav aria-label="Venue review controls"><button data-camera="player" aria-pressed="true">Player</button><button data-camera="corner" aria-pressed="false">Corner</button><button data-camera="sideline" aria-pressed="false">Sideline</button><button data-camera="overview" aria-pressed="false">Bowl</button><button data-camera="roof" aria-pressed="false">Roof</button>
@@ -22,6 +29,7 @@ footer span{background:#0c1b24d9;padding:6px 9px;border-radius:4px;font-variant-
 <select aria-label="Render quality"><option value="quality">Quality</option><option value="auto">Auto</option><option value="performance">Performance</option></select>
 <select aria-label="Audience"><option value="empty">Empty seats</option><option value="half">Half seated</option><option value="full">Fully seated</option></select><button id="retry" hidden>Retry loading</button>
 <select aria-label="Venue"><option value="hard-open-arena">Hard arena</option><option value="clay-sunset-arena">Clay arena</option><option value="grass-center-court">Grass arena</option><option value="timber-hall">Timber hall</option><option value="paris-practice">Paris practice hall</option><option value="clay-stadium">Clay hall</option><option value="covered-grass-arena">Grass hall</option></select>
+<details id="color-menu" hidden><summary>Hard court colors</summary><div id="color-panel"></div></details>
 <a href="/quick-practice">Quick Practice</a></nav></header>
 <footer><span id="status" role="status">Loading arena…</span><span>Drag to look · Wheel to zoom</span></footer>
 <script type="module" src="/src/venueReview.ts"></script></body></html>

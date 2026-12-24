@@ -453,6 +453,16 @@ bounce path use court dimensions from the simulation. Hardware, cloth, seams
 and local occlusion are batched at venue load. The stadium board advances its
 atlas coordinates only when the most recent launch speed changes.
 
+The optional `environment.hardCourtColors` pair contains six-digit sRGB hex
+colors for the court and run-off. The renderer keeps a linear RGB vector and
+a luminance scale on each hard material. A zero scale preserves the authored
+texture for that region. A custom pigment retains local texture variation
+before applying wear, paint, light and shadow. Updating the uniform redraws
+a paused frame without rebuilding the venue, shader, lighting or crowd. This
+works on native hard slabs and alternate hard surfaces. Clay and grass
+ignore the pair. The shared inspector and the compact preview dialog edit the
+same state and use the existing WebGL context. A drill never owns the pair.
+
 The hard-court Open Arena uses the glazed concourse as the visible front
 of the second tier. The Blender generator omits the buried concrete face.
 `standMaterials.ts` also removes it once at load time from existing exports,
@@ -532,7 +542,9 @@ Replay stores only scene preferences per starting court and the trajectory
 switch in local storage. It validates preferences on read and falls back to
 in-memory state if storage is unavailable. The selected venue provides the
 visible surface and acoustics. The analysis surface still drives the
-alternative-shot solver. The same court instance renders exported frames.
+alternative-shot solver. Venue lighting, time and colors belong to this view
+only. They never enter the imported package, reconstruction inputs, branch
+solver or playback clock. The same court instance renders exported frames.
 
 A cancellable module worker reads a local file, checks the byte limit, computes
 SHA-256 and runs the same decoder as the [exchange CLI](../collaboration/match/README.md).
@@ -868,8 +880,11 @@ Analysis/source coordinates and final export resolution remain unchanged. Consum
 samples and canvases are released immediately. Startup and underrun recovery prime a short runway of decoded frames.
 Capability/sample waits have cancellable ten-second deadlines that also close late
 frames. If the capability probe or decoding fails, the reader continues from the first
-undelivered request using an isolated native HTMLVideoElement. It seeks indexed
-sample interiors, snapshots them into owned canvases, and feeds the same bounded
+undelivered request using an isolated, paused HTMLVideoElement. It lets the initial
+picture settle before the first seek so a delayed playback pause cannot substitute
+an opening frame for the contact frame. A metadata-only preload can request the
+first picture without starting playback. The reader seeks indexed sample
+interiors, snapshots them into owned canvases, and feeds the same bounded
 queue and presentation barrier. This covers files exposed by the native decoder
 but not WebCodecs; it is slower than sequential hardware decoding. Aborting wakes
 pending media waits, closes iterators, releases snapshots and revokes local URLs.
@@ -892,13 +907,25 @@ aspect preserved), with a **48 MiB aggregate budget across all clips** and at mo
 modal suspends its reader, so opening/closing the dialog can reuse those frames.
 The final owner releases the cache on clip removal. Lost canvas contexts invalidate
 cached pictures instead of presenting them. Metadata or `seeked` alone never
-publishes a picture; actual drawing publishes the source frame for annotations.
+publishes a picture. Where available, the native video frame callback cross-checks
+the presented picture against its indexed sample before paused review can cache it.
+The first paused picture registers any presentation-clock offset from frame reordering.
+A contradictory timestamp triggers a clean foreground retry. Missing callbacks on
+paused players use a bounded wait. Drawing publishes the source frame for annotations.
 
 Cache hits paint synchronously, even while a different foreground seek is pending.
 Uncached drag requests coalesce, and late results can populate the cache but cannot
 overwrite a newer picture. After 180 ms without movement, a cached navigation
-picture refines to the usual review resolution. The modal retains just its current
-detail snapshot for lens changes. Navigation never waits for that refinement.
+picture refines to the usual review resolution. Marking prioritizes the selected
+picture over neighboring frames. Locked streak and court-line dialogs skip
+neighbor prefetch altogether. If one native seek already takes 180 ms or
+longer, the card and marker stop speculative seeks for that file while
+continuing to refine and cache requested frames. On such files the marker uses
+a fresh native reader for each uncached measurement. The modal owns its current full-detail snapshot
+for lens changes. On close, the pool can keep the last two marking pictures
+across all clips for immediate reuse by subsequent markings. These count toward
+the same 48 MiB limit and leave at least a third for navigation. Removing a clip
+releases its snapshots. Navigation never waits for refinement.
 The nearby runway covers up to 0.8 nominal source seconds / 48 frames, favors the
 scrub direction, and shrinks with active clip count to share the memory budget.
 Prefetch continues during sustained scrubbing, refills in batches, and evicts
@@ -1015,8 +1042,8 @@ frame-index identity; late replies cannot replace newer settings.
 
 Annotations use original oriented source coordinates, independent of crop/mirror.
 Each baseline/service-line or net segment retains its source frame, annotation
-precision and optional half-width span. Different lines may use different frames;
-each segment's endpoints use one frame. `courtCoverage` accepts the complete near
+precision and optional half-width span. Fixed views can mix frames across lines.
+Both endpoints of a segment always use one frame. `courtCoverage` accepts the complete near
 centre service segment, the far baseline, one other transverse baseline/service
 line, and the net-centre vertical in reduced mode. Both transverse lines may use
 half width. The far baseline must be distinct from the other transverse reference. The original three-cross-line/centre-and-side-support
@@ -1066,8 +1093,25 @@ uncertainty bound. Moderate mismatch produces a named review hint and raises the
 perturbation scale; gross mismatch uses precision- and court-span-aware rejection
 thresholds with the offending mark and error. Crossed full-width reference
 quadrilaterals, coincident supports, insufficient net elevation and behind-camera
-projections remain invalid. This is
-a fixed camera model without motion compensation. Optional centred radial correction
+projections remain invalid.
+
+For a moving view, each of two sets owns one source picture. Contact and bounce
+are the defaults. The two ordered anchors must lie inside the flight and span
+at least 25% of it. Each fit can use different controls. Normalize both matrices
+to unit depth at net centre on the ground, then interpolate all 12 coefficients
+by elapsed source PTS before lens distortion. This preserves height-dependent
+projection of the airborne ball. Interior anchor times imply extrapolation at
+one or both ends. A nine-landmark RMS court displacement above 20% of the image
+diagonal rejects incompatible maps. The shift measured between the two actual
+reference pictures is also compared to the root sum of squares of their
+marking errors. This diagnostic precedes extrapolation so a short span cannot
+amplify a tiny difference into apparent evidence of movement. Both sets are
+perturbed independently and
+re-fitted in sensitivity trials. When the optical centre is assumed, both views
+share each trial's offset. The overlay reprojects world samples into the current
+camera and displays observations on their own frames.
+
+Optional centred radial correction
 maps original image coordinates to a rectilinear approximation before fitting. For
 `d = (image - .5) * (width,height) / (hypot(width,height)/2)`, use
 `d_corrected = d * (1 + k*r²/(1+r²)) / (1 + max(k,0)/2)`, with `r² = dot(d,d)` and
@@ -1087,6 +1131,19 @@ ball-centre plane 0.0335 m above the court. Airborne points are never mapped as 
 they were on the ground. Source presentation timestamps
 provide elapsed time, divided by an explicit recording-slowdown factor. Playback
 rates are intentionally absent from this calculation.
+
+A second ball centre on the contact image can constrain the launch instant.
+Let Δ be the next local PTS interval divided by recording slowdown and τ the
+time of closest approach to that centre along the outgoing projected path
+within Δ. The model uses source pixels and accounts for lens and camera motion.
+An unresolved or inconsistent mark is reported and ignored. Treating the
+nominal picture time as the frame centre bounds contact advance to
+[τ − Δ/2, Δ/2]. Without further observations the estimate is the midpoint τ/2.
+Additional flight marks can adjust phase in this window via a robust bounded fit.
+Reproject and refit until stable or four passes. Raw PTS remain unchanged. A
+model time t maps to source PTS(contact) + (t − advance) × slowdown. Actual
+shutter phase and exposure duration are unknown, so the sensitivity envelope
+still includes the original frame uncertainty.
 
 In the vertical plane between these endpoints, RK4 integrates gravity and quadratic
 drag. A damped Newton solve recovers launch velocities that reach the bounce at its

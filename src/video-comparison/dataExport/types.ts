@@ -1,6 +1,6 @@
 import type { ComparisonClip } from '../types';
 import type { FrameIndex } from '../timeline';
-import type { Camera, MeasurementIssue, SpeedResult } from '../speed/types';
+import type { Camera, CameraMotion, MeasurementIssue, SpeedResult } from '../speed/types';
 export type DataSection = 'motion-analysis' | 'motion-plots' | 'serve-speed';
 /** Deliberately excludes File, blob URLs and thumbnail images. */
 export type DataClip = Pick<
@@ -16,5 +16,7 @@ export type DataExportRequest = {
   clip: DataClip;
   result?: SpeedResult;
   calibration?: Camera;
+  secondCalibration?: Camera;
+  cameraMotion?: CameraMotion;
   issue?: MeasurementIssue;
 };

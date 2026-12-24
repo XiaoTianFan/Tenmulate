@@ -756,8 +756,7 @@ export class TennisScene {
     this.sun.shadow.intensity = ready && arena ? arena.sunShadowIntensity : 1;
     this.sun.shadow.radius = this.sun.shadow.intensity < 1 ? 4 : 2;
     this.canvas.dataset.sunShadowIntensity = String(this.sun.shadow.intensity);
-    arena?.applySurface(this.surface, this.materialBundle,
-      isOutdoorVenue(venue) && this.environmentConfiguration.weather === 'rain' ? this.environmentConfiguration.weatherIntensity : 0);
+    this.applyFloor();
     // All venue bowls/roofs must participate, not just the playing rectangle.
     this.sun.shadow.camera.left = -60;
     this.sun.shadow.camera.right = 60;
@@ -812,9 +811,27 @@ export class TennisScene {
     this.shadows.setFixtures(configureVenueFixtures(group, configuration, intensity * fixtureScale));
   }
 
+  private applyFloor(): void {
+    const { venue, weather, weatherIntensity, hardCourtColors } = this.environmentConfiguration;
+    const colors = this.surface === 'hard' ? hardCourtColors : undefined;
+    this.activeAuthoredArena?.applySurface(this.surface, this.materialBundle,
+      isOutdoorVenue(venue) && weather === 'rain' ? weatherIntensity : 0, colors);
+    this.canvas.dataset.courtColors = colors ? colors.court + '/' + colors.runoff : 'venue';
+    this.pausedFrame = undefined;
+  }
+
   setEnvironment(configuration: EnvironmentConfiguration): void {
-    this.profiler?.reset();
+    const previous = this.environmentConfiguration;
     this.environmentConfiguration = configuration;
+    // A running native colour picker can publish many edits per second.
+    // Keep the sky, crowd, fixture shadows and loaded arena intact.
+    if (this.canvas.dataset.venue && previous.hardCourtColors !== configuration.hardCourtColors &&
+      (Object.keys({ ...previous, ...configuration }) as (keyof EnvironmentConfiguration)[])
+        .every(key => key === 'hardCourtColors' || previous[key] === configuration[key])) {
+      this.applyFloor();
+      return;
+    }
+    this.profiler?.reset();
     this.canvas.dataset.venue = this.environmentKey;
     this.canvas.dataset.timeOfDay = String(configuration.timeOfDay);
     const definition = SCENE_DEFINITIONS[configuration.venue];

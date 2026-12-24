@@ -83,6 +83,21 @@ it lands, no ring appears.
 Top-down editing shows incoming trajectories; the illustrative Quick Practice
 return never shows its own trajectory line.
 
+### Adjust hard court colors
+
+Open **Venue** and select a hard surface. On a small screen, tap **Court colors**
+in the court preview to adjust the colors while keeping the ball and court in
+view. In **Hard court colors** choose one of eight combinations or edit the
+two swatches. **Inside court** covers the marked court, including the doubles
+alleys. **Surround** covers the run-off area. Each accepts a six-digit hex
+value such as `#164D8F`. Both update the live scene. **Reset colors** brings
+back the venue's original finish. Sun, shadow, lamps and wetness still affect
+the colors you see.
+
+Switching to clay or grass hides the palette. Returning to hard brings back
+your selection. Colors are visual only. To change how the ball bounces in
+practice, change **Surface**. Save the practice setup to keep your pair.
+
 ### Read the opening feed
 
 When the opponent starts a point without serving, watch the free hand.
@@ -134,6 +149,11 @@ per set or the number of sets switches that setup to complete sets.
 Drills rehearse a sequence of **your shots**, with opponent feeds/returns and
 movement between views. Choose an existing drill and **Edit drill**, or select
 **Create new drill**. A fresh editor with no recovered draft is blank.
+
+Open **Venue & court colors** in the drill library or editor to choose the court,
+surface and lighting. Hard courts include the [same color controls](#adjust-hard-court-colors).
+The editor preview and the next run share the current practice settings with
+Quick Practice. Editing these controls leaves the drill file unchanged.
 
 - Add shots from the library to the timeline. Configure your blue landing zone,
   the opponent's yellow return zone, each ball's settings and your shot view.
@@ -565,13 +585,14 @@ range, sampling density, or resolution if a limit is reached.
 ### Estimate serve speed
 
 Open **Serve speed** below **Motion plots** on a comparison card. This is available
-for portrait and landscape source clips. Keep the camera fixed throughout the
-flight. The reduced minimum is four segments: the complete near centre service line,
-the far baseline, one other baseline/service line, and the net-centre vertical.
-Both transverse lines may use half or full width.
+for portrait and landscape source clips. For slight camera drift, use **Two frames**.
+Each mapping needs its own set of visible references. The four-line option
+uses the complete near centre service line, the far baseline, one other
+baseline or service line, and the net-centre vertical. Both transverse lines
+may use half or full width. Wider views can use three transverse lines, the
+net-centre vertical and at least one side support.
 Partial views can work when these references and
-the contact/first-bounce ball positions are visible. Keep the camera fixed and use
-standard court/net dimensions. Mild centred lens distortion can be corrected manually;
+the contact/first-bounce ball positions are visible. Use standard court and net dimensions. Mild centred lens distortion can be corrected manually;
 strong or off-centre fisheye views may still be unsuitable.
 
 1. Select **Contact ball position** to open the full-screen marking dialog. Its
@@ -585,13 +606,41 @@ strong or off-centre fisheye views may still be unsuitable.
    still for five seconds also confirms the last position and dismisses the
    magnifier. Lift before marking another point; moving or releasing after
    automatic confirmation does not move the mark. There must
-   be no earlier bounce or net touch. Optional
-   **flight corrections** at intermediate frames fit upward/downward flight curvature,
-   especially for kick serves. They preserve the court, contact, bounce and flight time.
+   be no earlier bounce or net touch.
+
+   If the contact image shows an outgoing streak, use **Mark streak end**. A cyan
+   ring marks the original contact centre. The dialog starts with an
+   [enlarged view of contact](images/serve-contact-detail.jpg).
+   **Full view** and **Enlarge contact** change only your view while marking.
+   [Hold to magnify the streak](images/serve-contact-magnifier.jpg) and drag
+   the open centre of the crosshair to the last visible ball centre in that
+   picture, one ball radius inside the tip. Skip this
+   step for a sharp ball or when the streak belongs to the racket. Changing contact
+   to another frame removes this optional point. The result shows the estimated
+   travel time, the local frame interval and a signed correction to flight time.
+   Short or inconsistent streaks are flagged and ignored. Unknown shutter timing
+   still contributes the full timing uncertainty.
+
+   Optional **flight corrections** at intermediate frames fit upward/downward flight
+   curvature, especially for kick serves. They keep the marked endpoints fixed and
+   can refine timing within the contact image when you also marked a streak.
    Add clear ball positions at several times where possible. A consistent majority
    can exclude an obvious outlier; excluded frame numbers are shown and retained in JSON.
    Incompatible observations request review instead of forcing an implausible path.
-2. For reduced mapping, draw the **Near centre service line**, the **far baseline**,
+2. In **Map the court**, use **Fixed camera** for a stationary view. You can
+   select a clear frame for each line. For slight handheld movement, choose
+   **Two frames** after marking both ball positions. Draw the first set on the
+   contact frame, then switch to **Second mapping** to draw the court again on
+   the bounce frame. Both sets need enough lines. Use **Choose reference frame**
+   on either set if a player blocks a landmark. Pick two frames in order, at
+   least a quarter of the flight apart. Saving a new reference clears only
+   incompatible lines in that set. Cancel keeps all marks. The further the frames
+   are from contact and bounce, the more camera motion needs extrapolation.
+   If the shift between the two pictures is small enough to come from marking
+   error, compare the result with **Fixed camera**. Switching modes retains
+   both mappings. A fixed view uses the first one.
+
+   For reduced mapping, draw the **Near centre service line**, the **far baseline**,
    **one other baseline or service line**, and the **net-centre top-to-ground line**.
    Both the far baseline and the other transverse line may use **half width** or
    **full width**. The far baseline is a separate required reference; selecting it
@@ -609,10 +658,9 @@ strong or off-centre fisheye views may still be unsuitable.
    vertical to use the stronger projective fit. The original three-cross-line plus
    centre-and-side-support workflow also remains available. Minimal
    coverage permits a fit but does not guarantee stable speed: the usual geometry
-   and uncertainty checks still apply. Each
-   marking or saved-frame button opens the full-screen dialog at its saved frame,
-   or the current card frame for a new line; each line may use a different clear
-   frame from the same fixed camera. Near/far mean relative to the camera.
+   and uncertainty checks still apply. Each marking or saved-frame button opens
+   the full-screen dialog at its saved frame. New lines open at the chosen reference
+   frame in two-frame mode. Near and far are relative to the camera.
    For any near or far baseline or service line, choose **Line span → Full singles
    width** or **Half width · detect side** inside the dialog. A half line runs
    from the baseline's centre mark, or the service-line/centre-line intersection,
@@ -639,8 +687,8 @@ strong or off-centre fisheye views may still be unsuitable.
    crop/excerpt first if a needed court reference lies outside the current view.
    Both endpoints of each segment use the same frame. Remove individual marks
    with their × buttons, or reset them together. Ball review additionally respects
-   contact/bounce order. Earlier court marks outside the current excerpt remain
-   available for calibration; expand the excerpt to review their original frame.
+   contact/bounce order. In fixed mode court marks outside the current excerpt
+   still contribute. Expand the excerpt to review their original frame.
 3. **Contact height is derived automatically** from the marked ball, the calibrated
    court/net and an assumed contact depth. Court mapping defaults to the near serving
    baseline, **0.5 m inside it with ±0.2 m depth uncertainty**. Adjust the depth or
@@ -660,7 +708,9 @@ strong or off-centre fisheye views may still be unsuitable.
    cursor follows the displayed source frame during scrubbing and linked playback.
    Under **Measurement overlays**, toggle **Court lines** and **Ball positions and
    trajectory** separately: either group, both, or neither. Ball positions include
-   contact, first bounce and optional flight checks. Visibility changes preserve
+   contact, first bounce and optional flight checks. In two-frame mode, the
+   court and flight are projected into the current view during the flight. Raw
+   observations appear on their own frames. Visibility changes preserve
    the estimate and saved marks. During marking, saved measurement overlays are
    temporarily hidden so only the active guide is visible; completing or cancelling
    restores the selected groups. Changes to measurements, contact or excerpt
@@ -668,7 +718,9 @@ strong or off-centre fisheye views may still be unsuitable.
    measurement data, including partial annotations before an estimate is available;
    see **Download numerical analysis** above. It also records full/half spans, the
    inferred half/support sides in original unmirrored coordinates, observed endpoints
-   in court metres and the actual reference counts. It contains no video footage.
+   in court metres and the actual reference counts. Two-frame exports include
+   both camera fits and reference times. Raw marks keep their source timestamps.
+   Model samples include any estimated contact-time adjustment. JSON contains no footage.
 
 The full-screen review timeline does not move the other clips or change excerpts.
 The vertical **Lens** slider on the right optionally adjusts centred barrel/pincushion
@@ -695,7 +747,8 @@ are not guaranteed to be as accurate as a full view. A modest mismatch identifie
 to review and increases the speed uncertainty rather than blocking estimation.
 Large disagreement, overlapping supports or a collapsed top-to-ground segment
 requires correction. Re-mark the named line on another clear frame, verify support
-type and check for camera movement or lens distortion. Small residuals alone do not
+type and check for camera movement or lens distortion. Two frames can only estimate
+smooth drift. Use a continuous take without cuts or sudden shakes. Small residuals alone do not
 prove the depth assumption or camera model is correct.
 
 This is an on-device physical model, **not a radar reading**. Gravity and quadratic
@@ -801,11 +854,17 @@ latest complete file instead.
 - Open **Court & sound** with the sliders icon beside the speaker. Preview
   indoor or outdoor hard, clay and grass courts, or the Paris practice hall.
   Choose lighting, direction, intensity and spectator seating. The Paris
-  hall has no spectator stands. Outdoors, set a time from 05:00 to 23:00
+  hall has no spectator stands. For a hard surface, choose a preset or adjust
+  [both court colors](#adjust-hard-court-colors) live, including while paused.
+  Outdoors, set a time from 05:00 to 23:00
   in 15-minute steps, weather, wind speed and direction. **Done** closes
   the panel. **Reset court** restores the starting court. Your browser
   remembers the scene for each starting court. The recorded flight,
-  timestamps and surface used for alternative shots stay unchanged.
+  timestamps and surface used for alternative shots stay unchanged. Replay
+  settings are independent of practice. **Reset colors** restores the current
+  venue's colors without resetting the time or other scene settings. In
+  [portrait view](images/court-colors-phone.jpg), the court stays above
+  the settings panel as you scroll.
 - Press **Play** to hear both rackets and known bounces. The speaker button
   mutes or restores sound. Under **Court & sound → Sound**, adjust contact,
   bounce, ambience and crowd levels. These controls also apply to practice
@@ -908,8 +967,9 @@ your session or [look around the hall](https://tenmulate.xiaotianfanx.com/venue-
 Drag to look around, then pinch or use the wheel to zoom. Choose a camera
 to return to its starting view. You can change the time of day outdoors
 or the lamp settings indoors. Copy the address to share the selected
-court, camera preset, quality, crowd and lighting. Viewer settings are
-separate from your practice setup.
+court, camera preset, quality, crowd, lighting and any hard-court colors.
+[Preview a two-tone blue court](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=hard-open-arena&court=%2315539b&runoff=%23378cc3&camera=corner).
+Viewer settings are separate from your practice setup.
 
 **Sound** is available while configuring and during playback. If prompted, select
 **Tap to enable sound**. Adjust contact, bounce, training cues, ambience and crowd

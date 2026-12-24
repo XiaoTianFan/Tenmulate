@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { validatePracticeConfig } from '../src/storage/projectConfigs';
+import { HARD_COURT_PALETTES } from '../src/domain/hardCourtColors';
 import { PLAYER_DRILLS as DRILLS } from '../src/content/playerDrills';
 import { DEFAULT_APP_DATA, DEFAULT_PREFERENCES, loadAppData, saveAppData } from '../src/storage/appStorage';
 
@@ -147,6 +149,28 @@ describe('local application data', () => {
     localStorage.setItem('tenmulate.appData.v2', JSON.stringify({ ...DEFAULT_APP_DATA,
       preferences: { ...DEFAULT_PREFERENCES, environment: oldEnvironment } }));
     expect(loadAppData().preferences.environment.audience).toBe('half');
+  });
+
+  it('round-trips complete sRGB pairs in saved practice and rejects incomplete project colors', () => {
+    const prefs = (hardCourtColors: unknown) => ({
+      ...DEFAULT_PREFERENCES, environment: { ...DEFAULT_PREFERENCES.environment, hardCourtColors },
+    });
+    const valid = validatePracticeConfig(prefs({ court: '#1B4b97', runoff: '#166660' }));
+    saveAppData({ ...DEFAULT_APP_DATA, preferences: valid });
+    const saved = loadAppData().preferences;
+    expect(saved.environment.hardCourtColors).toEqual({ court: '#1b4b97', runoff: '#166660' });
+    expect(saved.surface).toBe(DEFAULT_PREFERENCES.surface);
+    const presets = new Set(HARD_COURT_PALETTES.map(({ court, runoff }) => {
+      const config = validatePracticeConfig(prefs({ court, runoff }));
+      return JSON.stringify(config.environment.hardCourtColors);
+    }));
+    expect(presets.size).toBe(HARD_COURT_PALETTES.length);
+    for (const invalid of [null, { court: '#478432' }, { court: '#abc', runoff: '#fe1234' },
+      { court: '#1a2bff', runoff: 'not-a-color' }, { court: '#00000000', runoff: 42 }]) {
+      expect(() => validatePracticeConfig(prefs(invalid))).toThrow(/environment/);
+      localStorage.setItem('tenmulate.appData.v2', JSON.stringify({ ...DEFAULT_APP_DATA, preferences: prefs(invalid) }));
+      expect(loadAppData().preferences.environment.hardCourtColors).toBeUndefined();
+    }
   });
 
   it('migrates the old on-court rally default behind the baseline', () => {

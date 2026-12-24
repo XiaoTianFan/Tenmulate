@@ -350,3 +350,27 @@
 
 .serve-marking-seek-status { display: flex; align-items: center; gap: 10px; min-height: 1.2em; color: var(--muted); padding-top: 6px; }
 .serve-marking-seek-status[role="alert"] { color: #ffd2ae; }
+.serve-marking-draft .serve-marking-outline {
+  stroke: #07121c;
+  stroke-width: 4px;
+  stroke-linecap: round;
+}
+.serve-marking .serve-contact-reference circle,
+.serve-marking .serve-contact-reference line {
+  fill: none;
+  stroke: #64edff;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 1px #032022);
+}
+.serve-marking .serve-contact-reference line { stroke-dasharray: 3 3; }
+.serve-marking .serve-marking-warning { color: #ffcca2; }
+.serve-marking-navigation > strong { color: #8be3ee; font-size: 12px; }
+.serve-marking footer small.serve-marking-warning { display: block; }
+.serve-marking .serve-streak-zoom { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; }
+.serve-marking-navigation output .serve-streak-lock { font-size: 11px; font-weight: 500; color: #8be3ee; }
+@media (max-width: 441px), (max-height: 550px) {
+  .serve-marking-navigation output .serve-streak-lock { display: block; }
+}
+@media (min-width: 442px) and (min-height: 551px) {
+  .serve-marking-navigation .serve-streak-lock::after { content: ' · '; }
+}

@@ -1,40 +1,14 @@
 import type { SurfaceId } from '../domain/court';
 import {
-  DEFAULT_ENVIRONMENT, isOutdoorVenue, normalizeEnvironmentConfiguration, SCENE_DEFINITIONS, VENUE_IDS,
-  type EnvironmentConfiguration, type LightingPreset, type VenueId,
+  isOutdoorVenue, normalizeEnvironmentConfiguration, SCENE_DEFINITIONS, VENUE_IDS, type EnvironmentConfiguration,
 } from '../domain/environment';
+import { switchCourt, timePreset, type CourtId as ReplayCourtId } from '../domain/venueSelection';
+export {
+  clockLabel, courtId, courtIds, courtMaterial, lightingPreset, switchCourt, timePreset, type CourtId as ReplayCourtId,
+} from '../domain/venueSelection';
 
-export type ReplayCourtId = VenueId | 'paris';
-export const courtIds: readonly ReplayCourtId[] = ['paris', ...VENUE_IDS];
-export const courtId = (env: EnvironmentConfiguration): ReplayCourtId => env.hardCourtStyle === 'paris' ? 'paris' : env.venue;
-export const courtMaterial = (env: EnvironmentConfiguration) => SCENE_DEFINITIONS[env.venue].defaultSurface;
-const presetHours = { day: 14, 'golden-hour': 18.5, night: 21.5 };
-export function lightingPreset(lighting: LightingPreset) {
-  return lighting === 'day' || lighting === 'golden-hour' || lighting === 'night'
-    ? { lighting, timeOfDay: presetHours[lighting] } : { lighting };
-}
-export function timePreset(time: number): LightingPreset {
-  return time < 6 || time >= 20 ? 'night' : time < 8 || time >= 17 ? 'golden-hour' : 'day';
-}
-export function clockLabel(hours: number) {
-  const m = Math.round(hours * 60);
-  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-}
-
-// Only the scene and acoustics use this surface. The analysis and alternative
-// shot solver keep the match's own surface, even while trying another court.
-export function switchCourt(id: ReplayCourtId, previous?: EnvironmentConfiguration): EnvironmentConfiguration {
-  const venue = id === 'paris' ? 'timber-hall' : id;
-  const outdoor = isOutdoorVenue(venue);
-  const sameSetting = previous && isOutdoorVenue(previous.venue) === outdoor;
-  const { hardCourtStyle: _style, ...rest } = previous ?? { ...DEFAULT_ENVIRONMENT, audience: 'empty' };
-  return {
-    ...rest, venue,
-    ...(id === 'paris' ? { hardCourtStyle: 'paris', audience: 'empty' } as const : {}),
-    ...(sameSetting ? {} : lightingPreset(SCENE_DEFINITIONS[venue].defaultLighting)),
-    ...(outdoor ? {} : { weather: 'clear', weatherIntensity: 0, windSpeedMps: 0 } as const),
-  };
-}
+// A match supplies the fallback view. Only the scene and acoustics use the
+// chosen venue. Reconstructed and alternative shots retain the match surface.
 export function defaultCourt(surface: SurfaceId, demo: boolean): ReplayCourtId {
   return surface === 'clay' ? 'clay-stadium' : surface === 'grass' ? 'covered-grass-arena' : demo ? 'paris' : 'timber-hall';
 }
