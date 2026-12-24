@@ -1,3 +1,5 @@
+import { cameraAt, mappingFrame } from '../speed/cameraMotion';
+import type { Camera, CourtAnchor, CourtLines } from '../speed/types';
 import { cameraPoint } from '../speed/lens';
 import { atDepth, atHeight, contactCourtDepth, COURT } from '../speed/geometry';
 import { COURT_LINES, isNetLine, newServeSetup, type BallMark, type GroundLine } from '../speed/types';
@@ -7,6 +9,14 @@ export function serveSpeedData(request: DataExportRequest) {
   const { clip, result, calibration, issue } = request,
     setup = clip.serve ?? newServeSetup();
   const camera = result?.camera ?? calibration;
+  const moving = !!setup.motion?.enabled,
+    motion = result?.motion ?? request.cameraMotion;
+  const second = motion?.second ?? request.secondCalibration;
+  const advance = result?.streakFit?.advanceSeconds ?? 0;
+  const reference = (key: CourtAnchor) => {
+    const frame = mappingFrame(setup, key);
+    return frame === undefined ? null : frameReference(clip, frame);
+  };
   const pixel = (p: { x: number; y: number }) => ({
     x: p.x * clip.sourceWidth,
     y: p.y * clip.sourceHeight
@@ -22,27 +32,45 @@ export function serveSpeedData(request: DataExportRequest) {
       : null;
   let contactPosition: number[] | null = null,
     bouncePosition: number[] | null = null;
-  if (camera) {
+  if (camera && (!moving || motion)) {
+    const hitView = cameraAt(camera, motion, advance ? -advance / result!.streakFit!.nominalFlightSeconds : 0);
+    const landView = cameraAt(camera, motion, 1);
     try {
       if (setup.contact?.frame === clip.contact)
-        contactPosition = atDepth(camera.p, cameraPoint(camera, setup.contact!), contactCourtDepth(setup));
+        contactPosition = atDepth(hitView.p, cameraPoint(hitView, setup.contact!), contactCourtDepth(setup));
     } catch {
       /* Export annotations even if geometry is incomplete. */
     }
     try {
       if (setup.bounce)
-        bouncePosition = atHeight(camera.p, cameraPoint(camera, setup.bounce), COURT.ballRadius);
+        bouncePosition = atHeight(landView.p, cameraPoint(landView, setup.bounce), COURT.ballRadius);
     } catch {
       /* See calibration diagnostics. */
     }
   }
+  const describeLines = (lines: CourtLines, camera?: Camera) =>
+    Object.entries(lines).map(([key, mark]) => ({
+      id: key,
+      name: COURT_LINES[key as keyof typeof COURT_LINES],
+      ...frameReference(clip, mark!.frame),
+      pointsNormalized: mark!.points,
+      pointsPixels: mark!.points.map(pixel),
+      span: isNetLine(key) ? 'vertical' : key === 'nearCenter' ? 'centre' : (mark!.span ?? 'full'),
+      detectedHalf: camera?.mapping?.halves[key as GroundLine] ?? null,
+      courtPointsMeters:
+        camera?.controls
+          ?.filter((c) => c.mark === key)
+          .sort((a, b) => a.endpoint - b.endpoint)
+          .map((c) => c.world) ?? null,
+      pixelFloor: mark!.pixelFloor
+    }));
   let totalLength = 0;
   const trajectory = result?.path.map((point, i, path) => {
     const previous = path[i - 1];
     if (previous) totalLength += Math.hypot(...point.world.map((v, axis) => v - previous.world[axis]));
     return {
       physicalSecondsSinceContact: point.time,
-      sourceTimeSeconds: timeAt(clip, setup.contact!.frame)! + point.time * setup.slowdown,
+      sourceTimeSeconds: timeAt(clip, setup.contact!.frame)! + (point.time - advance) * setup.slowdown,
       imageNormalized: { x: point.x, y: point.y },
       imagePixels: pixel(point),
       courtPositionMeters: point.world,
@@ -55,7 +83,13 @@ export function serveSpeedData(request: DataExportRequest) {
       'Endpoint reconstruction with quadratic drag and optional robust Magnus-lift fitting from intermediate ball points. No sidespin. Sensitivity envelope, not a statistical confidence interval.',
     reference:
       'https://github.com/XiaoTianFan/tennis-point-edit-review/tree/2b63d12ad7dfb85c30d4c2e3d38e5c9d873a6b78',
-    status: result ? 'estimated' : issue ? 'needs-review' : camera ? 'calibrated' : 'annotations-only',
+    status: result
+      ? 'estimated'
+      : issue
+        ? 'needs-review'
+        : camera && (!moving || motion)
+          ? 'calibrated'
+          : 'annotations-only',
     issue: issue ?? null,
     units: {
       annotations:
@@ -70,6 +104,8 @@ export function serveSpeedData(request: DataExportRequest) {
         'camera rms/checkError/residuals/pixelError and flightRms: source pixels. netClearance/contact3D/contactHeightRange/bounce3D: metres.',
       assumptions:
         'contactDepth/depthError: metres; frameError: frames per endpoint; slowdown: source-seconds / physical-second; drag/dragError/liftError and fitted lift/liftRange: 1/m. Negative lift bends the flight downward (topspin); this is not a spin-rate measurement. lens: dimensionless radial correction, held fixed in the sensitivity trials. flightFit reports per-point residuals and excluded outliers.',
+      streak:
+        'Two ball centres on the contact image. Physical frame interval bounds visible travel, exposure is unknown. Positive advanceSeconds places contact before the nominal frame centre. Ignored marks leave timing unchanged.',
       trajectory:
         'Reconstructed model samples, not observed ball detections or source-frame samples. Length is the 3D polyline arc length.'
     },
@@ -91,36 +127,53 @@ export function serveSpeedData(request: DataExportRequest) {
       ballRadius: COURT.ballRadius
     },
     annotations: setup,
-    courtMarks: Object.entries(setup.lines).map(([key, mark]) => ({
-      id: key,
-      name: COURT_LINES[key as keyof typeof COURT_LINES],
-      ...frameReference(clip, mark!.frame),
-      pointsNormalized: mark!.points,
-      pointsPixels: mark!.points.map(pixel),
-      span: isNetLine(key) ? 'vertical' : key === 'nearCenter' ? 'centre' : (mark!.span ?? 'full'),
-      detectedHalf: camera?.mapping?.halves[key as GroundLine] ?? null,
-      courtPointsMeters:
-        camera?.controls
-          ?.filter((c) => c.mark === key)
-          .sort((a, b) => a.endpoint - b.endpoint)
-          .map((c) => c.world) ?? null,
-      pixelFloor: mark!.pixelFloor
-    })),
+    courtMarks: describeLines(setup.lines, camera),
+    cameraMovement: moving
+      ? {
+          method: 'two-frame',
+          firstFrame: reference('first'),
+          secondFrame: reference('second'),
+          secondCourtMarks: describeLines(setup.motion!.lines, second),
+          secondCalibration: second ?? null,
+          fit: motion
+            ? {
+                driftPixels: motion.driftPixels,
+                extrapolated: motion.extrapolated,
+                firstFraction: motion.firstFraction,
+                secondFraction: motion.secondFraction
+              }
+            : null,
+          interpolation:
+            'Normalize each camera to unit depth at the net centre on the ground. Interpolate matrices linearly in source PTS, then reapply lens distortion.'
+        }
+      : null,
     ballMarks: {
       contact: ball(setup.contact),
+      streakEnd: ball(setup.streak),
       firstBounce: ball(setup.bounce),
       flightChecks: setup.flight.map((mark) => ball(mark)),
       contactMatchesSelectedFrame: !!setup.contact && setup.contact.frame === clip.contact
     },
     calibration: camera ?? null,
-    calibrationModel: camera?.reduced ? {
-      name: 'reduced-pinhole',
-      assumptions: 'Square pixels, zero skew, optical centre at image centre; fixed camera above ground on the near side. Cropping may violate the optical-centre assumption.',
-      principalNormalized: camera.reduced.principal,
-      principalSensitivityPixels: camera.reduced.principalErrorPixels,
-      parameterUnits: 'Camera X/Y/Z in metres, yaw/pitch/roll in radians, log focal length in source pixels.',
-      sensitivity: 'Eight optical-centre offsets at ±10% of the source-image diagonal, plus annotation, timing and physical-model trials. Conditional envelope, not a calibrated confidence interval.'
-    } : camera ? { name: 'projective', assumptions: 'Unrestricted 3×4 projective camera fitted to observed court and elevated net endpoints.' } : null,
+    calibrationModel: camera?.reduced
+      ? {
+          name: 'reduced-pinhole',
+          assumptions:
+            'Square pixels, zero skew, optical centre at image centre; camera above ground on the near side. Cropping may violate the optical-centre assumption.',
+          principalNormalized: camera.reduced.principal,
+          principalSensitivityPixels: camera.reduced.principalErrorPixels,
+          parameterUnits:
+            'Camera X/Y/Z in metres, yaw/pitch/roll in radians, log focal length in source pixels.',
+          sensitivity:
+            'Eight optical-centre offsets at ±10% of the source-image diagonal, plus annotation, timing and physical-model trials. Conditional envelope, not a calibrated confidence interval.'
+        }
+      : camera
+        ? {
+            name: 'projective',
+            assumptions:
+              'Unrestricted 3×4 projective camera fitted to observed court and elevated net endpoints.'
+          }
+        : null,
     derivedPositions: {
       contactMeters: result?.contact3D ?? contactPosition,
       firstBounceMeters: result?.bounce3D ?? bouncePosition,

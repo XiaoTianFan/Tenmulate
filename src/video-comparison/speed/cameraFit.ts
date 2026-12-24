@@ -39,31 +39,24 @@ export function fitCamera(controls: CameraControl[], width: number, height: numb
       residual: number[] = [];
     for (const c of controls) {
       const point = project(p, c.xyz),
-        q = [...c.xyz, 1],
-        depth = p[2].reduce((sum, v, i) => sum + v * q[i], 0);
+        [x, y, z] = c.xyz,
+        depth = p[2][0] * x + p[2][1] * y + p[2][2] * z + 1;
       const dx = (c.point.x - point.x) * width,
         dy = (c.point.y - point.y) * height;
       const robust = Math.sqrt(Math.min(1, 2.5 / (Math.hypot(dx, dy) / c.sigma || 1))) / c.sigma;
-      const jx = [...q.map((v) => v / depth), 0, 0, 0, 0, ...c.xyz.map((v) => (-point.x * v) / depth)].map(
-        (v) => v * width * robust
+      const sx = width * robust / depth, sy = height * robust / depth;
+      const ux = -point.x * sx, uy = -point.y * sy;
+      jacobian.push(
+        [x * sx, y * sx, z * sx, sx, 0, 0, 0, 0, x * ux, y * ux, z * ux],
+        [0, 0, 0, 0, x * sy, y * sy, z * sy, sy, x * uy, y * uy, z * uy]
       );
-      const jy = [0, 0, 0, 0, ...q.map((v) => v / depth), ...c.xyz.map((v) => (-point.y * v) / depth)].map(
-        (v) => v * height * robust
-      );
-      jacobian.push(jx, jy);
       residual.push(dx * robust, dy * robust);
     }
-    const norms = Array.from(
-      { length: 11 },
-      (_, i) => Math.sqrt(jacobian.reduce((sum, row) => sum + row[i] ** 2, 0)) || 1
-    );
     const current = loss(a);
+    if (current < 1e-18) break;
     let improvement = 0;
     for (let attempt = 0; attempt < 6; attempt++) {
-      const regularizer = norms.map((n, i) =>
-        Array.from({ length: 11 }, (_, j) => (i === j ? n * Math.sqrt(damping) : 0))
-      );
-      const delta = leastSquares([...jacobian, ...regularizer], [...residual, ...norms.map(() => 0)]);
+      const delta = leastSquares(jacobian, residual, damping);
       const trial = a.map((v, i) => v + delta[i]),
         score = loss(trial);
       if (score < current) {

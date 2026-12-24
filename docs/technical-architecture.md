@@ -1015,8 +1015,8 @@ frame-index identity; late replies cannot replace newer settings.
 
 Annotations use original oriented source coordinates, independent of crop/mirror.
 Each baseline/service-line or net segment retains its source frame, annotation
-precision and optional half-width span. Different lines may use different frames;
-each segment's endpoints use one frame. `courtCoverage` accepts the complete near
+precision and optional half-width span. Fixed views can mix frames across lines.
+Both endpoints of a segment always use one frame. `courtCoverage` accepts the complete near
 centre service segment, the far baseline, one other transverse baseline/service
 line, and the net-centre vertical in reduced mode. Both transverse lines may use
 half width. The far baseline must be distinct from the other transverse reference. The original three-cross-line/centre-and-side-support
@@ -1066,8 +1066,21 @@ uncertainty bound. Moderate mismatch produces a named review hint and raises the
 perturbation scale; gross mismatch uses precision- and court-span-aware rejection
 thresholds with the offending mark and error. Crossed full-width reference
 quadrilaterals, coincident supports, insufficient net elevation and behind-camera
-projections remain invalid. This is
-a fixed camera model without motion compensation. Optional centred radial correction
+projections remain invalid.
+
+For a moving view, each of two sets owns one source picture. Contact and bounce
+are the defaults. The two ordered anchors must lie inside the flight and span
+at least 25% of it. Each fit can use different controls. Normalize both matrices
+to unit depth at net centre on the ground, then interpolate all 12 coefficients
+by elapsed source PTS before lens distortion. This preserves height-dependent
+projection of the airborne ball. Interior anchor times imply extrapolation at
+one or both ends. A nine-landmark RMS court displacement above 20% of the image
+diagonal rejects incompatible maps. Both sets are perturbed independently and
+re-fitted in sensitivity trials. When the optical centre is assumed, both views
+share each trial's offset. The overlay reprojects world samples into the current
+camera and displays observations on their own frames.
+
+Optional centred radial correction
 maps original image coordinates to a rectilinear approximation before fitting. For
 `d = (image - .5) * (width,height) / (hypot(width,height)/2)`, use
 `d_corrected = d * (1 + k*r²/(1+r²)) / (1 + max(k,0)/2)`, with `r² = dot(d,d)` and
@@ -1087,6 +1100,19 @@ ball-centre plane 0.0335 m above the court. Airborne points are never mapped as 
 they were on the ground. Source presentation timestamps
 provide elapsed time, divided by an explicit recording-slowdown factor. Playback
 rates are intentionally absent from this calculation.
+
+A second ball centre on the contact image can constrain the launch instant.
+Let Δ be the next local PTS interval divided by recording slowdown and τ the
+time of closest approach to that centre along the outgoing projected path
+within Δ. The model uses source pixels and accounts for lens and camera motion.
+An unresolved or inconsistent mark is reported and ignored. Treating the
+nominal picture time as the frame centre bounds contact advance to
+[τ − Δ/2, Δ/2]. Without further observations the estimate is the midpoint τ/2.
+Additional flight marks can adjust phase in this window via a robust bounded fit.
+Reproject and refit until stable or four passes. Raw PTS remain unchanged. A
+model time t maps to source PTS(contact) + (t − advance) × slowdown. Actual
+shutter phase and exposure duration are unknown, so the sensitivity envelope
+still includes the original frame uncertainty.
 
 In the vertical plane between these endpoints, RK4 integrates gravity and quadratic
 drag. A damped Newton solve recovers launch velocities that reach the bounce at its

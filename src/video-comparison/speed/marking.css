@@ -350,3 +350,14 @@
 
 .serve-marking-seek-status { display: flex; align-items: center; gap: 10px; min-height: 1.2em; color: var(--muted); padding-top: 6px; }
 .serve-marking-seek-status[role="alert"] { color: #ffd2ae; }
+.serve-marking .serve-contact-reference circle,
+.serve-marking .serve-contact-reference line {
+  fill: none;
+  stroke: #64edff;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 1px #032022);
+}
+.serve-marking .serve-contact-reference line { stroke-dasharray: 3 3; }
+.serve-marking .serve-marking-warning { color: #ffcca2; }
+.serve-marking-navigation > strong { color: #8be3ee; font-size: 12px; }
+.serve-marking footer small.serve-marking-warning { display: block; }

@@ -28,10 +28,22 @@ export type CourtMapping = {
   supports: Partial<Record<'netA' | 'netB', 'left' | 'right'>>;
 };
 export type BallMark = Point & { frame: number; radius: number };
+export type CourtLines = Partial<Record<CourtLine, CourtMark>>;
+export type CourtAnchor = 'first' | 'second';
+export type CourtMotion = {
+  enabled: boolean;
+  /** The first set remains in setup.lines so a fixed clip needs no migration. */
+  lines: CourtLines;
+  firstFrame?: number;
+  secondFrame?: number;
+};
 export type ServeSetup = {
   /** Centred radial correction; marks remain in original source coordinates. */
   lens?: number;
-  lines: Partial<Record<CourtLine, CourtMark>>;
+  lines: CourtLines;
+  motion?: CourtMotion;
+  /** Last visible ball centre in the same exposure as contact. */
+  streak?: BallMark;
   netSupports: 'doubles' | 'singles';
   contact?: BallMark;
   bounce?: BallMark;
@@ -66,7 +78,8 @@ export const newServeSetup = (): ServeSetup => ({
   showBallOverlay: true
 });
 export type SpeedSelection = {
-  kind: CourtLine | 'contact' | 'bounce' | 'flight';
+  kind: CourtLine | 'contact' | 'bounce' | 'flight' | 'streak' | 'courtFrame';
+  anchor?: CourtAnchor;
   frame: number;
 };
 export type SpeedInput = {
@@ -102,7 +115,30 @@ export type CalibrationInput = Pick<SpeedInput, 'setup' | 'width' | 'height'>;
 export type SpeedRequest =
   | { kind: 'calibrate'; input: CalibrationInput }
   | { kind: 'estimate'; input: SpeedInput };
+export type CameraMotion = {
+  method: 'two-frame';
+  firstFrame: number;
+  secondFrame: number;
+  firstFraction: number;
+  secondFraction: number;
+  second: Camera;
+  driftPixels: number;
+  extrapolated: boolean;
+};
+export type StreakFit = {
+  status: 'used' | 'too-short' | 'inconsistent';
+  frame: number;
+  frameSeconds: number;
+  displacementPixels: number;
+  residualPixels: number;
+  travelSeconds: number | null;
+  /** Positive means the ball left before the nominal centre of the frame. */
+  advanceSeconds: number;
+  nominalFlightSeconds: number;
+};
 export type SpeedResult = {
+  motion?: CameraMotion;
+  streakFit?: StreakFit;
   flightFit?: import('./flightFit').FlightFit;
   launchKph: number;
   rangeKph: [number, number];

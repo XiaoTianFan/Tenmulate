@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+  type PointerEvent
+} from 'react';
 import { markingToSource, markingToSurface } from './marking';
 import { SelectionMagnifier } from '../SelectionMagnifier';
 import { t } from '../../i18n/locale';
@@ -14,7 +22,11 @@ export const selectionName = (kind: Selection['kind']) =>
       ? 'Contact ball position'
       : kind === 'bounce'
         ? 'First bounce ball position'
-        : 'Flight correction ball position';
+        : kind === 'streak'
+          ? 'Streak end at contact'
+          : kind === 'courtFrame'
+            ? 'Choose reference frame'
+            : 'Flight correction ball position';
 export function SpeedSelection({
   selection,
   crop,
@@ -58,8 +70,7 @@ export function SpeedSelection({
     down.current = null;
     const id = pointer.current;
     pointer.current = null;
-    if (id !== null && surface.current?.hasPointerCapture(id))
-      surface.current.releasePointerCapture(id);
+    if (id !== null && surface.current?.hasPointerCapture(id)) surface.current.releasePointerCapture(id);
     setHolding(false);
   }, [dwell]);
   useLayoutEffect(() => {
@@ -71,9 +82,25 @@ export function SpeedSelection({
       down.current = null;
       pointer.current = null;
     };
-  }, [frame, lens, ready, selection.kind, crop.x, crop.y, crop.width, crop.height, mirrored, width, height, cancelGesture, dwell]);
+  }, [
+    frame,
+    lens,
+    ready,
+    selection.kind,
+    crop.x,
+    crop.y,
+    crop.width,
+    crop.height,
+    mirrored,
+    width,
+    height,
+    cancelGesture,
+    dwell
+  ]);
   useEffect(() => {
-    const hidden = () => { if (document.hidden) cancelGesture(); };
+    const hidden = () => {
+      if (document.hidden) cancelGesture();
+    };
     window.addEventListener('blur', cancelGesture);
     window.addEventListener('resize', cancelGesture);
     document.addEventListener('visibilitychange', hidden);
@@ -102,7 +129,8 @@ export function SpeedSelection({
     const pixelFloor =
       Math.ceil(
         Math.max(
-          width / (canvas.current?.width || width), height / (canvas.current?.height || height),
+          width / (canvas.current?.width || width),
+          height / (canvas.current?.height || height),
           Math.hypot((dx.x - center.x) * width, (dx.y - center.y) * height),
           Math.hypot((dy.x - center.x) * width, (dy.y - center.y) * height)
         ) * 4
@@ -136,7 +164,9 @@ export function SpeedSelection({
     // Keep the pointer ID until release: subsequent moves/up from this same
     // press must not change the confirmed point or become the next endpoint.
   };
-  useLayoutEffect(() => { confirm.current = finish; });
+  useLayoutEffect(() => {
+    confirm.current = finish;
+  });
   return (
     <>
       <div
@@ -238,13 +268,16 @@ export function SpeedSelection({
             </svg>
           ) : null}
           {line && first ? (
-            <i
-              className="serve-first-point"
-              style={{ left: `${first.x * 100}%`, top: `${first.y * 100}%` }}
-            />
+            <i className="serve-first-point" style={{ left: `${first.x * 100}%`, top: `${first.y * 100}%` }} />
           ) : null}
           {holding && ready ? (
-            <SelectionMagnifier crop={crop} point={aim} source={canvas} surface={surface} mirrored={mirrored} />
+            <SelectionMagnifier
+              crop={crop}
+              point={aim}
+              source={canvas}
+              surface={surface}
+              mirrored={mirrored}
+            />
           ) : null}
           {line ? (
             <output className="serve-placement-step" aria-live="polite">

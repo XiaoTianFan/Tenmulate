@@ -103,3 +103,49 @@ describe('cropped measurement coordinates', () => {
     }
   });
 });
+
+describe('two-frame serve annotation ownership', () => {
+  const setup = () => {
+    const s = applyServeMark(applyServeMark(newServeSetup(), 'contact', mark(30)), 'bounce', mark(60));
+    s.motion = { enabled: true, lines: {} };
+    return s;
+  };
+  const line = (f: number) => ({ ...mark(f), points: [{ x: .1, y: .5 }, { x: .8, y: .55 }] });
+  it('locks the streak to contact, keeps the bounce and drops the streak when contact moves', () => {
+    const s = setup();
+    expect(markingBounds(clip, s, 'streak')).toEqual({ start: 30, end: 30 });
+    expect(markingBounds({ ...clip, contact: 31 }, s, 'streak')).toBeNull();
+    expect(applyServeMark(s, 'streak', mark(31)).streak).toBeUndefined();
+    const next = applyServeMark(s, 'streak', mark(30));
+    expect(next.bounce).toBe(s.bounce);
+    expect(next.streak?.radius).toBe(1.25);
+    expect(applyServeMark(next, 'contact', mark(31)).streak).toBeUndefined();
+  });
+  it('uses the contact and bounce pictures by default and partitions lines on reframe', () => {
+    const s = setup();
+    expect(markingBounds(clip, s, 'near')).toEqual({ start: 30, end: 30 });
+    expect(markingBounds(clip, s, 'near', 'second')).toEqual({ start: 60, end: 60 });
+    expect(markingBounds(clip, s, 'courtFrame', 'second')).toEqual({ start: 31, end: 60 });
+    const a = applyServeMark(s, 'near', line(30));
+    const b = applyServeMark(a, 'near', line(60), 'second');
+    expect(b.lines.near?.frame).toBe(30);
+    expect(b.motion?.lines.near?.frame).toBe(60);
+    const c = applyServeMark(b, 'courtFrame', mark(52), 'second');
+    expect(c.motion?.lines).toEqual({});
+    expect(c.lines).toBe(a.lines);
+    expect(markingBounds(clip, c, 'near', 'second')).toEqual({ start: 52, end: 52 });
+    expect(applyServeMark(c, 'far', line(60), 'second').motion?.lines).toEqual({});
+    expect(b.motion?.secondFrame).toBeUndefined();
+    expect(applyServeMark(c, 'near', line(52), 'second').motion?.lines.near?.frame).toBe(52);
+  });
+  it('keeps same-frame marks when switching a mixed fixed set to two pictures', () => {
+    const s = setup();
+    s.motion!.enabled = false;
+    const fixed = applyServeMark(applyServeMark(s, 'near', line(31)), 'far', line(36));
+    fixed.motion!.enabled = true;
+    expect(markingBounds(clip, fixed, 'far')).toBeNull();
+    const grouped = applyServeMark(fixed, 'courtFrame', mark(31));
+    expect(Object.keys(grouped.lines)).toEqual(['near']);
+    expect(markingBounds(clip, grouped, 'far')).toEqual({ start: 31, end: 31 });
+  });
+});

@@ -91,9 +91,10 @@ schedule. Completed features belong in the user guide and architecture.
   radar and accurately measured camera/court geometry across real footage and
   physical mobile devices before making accuracy claims. Contact height is now
   derived conditional on an assumed depth inside the serving baseline; contact
-  depth and recording slowdown remain explicit assumptions. Across-frame marking
-  still requires a fixed camera; mild calibration residuals expand uncertainty
-  and gross discrepancies need correction. Manual centred radial correction and
+  depth and recording slowdown remain explicit assumptions. Two-frame calibration
+  estimates smooth drift. Nonlinear shake, rolling shutter, and uncertain exposure
+  during a contact streak still need validation. Mild calibration residuals expand
+  uncertainty and gross discrepancies need correction. Manual centred radial correction and
   intermediate-point lift fitting help with distortion and kick serves, but need
   real-world validation. Off-centre/strong fisheye distortion, sidespin, wind, camera
   motion and missing first bounces remain limitations. Partial courts work only with

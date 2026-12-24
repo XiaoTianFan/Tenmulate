@@ -3,7 +3,8 @@ import type { Point } from './types';
 export function solve(a: number[][], b: number[]): number[] {
   const n = b.length,
     m = a.map((row, i) => [...row, b[i]]);
-  const scale = Math.max(...a.flat().map(Math.abs));
+  let scale = 0;
+  for (const row of a) for (const v of row) scale = Math.max(scale, Math.abs(v));
   for (let c = 0; c < n; c++) {
     let pivot = c;
     for (let r = c + 1; r < n; r++) if (Math.abs(m[r][c]) > Math.abs(m[pivot][c])) pivot = r;
@@ -20,22 +21,43 @@ export function solve(a: number[][], b: number[]): number[] {
   }
   return m.map((row) => row[n]);
 }
-export function leastSquares(rows: number[][], values: number[]) {
-  const n = rows[0].length,
-    norms = Array.from({ length: n }, (_, i) => Math.sqrt(rows.reduce((s, r) => s + r[i] ** 2, 0)) || 1);
-  const scaled = rows.map((r) => r.map((v, i) => v / norms[i]));
-  return solve(
-    Array.from({ length: n }, (_, i) =>
-      Array.from({ length: n }, (_, j) => scaled.reduce((s, r) => s + r[i] * r[j], 0))
-    ),
-    Array.from({ length: n }, (_, i) => scaled.reduce((s, r, k) => s + r[i] * values[k], 0))
-  ).map((v, i) => v / norms[i]);
+/** The camera fitter solves thousands of 7- and 11-column systems while
+ * perturbing both sets of marks. Accumulate the symmetric normal equations in
+ * one pass, then scale rows/columns before the same pivoted solve. */
+export function leastSquares(rows: number[][], values: number[], damping = 0) {
+  const n = rows[0].length;
+  const gram: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
+  const rhs = new Array<number>(n).fill(0);
+  for (let k = 0; k < rows.length; k++) {
+    const r = rows[k];
+    for (let i = 0; i < n; i++) {
+      const a = gram[i],
+        v = r[i];
+      if (v === 0) continue;
+      rhs[i] += v * values[k];
+      for (let j = 0; j <= i; j++) a[j] += v * r[j];
+    }
+  }
+  // Levenberg damping adds one squared column norm on the diagonal,
+  // equivalent to appending scaled identity rows without allocating them.
+  if (damping) for (let i = 0; i < n; i++) gram[i][i] += damping * (gram[i][i] || 1);
+  const norms = gram.map((row, i) => Math.sqrt(row[i]) || 1);
+  for (let i = 0; i < n; i++) {
+    rhs[i] /= norms[i];
+    for (let j = 0; j <= i; j++) gram[j][i] = gram[i][j] /= norms[i] * norms[j];
+  }
+  return solve(gram, rhs).map((v, i) => v / norms[i]);
 }
 export function project(p: number[][], xyz: number[]): Point {
-  const q = p.map((row) => row[0] * xyz[0] + row[1] * xyz[1] + row[2] * xyz[2] + row[3]);
-  if (!q.every(Number.isFinite) || q[2] <= 1e-6)
+  const x = dot(p[0], xyz),
+    y = dot(p[1], xyz),
+    depth = dot(p[2], xyz);
+  if (!Number.isFinite(x + y + depth) || depth <= 1e-6)
     throw new Error('The reconstructed flight is behind the camera. Check court and net marks.');
-  return { x: q[0] / q[2], y: q[1] / q[2] };
+  return { x: x / depth, y: y / depth };
+}
+function dot(row: number[], xyz: number[]) {
+  return row[0] * xyz[0] + row[1] * xyz[1] + row[2] * xyz[2] + row[3];
 }
 export function atHeight(p: number[][], pixel: Point, z: number) {
   const rows = [p[0].map((v, i) => v - pixel.x * p[2][i]), p[1].map((v, i) => v - pixel.y * p[2][i])];

@@ -15,6 +15,7 @@ import { COLORS, type Anchor, type ClipMotion, type MotionTrack } from './analys
 import { manualSeries } from './analysis/series';
 import { setTrackAnchor } from './analysis/trajectory';
 import { FULL_CROP, normalizeCrop, type CropRect } from './crop';
+import { useServeCalibration } from './speed/useCourtCalibration';
 import { SpeedPanel } from './speed/SpeedPanel';
 import { SpeedMarkingModal } from './speed/SpeedMarkingModal';
 import { applyServeMark, markingBounds, type ServeMark } from './speed/marking';
@@ -58,6 +59,7 @@ export function ComparisonPane({ active, reviewActive, onServe, onEstimate, onMa
   const picture = useClipPreview(clip.file, clip.index, frame, reviewActive && !clip.error, canvas, value => presentation.present(clip.id, value));
   const sourceReady = picture.width > 0;
   const dimensions = sourceReady ? { width: picture.width, height: picture.height } : { width: 16, height: 9 };
+  const maps = useServeCalibration({ setup: serve, ...dimensions }, clip.index, active && sourceReady);
   const speedControls = useServeEstimate(clip.index ? {setup: serve, index: clip.index, ...dimensions, contact: clip.contact, ...excerpt} : undefined, active);
   useLayoutEffect(() => {
     onEstimate(clip.id, speedControls.result);
@@ -87,15 +89,15 @@ export function ComparisonPane({ active, reviewActive, onServe, onEstimate, onMa
     setSelection(value); wrap.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
   const selectSpeed = (value: ServeSelection) => {
-    if (!markingBounds(clip, serve, value.kind)) return;
+    if (!markingBounds(clip, serve, value.kind, value.anchor)) return;
     onPause(); setCropping(false); setSelection(null); setSpeedSelection(value);
   };
   const selectedSpeed = (mark: ServeMark) => {
     if (!speedSelection) return;
-    const kind = speedSelection.kind, bounds = markingBounds(clip, serve, kind);
+    const kind = speedSelection.kind, bounds = markingBounds(clip, serve, kind, speedSelection.anchor);
     if (!bounds || mark.frame < bounds.start || mark.frame > bounds.end) return;
     const contactFrame = kind === 'contact' && clip.contact !== mark.frame ? mark.frame : undefined;
-    onServe(previous => applyServeMark(previous, kind, mark), contactFrame);
+    onServe(previous => applyServeMark(previous, kind, mark, speedSelection.anchor), contactFrame);
     if (contactFrame === undefined) onFrame(mark.frame);
     setSpeedSelection(null);
   };
@@ -141,7 +143,7 @@ export function ComparisonPane({ active, reviewActive, onServe, onEstimate, onMa
           transformOrigin: mirrored && !cropping ? `${(crop.x + crop.width / 2) * 100}% 50%` : undefined }}>
           <canvas ref={element => { canvas.current = element; onCanvas(clip.id, element); }} className="comparison-playback-frame" hidden={!sourceReady} aria-label={t('Video: {name}', { name: clip.name })}/>
           {clip.motion && !cropping ? <MotionOverlay clip={clip} presentation={presentation} width={dimensions.width} height={dimensions.height}/> : null}
-          {clip.serve && !cropping && !selection && !speedSelection ? <SpeedOverlay setup={serve} result={speedControls.result} frame={displayed} index={clip.index} {...dimensions}/> : null}
+          {clip.serve && !cropping && !selection && !speedSelection ? <SpeedOverlay maps={maps} setup={serve} result={speedControls.result} frame={displayed} index={clip.index} {...dimensions}/> : null}
         </div>
         {selection ? <MotionSelection canvas={canvas} key={`${selection.id}:${selection.role}`} selection={selection} crop={crop} mirrored={mirrored} frame={frame} ready={sourceReady && !picture.error && displayed === frame && frame >= selectionMin && frame <= selectionMax} min={selectionMin} max={selectionMax} toolbar={selectionToolbar.current} onSelect={selected} onCancel={() => setSelection(null)}/> : null}
         {cropping ? <CropEditor crop={clip.crop} sourceAspect={dimensions.width / dimensions.height} viewportAspect={size.width / (size.height + 104)}
@@ -175,7 +177,7 @@ export function ComparisonPane({ active, reviewActive, onServe, onEstimate, onMa
           onClick={onContact}><Crosshair size={15}/>{t('Set contact')}</button>
       </div>
       <MotionPanel active={active} sourceReady={sourceReady} {...dimensions} clip={clip} frame={frame} view={timelineView} linked={linked} analysis={analysis} onEdit={onMotion} onSelect={select} onFrame={onFrame} onPause={onPause}/>
-      <SpeedPanel active={active} sourceReady={sourceReady} clip={clip} setup={serve} frame={frame} {...dimensions} controls={speedControls}
+      <SpeedPanel maps={maps} active={active} sourceReady={sourceReady} clip={clip} setup={serve} frame={frame} {...dimensions} controls={speedControls}
         onEdit={edit => { setSpeedSelection(null); onServe(edit); }} onSelect={selectSpeed} onPause={onPause}/>
       <div className="comparison-pane-footer"><span>{t('Local clip')}</span><div>
         <button aria-label={t('Move {name} left', { name: clip.name })} disabled={position === 0} onClick={() => onMove(-1)}><ArrowLeft size={14}/></button>
