@@ -1543,5 +1543,6 @@
   "Court colors": "场地配色",
   "Full view": "查看全景",
   "Enlarge contact": "放大击球点",
-  "The shift between reference frames is within marking uncertainty. Compare with Fixed camera before interpreting it as movement.": "两帧间的位移在标线误差范围内，可能来自标注偏差。可切回固定机位对照。"
+  "The shift between reference frames is within marking uncertainty. Compare with Fixed camera before interpreting it as movement.": "两帧间的位移在标线误差范围内，可能来自标注偏差。可切回固定机位对照。",
+  "The decoded picture does not match the selected frame. Retry the preview.": "解码画面与所选帧不符，请重试预览。"
 }

@@ -84,6 +84,57 @@ export async function seekNativeVideo(video: HTMLVideoElement, time: number, sig
   if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) throw new Error(DECODE_ERROR);
 }
 
+/** For paused review, verify the picture before it can be cached under the
+ * requested index. Some native decoders acknowledge the requested clock while
+ * presenting a different keyframe. Their callback may precede seeked, or lag it
+ * by a paint. Playback has its own presentation clock and never waits on this. */
+export async function seekReviewPicture(
+  video: HTMLVideoElement, index: FrameIndex, frame: number, signal: AbortSignal
+) {
+  const time = frameSeekTime(index, frame);
+  if (typeof video.requestVideoFrameCallback !== 'function' ||
+      typeof video.cancelVideoFrameCallback !== 'function')
+    return seekNativeVideo(video, time, signal);
+  signal.throwIfAborted();
+  const start = index.timestamps[frame], end = index.timestamps[frame + 1] ?? index.end;
+  let mismatched = false, matched = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let resume: (() => void) | undefined;
+  const finish = () => resume?.();
+  const check: VideoFrameRequestCallback = (_, { mediaTime }) => {
+    // Use the actual sample interval. A backend may stamp its end instead
+    // of its start, including the small interior seek offset (up to 1 ms).
+    if (Number.isFinite(mediaTime)) {
+      if (mediaTime >= start - .002 && mediaTime <= end + .002) {
+        matched = true;
+        finish();
+        return;
+      }
+      mismatched = true;
+    }
+    callback = video.requestVideoFrameCallback(check);
+  };
+  let callback = video.requestVideoFrameCallback(check);
+  try {
+    await seekNativeVideo(video, time, signal);
+    signal.throwIfAborted();
+    if (!matched) await new Promise<void>(resolve => {
+      // Paused/hidden players can omit callbacks. A missing report alone
+      // cannot establish a mismatch. Never block a scrub indefinitely.
+      resume = resolve;
+      signal.addEventListener('abort', finish, { once: true });
+      timer = setTimeout(finish, 120);
+    });
+    signal.throwIfAborted();
+    if (mismatched && !matched)
+      throw new Error('The decoded picture does not match the selected frame. Retry the preview.');
+  } finally {
+    video.cancelVideoFrameCallback(callback);
+    signal.removeEventListener('abort', finish);
+    clearTimeout(timer);
+  }
+}
+
 export async function* nativeFrames(file: File, index: FrameIndex, requests: FrameRequests, first: number, signal: AbortSignal, maxPixels?: number): AsyncGenerator<ReviewFrame> {
   const video = document.createElement('video'), url = URL.createObjectURL(file);
   let previousFrame = -1;

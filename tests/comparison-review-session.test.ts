@@ -119,13 +119,15 @@ describe('responsive paused review', () => {
     expect(card.present.mock.lastCall?.[0].frame).toBe(301);
     expect(native.fill).not.toHaveBeenCalled();
     card.session.setActive(false);
-    const modal = setup(reader(), card.file, card.pool, true);
+    const decoder = { ...reader(), nativeMode: true, useNative: vi.fn() };
+    const modal = setup(decoder, card.file, card.pool, true);
     modal.session.request(301);
     expect(modal.present.mock.lastCall?.[1]).toBe(false);
     await tick(600);
     expect(modal.present.mock.lastCall?.[1]).toBe(true);
     modal.session.request(302); await tick(600);
     expect(modal.source.get.mock.calls.map(c => c[0])).toEqual([301, 302]);
+    expect(decoder.useNative).toHaveBeenCalledTimes(2);
     expect(modal.source.fill).not.toHaveBeenCalled();
     modal.session.dispose();
     card.session.setActive(true); await tick(600);

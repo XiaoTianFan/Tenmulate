@@ -907,7 +907,10 @@ aspect preserved), with a **48 MiB aggregate budget across all clips** and at mo
 modal suspends its reader, so opening/closing the dialog can reuse those frames.
 The final owner releases the cache on clip removal. Lost canvas contexts invalidate
 cached pictures instead of presenting them. Metadata or `seeked` alone never
-publishes a picture; actual drawing publishes the source frame for annotations.
+publishes a picture. Where available, the native video frame callback cross-checks
+the presented picture against its indexed sample before paused review can cache it.
+A contradictory timestamp triggers a clean foreground retry. Missing callbacks on
+paused players use a bounded wait. Drawing publishes the source frame for annotations.
 
 Cache hits paint synchronously, even while a different foreground seek is pending.
 Uncached drag requests coalesce, and late results can populate the cache but cannot
@@ -916,7 +919,8 @@ picture refines to the usual review resolution. Marking prioritizes the selected
 picture over neighboring frames. Locked streak and court-line dialogs skip
 neighbor prefetch altogether. If one native seek already takes 180 ms or
 longer, the card and marker stop speculative seeks for that file while
-continuing to refine and cache requested frames. The modal owns its current full-detail snapshot
+continuing to refine and cache requested frames. On such files the marker uses
+a fresh native reader for each uncached measurement. The modal owns its current full-detail snapshot
 for lens changes. On close, the pool can keep the last two marking pictures
 across all clips for immediate reuse by subsequent markings. These count toward
 the same 48 MiB limit and leave at least a third for navigation. Removing a clip

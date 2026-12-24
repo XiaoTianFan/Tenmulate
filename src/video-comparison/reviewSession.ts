@@ -240,6 +240,10 @@ export class ReviewSession {
       } else {
         let sample: ReviewFrame;
         const foreground = kind === 'target' || this.options.retainDetail;
+        // Long-GOP native players can carry a stale keyframe across paused
+        // seeks. Isolate each requested measurement once this file proves slow.
+        if (this.options.retainDetail && this.cache.slowNativeSeek && this.source.nativeMode)
+          this.source.useNative?.();
         const started = performance.now();
         try {
           sample = await this.source.get(

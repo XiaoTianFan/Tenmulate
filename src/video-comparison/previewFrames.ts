@@ -1,6 +1,6 @@
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, type VideoSample } from 'mediabunny';
 import { frameSeekTime, type FrameIndex } from './timeline';
-import { mountNativeVideo, openNativeVideo, seekNativeVideo } from './nativeVideo';
+import { mountNativeVideo, openNativeVideo, seekReviewPicture } from './nativeVideo';
 import { mediaDeadline, MediaQueue, reviewSize } from './mediaResources';
 import type { ReviewFrame } from './videoFrames';
 
@@ -188,9 +188,14 @@ export class PreviewFrames {
       mountNativeVideo(this.video, this.nativeHost);
       this.url = URL.createObjectURL(this.file);
       await openNativeVideo(this.video, this.url, signal);
+      // A fresh, paused player has just settled on the initial picture. Avoid
+      // a second seek into frame zero, especially while priming a filmstrip.
+      if (this.index.timestamps[0] === 0 && this.video.currentTime === 0 &&
+          !this.video.seeking && this.video.readyState >= 2)
+        this.last = 0;
     }
     if (this.last !== frame) {
-      await seekNativeVideo(this.video, frameSeekTime(this.index, frame), signal);
+      await seekReviewPicture(this.video, this.index, frame, signal);
       this.last = frame;
     }
     signal.throwIfAborted();

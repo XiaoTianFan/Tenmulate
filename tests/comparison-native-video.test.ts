@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nativeFrames, openNativeVideo, seekNativeVideo, waitForMedia } from '../src/video-comparison/nativeVideo';
+import { nativeFrames, openNativeVideo, seekNativeVideo, seekReviewPicture, waitForMedia } from '../src/video-comparison/nativeVideo';
 import { createFrameIndex } from '../src/video-comparison/timeline';
 
 class Video extends EventTarget {
@@ -14,6 +14,41 @@ const index = createFrameIndex([0,0.04,0.1,0.12].map(timestamp => ({ timestamp, 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('native compatibility frame decoding', () => {
+  it('checks the presented sample before caching a native seek, including a late correction', async () => {
+    vi.useFakeTimers();
+    let present!: VideoFrameRequestCallback;
+    const cancel = vi.fn();
+    const element = Object.assign(new Video(), {
+      requestVideoFrameCallback: (cb: VideoFrameRequestCallback) => { present = cb; return 12; },
+      cancelVideoFrameCallback: cancel
+    });
+    const video = element as unknown as HTMLVideoElement;
+    const seek = (frame: number, signal = new AbortController().signal) =>
+      seekReviewPicture(video, index, frame, signal);
+    const show = (mediaTime: number) => present(0, { mediaTime } as VideoFrameCallbackMetadata);
+    const wrong = seek(2);
+    // Media time and the clock can disagree even if the seek succeeded.
+    show(1.73);
+    expect(element.currentTime).toBeCloseTo(.101);
+    const failed = expect(wrong).rejects.toThrow('does not match');
+    await vi.advanceTimersByTimeAsync(150); await failed;
+    const corrected = seek(1);
+    show(.43);
+    await vi.advanceTimersByTimeAsync(4);
+    show(.101); // End of the variable-length sample plus the 1 ms seek offset.
+    await corrected;
+    const early = seek(3);
+    show(.12); await early;
+    const hidden = seek(2);
+    await vi.advanceTimersByTimeAsync(150); await hidden;
+    const stop = new AbortController();
+    const interrupted = seek(1, stop.signal);
+    await vi.advanceTimersByTimeAsync(1);
+    stop.abort();
+    await expect(interrupted).rejects.toMatchObject({ name: 'AbortError' });
+    expect(cancel).toHaveBeenCalledTimes(5);
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it('lets the paused first picture settle before seeking directly to the requested impact', async () => {
     vi.useFakeTimers();
     let present!: FrameRequestCallback;

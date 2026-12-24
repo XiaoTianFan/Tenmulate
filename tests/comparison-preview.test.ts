@@ -112,6 +112,17 @@ describe('interactive export frame ownership', () => {
     await expect(request).rejects.toMatchObject({ name: 'AbortError' });
     expect(value.close).toHaveBeenCalledOnce(); expect(mock.inputs[0].dispose).toHaveBeenCalledOnce();
   });
+  it('uses the initial paused sample at zero but still seeks when returning to the start', async () => {
+    mock.track.canDecode.mockResolvedValue(false);
+    const video = new NativeVideo(), seek = vi.spyOn(video, 'currentTime', 'set');
+    vi.stubGlobal('document', { querySelector: () => null, body: { append: vi.fn() },
+      createElement: (tag: string) => tag === 'video' ? video : { getContext: () => ({ drawImage: vi.fn() }) } });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:video');
+    const reader = new PreviewFrames(new File([], 'slow.mp4'), index);
+    for (const i of [0,1,0]) (await reader.get(i)).close();
+    expect(seek.mock.calls.map(([time]) => time)).toEqual([frameSeekTime(index, 1), frameSeekTime(index, 0)]);
+    reader.dispose();
+  });
   it('keeps one native video alive after a runtime codec failure, then releases it and its URL', async () => {
     mock.getSample.mockRejectedValue(new Error('Decoder failure'));
     const video = new NativeVideo(), snapshots: any[] = [];
