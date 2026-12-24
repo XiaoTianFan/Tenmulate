@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v29
+`video` · **handoff** · v30
 
-Session `415c0633257f` · Until `2026-12-25 03:20:02` UTC
+Session `-` · Until `-` UTC
 
-PR #8 verifying approved frame ranges, recovered serve times, exact court audio and a checksummed offline engine with replay PR #30. Shared analysis unchanged.
+Skill PR #8 ready with replay PR #30. Clean install reproduced the edit and rendered 423 frames. Shared draft unchanged. Both CI runs passed.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
