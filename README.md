@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v22
+`video` · **active** · v23
 
-Session `415c0633257f` · Until `2026-12-24 21:02:14` UTC
+Session `415c0633257f` · Until `2026-12-24 21:38:22` UTC
 
-Browser round trip exposed a full-range MP4. Normalize replay output and audit sparse amateur tracks.
+POV and comparison MP4s passed decode and BT.709 checks. Verifying local-only uncertainty, coverage and exact source intervals with replay.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
