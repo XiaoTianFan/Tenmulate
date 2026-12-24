@@ -31,11 +31,12 @@ const [first, gap, changedEnds] = data.points;
 afterEach(() => vi.restoreAllMocks());
 
 describe('movable court camera', () => {
-  it('includes both players behind the baselines in the compact practice hall', () => {
+  it.each(['paris', 'timber-hall', 'covered-grass-arena', 'clay-stadium', 'hard-open-arena'] as const)(
+    'includes both players behind the baselines on the %s home view', venue => {
     const rad = Math.PI / 180, aspect = 16 / 9;
-    const camera = orbitCamera(parisHomeOrbit, aspect, true);
+    const camera = orbitCamera(venue === 'paris' ? parisHomeOrbit : homeOrbit, aspect, venue);
     const yaw = camera.yaw * rad, pitch = camera.pitch * rad;
-    expect(camera.behindBaseline + COURT.halfLength).toBeLessThan(18.5);
+    expect(camera.behindBaseline + COURT.halfLength).toBeLessThan(venue === 'paris' ? 18.5 : 20.41);
     expect(camera.eyeHeight).toBeLessThan(9.3);
     for (const z of [-13.45, 13.45]) for (const x of [-4, 4]) for (const y of [0, 2.1]) {
       const dx = x - camera.lateral, dz = z + COURT.halfLength + camera.behindBaseline;
@@ -44,6 +45,16 @@ describe('movable court camera', () => {
       const u = dx * Math.cos(yaw) - dz * Math.sin(yaw);
       const v = (y - camera.eyeHeight) * Math.cos(pitch) - ahead * Math.sin(pitch);
       expect(Math.max(Math.abs(u), aspect * Math.abs(v))).toBeLessThan(depth * Math.tan(camera.fov * rad / 2));
+    }
+  });
+
+  it('clips the camera ray below indoor lamps and roof beams even at steep elevations', () => {
+    for (const elevation of [22, 30, 45, 86]) {
+      const view = { x: 0, z: -2, azimuth: -24, elevation, radius: 25 };
+      expect(orbitCamera(view, 16/9, 'timber-hall').eyeHeight).toBeLessThan(7.9);
+      expect(orbitCamera(view, 16/9, 'covered-grass-arena').eyeHeight).toBeLessThan(7.5);
+      expect(orbitCamera(view, 16/9, 'clay-stadium').eyeHeight).toBeLessThan(9.7);
+      expect(orbitCamera(view, 16/9, 'hard-open-arena').eyeHeight).toBeGreaterThan(8);
     }
   });
 

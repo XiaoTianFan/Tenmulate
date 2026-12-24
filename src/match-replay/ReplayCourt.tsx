@@ -1,7 +1,7 @@
 import { memo, useMemo, type RefObject } from 'react';
 import { CourtViewport } from '../components/SharedCourt';
 import type { EnvironmentConfiguration } from '../domain/environment';
-import { courtMaterial } from './replayEnvironment';
+import { courtId, courtMaterial } from './replayEnvironment';
 import type { Orbit } from './orbit';
 import { ReplayGuide, type ReplayRenderer, type ReplayReader } from './guide';
 import type { reconstruct, ReplayFrame } from './timeline';
@@ -16,7 +16,7 @@ export const ReplayCourt = memo(function ReplayCourt({ timeline, offset, clock, 
   orbit?: RefObject<Orbit>; renderer: RefObject<ReplayRenderer | null>; onRigState: ReplayReader['onRigState'];
   timeline: ReturnType<typeof reconstruct>; offset: number; clock: RefObject<number>; guide: boolean;
 }) {
-  const paris = environment.hardCourtStyle === 'paris';
+  const venue = courtId(environment);
   const ribbon = useMemo(() => new ReplayGuide(), []);
   const reader = useMemo(() => {
     let lastMs = NaN, lastAspect = NaN, frame: ReplayFrame | null = null;
@@ -25,14 +25,14 @@ export const ReplayCourt = memo(function ReplayCourt({ timeline, offset, clock, 
       const ms = offset + clock.current;
       if (lastMs !== ms || lastAspect !== aspect || lastOrbit !== orbit?.current) {
         lastOrbit = orbit?.current;
-        frame = timeline.frameAt(ms, aspect, guide, lastOrbit, paris);
+        frame = timeline.frameAt(ms, aspect, guide, lastOrbit, venue);
         listener.current = frame?.camera ?? null;
         lastMs = ms;
         lastAspect = aspect;
       }
       return frame;
     } };
-  }, [timeline, offset, clock, guide, ribbon, orbit, renderer, onRigState, listener, paris]);
+  }, [timeline, offset, clock, guide, ribbon, orbit, renderer, onRigState, listener, venue]);
   return <CourtViewport camera={camera} surface={courtMaterial(environment)} environment={environment} replay={reader}
     trajectory={null} showTrajectory={false} loopTrajectory={false} highContrastBall running={false} resetToken={0} onMetrics={ignore}/>;
 });

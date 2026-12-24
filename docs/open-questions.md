@@ -21,7 +21,12 @@ schedule. Completed features belong in the user guide and architecture.
   Camera, footwork and grip are estimates. The simulator models one alternate
   shot. Doubles, live account retrieval, inferred replies and automatic scores
   remain outside this format. Export on phones depends on WebGL resources,
-  browser encoder availability and memory. Long selections may need splitting.
+  browser encoder availability and storage quota. Direct writes and private
+  browser storage can handle larger selections. Check real iOS/Android limits.
+  A mapped editor MP4 needs the matching approved cut. Unknown footage and
+  arbitrary transcoded edits have no reliable source clock. Test camera heights
+  and lower-confidence drawings on more independent club recordings before
+  treating any single-camera reconstruction as a measurement.
   Timing precision of the original review limits the contact alignment.
 - **Video comparison:** nine high-resolution/high-frame-rate videos require
   target-device decoder and memory testing. Shared decoded-frame playback preserves

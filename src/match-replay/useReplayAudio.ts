@@ -11,13 +11,21 @@ import type { reconstruct, ReplayFrame } from './timeline';
 import type { useReplayClock } from './useReplayClock';
 
 export function useReplayAudio(active: boolean, playback: ReturnType<typeof useReplayClock>, waiting: boolean,
-  environment: EnvironmentConfiguration, timeline: ReturnType<typeof reconstruct>, point: Point, branch: Alternative | null) {
+  environment: EnvironmentConfiguration, timeline: ReturnType<typeof reconstruct>, point: Point, branch: Alternative | null,
+  slice?: { startMs: number; endMs: number }) {
   const { audioLevels, soundEnabled, setSoundEnabled, crowdEnabled } = useAudioSettings();
   const status = useSyncExternalStore(practiceAudio.subscribe, practiceAudio.getSnapshot);
   const levels = useMemo(() => crowdEnabled ? audioLevels : { ...audioLevels, crowd: 0 }, [audioLevels, crowdEnabled]);
   const { running, onTick, speed } = playback;
   const playing = running && !waiting && point.coverage !== 'gap';
-  const cues = useMemo(() => replayCues(point, timeline.hits, branch), [point, timeline, branch]);
+  const cues = useMemo(() => {
+    const events = replayCues(point, timeline.hits, branch);
+    if (!slice || branch) return events;
+    return events.flatMap(event => {
+      const time = point.startMs! + event.time * 1000;
+      return time >= slice.startMs && time < slice.endMs ? [{ ...event, time: (time - slice.startMs) / 1000 }] : [];
+    });
+  }, [point, timeline, branch, slice]);
   const camera = useRef<ReplayFrame['camera'] | null>(null);
 
   // The app retains the replay tab. Release the shared audio graph when

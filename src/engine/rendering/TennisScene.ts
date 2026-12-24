@@ -429,7 +429,9 @@ export class TennisScene {
     this.replay = read;
   }
 
-  replayReadiness(): 'loading' | 'ready' | 'error' {
+  replayReadiness(needPartner = false): 'loading' | 'ready' | 'error' {
+    // A local client can configure and render before React commits the orbit reader.
+    if (needPartner && !this.replay?.orbit) return 'loading';
     const assets = this.replayAssets();
     return assets === 'ready' && !this.replayStartup.ready ? 'loading' : assets;
   }

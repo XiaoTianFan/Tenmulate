@@ -6,7 +6,8 @@ import type { CameraConfiguration } from '../engine/rendering/TennisScene';
 import { knotPosition } from './flight';
 
 const deg = Math.PI / 180;
-const setback = .86;
+export type EyeSettings = { height: number; setback: number; fov: number; tracking: number };
+export const defaultEye: EyeSettings = { height: 1.64, setback: .86, fov: 0, tracking: 1 };
 const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
 
 /** Keep both player positions inside the renderable half of the venue. */
@@ -18,8 +19,9 @@ export function validFeet(p: Position | null, near: boolean): p is Position {
  * fixed contact anchor so the eye never chases a fast ball past the shoulder.
  * No integration state is required for seeking or for playing at another speed. */
 export function playerEye(feet: Vec3, opponent: Vec3 | null, aspect: number, ms: number,
-  contact?: ViewShot, incoming?: ViewShot, until?: number, toss?: Vec3 | null, airborne?: Vec3 | null): CameraConfiguration {
-  const eye = contactView(feet, opponent, aspect, ms, contact, incoming, until);
+  contact?: ViewShot, incoming?: ViewShot, until?: number, toss?: Vec3 | null, airborne?: Vec3 | null,
+  settings: EyeSettings = defaultEye): CameraConfiguration {
+  const eye = contactView(feet, opponent, aspect, ms, settings, contact, incoming, until);
   const high = toss ?? (airborne && airborne.y > 2.05 ? airborne : null);
   if (!high) return eye;
 
@@ -36,9 +38,9 @@ export function playerEye(feet: Vec3, opponent: Vec3 | null, aspect: number, ms:
   return { ...eye, pitch, fov: Math.min(135, 2 * Math.atan(vertical * aspect) / deg) };
 }
 
-function contactView(feet: Vec3, opponent: Vec3 | null, aspect: number, ms: number,
+function contactView(feet: Vec3, opponent: Vec3 | null, aspect: number, ms: number, { setback, height }: EyeSettings,
   contact?: ViewShot, incoming?: ViewShot, until?: number): CameraConfiguration {
-  const position = { lateral: feet.x, behindBaseline: -COURT.halfLength - feet.z + setback, eyeHeight: 1.64 };
+  const position = { lateral: feet.x, behindBaseline: -COURT.halfLength - feet.z + setback, eyeHeight: height };
   const aim = cameraLookAtCourtPoint(position, { x: opponent?.x ?? 0, y: 1.1, z: opponent?.z ?? 12 });
   let yaw = aim.yaw * .82, pitch = Math.max(-12, aim.pitch - 4);
   let fov = Math.min(108, Math.max(60, 2 * Math.atan(.4 * aspect) / deg));

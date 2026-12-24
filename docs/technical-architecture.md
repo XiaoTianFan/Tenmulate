@@ -531,12 +531,15 @@ from TV transport. Screen mirroring remains a device/receiver function.
 
 ## Match replay, free camera and video export
 
-The nine-point Paris example opens on a fresh replay visit or when the
-user clears an import. The YM handoff takes priority. The example,
-local imports and YM transfers use a single reconstruction path for both
-interactive playback and export. The example includes the recording's size,
-duration and SHA-256 so that an exact local file can be used for stacked
-export. The recording itself stays outside the app.
+An ordinary visit starts in `ReplayEntry` with two actions. No player, renderer
+or example is mounted. A user choosing the example triggers a dynamic import.
+Its chunk is excluded from service worker precache and can be cached after
+that first explicit use. A failed import or transfer offers the two actions
+again. A valid YM handoff still takes priority. Closing a match returns to
+the empty state. Local imports, the opt-in demo, agent jobs and YM transfers
+use the same reconstruction and movie renderer. The example's ID or recording
+digest identifies it even when selected as a file. The UI requires a separate
+demo confirmation, labels the output and rejects that source for agent jobs.
 
 Replay stores only scene preferences per starting court and the trajectory
 switch in local storage. It validates preferences on read and falls back to
@@ -611,8 +614,9 @@ the near player with an independent mixer on the same neutral rig. The
 near side solves its strokes in the far-side coordinate frame and rotates
 the result by half a turn. A visible server's palm anchors the illustrative
 toss before release. Returning to first person hides the near body and
-shadow. Video capture samples the same first-person frames even if the
-viewer opens export from 3D.
+shadow. In 3D, capture waits for both rigs and samples the chosen orbit.
+Orbit constraints keep the lens inside the venue. First person needs only
+the opponent. A camera change during inspection preserves source time.
 
 Extra travel, acceleration and stroke speed are scoped to
 replay. Normal practice keeps its movement limits. The optional Paris hall
@@ -641,7 +645,7 @@ leaving replay or losing the graphics context cancels pending work. During
 graphics recovery the interactive clock holds its position. Browsers without
 the extension use the ordinary render path.
 
-The transport reads the presentation clock relative to the point start.
+The transport reads the presentation clock relative to the selected clip.
 It keeps the original millisecond origin for seeks, frame samples and labels.
 The renderer reads the clock every frame while React updates the transport
 at most 30 times per second during playback. It reuses a paused frame and
@@ -672,6 +676,107 @@ digest, viewer, point, shot and source time. `resolveCourtFlight` checks the
 net and landing for a single alternative. Its transport has a separate clock
 and stores the source cursor for restoration. There is no scoring side effect.
 
+### Local replay agent
+
+On an active top-level `/match-replay` page, `window.tenmulateReplay` version 1
+is available before any selection. It accepts native `File` objects. Use a
+trusted build and an explicitly authorized browser context. This is an
+in-page API, with the same trust boundary as other code in that page. There
+is no local HTTP listener, path lookup, URL importer, automatic clipboard
+read or message bridge for agents. The separate YM protocol is unchanged.
+Manual, demo and pending YM sessions cannot be replaced through this API.
+
+The following example assumes independent local digests, a known viewer ID,
+an empty page and caller-provided `File` objects. The caller implements
+`checkPlan` and `saveAndVerify`. Use the reviewed editor client for a complete
+command that also checks video decode and publishes a portable MP4.
+
+```js
+const api = window.tenmulateReplay
+if (api?.version !== 1 || api.status().state !== 'empty') throw Error('Use an empty replay page')
+const loaded = await api.load({ analysis, sha256, cues, cuesSha256 })
+const key = { session: loaded.session, sha256: loaded.sha256 }
+try {
+  if (loaded.sha256 !== sha256 || loaded.source !== 'agent') throw Error('Source mismatch')
+  const plan = api.configure(key, {
+    viewer: 'A', layout: 'comparison', first: 1, last: loaded.pointCount,
+    width: 960, fps: 30, speed: 1, guide: true, audio: false,
+    cut: 'compact', actor: 'both', stroke: 'all', minShots: 1,
+    leadMs: 850, tailMs: 650, projections: false,
+    camera: { height: 1.64, setback: 0.86, fov: 0, tracking: 1 }
+  })
+  await checkPlan(plan)
+  const { file, receipt } = await api.render(key, original)
+  await saveAndVerify(file, receipt)
+} finally {
+  await api.release(key)
+}
+```
+
+Omit both cues fields if unused. `load` checks the digest in a worker and
+returns the session, analysis ID, revision, point count, document digest,
+recording digest and optional cues digest. Use the returned session and
+digest together for every job operation. `status()` exposes state and progress.
+`configure` validates one-based inclusive bounds and returns the source
+clips, output frame spans, settings, skipped points and track, viewpoint and
+selection counts. Reject a stale ID, hash, duration, empty selection or
+unexplained loss before rendering. The user can cancel or take over the
+review. For interactive handoff use `await api.open(key)`. Pass the exact
+recording as a second argument for a configured comparison. Its length,
+digest and video clock are checked before transferring control and again at
+export. On success discard the key. The result includes `opened: true`,
+`rendered: false`, `sha256` and `attachedSha256` (null without media).
+The handoff keeps the selection and optional local file in that visit only.
+Failed verification leaves the agent in control so it can correct the input.
+
+| Field | Accepted values |
+| --- | --- |
+| `layout` | `pov` or `court` without media. `comparison` or `court-comparison` with one verified file. |
+| `cut` | `full`, `compact`, `highlights` or `editor` with a bound edit. Lead and tail are 0–10000 ms. Minimum shots 1–512. |
+| `retainTiming` | Optional boolean for `full` or `editor` comparisons. Keep the verified video with discrete event diagrams during unsupported flights. |
+| `projections` | Optional boolean. Enable only by request with local cues. The default uses reviewed tracks. |
+| `actor`, `stroke` | `both`, `viewer` or `opponent`. `all`, `serve`, `return`, `forehand`, `backhand`, `volley` or `overhead`. Filters apply only to highlights. |
+| Output | Width 640, 960, 1280 or 1920, 30 or 60 fps, 0.25–2× speed. Audio requires a comparison at 1×. |
+| `camera` | Eye height 1.1–2.3 m, setback 0–2.5 m, horizontal field 50–135° or 0 for automatic, tracking 0–1. |
+| `orbit` | Optional in court views. Target `x` ±9 m and `z` ±18 m, `azimuth` ±180°, `elevation` 1–86°, `radius` 1.5–29 m. |
+
+`render` checks media bytes before encoding. `cancel(key)` interrupts the
+current render. A successful receipt includes the plan, byte count, codec,
+movie SHA-256 and separate `verifiedOriginal` and `verifiedEdit` flags. Read
+and verify the returned file before `release` disposes of temporary storage.
+Never report a completed delivery from a site URL or an agent state. The
+client must verify its saved copy, decode, timebase, dimensions and selected
+audio. The opt-in `node scripts/check-replay-agent.mjs` test uses Playwright
+only against a loopback production preview, with no external requests.
+
+### Local replay cues
+
+`tenmulate-replay-cues/v1` is an optional file of at most 8 MiB bound to
+the exact analysis bytes, revision and ID. `reviewCues.ts` rejects unknown
+fields and checks player, point, shot, contact and cut membership. The file
+can supply hands, accepted speed and spin evidence, phases, response cues,
+support positions, second bounces and continuity. A verified in-serve with an
+unknown attempt can appear before a linked return in a partial point. This
+presentation-only serve keeps a null ordinal. It cannot change coverage in
+the source, issue a chart identity or anchor a simulated branch.
+
+`projections` defaults to false. When explicitly enabled it can draw labelled,
+lower-confidence estimates from the local file. A sensitivity screen and a
+held-out image check can reject a projection even when its trajectory looks
+plausible. No estimate replaces the shared track or feeds a score or metric.
+The browser keeps sequence breaks at missing contacts, terminal events and
+source edits. `movement.ts` uses accepted supports inside those spans.
+
+Only an optional `editor` entry adds another video clock. It carries the MP4
+digest, length, duration and chronological intervals. Each interval maps
+`[fromMs, toMs)` of one reviewed point onto an equal-length `[inMs, outMs)`
+of the approved cut. An unselected point or inserted hold can create a gap on
+either clock. Intervals never overlap, reverse order or bridge a missing
+source range. The pose stays on the source clock. Video and AAC use the edit
+clock only for the explicit editor cut. No addresses, account identifiers,
+local filenames, score approvals or editor snapshots enter this file. Keep it
+out of YM, the follow folder and the shared analysis.
+
 ### Local replay export
 
 Opening a match never starts a video job. The export dialog loads the
@@ -684,7 +789,14 @@ resolver. The POV-only layout requires no original file.
 the selected segments and keeps the original on its presentation timestamps,
 including variable frame rate. The closest output tick samples the exact
 racket pose at contact. Partial points keep only the supplied interval.
-Gap, timing-only and unavailable viewpoints are skipped. The renderer borrows
+Gaps are always omitted. Normally intervals without a usable viewpoint
+and flight are also skipped. With `retainTiming`, a verified comparison
+can include these intervals if at least one timed hit exists. The lower
+panel shows only available events up to the current time, discrete positions
+at contact and known bounces. Unknown ends suppress the map. In the receipt,
+`coverage.timingClips` counts whole diagram intervals, `renderedTimingOnly`
+counts unsupported contacts (including mixed clips) and `selected` counts
+3D contacts. A diagram-only comparison does not require WebGL. For 3D the renderer borrows
 the current WebGL context exclusively, renders deterministic ticks and
 releases its canvas on success, failure or cancellation. Per-point timelines
 are replaced at cuts. No array of raw video frames is retained.
@@ -696,7 +808,11 @@ during encoding and after muxing. A narrower range can fit the budget.
 Where the File System Access API allows, a separate user gesture selects
 the extension and destination for a 2 MiB chunked stream. Only a successful
 finalize commits the browser's writable file. Cancellation aborts it even
-when the muxer closes its own target. No file handle is persisted.
+when the muxer closes its own target. A second route uses an origin-private
+temporary file on compatible browsers and checks estimated quota first. The
+dialog removes it when closed and the agent removes it on cancellation or
+release. A browser crash can leave temporary files. No user file handle is
+persisted. Large jobs fail explicitly if no adequate destination is available.
 
 Replay effects use the same impact palette, camera orientation and venue
 response as playback. The exporter renders stereo at 48 kHz in two-second

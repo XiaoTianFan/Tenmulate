@@ -4,8 +4,9 @@ import { t } from '../i18n/locale';
 import type { ExportPlan, ExportSelection } from './exportPlan';
 import { letter, playerName, pointName, shotName } from './labels';
 import { shotIndex, type ReplayFrame } from './timeline';
+import { drawTiming } from './timingPanel';
 
-const yellow = '#ffeb36', mint = '#73f1d0';
+const yellow = '#ffeb36';
 const dark = 'rgba(4, 13, 23, .86)';
 type Pen = CanvasRenderingContext2D;
 
@@ -14,7 +15,7 @@ function label(ctx: Pen, text: string, y: number, dot?: string, right = false) {
   const length = Math.ceil(ctx.measureText(text).width) + (dot ? 47 : 30);
   const x = right ? 940 - length : 20;
   ctx.beginPath();
-  ctx.roundRect(x, y, length, 35, 9);
+  ctx.rect(x, y, length, 35);
   ctx.fillStyle = dark;
   ctx.fill();
   if (dot) {
@@ -58,15 +59,24 @@ export function drawOverlay(ctx: Pen, data: Match, plan: ExportPlan, selection: 
   const { viewer, stacked } = selection;
   ctx.save();
   ctx.scale(plan.width / 960, plan.width / 960);
-  if (stacked) {
-    label(ctx, t('Original recording'), 18, mint);
-    ctx.fillStyle = '#09131d';
-    ctx.fillRect(0, 538, 960, 2);
+  // Keep every pixel of the supplied panel available for scoreboards,
+  // captions and speed displays. Group all labels on the reconstruction.
+  if (stacked) ctx.translate(0, 540);
+  const timing = stacked && selection.retainTiming && (segment.timing || !frame ||
+    (shot && !frame.beforeHit && !frame.hasFlight));
+  if (timing) {
+    ctx.fillStyle = '#08131d';
+    ctx.fillRect(0, 0, 960, 540);
   }
   let role = '';
   if (point.serverId) role = '  ·  ' + (point.serverId === viewer ? t('Serving') : t('Returning'));
-  label(ctx, pointName(index) + role, stacked ? 484 : 18, undefined, true);
-  if (stacked) ctx.translate(0, 540);
+  const source = !stacked ? '' : (plan.editor ? t('Editor cut') : t('Original recording')) + ' · ';
+  label(ctx, source + pointName(index) + role, 18, undefined, true);
+  if (timing) {
+    drawTiming(ctx, data, index, viewer, timeMs, segment.startMs, segment.endMs, !!selection.demo);
+    ctx.restore();
+    return;
+  }
   if (!frame) {
     ctx.fillStyle = '#e7f3ff';
     ctx.font = '500 22px system-ui, sans-serif';
@@ -74,9 +84,15 @@ export function drawOverlay(ctx: Pen, data: Match, plan: ExportPlan, selection: 
     ctx.fillText(t('Player position unavailable'), 480, 270);
     ctx.textAlign = 'left';
   } else highlightBall(ctx, frame);
-  label(ctx, t('{player} · First person', { player: playerName(data, viewer) }), 18, yellow);
-  label(ctx, frame?.estimatedPlayers ? t('Reconstruction · Estimated positions') : t('Reconstruction'), stacked ? 18 : 484, undefined, true);
-  if (shot && frame?.ball) label(ctx, letter(data, shot.playerId) + '  ·  ' + shotName(shot), 484, shot.playerId === viewer ? yellow : mint);
+  const view = selection.orbit ? t('3D court · {player} end', { player: playerName(data, viewer) })
+    : t('{player} · First person', { player: playerName(data, viewer) });
+  label(ctx, (selection.demo ? t('Demo') + ' · ' : '') + view, 18, yellow);
+  label(ctx, frame?.projection ? t('Lower-confidence reconstruction') : frame?.estimatedPlayers
+    ? t('Reconstruction · Estimated positions') : t('Reconstruction'), 484, undefined, true);
+  if (shot && frame?.ball && !frame.beforeHit)
+    label(ctx, letter(data, shot.playerId) + '  ·  ' + shotName(shot), 484, shot.playerId === viewer ? yellow : '#73f1d0');
+  else if (shot && frame && !frame.beforeHit && !frame.ball && !frame.hasFlight)
+    label(ctx, t('No ball track'), 484);
   ctx.fillStyle = 'rgba(0, 0, 0, .45)';
   ctx.fillRect(0, 536, 960, 4);
   ctx.fillStyle = yellow;

@@ -12,14 +12,14 @@ export function timestamp(ms: number, digits = 3) {
 
 /** The scene reads the full-resolution clock. React only refreshes the
  * transport at 30 Hz. A seek commits immediately, including while paused. */
-export function useReplayClock(active: boolean, length: number, initial: number, onEnd: () => void, waiting = false) {
+export function useReplayClock(active: boolean, length: number, initial: number, onEnd: () => void, waiting = false, initialSpeed = 1) {
   const clock = useRef(initial);
   const onTick = useRef<((from: number, to: number, includeStart: boolean) => void) | null>(null);
   const includeStart = useRef(true);
   const [elapsed, setElapsed] = useState(initial);
   const [running, setRunning] = useState(false);
   const [restart, setRestart] = useState(0);
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useState(initialSpeed);
   const seek = useCallback((ms: number, play = false) => {
     includeStart.current = true;
     clock.current = ms;

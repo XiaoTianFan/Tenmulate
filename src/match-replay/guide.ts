@@ -36,7 +36,7 @@ export type ReplayCapture = {
 };
 export type ReplayRenderer = {
   beginReplayCapture: (width: number, height: number) => ReplayCapture;
-  replayReadiness: () => 'loading' | 'ready' | 'error';
+  replayReadiness: (needPartner?: boolean) => 'loading' | 'ready' | 'error';
 };
 export type ReplayReader = {
   orbit?: boolean;

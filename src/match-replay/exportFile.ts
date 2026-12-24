@@ -12,15 +12,15 @@ const pickerWindow = () => window as Window & { showSaveFilePicker?: Picker };
 export const diskAvailable = () => typeof window !== 'undefined' && window.top === window &&
   typeof pickerWindow().showSaveFilePicker === 'function';
 
-export function outputName(codec: ReplayCodec) {
-  return codec === 'avc' ? 'tenmulate-replay.mp4' : 'tenmulate-replay.webm';
+export function outputName(codec: ReplayCodec, demo = false) {
+  return (demo ? 'tenmulate-DEMO-paris' : 'tenmulate-replay') + (codec === 'avc' ? '.mp4' : '.webm');
 }
 
 // Must run inside a user click, before a lazy import can consume activation.
-export async function chooseReplayFile(codec: ReplayCodec, recording?: File) {
+export async function chooseReplayFile(codec: ReplayCodec, recording?: File, demo = false) {
   const ext = codec === 'avc' ? 'mp4' : 'webm';
   const handle = await pickerWindow().showSaveFilePicker!({
-    suggestedName: outputName(codec), excludeAcceptAllOption: true,
+    suggestedName: outputName(codec, demo), excludeAcceptAllOption: true,
     types: [{ description: ext.toUpperCase(), accept: { ['video/' + ext]: ['.' + ext] } }],
   });
   if (!handle.name.toLowerCase().endsWith('.' + ext) || handle.name.toLowerCase() === recording?.name.toLowerCase()) {

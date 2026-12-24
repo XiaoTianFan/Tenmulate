@@ -3,7 +3,7 @@ import { cameraLookAtCourtPoint } from '../domain/camera';
 import { COURT } from '../domain/court';
 import type { Vec3 } from '../domain/vector';
 import type { CameraConfiguration } from '../engine/rendering/TennisScene';
-import { playerEye, validFeet } from './camera';
+import { defaultEye, playerEye, validFeet, type EyeSettings } from './camera';
 import { knotPosition, vec, type Flight } from './flight';
 
 const rad = Math.PI / 180;
@@ -19,13 +19,13 @@ type Look = {
   toss?: Vec3 | null;
 };
 
-function compose(ms: number, aspect: number, state: Look) {
+function compose(ms: number, aspect: number, state: Look, settings: EyeSettings) {
   const { feet, opponent, ball, incoming, contact, next, outgoing, toss } = state;
   // A terminal overhead miss or a cut may leave an unbounded airborne
   // track. Do not whip the lens skyward to follow its final sample.
   const inPlay = next && (incoming ?? outgoing)?.samples?.at(-1)?.[0];
   const follow = next && inPlay && inPlay >= next.tMs - 100;
-  const eye = playerEye(feet, opponent, aspect, ms, contact, incoming, next?.tMs, toss, follow ? ball : null);
+  const eye = playerEye(feet, opponent, aspect, ms, contact, incoming, next?.tMs, toss, follow ? ball : null, settings);
   let { yaw, pitch, fov, eyeHeight } = eye;
   const strike = contact?.samples?.[0];
   if (strike) {
@@ -174,7 +174,7 @@ export function eyePath(shots: readonly ViewShot[], connected: (index: number) =
 /** Symmetric look-ahead in source time. Cache a bounded neighbourhood of the
  * current playhead, so a cold seek, slow motion, and 30/60 fps export agree.
  * Never integrate from the previous displayed frame or across a point cut. */
-export function planGaze(start: number, end: number, read: (ms: number) => Look | null) {
+export function planGaze(start: number, end: number, read: (ms: number) => Look | null, settings = defaultEye) {
   const cache = new Map<number, CameraConfiguration | null>();
   const lenses = new Map<number, number>();
   const step = 32;
@@ -184,7 +184,7 @@ export function planGaze(start: number, end: number, read: (ms: number) => Look 
     let item = cache.get(sample);
     if (item === undefined) {
       const state = read(sample);
-      item = state && compose(sample, ratio, state);
+      item = state && compose(sample, ratio, state, settings);
       if (cache.size >= 128) cache.delete(cache.keys().next().value!);
       cache.set(sample, item);
     }
@@ -220,9 +220,13 @@ export function planGaze(start: number, end: number, read: (ms: number) => Look 
       fov += w * lens(i);
       weight += w;
     }
-    const base = playerEye(feet, null, aspect, ms);
+    const base = playerEye(feet, null, aspect, ms, undefined, undefined, undefined, null, null, settings);
     const stable = (v: number) => Math.round(v * 1e8) * 1e-8;
-    return weight ? { ...base, eyeHeight: stable(height / weight), yaw: stable(yaw / weight), pitch: stable(pitch / weight),
-      fov: stable(fov / weight) } : base;
+    // Stabilize the head independently of footwork. A fixed lens also
+    // disables automatic widening near the racket.
+    const track = (rest: number, total: number) => !weight ? rest :
+      stable(rest + settings.tracking * (total / weight - rest));
+    return { ...base, eyeHeight: track(base.eyeHeight, height), yaw: track(base.yaw, yaw),
+      pitch: track(base.pitch, pitch), fov: settings.fov || track(baseFov(aspect), fov) };
   };
 }

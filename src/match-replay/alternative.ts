@@ -23,6 +23,8 @@ export function options(shot: Shot, hit: ViewShot | undefined, viewer: string, s
 // Horizontal distances are invariant to switching ends. Depth changes sign.
 export function hitterChoices(shot: Shot, hit: ViewShot | undefined, viewer: string, surface: string): readonly Choice[] {
   const contact = hit?.samples?.[0];
+  // A local opening has no shared simulation anchor.
+  if (shot.stroke === 'serve' && shot.attempt === null) return [];
   if (!hit || !contact || surface === 'other' || surface === 'unknown') return [];
   const near = hit.actor === viewer;
   const feet = near ? hit.viewer : hit.opponent;

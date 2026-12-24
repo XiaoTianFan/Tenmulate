@@ -5,9 +5,11 @@ import { Modal } from '../components/Modal';
 import { t } from '../i18n/locale';
 import { importMatch, validDigest, type ImportSource } from './import';
 import { appendPoints, folderPicker, readRevision, type FollowError, type PointFolder } from './follow';
+import { readCues, type LocalCues } from './reviewCues';
 
-export type ReplaySource = 'demo' | 'ym' | ImportSource['kind'];
-export const messages: Record<FollowError, string> = {
+export type ReplaySource = 'demo' | 'ym' | 'agent' | ImportSource['kind'];
+export const messages: Record<FollowError | 'cues', string> = {
+  cues: 'Choose replay cues for this exact revision or remove the optional file.',
   continuity: 'This file changes earlier points or skips a revision. Open it separately to replace the replay.',
   folder: 'Choose a local review folder containing r0000000001.json and allow read access.',
   size: 'This file exceeds the {size} MiB limit.',
@@ -25,12 +27,15 @@ export function ImportDialog({ close, accept, current, append, dropped }: {
   append?: (next: MatchPackage) => void;
   dropped?: File;
   close: () => void;
-  accept: (bundle: MatchPackage, source: ReplaySource, folder?: PointFolder) => void;
+  accept: (bundle: MatchPackage, source: ReplaySource, folder?: PointFolder, cues?: LocalCues,
+    initial?: undefined, analysisName?: string) => void;
 }) {
   const [kind, setKind] = useState<ImportSource['kind']>('editor');
   const [file, setFile] = useState<File | undefined>(dropped);
   const [digest, setDigest] = useState('');
-  const [error, setError] = useState<FollowError>();
+  const [error, setError] = useState<FollowError | 'cues'>();
+  const [cues, setCues] = useState<File>();
+  const cueInput = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const task = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => task.current?.abort(), []);
@@ -65,12 +70,21 @@ export function ImportDialog({ close, accept, current, append, dropped }: {
     if (controller.signal.aborted) return;
     const value = extend && current && 'match' in result ?
       await appendPoints(current, result.match, controller.signal) : result;
+    let extra: LocalCues | undefined;
+    if ('match' in value && cues) {
+      try { extra = await readCues(cues, value.match, controller.signal); }
+      catch {
+        if (controller.signal.aborted) return;
+        task.current = null; setReading(false); setError('cues');
+        return;
+      }
+    }
     if (controller.signal.aborted) return;
     task.current = null;
     setReading(false);
     if ('error' in value) setError(value.error);
     else if (extend && append) append(value.match);
-    else accept(value.match, kind);
+    else accept(value.match, kind, undefined, extra, undefined, file.name);
   };
 
   return <Modal title={t('Import match')} onClose={close} actions={<>
@@ -82,7 +96,7 @@ export function ImportDialog({ close, accept, current, append, dropped }: {
     <div className="replay-import">
       <div className="replay-segments" role="group" aria-label={t('Analysis source')}>
         {(['editor', 'ratings'] as const).map(id => <button key={id} disabled={reading} aria-pressed={kind === id}
-          onClick={() => { setKind(id); setError(undefined); }}>
+          onClick={() => { if (id !== kind) { setKind(id); setCues(undefined); setError(undefined); } }}>
           {id === 'editor' ? <><FileJson size={18}/>{t('Local JSON')}</> : <><ShieldCheck size={18}/>{t('Match download')}</>}
         </button>)}
       </div>
@@ -103,9 +117,19 @@ export function ImportDialog({ close, accept, current, append, dropped }: {
         <input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} value={digest} disabled={reading}
           placeholder={t('Paste the 64-character digest')} onChange={e => { setDigest(e.currentTarget.value); setError(undefined); }}/>
       </label>}
-      {kind === 'editor' && current && append && <button className="secondary-button replay-append"
+      {kind === 'editor' && <div className="replay-cues-input">
+        <label>{t('Replay cues (optional)')}
+          <input type="file" ref={cueInput} aria-label={t('Replay cues (optional)')} disabled={reading}
+            accept=".json,application/json" onChange={event => { setCues(event.currentTarget.files?.[0]); setError(undefined); }}/>
+        </label>
+        {cues && <button type="button" disabled={reading} onClick={() => {
+          if (cueInput.current) cueInput.current.value = '';
+          setCues(undefined); setError(undefined);
+        }}>{t('Remove')}</button>}
+      </div>}
+      {kind === 'editor' && !cues && current && append && <button className="secondary-button replay-append"
         disabled={!file || reading} onClick={() => submit(true)}>{t('Add reviewed points to this replay')}</button>}
-      {kind === 'editor' && pick && <div className="replay-folder">
+      {kind === 'editor' && !cues && pick && <div className="replay-folder">
         <button type="button" disabled={reading} onClick={follow}><FolderOpen size={17}/>{t('Follow a review folder')}</button>
         <small>{t('Open the first export and add new points automatically while this tab is visible.')}</small>
       </div>}

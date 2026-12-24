@@ -1,55 +1,61 @@
-import type { Match, Point } from '../../collaboration/match/decode.mjs';
-import { validFeet } from './camera';
+import type { Match } from '../../collaboration/match/decode.mjs';
+import type { EyeSettings } from './camera';
+import { coverageTotals, defaultEdit, pointRanges, type Edit } from './cuts';
+import type { ReviewCues } from './reviewCues';
+import type { Orbit } from './orbit';
 
 export const REPLAY_WIDTHS = [640, 960, 1280, 1920] as const;
 export type ExportSelection = {
   first: number; last: number; viewer: string;
   width: typeof REPLAY_WIDTHS[number]; fps: 30 | 60;
   stacked: boolean; guide: boolean; audio: boolean; effects?: boolean;
+  edit?: Edit; camera?: EyeSettings; orbit?: Orbit; demo?: boolean; retainTiming?: boolean;
 };
 export type Segment = {
-  point: number; startMs: number; endMs: number;
+  point: number; startMs: number; endMs: number; editStartMs?: number; timing?: true;
   firstFrame: number; count: number; contacts: Map<number, number>;
 };
 
-function canShow(point: Point, viewer: string) {
-  if (point.coverage === 'gap' || !point.nearId) return false;
-  const sign = point.nearId === viewer ? 1 : -1;
-  return point.shots.some(shot => {
-    const feet = shot.playerId === viewer ? shot.feetM : shot.opponentM;
-    return shot.track && feet && validFeet([-sign * feet[0], 0, sign * feet[1]], true);
-  });
-}
-
 /** Cut on source time. Round the total clock once at each boundary instead
  * of adding one rounding error for every rally. No per-frame sample arrays. */
-export function exportPlan(data: Match, selection: ExportSelection) {
+export function exportPlan(data: Match, selection: ExportSelection, cues?: ReviewCues) {
   const { fps, first, last, viewer, width, stacked } = selection;
+  const edit = selection.edit ?? { ...defaultEdit, cut: 'full' };
+  const speed = edit.speed;
+  const editor = edit.cut === 'editor' ? cues?.editor : undefined;
+  if (!(speed >= .25 && speed <= 2) || (selection.audio && speed !== 1)) throw new RangeError('Invalid recording speed');
   const segments: Segment[] = [];
+  const pointNumbers: number[] = [];
+  const coverage = coverageTotals();
   let count = 0, durationMs = 0;
   for (let i = first; i <= last; i++) {
     const point = data.points[i];
-    if (!point || !canShow(point, viewer)) continue;
-    const { startMs, endMs } = point;
-    if (startMs === null || endMs === null || endMs <= startMs) continue;
-    durationMs += endMs - startMs;
-    const frames = Math.max(1, Math.round(durationMs * fps / 1000) - count);
-    const contacts = new Map<number, number>();
-    for (const shot of point.shots) {
-      // Sample the exact pose on the nearest output tick. Never move a
-      // contact to another point, nor warp the original between contacts.
-      const frame = Math.round((shot.tMs - startMs) * fps / 1000);
-      if (frame >= 0 && frame < frames && shot.tMs < endMs) contacts.set(frame, shot.tMs);
+    if (!point) continue;
+    const ranges = pointRanges(point, viewer, edit, cues?.points[i], coverage, !!selection.orbit,
+      stacked && selection.retainTiming);
+    if (ranges.length) pointNumbers.push(i + 1);
+    for (const { startMs, endMs, editStartMs, timing } of ranges) {
+      durationMs += (endMs - startMs) / speed;
+      const frames = Math.max(1, Math.round(durationMs * fps / 1000) - count);
+      const contacts = new Map<number, number>();
+      for (const shot of point.shots) {
+        if (shot.tMs < startMs || shot.tMs >= endMs) continue;
+        // Snap only if the exposure is within half a tick of the impact.
+        // Never move a terminal contact a full frame earlier to fill a short tail.
+        const tick = (shot.tMs - startMs) * fps / (1000 * speed);
+        const frame = Math.min(frames - 1, Math.round(tick));
+        if (Math.abs(frame - tick) <= .500001) contacts.set(frame, shot.tMs);
+      }
+      segments.push({ point: i, startMs, endMs, editStartMs, timing, firstFrame: count, count: frames, contacts });
+      count += frames;
     }
-    segments.push({ point: i, startMs, endMs, firstFrame: count, count: frames, contacts });
-    count += frames;
   }
   const panel = width * 9 / 16, height = stacked ? panel * 2 : panel;
   const bitrate = Math.round(width * height * (fps === 60 ? 5 : 3.6));
   const seconds = count / fps;
   const bytes = Math.ceil(seconds * (bitrate + (stacked && selection.audio ? 192000 : selection.effects ? 128000 : 0)) / 8);
   const at = (index: number) => {
-    if (index < 0 || index >= count) throw new RangeError('Frame outside selected points');
+    if (!Number.isInteger(index) || index < 0 || index >= count) throw new RangeError('Frame outside selected points');
     let low = 0, high = segments.length;
     while (high - low > 1) {
       const mid = (low + high) >>> 1;
@@ -59,11 +65,12 @@ export function exportPlan(data: Match, selection: ExportSelection) {
     const segment = segments[low], tick = index - segment.firstFrame;
     // Keep the source recording on its native presentation clock. Only
     // the animated pose can snap (by at most half an output frame).
-    const sourceMs = Math.min(segment.endMs - .001, segment.startMs + tick * 1000 / fps);
-    return { point: segment.point, sourceMs, timeMs: segment.contacts.get(tick) ?? sourceMs, tick, segment };
+    const sourceMs = Math.min(segment.endMs - .001, segment.startMs + tick * 1000 * speed / fps);
+    const mediaMs = (segment.editStartMs ?? segment.startMs) + (sourceMs - segment.startMs);
+    return { point: segment.point, sourceMs, mediaMs, timeMs: segment.contacts.get(tick) ?? sourceMs, tick, segment };
   };
-  return { segments, count, seconds, width, height, panel, fps, bitrate, bytes, at,
-    skipped: Math.max(0, last - first + 1 - segments.length) };
+  return { segments, count, seconds, width, height, panel, fps, bitrate, bytes, at, pointNumbers, speed, coverage, editor, orbit: selection.orbit,
+    skipped: Math.max(0, last - first + 1 - pointNumbers.length) };
 }
 export type ExportPlan = ReturnType<typeof exportPlan>;
 
@@ -72,10 +79,10 @@ export function fitRange(plan: ExportPlan, byteLimit: number) {
   const count = Math.floor(plan.count * Math.min(1, .9 * byteLimit / plan.bytes));
   const first = plan.segments[0];
   if (!first || first.count > count) return;
-  let last = first.point;
-  for (const segment of plan.segments) {
+  let last: number | undefined;
+  for (const [i, segment] of plan.segments.entries()) {
     if (segment.firstFrame + segment.count > count) break;
-    last = segment.point;
+    if (segment.point !== plan.segments[i + 1]?.point) last = segment.point;
   }
-  return { first: first.point, last };
+  if (last !== undefined) return { first: first.point, last };
 }

@@ -771,14 +771,14 @@ playback speeds. Changing measurement inputs removes the option until re-estimat
 
 ## Match Replay
 
-Open [**Match Replay**](https://tenmulate.xiaotianfanx.com/match-replay)
-to review nine points and 58 estimated shots from Paris Masters practice.
-Select **Point 2** and the third shot for the forehand volley. Follow the
-opponent from either player's perspective, or choose **3D** to watch both
-players. The practice models use estimated movement timed to the contacts.
-The Paris hall opens by default. Change the venue in **Court & sound**.
+Open [**Match Replay**](https://tenmulate.xiaotianfanx.com/match-replay).
+The page starts empty. Choose **Upload JSON** for your own analysis or
+**Open demo** for nine points and 58 estimated shots from Paris practice.
+In the demo, try **Point 2**, shot three, for the forehand volley. Exporting
+the demo requires a separate confirmation and the movie carries a demo label.
+**Close match** returns to the two choices. Failed imports leave the sample closed.
 
-Choose **Play all** to start at the first point. On a narrow screen, open
+Choose **Play all** to start at the first playable point in your selection. On a narrow screen, open
 **Match details** with the information icon to find **Play all**. Turn
 **Play next point** off to stop at the end of each point.
 
@@ -794,12 +794,17 @@ Choose **Play** or **Play all**. The first visit loads the court and the player
 model. You can press Play while they load. Neither the source video nor an
 export is needed to watch a reviewed singles analysis.
 
-To open your own analysis directly, use **Open JSON → Local JSON** or drag
+To open your own analysis directly, use **Upload JSON → Local JSON** or drag
 the [reviewed JSON file](../collaboration/match/README.md) onto Match Replay.
 Select **Open match**. The browser checks the file locally and opens it without
-a YM account, a recording or a copied digest.
+a YM account, a recording or a copied digest. When switching matches use **Open JSON**.
 
-For a file downloaded from a match record, use **Open JSON → Match download**.
+If the editor also supplied **Replay cues**, add that file in the same dialog
+before opening the match. It must belong to this exact revision. It can carry
+reviewed cut boundaries, handedness, incoming-ball responses and footwork.
+Keep both files on your device. The ordinary analysis still works alone.
+
+For a file downloaded from a match record, use **Upload JSON → Match download**.
 Copy the SHA-256 from that revision separately. Paste the 64 characters into
 Tenmulate. A digest mismatch can mean you selected another revision or a tool
 rewrote the file. Check the match record and download the original file again.
@@ -809,8 +814,8 @@ For older 16 MiB readers, use a compatible export. Preserve the original bytes
 and the matching revision digest. Opening a valid file replaces the current replay.
 Canceling or failing validation leaves it intact. No account sign-in, video or
 recording link is needed here. Analysis stays in the current tab and survives
-switching sections. Use **Match details → Clear and show Paris practice**, reload or
-close the tab to clear it. Practice saves and official results are independent.
+switching sections. Use **Close match**, reload or close the tab to clear it.
+Practice saves and official results are independent.
 An app update can finish in the background while you review a match. Save
 your export before reopening the app to use that update.
 
@@ -829,6 +834,29 @@ replay**. You keep your point, time and viewpoint. Each revision must extend
 the previous one without changing earlier shots. If an earlier point needed
 correction or you missed a revision, use **Open match** to start from the
 latest complete file instead.
+
+### Set the pace and view
+
+In **Camera and cuts**, set the first and last points, minimum rally length and
+playback speed. **Play selection** starts the same cut used by the exporter.
+
+| Cut | What plays |
+| --- | --- |
+| Compact | The default keeps supported exchanges and trims long waits and superseded faults or lets. Adjust the lead and tail around contacts and flights. |
+| Full points | Review the supplied intervals, including pauses and timing-only shots within a playable interval. |
+| Shot reel | Choose the hitter and stroke. Try returns by the viewpoint player to compare their preparation on different points. |
+| Editor cut | Available with a linked editor MP4. Follow the approved live intervals, including their exact trims. Holds and unselected clips stay out. |
+
+Use **Eye height**, **Setback**, **Field of view** and **Head tracking** to
+adjust the viewpoint. In **3D**, position the camera before exporting.
+Switching views preserves the source time even if the clip starts earlier or later.
+Choose **Reset camera and cuts** to restore the default settings.
+
+Where available, **Include less certain estimates from replay cues** lets you
+inspect a second reconstruction of sparse club footage. These estimates can
+move the drawn player or ball. The status and movie distinguish them from
+reviewed tracks. Inspect the error and landing sensitivity in **Match details**.
+Neither changing the camera nor enabling estimates changes the score or stats.
 
 ### Review a point
 
@@ -873,7 +901,7 @@ latest complete file instead.
   wherever its position is known. A ring marks each known landing and
   pulses on impact. An unrecorded bounce gets no marker. Your browser
   remembers the line setting and uses it to initialize the export dialog.
-- The scrubber shows elapsed time within this point. Dots mark contacts. Select
+- The scrubber shows elapsed time within the current clip. Dots mark contacts. Select
   a shot to pause at its exact contact, or use the speed menu and flight path
   switch. The shot row scrolls for longer rallies. With focus outside controls,
   Space toggles playback and Left or Right moves 100 ms. Escape leaves the
@@ -881,8 +909,8 @@ latest complete file instead.
 - Tap the point label over the court for the source interval, recording time
   of the selected contact, timing uncertainty, confidence and file identity.
   A partial point contains only known shots. A gap keeps its position in the
-  match. During continuous playback a short notice marks the gap. Pressing
-  **Play** on a paused gap starts the next point.
+  match. Continuous playback skips unavailable intervals. Pressing
+  **Play** on a paused gap starts the next available point.
 - Camera, body and racket movements are reconstructed. Only a supplied
   measured sample can carry the **Measured sample** label. Interpolated flight
   and fitted rebounds are estimates. An isolated contact has no continuous
@@ -891,27 +919,38 @@ latest complete file instead.
 
 ![The same contact from above and behind the baseline in 3D, showing both practice players and camera controls](images/match-replay-3d.jpg)
 
-### Export a first-person video
+### Export a video
 
-1. Open **Export video** using the video camera icon. Choose **First person only**
-   for a replay, or **Original above POV** for a synchronized comparison.
+1. Open **Export video** using the video camera icon. Check the source, point
+   count, revision and short file digest. Choose **First person only**, **3D
+   only**, or a comparison showing the real video above that view.
 2. For a comparison, select the exact local file used for the analysis. A watch
    link, a different edit, or a fresh transcode cannot establish the same
    timeline. A source mismatch stops export before the first frame.
+   For **Editor cut** choose the exact MP4 linked to the cues instead. The
+   video can retain its approved scorecards. An arbitrary edit cannot be used.
    For the Paris example, use the original 112-second practice excerpt.
-   The recording stays on your device.
+   The recording stays on your device. A local agent can hand over a verified
+   comparison with this file already selected. Changing from the original to
+   the editor cut or back clears the selection.
    **Include racket and bounce sounds** follows your replay sound setting.
    Clear it for a silent video. If you select **Include court audio** for a
-   comparison, the original sound replaces those effects. Use mono or stereo
+   comparison at 1×, the selected file's sound replaces those effects. Use mono or stereo
    AAC-LC for MP4 or Opus for WebM.
 3. Choose A or B, all playable points, the current point or an inclusive point
-   range. Pick the width and whether to show the flight path. The default
+   range. The footer keeps the analysis filename or demo name, point count
+   and planned duration visible next to the render action. Check them before
+   starting. Pick the width and whether to show the flight path. The default
    **60 fps** gives smoother camera turns. Choose **30 fps** for fewer
    frames to render. Neither setting adds detail to the source recording.
    Choose up to 1920 × 1080 per panel if your device can encode it. Lower
    the resolution if your browser runs short of memory or encoder capacity.
    A stacked video has two equal panels. Points without usable tracks or a
-   camera position are skipped and counted in the summary.
+   camera position are normally skipped and counted in the summary.
+   To keep the real footage for those points choose **Full points** or
+   **Editor cut** and **Keep timing-only clips with a diagram**. The diagram
+   marks recorded contacts and bounces as they happen. It cannot recover a
+   missing flight. Points with no timed shot stay out.
 4. For a longer selection, enable **Save directly to disk for longer videos**
    if your browser offers it. Choose **Choose file and render** and pick a new
    destination. For a normal export choose **Render video** and preview
@@ -921,13 +960,28 @@ latest complete file instead.
    or **Share** if available. On iPhone, try **Share → Save Video** for a
    compatible MP4. Close the dialog only after saving the file.
 
-The export uses the selected court and follows the original shots at normal speed even if you were trying
-another shot or using slow motion. It runs on your device. The browser needs
-WebGL and a compatible video encoder. For an in-memory export over 256 MiB,
-choose the suggested range of complete points or lower the resolution.
-Direct saving writes in small chunks and can exceed that memory limit. Check
-that you have enough free space before you start. The original file,
-analysis and YM result remain unchanged.
+Export uses the selected pace, court, camera and cut. It follows the reviewed
+sequence even if you were trying a simulated alternative. Check the selected
+contacts and skipped points before saving. A point may have only some
+supported flights. The browser needs a compatible video encoder. A 3D view
+also needs WebGL. With **Full points** or **Editor cut**, **Camera and cuts**
+can include timing diagrams during interactive review. Only a comparison
+export can retain these intervals with the verified recording.
+For jobs over the 256 MiB memory budget, use direct saving or temporary
+browser storage where available. Keep enough space for the file. If both
+options are unavailable, lower the resolution or choose a shorter range.
+The original file, analysis and YM result remain unchanged.
+
+### Ask a local agent to render
+
+Leave the empty page open in the browser you authorized for the agent, or let
+it use a separate browser. Tell it which match and player to use and whether
+you want first person alone or a comparison. For example, “Make a 0.75× reel
+of B's returns with the original above it. Deliver the MP4.” The agent can
+[load the local files and render](technical-architecture.md#local-replay-agent)
+without copy and paste. A verified analysis, a preview and a completed movie
+are different steps. For a movie, expect the file and a summary of what was
+included. Use **Cancel export** to interrupt the job.
 
 ### Try another shot
 

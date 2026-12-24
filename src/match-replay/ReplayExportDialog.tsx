@@ -7,30 +7,49 @@ import { Modal } from '../components/Modal';
 import { message, t } from '../i18n/locale';
 import { MAX_EXPORT_BYTES } from '../video-comparison/exportPlan';
 import { loadVideoTools } from '../video-comparison/loadVideoTools';
-import { chooseReplayFile, diskAvailable, type ReplayCodec } from './exportFile';
+import { chooseReplayFile, diskAvailable, outputName, type ReplayCodec } from './exportFile';
 import { exportPlan, fitRange, REPLAY_WIDTHS, type ExportSelection } from './exportPlan';
 import type { ReplayRenderer } from './guide';
 import { playerName, pointName } from './labels';
 import type { RenderProgress } from './renderReplayVideo';
 import { timestamp } from './useReplayClock';
+import { EditControls, type Tuning } from './EditControls';
+import type { ReplaySource } from './ImportDialog';
+import { replayTitle } from './MatchDetails';
+import { hasPrivateDisk, scratchMovie, type ScratchMovie } from './movieStorage';
+import { hasProjections } from './projection';
+import { Coverage } from './Coverage';
+import type { LocalCues } from './reviewCues';
+import type { Orbit } from './orbit';
 
 type Props = {
+  source: ReplaySource; sha256: string; cues?: LocalCues;
+  preset?: ExportSelection; presetRecording?: File; span?: { first: number; last: number };
+  analysisName?: string; needCourt: (enabled: boolean) => void;
+  orbit?: Orbit; changeCamera: (court: boolean) => void;
+  tuning: Tuning; tune: (value: Tuning) => void;
   environment: EnvironmentConfiguration; initialGuide: boolean;
   unavailable: boolean; data: Match; current: number; viewer: string;
   renderer: RefObject<ReplayRenderer | null>; close: () => void;
 };
 const size = (bytes: number) => bytes < 100000 ? t('{n} kB', { n: Math.ceil(bytes / 1000) }) : t('{n} MB', { n: (bytes / 1e6).toFixed(1) });
 
-export function ReplayExportDialog({ unavailable, environment, initialGuide, data, current, viewer, renderer, close }: Props) {
+export function ReplayExportDialog({ unavailable, environment, initialGuide, data, current, viewer, renderer, close,
+  source, sha256, cues, tuning, tune, preset, presetRecording, span, orbit, changeCamera, analysisName, needCourt }: Props) {
   const { audioLevels, soundEnabled } = useAudioSettings();
   const hasImpacts = audioLevels.contact > 0 || audioLevels.bounce > 0;
-  const [range, setRange] = useState('all');
+  const [range, setRange] = useState(span ? 'custom' : 'all');
+  const demo = source === 'demo';
+  const [confirmed, setConfirmed] = useState(!demo);
   const [settings, setSettings] = useState<ExportSelection>({
-    viewer, width: 960, fps: 60, stacked: false, audio: false, effects: soundEnabled && hasImpacts, guide: initialGuide, first: current, last: current,
+    width: 960, fps: 60, stacked: false, audio: false, effects: soundEnabled && hasImpacts, ...preset,
+    viewer, guide: initialGuide, first: span?.first ?? current, last: span?.last ?? current,
   });
-  const [direct, setDirect] = useState(false);
+  const [saveToDisk, setDirect] = useState<boolean>();
+  const scratch = useRef<ScratchMovie | undefined>(undefined);
   const [encoder, setEncoder] = useState<{ plan: ReturnType<typeof exportPlan>; codec: ReplayCodec }>();
-  const [recording, setRecording] = useState<File>();
+  const [recording, setRecording] = useState<File | undefined>(() =>
+    (tuning.edit.cut === 'editor') === (preset?.edit?.cut === 'editor') ? presetRecording : undefined);
   const [progress, setProgress] = useState<RenderProgress>();
   const [error, setError] = useState('');
   const [result, setResult] = useState<File>();
@@ -38,13 +57,28 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
   const task = useRef<AbortController | null>(null);
   const patch = (changes: Partial<ExportSelection>) => { setSettings({ ...settings, ...changes }); setError(''); };
   const count = data.points.length;
-  const selection = useMemo(() => range === 'custom' ? settings : { ...settings, first: range === 'all' ? 0 : current,
-    last: range === 'all' ? count - 1 : current }, [count, current, range, settings]);
-  const plan = useMemo(() => exportPlan(data, selection), [data, selection]);
+  const selection = useMemo(() => ({
+    ...settings, ...tuning, demo, orbit, audio: settings.stacked && settings.audio && tuning.edit.speed === 1,
+    retainTiming: settings.stacked && tuning.retainTiming && ['full', 'editor'].includes(tuning.edit.cut),
+    first: range === 'custom' ? settings.first : range === 'all' ? 0 : current,
+    last: range === 'custom' ? settings.last : range === 'all' ? count - 1 : current,
+  }), [count, current, range, settings, tuning, demo, orbit]);
+  const plan = useMemo(() => exportPlan(data, selection, cues?.data), [data, selection, cues]);
+  useEffect(() => {
+    needCourt(plan.coverage.selected > 0);
+    return () => needCourt(false);
+  }, [needCourt, plan.coverage.selected]);
+  const large = plan.bytes > MAX_EXPORT_BYTES;
+  const direct = saveToDisk ?? (diskAvailable() && large);
+  const temporary = large && !direct && hasPrivateDisk();
   const smaller = plan.bytes > MAX_EXPORT_BYTES ? fitRange(plan, MAX_EXPORT_BYTES) : undefined;
   const compatible = direct && encoder?.plan === plan ? encoder.codec : undefined;
-  const valid = !unavailable && plan.count && (direct ? compatible : plan.bytes <= MAX_EXPORT_BYTES) && (!selection.stacked || recording);
-  const { width, fps, stacked, audio, guide, first, last } = settings;
+  const expected = plan.editor ?? data.recording;
+  const pick = plan.editor ? t('Choose editor MP4') : t('Choose original video');
+  const valid = confirmed && (!unavailable || !plan.coverage.selected) && plan.count && (direct ? compatible : temporary || !large) &&
+    (!selection.stacked || recording?.size === expected.size);
+  const { width, fps, stacked, guide, first, last } = settings;
+  const { audio } = selection;
   const cancel = () => task.current?.abort();
   // Pick a compatible container before the save click. The system dialog
   // must open under the user's activation and with the correct extension.
@@ -62,8 +96,13 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
     return () => job.abort();
   }, [direct, plan]);
   useEffect(() => {
-    window.addEventListener('pagehide', cancel);
-    return () => { window.removeEventListener('pagehide', cancel); cancel(); };
+    const release = () => {
+      cancel();
+      void scratch.current?.remove().catch(() => {});
+      scratch.current = undefined;
+    };
+    window.addEventListener('pagehide', release);
+    return () => { window.removeEventListener('pagehide', release); release(); };
   }, []);
   useEffect(() => {
     if (!result) return;
@@ -77,16 +116,21 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
     setError('');
     const job = task.current = new AbortController();
     const { signal } = job;
+    let output: ScratchMovie | undefined;
     setProgress({ phase: 'opening', fraction: 0 });
     try {
-      const destination = compatible ? { codec: compatible, handle: await chooseReplayFile(compatible, recording) } : undefined;
+      let destination = compatible ? { codec: compatible, handle: await chooseReplayFile(compatible, recording, demo) } : undefined;
       signal.throwIfAborted();
-      const { renderReplayVideo } = await loadVideoTools(() => import('./renderReplayVideo'), signal);
+      const { renderReplayVideo, getEncoder } = await loadVideoTools(() => import('./renderReplayVideo'), signal);
+      if (temporary) {
+        output = await scratchMovie(plan, await getEncoder(plan), signal);
+        destination = output?.destination;
+      }
       signal.throwIfAborted();
-      const file = await renderReplayVideo({ data, destination, recording: stacked ? recording : undefined, selection, plan,
+      const file = await renderReplayVideo({ data, destination, cues: cues?.data, recording: stacked ? recording : undefined, selection, plan,
         mix: { environment, levels: audioLevels },
         renderer, signal, progress: value => { if (!signal.aborted) setProgress(value); } });
-      if (!signal.aborted) setResult(file);
+      if (!signal.aborted) { scratch.current = output; setResult(file); }
     } catch (failure) {
       if (failure instanceof DOMException && failure.name === 'AbortError') return;
       if (!signal.aborted && direct && failure instanceof DOMException) {
@@ -95,13 +139,14 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
           t('Could not save the video. Check disk space and retry.'));
       } else if (!signal.aborted) setError(failure instanceof Error ? message(failure.message) : t('Could not finish the video. Try a smaller export.'));
     } finally {
+      if (output && scratch.current !== output) await output.remove().catch(() => {});
       if (task.current === job) { task.current = null; setProgress(undefined); }
     }
   };
   const save = () => {
     if (!result || !link) return;
     const anchor = document.createElement('a');
-    anchor.download = result.name;
+    anchor.download = scratch.current ? outputName(result.type === 'video/mp4' ? 'avc' : 'vp9', demo) : result.name;
     anchor.href = link;
     anchor.click();
   };
@@ -112,13 +157,18 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
       if (!(reason instanceof DOMException && reason.name === 'AbortError')) setError(t('Could not share this file. Try Download.'));
     }
   };
-  const summary = [playerName(data, selection.viewer), timestamp(plan.seconds * 1000, 1),
+  const diagramsOnly = !!plan.count && !plan.coverage.selected;
+  const summary = [diagramsOnly ? t('Timing diagram') : orbit ? t('3D court · {player} end', { player: playerName(data, selection.viewer) }) :
+    playerName(data, selection.viewer), timestamp(plan.seconds * 1000, 1),
     plan.width + ' × ' + plan.height, t('{n} fps', { n: fps })].join(' · ');
   const options = range === 'custom' && data.points.map((p, i) => <option key={p.pointId} value={i}>{pointName(i)}</option>);
   const saving = progress?.phase === 'saving';
   return <Modal title={t('Export video')} onClose={saving ? undefined : close} actions={saving ? null : progress ?
     <button className="secondary-button" onClick={cancel}>{t('Cancel export')}</button> : result ? <>
-      <button className="secondary-button" onClick={() => { setResult(undefined); setLink(''); setError(''); }}>{t('Back')}</button>
+      <button className="secondary-button" onClick={() => {
+        void scratch.current?.remove().catch(() => {}); scratch.current = undefined;
+        setResult(undefined); setLink(''); setError('');
+      }}>{t('Back')}</button>
       {navigator.canShare?.({ files: [result] }) &&
         <button className="secondary-button" onClick={share}><Share size={17}/>{t('Share')}</button>}
       {direct ? <button className="primary-button" onClick={close}>{t('Done')}</button> :
@@ -126,13 +176,29 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
         <Download size={17}/>{result.type === 'video/mp4' ? t('Download MP4') : t('Download WebM')}
       </button>}
     </> : <>
-      <button className="secondary-button" onClick={close}>{t('Cancel')}</button>
+    {error && <strong role="alert" className="replay-export-warning">{error}</strong>}
+    <div className={'replay-export-key' + (demo ? ' is-demo' : '')} aria-live="polite">
+      <bdi title={demo ? replayTitle(source) : analysisName || data.analysisId}>
+        {demo ? replayTitle(source) : (analysisName || replayTitle(source)) + ' · ' + sha256.slice(0, 10)}
+      </bdi>
+      <span>{diagramsOnly && t('Timing diagram') + ' · '}{t('{n} of {total} points', { n: plan.pointNumbers.length, total: selection.last - selection.first + 1 })}
+        {' · '}{timestamp(plan.seconds * 1000, 1)}</span>
+    </div>
+    <button className="secondary-button" onClick={close}>{t('Cancel')}</button>
       <button className="primary-button inline" onClick={render} disabled={!valid}><Video size={17}/>{direct ? t('Choose file and render') : t('Render video')}</button>
     </>}>
     <div className="replay-import replay-export">
+      <div className={'replay-source' + (demo ? ' is-demo' : '')}>
+        <strong>{replayTitle(source)} · {t('{n} points', { n: count })}</strong>
+        <small>{data.analysisId} · {t('Revision {n}', { n: data.revision })} · {sha256.slice(0, 12)}</small>
+        {demo && !progress && !result && <label className="check-row">
+          <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/>
+          {t('Export the Paris demo')}
+        </label>}
+      </div>
       {progress ? <div className="replay-encoding">
         <strong role="status">{saving ? t('Saving video…') : progress.phase === 'opening' ? t('Preparing court…') : progress.phase === 'verifying'
-          ? t('Checking original video…') : progress.phase === 'finalizing' ? t('Finishing video…') : t('Rendering video…')}</strong>
+          ? t('Checking video…') : progress.phase === 'finalizing' ? t('Finishing video…') : t('Rendering video…')}</strong>
         <progress aria-label={t('Export progress')} max={1} value={progress.phase === 'opening' ? undefined : progress.fraction}/>
         <span>{progress.phase === 'opening' ? '' : Math.floor(progress.fraction * 100) + '% · '}{summary}</span>
         {progress.remaining !== undefined && progress.remaining > 0 &&
@@ -147,18 +213,35 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
         <div className="replay-segments replay-output" role="group" aria-label={t('Video layout')}>
           {[false, true].map(both => <button key={String(both)} aria-pressed={stacked === both} onClick={() => patch({ stacked: both })}>
             <span className="replay-layout" aria-hidden="true">{both && <i/>}<i/></span>
-            {both ? t('Original above POV') : t('First person only')}
+            {!both ? (orbit ? t('3D only') : t('First person only')) : diagramsOnly ?
+              (plan.editor ? t('Edit above diagram') : t('Original above diagram')) : plan.editor ?
+              (orbit ? t('Edit above 3D') : t('Edit above POV')) : (orbit ? t('Original above 3D') : t('Original above POV'))}
           </button>)}
         </div>
         {stacked && <>
-          <label className="replay-file"><FileVideo size={23}/><span><strong>{recording?.name || t('Choose original video')}</strong>
-            <small>{t('Exact file used for analysis · {size}', { size: size(data.recording.size) })}</small></span>
-            <input type="file" aria-label={t('Choose original video')} accept="video/*,.mkv,.mov,.mp4,.webm"
+          <label className="replay-file"><FileVideo size={23}/><span><strong>{recording?.name || pick}</strong>
+            <small>{plan.editor ? t('Editor cut · {size}', { size: size(expected.size) }) :
+              t('Exact file used for analysis · {size}', { size: size(expected.size) })} · {expected.sha256.slice(0, 10)}</small></span>
+            <input key={pick} type="file" aria-label={pick} accept="video/*,.mkv,.mov,.mp4,.webm"
               onChange={event => { setRecording(event.currentTarget.files?.[0]); setError(''); }}/>
           </label>
-          <label className="check-row"><input type="checkbox" checked={audio} onChange={() => patch({ audio: !audio })}/>
-            {t('Include court audio (AAC or Opus)')}</label>
+          {recording && recording.size !== expected.size &&
+            <strong role="alert">{plan.editor ? t('Choose the exact editor MP4 linked to these cues.') :
+              t('This recording does not match the analysis. Select the exact original file.')}</strong>}
+          <label className="check-row"><input type="checkbox" checked={audio} disabled={tuning.edit.speed !== 1}
+            onChange={() => patch({ audio: !audio })}/>
+            {t('Include court audio (AAC or Opus)')} · 1×</label>
+          {['full', 'editor'].includes(tuning.edit.cut) && <label className="check-row">
+            <input type="checkbox" checked={!!selection.retainTiming}
+              onChange={() => { tune({ ...tuning, retainTiming: !selection.retainTiming }); setError(''); }}/>
+            {t('Keep timing-only clips with a diagram')}
+          </label>}
         </>}
+        <EditControls value={tuning} editor={!!cues?.data.editor} change={value => {
+          if ((tuning.edit.cut === 'editor') !== (value.edit.cut === 'editor')) setRecording(undefined);
+          tune(value); setError('');
+        }} estimates={hasProjections(cues?.data.points)}
+          court={!!orbit} changeCamera={court => { changeCamera(court); setError(''); }}/>
         <div className="replay-export-fields">
           <label>{t('Viewpoint')}<select value={selection.viewer} onChange={e => patch({ viewer: e.target.value })}>
             {data.players.map(id => <option key={id} value={id}>{playerName(data, id)}</option>)}
@@ -187,12 +270,14 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
         {diskAvailable() && <label className="check-row"><input type="checkbox" checked={direct}
           onChange={() => { setDirect(!direct); setError(''); }}/>{t('Save directly to disk for longer videos')}</label>}
         <div className="replay-export-summary">
-          <strong>{plan.segments.length === 1 ? t('1 point') : t('{n} points', { n: plan.segments.length })} · {timestamp(plan.seconds * 1000, 1)} · ≈ {size(plan.bytes)}</strong>
-          {plan.skipped > 0 && <small>{t('Skipped points without playable tracks or positions: {n}', { n: plan.skipped })}</small>}
-          {unavailable && <strong role="alert">{t('3D renderer unavailable')}</strong>}
-          {!plan.count && <strong role="alert">{t('First-person export needs a ball track and the selected player’s position. Try another player or range.')}</strong>}
+          <strong>{plan.pointNumbers.length === 1 ? t('1 point') : t('{n} points', { n: plan.pointNumbers.length })} · {t('{n} clips', { n: plan.segments.length })} · {timestamp(plan.seconds * 1000, 1)} · ≈ {size(plan.bytes)}</strong>
+          {plan.skipped > 0 && <small>{t('{n} points skipped by filters or missing evidence', { n: plan.skipped })}</small>}
+          <Coverage plan={plan}/>
+          {unavailable && plan.coverage.selected > 0 && <strong role="alert">{t('3D renderer unavailable')}</strong>}
+          {!plan.count && <strong role="alert">{t('No playable shots in this selection')}</strong>}
           {direct && !compatible && !error && <small role="status">{t('Checking encoder…')}</small>}
-          {!direct && plan.bytes > MAX_EXPORT_BYTES && <>
+          {temporary && <small>{t('Using temporary browser storage for the full video.')}</small>}
+          {!direct && large && !temporary && <>
             <strong role="alert">{t('Export exceeds 256 MB. Choose a shorter range or lower resolution.')}</strong>
             {smaller && <button className="secondary-button" onClick={() => { setRange('custom'); patch(smaller); }}>
               {t('Use points {first}–{last}', { first: smaller.first + 1, last: smaller.last + 1 })}
@@ -201,7 +286,7 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
           <small>{t('Only the original point sequence is exported. Player motion is approximate. Files stay on this device.')}</small>
         </div>
       </>}
-      {error && <strong role="alert">{error}</strong>}
+      {result && error && <strong role="alert">{error}</strong>}
     </div>
   </Modal>;
 }

@@ -12,6 +12,7 @@ export const choiceNames: Record<Choice, string> = {
   cross: 'Crosscourt', line: 'Down the line', wide: 'Wide serve', t: 'Down the T',
 };
 export const shotName = (shot: Shot) => {
+  if (shot.stroke === 'serve' && shot.attempt === null) return t('Serve · Attempt unknown');
   if (shot.stroke === 'serve' && shot.attempt === 2) return t('Second serve');
   const form = shot.form && forms[shot.form];
   return form ? t('{stroke} · {form}', { stroke: t(strokes[shot.stroke]), form: t(form) }) : t(strokes[shot.stroke]);
