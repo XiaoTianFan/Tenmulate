@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v44
+`replay` · **active** · v45
 
-Session `11afb74dfb0b` · Until `2026-12-25 01:15:03` UTC
+Session `11afb74dfb0b` · Until `2026-12-25 01:35:10` UTC
 
-PR #30 passed a 5,760-frame synthetic comparison. Verifying the optional browser tools on the empty page with both local files and the isolated client.
+PR #30 passed CI, empty entry, anonymous API and offline checks. Testing optional local height bands in timed comparisons, with no change to 3D defaults.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
