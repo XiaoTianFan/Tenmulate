@@ -11,17 +11,18 @@ import type { PointFolder } from './follow';
 import { ImportDialog, type ReplaySource } from './ImportDialog';
 import { createReplayAgent, type AgentView, type Occupied } from './replayAgent';
 import type { LocalCues } from './reviewCues';
+import type { Link } from './videoLink';
 import type { InitialReplay } from './agentPlan';
 import { retainReplay, transferFragment } from './session';
 import { openYM } from './ymTransfer';
 
 export type Visit = {
-  analysisName?: string;
+  analysisName?: string; video?: Link;
   bundle: MatchPackage; source: ReplaySource; folder?: PointFolder; serial: number; cues?: LocalCues; initial?: InitialReplay;
 };
 export type VisitControls = {
   accept: (bundle: MatchPackage, source: ReplaySource, folder?: PointFolder, cues?: LocalCues,
-    initial?: InitialReplay, analysisName?: string) => void;
+    initial?: InitialReplay, analysisName?: string, video?: Link) => void;
   append: (bundle: MatchPackage) => void; stop: () => void;
   clear: (upload?: boolean, dropped?: File) => void;
 };
@@ -36,20 +37,22 @@ export function ReplayEntry({ active, onRoute, children }: {
   const [agent, setAgent] = useState<AgentView | 'loading' | 'failed' | null>(null);
   const controller = useRef<ReturnType<typeof createReplayAgent> | null>(null);
   const serial = useRef(0);
-  const accept: VisitControls['accept'] = useCallback((bundle, source, folder, cues, initial, analysisName) => {
+  const accept: VisitControls['accept'] = useCallback((bundle, source, folder, cues, initial, analysisName, video) => {
     if (location.hash === transferFragment) history.replaceState(history.state, '', location.pathname + location.search);
     setDemo(null); setUpload(undefined); setTransfer(null);
     // A copy of the bundled example selected via the file picker is
     // still a demo. Always carry that warning through to the movie.
     const kind = demoSource(bundle.data) ? 'demo' : source;
-    setVisit({ bundle, source: kind, cues, initial, serial: ++serial.current,
+    setVisit({ bundle, source: kind, cues, initial,
+      video: video ?? (initial?.recording && { file: initial.recording, editor: initial.selection.edit?.cut === 'editor' }),
+      serial: ++serial.current,
       analysisName: kind === 'demo' ? undefined : analysisName?.split(/[\\/]/).pop()?.replace(/[\u202a-\u202e\u2066-\u2069]/g, ''),
       folder: kind !== 'editor' || bundle.data.coverage === 'whole-match' ? undefined : folder });
   }, []);
   const clear: VisitControls['clear'] = useCallback((manual, file) => {
     setDemo(null); setTransfer(null); setVisit(null); setUpload(manual ? { file } : undefined);
   }, []);
-  const occupied: Occupied = transfer === 'pending' ? 'ym' : upload ? 'manual' :
+  const occupied: Occupied = transfer === 'pending' ? 'transfer' : upload ? 'manual' :
     visit?.source === 'demo' || demo === 'loading' ? 'demo' : visit ? 'manual' : null;
   useLayoutEffect(() => {
     // Returning from another tool may resume a personal match, never
@@ -91,7 +94,7 @@ export function ReplayEntry({ active, onRoute, children }: {
       history.replaceState(history.state, '', location.pathname + location.search);
       const match = await openYM(job.signal).catch(() => null);
       if (job.signal.aborted) return;
-      if (match) accept(match, 'ym');
+      if (match) accept(match, 'transfer');
       else setTransfer('failed');
     }, 0);
     const abort = () => job.abort();
@@ -107,7 +110,7 @@ export function ReplayEntry({ active, onRoute, children }: {
   }, [active, demo, accept]);
 
   if (visit) return children({ ...visit, accept, clear, stop: () => setVisit({ ...visit, folder: undefined }),
-    append: bundle => setVisit({ ...visit, bundle, cues: undefined, analysisName: undefined,
+    append: bundle => setVisit({ ...visit, bundle, cues: undefined, video: undefined, analysisName: undefined,
       folder: bundle.data.coverage === 'whole-match' ? undefined : visit.folder }) });
   if (!active) return null;
   const busy = transfer === 'pending' || demo === 'loading' || agent === 'loading';
@@ -121,7 +124,7 @@ export function ReplayEntry({ active, onRoute, children }: {
     {agent && typeof agent === 'object' ? <AgentReview view={agent}
       discard={() => void controller.current?.dismiss()} takeOver={() => controller.current?.takeOver()}/> :
       busy ? <section className="replay-transfer">
-        <h1 role="status">{transfer ? t('Opening YM replay…') : demo ? t('Opening demo…') : t('Checking file…')}</h1>
+        <h1 role="status">{transfer ? t('Opening match…') : demo ? t('Opening demo…') : t('Checking file…')}</h1>
         {transfer && <p>{t('Keep both tabs open while Tenmulate verifies the analysis.')}</p>}
         <button className="secondary-button" onClick={() => {
           if (agent) void controller.current?.dismiss();
@@ -131,7 +134,7 @@ export function ReplayEntry({ active, onRoute, children }: {
       <section className="replay-start">
         <div className="replay-start-copy">
           <h1>{t('Match replay')}</h1>
-          {transfer === 'failed' && <p role="alert">{t('Could not open this replay')} · {t('Open the reconstruction again from your match in YM, or import the file here.')}</p>}
+          {transfer === 'failed' && <p role="alert">{t('Could not open this replay')} · {t('Reopen the match from the original tab or choose an analysis file here.')}</p>}
           {demo === 'failed' && <p role="alert">{t('Could not open this replay')}</p>}
           {agent === 'failed' && <p role="alert">{t('Agent import failed. No match was opened.')}</p>}
           <button type="button" className="replay-start-import" onClick={() => clear(true)}>

@@ -59,3 +59,60 @@ export function reviewedMovement(point: Point, viewer: string, hits: readonly Vi
     return { x: axis('x'), y: pose.y, z: axis('z') };
   };
 }
+
+/** A presentation offset in world metres. Use reviewed foot support times
+ * when available. Otherwise infer the split around the incoming contact,
+ * and strides only where two linked positions show real displacement. */
+export function headMotion(hits: readonly ViewShot[], viewer: string, row: ReviewPoint | undefined,
+  connected: (index: number) => boolean, split = 0, travel = 0) {
+  const steps = hits.map((hit, i) => {
+    const marks = row?.shots[i]?.support.filter(m => m.playerId === viewer) ?? [];
+    const landing = marks.find(m => m.kind === 'split')?.tMs;
+    const response = row?.shots[i]?.response;
+    const splitAt = landing ?? (hit.actor === viewer ? undefined :
+      response?.state === 'splitAir' ? response.tMs + 80 : hit.tMs + 90);
+    const a = hit.viewer, b = hits[i + 1]?.viewer;
+    if (!travel || !connected(i + 1) || !validFeet(a, true) || !validFeet(b, true)) return { splitAt };
+    const dx = b[0] - a[0], dz = b[2] - a[2], distance = Math.hypot(dx, dz);
+    const start = Math.max(hit.tMs, splitAt ?? hit.tMs);
+    const duration = hits[i + 1].tMs - start;
+    if (distance < .14 || duration < 180 || distance > duration * .011) return { splitAt };
+    const count = Math.max(1, Math.min(Math.round(distance / .79), Math.floor(duration / 200)));
+    const anchors = [start];
+    for (const mark of marks.sort((a, b) => a.tMs - b.tMs)) {
+      if (mark.kind !== 'split' && mark.tMs - anchors.at(-1)! >= 120 && start + duration - mark.tMs >= 120)
+        anchors.push(mark.tMs);
+    }
+    anchors.push(start + duration);
+    return { splitAt, stride: { anchors, count, x: dx / distance, z: dz / distance,
+      strength: travel * Math.min(1, distance / .85, distance * 460 / duration) } };
+  });
+  return (time: number, i: number) => {
+    let y = 0, x = 0, z = 0;
+    for (let k = Math.max(0, i - 1); k <= Math.min(i + 1, steps.length - 1); k++) {
+      const landing = steps[k].splitAt;
+      if (!split || landing === undefined) continue;
+      const age = time - landing;
+      if (age < -325 || age > 285) continue;
+      const pulse = (center: number, width: number) => Math.exp(-(((age - center) / width) ** 2));
+      y += split * (.046 * pulse(-94, 72) - .043 * pulse(29, 64) + .009 * pulse(123, 68));
+    }
+    const gait = steps[i]?.stride;
+    if (gait) {
+      const { anchors, count, strength } = gait;
+      const k = anchors.findIndex(t => t > time);
+      if (k > 0) {
+        const part = (time - anchors[k - 1]) / (anchors[k] - anchors[k - 1]);
+        const phase = anchors.length === 2 ? count * part : k - 1 + part;
+        const u = (time - anchors[0]) / (anchors.at(-1)! - anchors[0]);
+        const weight = strength * Math.sin(Math.PI * u) ** 2;
+        const sway = .029 * Math.sin(Math.PI * phase) * weight;
+        const drive = .016 * Math.sin(2 * Math.PI * phase) * weight;
+        x = gait.x * drive + gait.z * sway;
+        z = gait.z * drive - gait.x * sway;
+        y -= .022 * Math.cos(2 * Math.PI * phase) * weight;
+      }
+    }
+    return { x, y: Math.max(-.08, Math.min(.08, y)), z };
+  };
+}

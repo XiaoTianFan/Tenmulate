@@ -19,7 +19,7 @@ type Host = {
   environment: ReturnType<typeof readCourt>;
 };
 export type AgentView = Host & { prepared?: Prepared; progress?: RenderProgress; ready?: boolean; failed?: boolean };
-export type Occupied = 'manual' | 'demo' | 'ym' | null;
+export type Occupied = 'manual' | 'demo' | 'transfer' | null;
 const digest = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
 export async function readAgentSource(request: Request, signal: AbortSignal) {

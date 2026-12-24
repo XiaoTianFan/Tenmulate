@@ -37,13 +37,29 @@ function compose(ms: number, aspect: number, state: Look, settings: EyeSettings)
   }
   const position = { ...eye, eyeHeight };
   const far = cameraLookAtCourtPoint(position, opponent ? { ...opponent, y: 1.35 } : { x: 0, y: 1.35, z: 12 });
+  // Gains reweight the existing phase-dependent blend. Equal gains
+  // preserve the original arithmetic, including framing around contact.
+  const { ballFocus: ballGain = 1, opponentFocus: farGain = 1, targetFocus: targetGain = 1 } = settings;
+  // Only the ratios matter. Scaling the three sliders together should
+  // leave the path unchanged. Fall back to the demo if all are muted.
+  const maximum = Math.max(ballGain, farGain, targetGain);
+  const ballFocus = maximum ? ballGain / maximum : 1;
+  const opponentFocus = maximum ? farGain / maximum : 1;
+  const targetFocus = maximum ? targetGain / maximum : 1;
+  let seen = 0;
   if (ball && !toss) {
     // Lead a moving ball with the eyes without swivelling to follow a pass.
     const bearing = cameraLookAtCourtPoint(position, ball);
     const forward = ball.z + COURT.halfLength + eye.behindBaseline;
     const visible = ease(forward / 1.5) * ease((86 - Math.abs(bearing.yaw)) / 19);
-    yaw += bound(bearing.yaw - yaw, 36) * visible * .29;
-    pitch += bound(bearing.pitch - pitch, 26) * visible * (pitch > 3 ? .095 : .19);
+    seen = visible * .29;
+    const share = (amount: number) => {
+      if (ballFocus === opponentFocus && ballFocus > 0) return amount;
+      const ball = amount * ballFocus;
+      return ball / Math.max(.35, ball + (1 - amount) * opponentFocus);
+    };
+    yaw += bound(bearing.yaw - yaw, 36) * share(seen);
+    pitch += bound(bearing.pitch - pitch, 26) * share(visible * (pitch > 3 ? .095 : .19));
   }
   const bounce = outgoing?.bounce;
   if (contact && bounce?.floor && bounce.floor[2] >= 0 && bounce.tMs > contact.tMs) {
@@ -58,7 +74,10 @@ function compose(ms: number, aspect: number, state: Look, settings: EyeSettings)
     const release = Math.min(bounce.tMs + 820, nextHit);
     const turn = reach * ease((release - ms) / Math.min(520, Math.max(110, nextHit - bounce.tMs)));
     const depth = ease((12 - Math.abs(feet.z)) / 8);
-    const amount = turn * (.59 + .32 * depth);
+    const base = turn * (.59 + .32 * depth);
+    const others = seen * ballFocus + (1 - seen) * opponentFocus;
+    const amount = targetFocus === 1 && opponentFocus === 1 && ballFocus === 1 ? base :
+      base * targetFocus / Math.max(.35, base * targetFocus + (1 - base) * others);
     let heading = gaze.yaw;
     // Retain the shot line as a running volley carries the head sideways.
     // Following every degree of parallax would pan past the flight path.
@@ -88,9 +107,18 @@ function compose(ms: number, aspect: number, state: Look, settings: EyeSettings)
     const target = vec(incoming.bounce.floor);
     const glance = cameraLookAtCourtPoint(position, target);
     if (target.z > feet.z && glance.pitch < -34 && Math.abs(glance.yaw - yaw) < 65) {
-      const amount = ease((420 - Math.abs(ms - incoming.bounce.tMs)) / 285);
+      const amount = ease((420 - Math.abs(ms - incoming.bounce.tMs)) / 285) * Math.min(1.35, 2 * targetFocus / Math.max(.35, targetFocus + opponentFocus));
       pitch += amount * (Math.max(-28, (glance.pitch + far.pitch) / 2) - pitch);
     }
+  }
+  // Give the other player more weight as the ball approaches their
+  // strings. Never override the behind-the-shoulder and lens constraints.
+  const preference = opponentFocus - (ballFocus + targetFocus) / 2;
+  if (preference > 0 && opponent) {
+    const dwell = next && outgoing ? ease((ms - next.tMs + 490) / 490) : 0;
+    const focus = preference * (.38 + .58 * dwell);
+    yaw += bound(far.yaw - yaw, 28) * focus;
+    pitch += bound(far.pitch - pitch, 15) * focus;
   }
   yaw = bound(far.yaw + bound(yaw - far.yaw, 49), 79);
   fov = Math.max(fov, baseFov(aspect));
@@ -178,6 +206,9 @@ export function planGaze(start: number, end: number, read: (ms: number) => Look 
   const cache = new Map<number, CameraConfiguration | null>();
   const lenses = new Map<number, number>();
   const step = 32;
+  // The original 100% response has a 113 ms standard deviation.
+  // Shorten the turn window above 100% without amplifying yaw or lens zoom.
+  const sigma = 3.52 - 4.4 * Math.max(0, settings.tracking - 1);
   let ratio = 0;
   function pose(i: number) {
     const sample = Math.min(end, Math.max(start, start + i * step));
@@ -211,12 +242,14 @@ export function planGaze(start: number, end: number, read: (ms: number) => Look 
     if (ratio !== aspect) { ratio = aspect; cache.clear(); lenses.clear(); }
     // Time relative to the point keeps trimmed recordings in sync.
     const at = (ms - start) / step;
-    let yaw = 0, pitch = 0, height = 0, fov = 0, weight = 0;
+    let yaw = 0, pitch = 0, height = 0, fov = 0, weight = 0, turnWeight = 0;
     for (let i = Math.ceil(at - 13); i <= at + 13; ++i) {
       const sample = pose(i);
       if (!sample) continue;
       const w = Math.exp(-.5 * ((i - at) / 3.52) ** 2) * ease((13 - Math.abs(i - at)) / 3);
-      yaw += w * sample.yaw; pitch += w * sample.pitch; height += w * sample.eyeHeight;
+      const turn = sigma === 3.52 ? w : Math.exp(-.5 * ((i - at) / sigma) ** 2) * ease((13 - Math.abs(i - at)) / 3);
+      turnWeight += turn;
+      yaw += turn * sample.yaw; pitch += turn * sample.pitch; height += w * sample.eyeHeight;
       fov += w * lens(i);
       weight += w;
     }
@@ -224,9 +257,9 @@ export function planGaze(start: number, end: number, read: (ms: number) => Look 
     const stable = (v: number) => Math.round(v * 1e8) * 1e-8;
     // Stabilize the head independently of footwork. A fixed lens also
     // disables automatic widening near the racket.
-    const track = (rest: number, total: number) => !weight ? rest :
-      stable(rest + settings.tracking * (total / weight - rest));
-    return { ...base, eyeHeight: track(base.eyeHeight, height), yaw: track(base.yaw, yaw),
-      pitch: track(base.pitch, pitch), fov: settings.fov || track(baseFov(aspect), fov) };
+    const track = (rest: number, total: number, sum = weight) => !sum ? rest :
+      stable(rest + Math.min(settings.tracking, 1) * (total / sum - rest));
+    return { ...base, eyeHeight: track(base.eyeHeight, height), yaw: track(base.yaw, yaw, turnWeight),
+      pitch: track(base.pitch, pitch, turnWeight), fov: settings.fov || track(baseFov(aspect), fov) };
   };
 }

@@ -118,7 +118,7 @@ export function installParisHall(root: T.Group, performance: boolean) {
       g.lineWidth = 4;
       g.strokeRect(w * 0.5 - 68, h * 0.47, 136, 133);
       g.font = 'bold 65px sans-serif';
-      g.fillText('YM', w * 0.5, h * 0.564);
+      g.fillText('TM', w * 0.5, h * 0.564);
     }
     const shade = g.createLinearGradient(0, 0, w, 0);
     for (const [f, x] of [

@@ -97,17 +97,18 @@ describe('one-time YM handoff', () => {
   });
 });
 
-it('identifies automatic YM verification separately from both manual imports in match details', () => {
+it('labels verified transfers without naming a service or asking for a digest', () => {
   const noop = () => {};
-  const details = (source: 'editor' | 'ratings' | 'ym') => renderToStaticMarkup(createElement(MatchDetails, {
+  const details = (source: 'editor' | 'transfer') => renderToStaticMarkup(createElement(MatchDetails, {
     source, ...sampleMatch, index: 0, selected: 0, branch: null, close: noop, playAll: noop, reset: noop,
   }));
   try {
     setLocale('en');
-    expect(details('ym')).toContain('SHA-256 from your YM match');
-    expect(details('ratings')).toContain('SHA-256 you entered');
-    expect(details('editor')).toContain('Opened locally from the video editor');
+    expect(details('transfer')).toContain('verified during transfer');
+    expect(details('transfer')).not.toContain('YM');
+    expect(details('editor')).toContain('Opened from this device');
     setLocale('zh-CN');
-    expect(details('ym')).toContain('已通过 YM 比赛记录中的 SHA-256 验证');
+    expect(details('transfer')).toContain('已在传输时核验');
+    expect(details('transfer')).not.toContain('YM');
   } finally { setLocale('en'); }
 });

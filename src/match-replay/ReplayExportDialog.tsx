@@ -20,11 +20,13 @@ import { hasPrivateDisk, scratchMovie, type ScratchMovie } from './movieStorage'
 import { hasProjections } from './projection';
 import { Coverage } from './Coverage';
 import type { LocalCues } from './reviewCues';
+import type { Link } from './videoLink';
+import type { Placement } from './SyncedVideo';
 import type { Orbit } from './orbit';
 
 type Props = {
   source: ReplaySource; sha256: string; cues?: LocalCues;
-  preset?: ExportSelection; presetRecording?: File; span?: { first: number; last: number };
+  preset?: ExportSelection; presetRecording?: File; video?: Link; placement: Placement; span?: { first: number; last: number };
   analysisName?: string; needCourt: (enabled: boolean) => void;
   orbit?: Orbit; changeOrbit: (pose?: Orbit) => void; changeCamera: (court: boolean) => void;
   tuning: Tuning; tune: (value: Tuning) => void;
@@ -35,21 +37,22 @@ type Props = {
 const size = (bytes: number) => bytes < 100000 ? t('{n} kB', { n: Math.ceil(bytes / 1000) }) : t('{n} MB', { n: (bytes / 1e6).toFixed(1) });
 
 export function ReplayExportDialog({ unavailable, environment, initialGuide, data, current, viewer, renderer, close,
-  source, sha256, cues, tuning, tune, preset, presetRecording, span, orbit, changeOrbit, changeCamera, analysisName, needCourt }: Props) {
+  source, sha256, cues, tuning, tune, preset, presetRecording, video, placement, span, orbit, changeOrbit, changeCamera, analysisName, needCourt }: Props) {
   const { audioLevels, soundEnabled } = useAudioSettings();
   const hasImpacts = audioLevels.contact > 0 || audioLevels.bounce > 0;
   const [range, setRange] = useState(span ? 'custom' : 'all');
   const demo = source === 'demo';
   const [confirmed, setConfirmed] = useState(!demo);
   const [settings, setSettings] = useState<ExportSelection>({
-    width: 960, fps: 60, stacked: false, audio: false, effects: soundEnabled && hasImpacts, ...preset,
+    width: 960, fps: 60, audio: false, effects: soundEnabled && hasImpacts, ...preset,
+    stacked: video ? !!presetRecording && placement !== 'off' : !!preset?.stacked,
+    videoBelow: placement === 'below',
     viewer, guide: initialGuide, first: span?.first ?? current, last: span?.last ?? current,
   });
   const [saveToDisk, setDirect] = useState<boolean>();
   const scratch = useRef<ScratchMovie | undefined>(undefined);
   const [encoder, setEncoder] = useState<{ plan: ReturnType<typeof exportPlan>; codec: ReplayCodec }>();
-  const [recording, setRecording] = useState<File | undefined>(() =>
-    (tuning.edit.cut === 'editor') === (preset?.edit?.cut === 'editor') ? presetRecording : undefined);
+  const [recording, setRecording] = useState<File | undefined>(presetRecording);
   const [progress, setProgress] = useState<RenderProgress>();
   const [error, setError] = useState('');
   const [result, setResult] = useState<File>();
@@ -224,12 +227,17 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
             patch({ stacked: both });
           }}>
             <span className="replay-layout" aria-hidden="true">{both && <i/>}<i/></span>
-            {!both ? (orbit ? t('3D only') : t('First person only')) : diagram || diagramsOnly ?
+            {!both ? (orbit ? t('3D only') : t('First person only')) : stacked && settings.videoBelow ?
+              (plan.editor ? t('Replay above edit') : t('Replay above original')) : diagram || diagramsOnly ?
               (plan.editor ? t('Edit above diagram') : t('Original above diagram')) : plan.editor ?
               (orbit ? t('Edit above 3D') : t('Edit above POV')) : (orbit ? t('Original above 3D') : t('Original above POV'))}
           </button>)}
         </div>
         {stacked && <>
+          <div className="replay-segments replay-output" role="group" aria-label={t('Video position')}>
+            <button aria-pressed={!settings.videoBelow} onClick={() => patch({ videoBelow: false })}>{t('Video above')}</button>
+            <button aria-pressed={!!settings.videoBelow} onClick={() => patch({ videoBelow: true })}>{t('Video below')}</button>
+          </div>
           <label className="replay-file"><FileVideo size={23}/><span><strong>{recording?.name || pick}</strong>
             <small>{plan.editor ? t('Editor cut · {size}', { size: size(expected.size) }) :
               t('Exact file used for analysis · {size}', { size: size(expected.size) })} · {expected.sha256.slice(0, 10)}</small></span>
@@ -249,7 +257,8 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
           </label>}
         </>}
         <EditControls value={tuning} editor={!!cues?.data.editor} change={value => {
-          if ((tuning.edit.cut === 'editor') !== (value.edit.cut === 'editor')) setRecording(undefined);
+          if ((tuning.edit.cut === 'editor') !== (value.edit.cut === 'editor'))
+            setRecording(video && video.editor === (value.edit.cut === 'editor') ? video.file : undefined);
           if (value.edit.diagram && !stacked) patch({ stacked: true });
           tune(value); setError('');
         }} estimates={hasProjections(cues?.data.points)}

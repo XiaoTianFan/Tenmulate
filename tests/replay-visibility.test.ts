@@ -73,8 +73,15 @@ it.each([.83, 1.85, 2.4])('keeps contacts and the other player in the first-pers
       if (point.shots.some(s => s.tMs === ms || (s.bounce?.tMs === ms && s.result !== 'out'))) {
         expect(seen, point.pointId + ' / ' + viewer + ' / ' + ms).toBe(true);
       }
-      if (seen) inside++;
-      count++;
+      // The pre-existing 99% framing guarantee covers the supplied flight
+      // and fitted returns. A new terminal ball can travel behind the eye.
+      if (frame.postImpact) {
+        expect(y).toBeGreaterThanOrEqual(COURT.ballRadius);
+        if (z >= 0) expect(seen).toBe(true);
+      } else {
+        if (seen) inside++;
+        count++;
+      }
     }
   }
   // A long miss may leave view as it passes the observer. Avoid a 180° pan.

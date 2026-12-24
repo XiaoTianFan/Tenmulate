@@ -1,10 +1,11 @@
 import type { Match, Point } from '../../collaboration/match/decode.mjs';
 import { pointView, type Position, type ViewShot } from '../../collaboration/match/view.mjs';
+import { afterImpact } from './afterImpact';
 import { planOrbit, type Orbit } from './orbit';
 import type { ReplayCourtId } from './replayEnvironment';
 import { validFeet, type EyeSettings } from './camera';
 import type { ReviewCues, ReviewPoint } from './reviewCues';
-import { reviewedMovement } from './movement';
+import { headMotion, reviewedMovement } from './movement';
 import { breaksBefore, breakTime, drawing, linked } from './projection';
 import { eyePath, planGaze } from './gaze';
 import { COURT, type SurfaceId } from '../domain/court';
@@ -20,6 +21,7 @@ import { ballAt, flightPath, knotPosition, lastAt, originalFlight, vec, type Fli
 export type ReplayFrame = {
   timeSeconds: number;
   projection?: boolean;
+  postImpact?: boolean;
   /** Coverage belongs to this flight, even when another shot in the
    * same sequence uses an estimated pose or arc. */
   hasFlight?: boolean;
@@ -299,6 +301,12 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
     return originalFlight(hit, connects ? hits[i + 1] : undefined);
   });
   const landings = flights.map(landing);
+  const final = branch?.flight ?? flights.at(-1);
+  const last = point.shots.at(-1);
+  const cut = last && options.row?.cuts.find(([from, to]) => from <= last.tMs && last.tMs < to);
+  const continuation = afterImpact(final, branch ? 'in' : last?.result ?? 'unknown', surface,
+    branch ? branch.anchor.tMs + branch.durationMs : Math.min(point.endMs ?? 0, cut?.[1] ?? Infinity),
+    branch ? undefined : options.row?.shots.at(-1)?.secondBounceMs);
   const alternativeLanding = branch ? landing(branch.flight) : null;
   const indexAt = (ms: number) => shotIndex(point, branch?.anchor.tMs ?? ms);
   const viewAt = (ms: number) => {
@@ -308,12 +316,15 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
     const feet = feetAt(positions, i, time, 'viewer');
     const source = hits[Math.max(i, 0)];
     const estimatedPlayers = !!source && (!validFeet(source.viewer, true) || !validFeet(source.opponent, false));
-    return { i, feet, flight, estimatedPlayers, projection, ...ballAt(flight, ms) };
+    return { i, feet, flight, estimatedPlayers, projection, ...ballAt(flight, ms),
+      postImpact: flight === final ? continuation?.(ms) : null };
   };
   const stepPath = eyePath(positions, connected,
     hits.at(-1)?.actor === viewer && point.shots.at(-1)?.form === 'volley' &&
     !['net', 'out', 'fault', 'let'].includes(point.shots.at(-1)!.result));
   const observed = reviewedMovement(point, viewer, positions, options.row, connected);
+  const walking = !branch && (options.camera?.splitStep || options.camera?.footwork)
+    ? headMotion(positions, viewer, options.row, connected, options.camera.splitStep, options.camera.footwork) : null;
   const courtCamera = planOrbit(hits);
   const followFeet = (ms: number, i: number, feet: Vec3) => observed(ms, i, stepPath(ms, i, feet));
   const gaze = planGaze(branch?.anchor.tMs ?? point.startMs ?? 0,
@@ -334,7 +345,7 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
   }
   let cached: Flight | undefined, path: Float32Array | null = null;
   const frameAt = (ms: number, aspect: number, guide: boolean, orbit?: Orbit, venue?: ReplayCourtId): ReplayFrame | null => {
-    const { i, feet, flight, ball, estimatedPlayers } = viewAt(ms);
+    const { i, feet, flight, ball, estimatedPlayers, postImpact } = viewAt(ms);
     if (!feet && !(orbit && hasTrack && !branch)) return null;
     const timeSeconds = ms / 1000;
     if (guide && cached !== flight) {
@@ -343,10 +354,16 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
     }
     const next = branch ? undefined : positions[i + 1];
     const preparing = !branch && !ball && !!next && point.shots[i + 1]?.stroke === 'serve';
+    let camera = orbit ? courtCamera(orbit, aspect, venue) : gaze(ms, aspect, followFeet(ms, i, feet!));
+    if (!orbit && walking) {
+      const shift = walking(ms, i);
+      camera = { ...camera, eyeHeight: camera.eyeHeight + shift.y, lateral: camera.lateral + shift.x,
+        behindBaseline: camera.behindBaseline - shift.z };
+    }
     const base = {
       projection, beforeHit: i < 0, hasFlight: !!flight?.samples && flight.samples.length >= 2 &&
         flight.samples[1][0] - flight.samples[0][0] <= 400,
-      timeSeconds, estimatedPlayers, camera: orbit ? courtCamera(orbit, aspect, venue) : gaze(ms, aspect, followFeet(ms, i, feet!)),
+      timeSeconds, estimatedPlayers, camera,
       sourceZ: flight?.samples?.[0]?.[3] ?? 0,
       path: guide && (ball || branch) ? path : null,
       mark: marker(branch ? alternativeLanding : landings[preparing ? i + 1 : i], ms),
@@ -370,7 +387,8 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
       serviceCue: cue ? (serving ? (orbit ? 'near' : undefined) : 'far') : undefined,
       nearImpact: near && actor ? impact(near, actor.events, timeSeconds) : undefined,
       motion, nearMotion,
-      ball: ball ?? (toss && serving ? { x: -toss.x, y: toss.y, z: -toss.z } : toss ?? null),
+      postImpact: !!postImpact,
+      ball: ball ?? postImpact ?? (toss && serving ? { x: -toss.x, y: toss.y, z: -toss.z } : toss ?? null),
     };
   };
   return { hits, hasTrack, surface, viewAt, frameAt };

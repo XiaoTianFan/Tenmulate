@@ -62,7 +62,7 @@ export function drawOverlay(ctx: Pen, data: Match, plan: ExportPlan, selection: 
   ctx.scale(plan.width / 960, plan.width / 960);
   // Keep every pixel of the supplied panel available for scoreboards,
   // captions and speed displays. Group all labels on the reconstruction.
-  if (stacked) ctx.translate(0, 540);
+  if (stacked && !selection.videoBelow) ctx.translate(0, 540);
   const timing = stacked && selection.retainTiming && (segment.timing || !frame ||
     (shot && !frame.beforeHit && !frame.hasFlight));
   if (timing) {
@@ -89,7 +89,7 @@ export function drawOverlay(ctx: Pen, data: Match, plan: ExportPlan, selection: 
   const view = selection.orbit ? t('3D court · {player} end', { player: playerName(data, viewer) })
     : t('{player} · First person', { player: playerName(data, viewer) });
   label(ctx, (selection.demo ? t('Demo') + ' · ' : '') + view, 18, yellow);
-  label(ctx, frame?.projection ? t('Lower-confidence reconstruction') : frame?.estimatedPlayers
+  label(ctx, frame?.projection ? t('Lower-confidence reconstruction') : frame?.postImpact ? t('Simulated finish') : frame?.estimatedPlayers
     ? t('Reconstruction · Estimated positions') : t('Reconstruction'), 484, undefined, true);
   if (shot && frame?.ball && !frame.beforeHit)
     label(ctx, letter(data, shot.playerId) + '  ·  ' + shotName(shot), 484, shot.playerId === viewer ? yellow : '#73f1d0');

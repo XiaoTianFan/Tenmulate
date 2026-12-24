@@ -9,7 +9,7 @@ export const REPLAY_WIDTHS = [640, 960, 1280, 1920] as const;
 export type ExportSelection = {
   first: number; last: number; viewer: string;
   width: typeof REPLAY_WIDTHS[number]; fps: 30 | 60;
-  stacked: boolean; guide: boolean; audio: boolean; effects?: boolean;
+  stacked: boolean; videoBelow?: boolean; guide: boolean; audio: boolean; effects?: boolean;
   edit?: Edit; camera?: EyeSettings; orbit?: Orbit; demo?: boolean; retainTiming?: boolean;
 };
 export type Segment = {
