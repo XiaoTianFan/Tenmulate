@@ -84,12 +84,30 @@ export async function seekNativeVideo(video: HTMLVideoElement, time: number, sig
   if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) throw new Error(DECODE_ERROR);
 }
 
+/** Some native backends report presentation time on the encoded timeline,
+ * including a file-dependent reorder offset. Measure it on the paused first
+ * picture, before the very first seek. */
+export async function openReviewVideo(video: HTMLVideoElement, url: string, signal: AbortSignal) {
+  let first: number | undefined;
+  const callback = video.requestVideoFrameCallback?.((_, { mediaTime }) => {
+    if (Number.isFinite(mediaTime)) first = mediaTime;
+  });
+  try {
+    await openNativeVideo(video, url, signal);
+    if (callback !== undefined && first === undefined) await settleFirstPicture(signal);
+    return first;
+  } finally {
+    if (callback !== undefined) video.cancelVideoFrameCallback?.(callback);
+  }
+}
+
 /** For paused review, verify the picture before it can be cached under the
  * requested index. Some native decoders acknowledge the requested clock while
  * presenting a different keyframe. Their callback may precede seeked, or lag it
  * by a paint. Playback has its own presentation clock and never waits on this. */
 export async function seekReviewPicture(
-  video: HTMLVideoElement, index: FrameIndex, frame: number, signal: AbortSignal
+  video: HTMLVideoElement, index: FrameIndex, frame: number, signal: AbortSignal,
+  firstPictureTime?: number
 ) {
   const time = frameSeekTime(index, frame);
   if (typeof video.requestVideoFrameCallback !== 'function' ||
@@ -97,15 +115,20 @@ export async function seekReviewPicture(
     return seekNativeVideo(video, time, signal);
   signal.throwIfAborted();
   const start = index.timestamps[frame], end = index.timestamps[frame + 1] ?? index.end;
+  // The index describes each frame's start. A decoder may report the
+  // requested interior time instead (at most 1 ms later). With no initial
+  // callback only reject large jumps, since the clock origin is unknown.
+  const expected = start + (firstPictureTime === undefined ? 0 : firstPictureTime - index.timestamps[0]);
+  const tolerance = firstPictureTime === undefined
+    ? Math.max(.1, 3 / index.fps)
+    : Math.min(.002, (end - start) * .49);
   let mismatched = false, matched = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let resume: (() => void) | undefined;
   const finish = () => resume?.();
   const check: VideoFrameRequestCallback = (_, { mediaTime }) => {
-    // Use the actual sample interval. A backend may stamp its end instead
-    // of its start, including the small interior seek offset (up to 1 ms).
     if (Number.isFinite(mediaTime)) {
-      if (mediaTime >= start - .002 && mediaTime <= end + .002) {
+      if (Math.abs(mediaTime - expected) <= tolerance) {
         matched = true;
         finish();
         return;

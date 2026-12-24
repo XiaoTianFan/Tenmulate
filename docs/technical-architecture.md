@@ -909,6 +909,7 @@ The final owner releases the cache on clip removal. Lost canvas contexts invalid
 cached pictures instead of presenting them. Metadata or `seeked` alone never
 publishes a picture. Where available, the native video frame callback cross-checks
 the presented picture against its indexed sample before paused review can cache it.
+The first paused picture registers any presentation-clock offset from frame reordering.
 A contradictory timestamp triggers a clean foreground retry. Missing callbacks on
 paused players use a bounded wait. Drawing publishes the source frame for annotations.
 
