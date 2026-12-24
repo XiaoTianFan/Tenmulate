@@ -1,6 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { t } from '../i18n/locale';
-import { defaultEye, type EyeSettings } from './camera';
+import { attentionKeys, defaultEye, movementKeys, trackingMax, type EyeSettings } from './camera';
 import { actors, cuts, defaultEdit, strokes, type Edit } from './cuts';
 import { lensLimits, type Orbit } from './orbit';
 
@@ -106,9 +106,24 @@ export function EditControls({ value, change, expanded = false, estimates, edito
           display={camera.setback.toFixed(2) + ' m'} change={setback => eye({ setback })}/>
         <Scale name={t('Field of view')} low={49} high={135} step={1} value={camera.fov || 49}
           display={camera.fov ? camera.fov + '°' : t('Auto')} change={fov => eye({ fov: fov < 50 ? 0 : fov })}/>
-        <Scale name={t('Head tracking')} low={0} high={1} step={.01} value={camera.tracking}
+        <Scale name={t('Head tracking')} low={0} high={trackingMax} step={.01} value={camera.tracking}
           display={Math.round(100 * camera.tracking) + '%'} change={tracking => eye({ tracking })}/>
       </div>
+      <h4>{t('Attention')}</h4>
+      <div className="replay-export-fields replay-focus">
+        {attentionKeys.map((key, i) => <Scale key={key} name={[t('Ball'), t('Opponent'), t('Landing target')][i]}
+          low={0} high={2} step={.05} value={camera[key] ?? 1} display={Math.round(100 * (camera[key] ?? 1)) + '%'}
+          change={v => eye({ [key]: v })}/>)}
+      </div>
+      <h4>{t('Movement')}</h4>
+      <div className="replay-export-fields">
+        {movementKeys.map((key, i) => <Scale key={key} name={[t('Split step'), t('Footwork')][i]}
+          low={0} high={1} step={.05} value={camera[key] ?? 0} display={Math.round(100 * (camera[key] ?? 0)) + '%'}
+          change={v => eye({ [key]: v })}/>)}
+      </div>
+      <button className="replay-reset" type="button" onClick={() => change({ ...value, camera: defaultEye })}>
+        <RotateCcw size={14}/>{t('Reset camera')}
+      </button>
     </details>}
     <button type="button" className="replay-reset" onClick={() => { changeOrbit(); change(defaults); }}>
       <RotateCcw size={14}/>{t('Reset camera and cuts')}

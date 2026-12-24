@@ -6,7 +6,11 @@ import type { CameraConfiguration } from '../engine/rendering/TennisScene';
 import { knotPosition } from './flight';
 
 const deg = Math.PI / 180;
-export type EyeSettings = { height: number; setback: number; fov: number; tracking: number };
+export const attentionKeys = ['ballFocus', 'opponentFocus', 'targetFocus'] as const;
+export const movementKeys = ['splitStep', 'footwork'] as const;
+export const trackingMax = 1.25;
+export type EyeSettings = { height: number; setback: number; fov: number; tracking: number } &
+  Partial<Record<typeof attentionKeys[number] | typeof movementKeys[number], number>>;
 export const defaultEye: EyeSettings = { height: 1.64, setback: .86, fov: 0, tracking: 1 };
 const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
 

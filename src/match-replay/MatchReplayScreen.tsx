@@ -24,7 +24,9 @@ import { defaults, EditControls, cutName, type Tuning } from './EditControls';
 import { pointRanges } from './cuts';
 import { hasProjections } from './projection';
 import { TimingReview } from './TimingReview';
-import { replayView } from './reviewCues';
+import { replayView, type LocalCues } from './reviewCues';
+import { SyncedVideo, VideoSettings, type Placement } from './SyncedVideo';
+import type { Link } from './videoLink';
 import { courtSurface, playableLength, reconstruct } from './timeline';
 import { Transport } from './Transport';
 import { useReplayClock } from './useReplayClock';
@@ -38,9 +40,12 @@ export default function MatchReplayScreen(props: Props) {
   return <ReplayEntry {...props}>{visit => <Player key={visit.serial} {...props} {...visit}/>}</ReplayEntry>;
 }
 
-function Player({ active, onRoute, bundle, source, accept, append, folder, stop, clear, cues: local, initial, analysisName }: Props & Visit & VisitControls) {
-  const { data, cues } = useMemo(() => replayView(bundle.data, local), [bundle, local]);
+function Player({ active, onRoute, bundle, source, accept, append, folder, stop, clear, cues: supplied, initial, analysisName, video: attached }: Props & Visit & VisitControls) {
   const preset = initial?.selection;
+  const [local, setLocal] = useState(supplied);
+  const [video, setVideo] = useState(attached);
+  const [placement, place] = useState<Placement>(attached ? (preset?.videoBelow ? 'below' : 'above') : 'off');
+  const { data, cues } = useMemo(() => replayView(bundle.data, local), [bundle, local]);
   const [dialog, setDialog] = useState<'import' | 'details' | 'export' | 'settings' | 'tuning' | null>(null);
   useLayoutEffect(() => {
     if (dialog === 'import' || dialog === 'export') return retainReplay();
@@ -73,11 +78,13 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
     catch { /* Local storage is optional. */ }
   };
   const renderer = useRef<ReplayRenderer | null>(null);
-  const [current, setCurrent] = useState(initial?.point ?? 0);
+  const [current, setCurrent] = useState(() => initial?.point ?? (attached?.editor && cues?.data.editor
+    ? cues.data.editor.clips[0].point - 1 : 0));
   const [part, setPart] = useState(0);
   const [inspect, setInspect] = useState(false);
   const [tuning, setTuning] = useState<Tuning>(() => ({
-    edit: preset?.edit ?? defaults.edit, camera: preset?.camera ?? defaults.camera, retainTiming: preset?.retainTiming,
+    edit: preset?.edit ?? (attached?.editor ? { ...defaults.edit, cut: 'editor' } : defaults.edit),
+    camera: preset?.camera ?? defaults.camera, retainTiming: preset?.retainTiming ?? !!attached,
   }));
   const [span, setSpan] = useState(() => preset && (preset.first || preset.last < data.points.length - 1)
     ? { first: preset.first, last: preset.last } : undefined);
@@ -152,6 +159,16 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
       atSource(viewer, orbit, value, false);
     setTuning(value); playback.setSpeed(value.edit.speed);
   };
+  const attach = (link?: Link, extra?: LocalCues) => {
+    setVideo(link); place(link ? 'above' : 'off');
+    if (!link) return;
+    if (extra) setLocal(extra);
+    const next = { ...tuning, retainTiming: true, edit: { ...tuning.edit,
+      cut: link.editor ? 'editor' as const : 'full' as const, minShots: 1, actor: 'both' as const, stroke: 'all' as const } };
+    setTuning(next); setSpan(undefined);
+    const cut = link.editor && extra?.data.editor;
+    choosePoint(cut && !cut.clips.some(c => c.point === current + 1) ? cut.clips[0].point - 1 : current);
+  };
   const state = timeline.viewAt(offset + elapsed);
   const index = Math.max(0, state.i);
   const shot = point.shots[index], hit = timeline.hits[index];
@@ -211,6 +228,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
     // approved cut and any opt-in estimated positions.
     if (local) setTuning(current => ({ ...current, edit: { ...current.edit, projections: false,
       cut: current.edit.cut === 'editor' ? 'compact' : current.edit.cut } }));
+    setVideo(undefined); setLocal(undefined); place('off');
     append(next);
     if (waiting && auto && !branch && !dialog && active && !document.hidden) {
       choosePoint(current + 1, true);
@@ -278,12 +296,15 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   const status = branch ? t('Simulated') + ' · ' + t(choiceNames[branch.choice])
     : gap ? t('Gap') : explanation || diagram ? t('Timing only')
     : state.projection ? t('Lower-confidence reconstruction')
+    : state.postImpact ? t('Simulated finish')
     : state.estimatedPlayers ? t('Estimated positions')
     : state.i < 0 ? t('Before contact')
     : state.evidence === 'sample' ? t('Measured sample')
     : state.evidence === 'estimate' ? t('Estimated flight')
     : state.evidence === 'rebound' ? t('Estimated rebound')
     : state.flight?.samples ? t('Outside tracked flight') : t('No ball track');
+  const stacked = !!video && placement !== 'off' && !branch;
+  const linkedForCut = video && video.editor === (tuning.edit.cut === 'editor') ? video.file : undefined;
   const showOptions = choices.length > 0 && shot.playerId === viewer;
   return <main className={'replay-shell' + (expanded ? ' expanded' : '')}
     onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
@@ -298,7 +319,12 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
     <AppHeader route="replay" onRoute={onRoute}/>
     <ReplayNavigation data={data} sha256={bundle.sha256} canPlay={firstIncluded >= 0} source={source} current={current} auto={auto} setAuto={changeAuto} select={choosePoint} playAll={playAll} open={open} clear={clearMatch}/>
     <section className="replay-player" aria-label={t('First-person replay')}>
-      <div className="replay-stage">
+      <div className={'replay-stage' + (stacked ? ' replay-stack video-' + placement : '')}>
+        {stacked && <SyncedVideo video={video} ms={gap ? null : offset + Math.min(elapsed, Math.max(0, length - .01))}
+          running={playback.running && !loading && !dialog} speed={playback.speed}
+          clips={cues?.data.points[current].editor} grid={cues?.data.editor?.frameClock}
+          discontinuity={current + '/' + offset + '/' + length}/>}
+        <div className="replay-surface">
         {(dialog === 'export' && exportCourt) || hasView ?
           <ReplayCourt environment={environment} listener={sound.camera} timeline={timeline} clock={clock} offset={offset} guide={guide}
             orbit={orbit ? camera : undefined} renderer={renderer} onRigState={setRig}/> : null}
@@ -316,6 +342,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
           {offerOrbit && <button onClick={() => changeCamera(true)}>{t('3D view')}</button>}
           {gap && hasNext && <button onClick={() => choosePoint(current + 1)}>{t('Skip gap')}</button>}
         </div>}
+        </div>
         <button className={'replay-status' + (branch ? ' simulated' : '')} onClick={() => open('details')} title={t('Match details')}>
           <strong>{demo && t('Demo') + ' · '}{pointName(current)} / {data.points.length}<Info size={14}/></strong>
           <span>{status}</span>
@@ -378,6 +405,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
       <button className="primary-button inline" disabled={firstIncluded < 0} onClick={playAll}>{t('Play selection')}</button>
     </>}>
       <div className="replay-settings replay-cuts">
+        <VideoSettings bundle={bundle} cues={local} video={video} attach={attach} placement={placement} place={place}/>
         <EditControls value={tuning} change={tune} expanded estimates={hasProjections(cues?.data.points)} editor={!!cues?.data.editor}
           orbit={orbit ? dialogOrbit : undefined} changeOrbit={changeOrbit} changeCamera={changeCamera}/>
         <div className="replay-export-fields">
@@ -397,7 +425,8 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
       </div>
     </Modal>}
     {dialog === 'export' && <ReplayExportDialog data={data} source={source} sha256={bundle.sha256} cues={cues}
-      analysisName={analysisName} needCourt={needCourt} preset={preset} presetRecording={initial?.recording}
+      analysisName={analysisName} needCourt={needCourt} preset={preset} video={video}
+      presetRecording={linkedForCut} placement={placement}
       span={span} orbit={orbit ? dialogOrbit : undefined} changeOrbit={changeOrbit} changeCamera={changeCamera}
       tuning={tuning} tune={tune} environment={environment} initialGuide={guide} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
     {dialog === 'settings' && <ReplaySettings value={environment} change={changeVenue} close={close} fallback={fallback}/>}

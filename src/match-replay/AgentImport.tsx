@@ -77,6 +77,7 @@ export function AgentImport({ request: r, accept, close }: {
         <small>{t('Points')} {r.first}–{r.last ?? t('End of match')}
           {r.cut === 'highlights' && ' · ' + filterName(r.actor, r.stroke)}
           {r.retainTiming && r.layout !== 'diagram' && ' · ' + t('Timing diagram')}</small>
+        {stacked && <small>{r.videoBelow ? t('Video below') : t('Video above')}</small>}
         {r.projections && <small>{t('Include less certain estimates from replay cues')}</small>}
         {r.orbit && <small>{t('3D camera')} · {r.orbit.azimuth}° / {r.orbit.elevation}° · {r.orbit.radius + ' m'}
           {r.orbit.fov && ' · ' + t('Field of view') + ' ' + r.orbit.fov + '°'}</small>}

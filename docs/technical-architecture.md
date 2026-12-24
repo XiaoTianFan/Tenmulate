@@ -551,12 +551,27 @@ solver or playback clock. The same court instance renders exported frames.
 
 A cancellable module worker reads a local file, checks the byte limit, computes
 SHA-256 and runs the same decoder as the [exchange CLI](../collaboration/match/README.md).
-A match download requires an independent digest before parsing. Only a successful
+An authenticated transfer supplies its own digest before parsing. Only a successful
 result can replace the active visit. The tab holds one immutable package and no
 persistent import history. The match service owns authorization, revision
 lineage and recording verification. Files do not trigger URL fetches or writes.
 
-Direct local JSON and drag-and-drop share the same editor-file validation.
+The manual picker and drag-and-drop use one local reader. It accepts plain
+draft.1 analysis up to 32 MiB or a local `tenmulate-local-replay/v1` JSON up
+to 48 MiB with the schema first. Its other three fields are `analysis` and
+`cues` (the exact UTF-8 documents as strings), and `cuesSha256` (lowercase
+hex). The regular decoder and the 8 MiB cues reader still check the inner
+documents, including the analysis hash, ID and revision. An embedded file
+cannot be overridden with a second sidecar. This local convenience format
+never replaces the canonical transfer, follow or agent analysis bytes.
+
+An optional browser File is verified against either the approved editor
+metadata or the recording. `SyncedVideo` follows the replay clock with a
+muted object URL scoped to that visit. It seeks on cuts and paused scrubs,
+uses frame centres on CFR edits, corrects drift above 75 ms and blanks
+unmapped time. Comparison export samples exact frames independently of
+HTML video playback. Agent handoff and manual pairing use the same view.
+
 When the user selects a review folder, read access lasts for this visit. Only
 the next exact filename is requested, starting at `r0000000001.json`. While
 the replay is active and visible it checks about every 2.5 seconds. After
@@ -799,7 +814,8 @@ Failed verification leaves the agent in control so it can correct the input.
 | `projections` | Optional boolean. Enable only by request with local cues. The default uses reviewed tracks. |
 | `actor`, `stroke` | `both`, `viewer` or `opponent`. `all`, `serve`, `return`, `forehand`, `backhand`, `volley` or `overhead`. Filters apply only to highlights. |
 | Output | Width 640, 960, 1280 or 1920, 30 or 60 fps, 0.25–2× speed. Audio requires a comparison at 1×. |
-| `camera` | Eye height 1.1–2.3 m, setback 0–2.5 m, horizontal field 50–135° or 0 for automatic, tracking 0–1. |
+| `camera` | Eye height 1.1–2.3 m, setback 0–2.5 m, horizontal field 50–135° or 0 for automatic, tracking 0–1.25 (default 1). Optional `ballFocus`, `opponentFocus` and `targetFocus` are 0–2 (default 1). Optional `splitStep` and `footwork` are 0–1 (default 0). |
+| `videoBelow` | Optional boolean for comparison and diagram layouts. True places the verified video under the reconstruction. |
 | `orbit` | Optional in court views. Target `x` ±9 m and `z` ±18 m, `azimuth` ±180°, `elevation` 1–86°, `radius` 1.5–29 m. An optional `fov` locks the horizontal lens at 35–135° independently of `camera.fov`. Omit `orbit` for home framing. |
 
 `render` checks media bytes before encoding. `cancel(key)` interrupts the
@@ -874,6 +890,21 @@ Older cues and original recordings use presentation timestamps.
 No addresses, account identifiers,
 local filenames, score approvals or editor snapshots enter this file. Keep it
 out of YM, the follow folder and the shared analysis.
+
+### First-person motion and the end of a point
+
+Attention gains modify the phase-dependent gaze during preparation, contact,
+flight and recovery. Tracking above 1 shortens yaw and pitch smoothing only.
+Foot support and split cues take priority. Otherwise use opponent contact for
+a bounded split pulse and linked foot displacements for lateral and forward
+step offsets. All motion is sampled from source time so scrubbing, slow motion
+and export agree. Neutral settings retain the previous camera path.
+
+After the final grounded or net impact of a continuous shot sequence,
+`afterImpact` samples a damped fall, rebounds and roll until the source cut.
+The renderer and movie identify the simulated finish. This layer supplies no
+track samples, impacts, sound triggers, statistics, score or extra coverage.
+The original flight and its camera remain authoritative.
 
 ### Local replay export
 

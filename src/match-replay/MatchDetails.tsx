@@ -10,16 +10,15 @@ import { timestamp } from './useReplayClock';
 import type { LocalCues } from './reviewCues';
 
 const sourceLabels: Record<ReplaySource, string> = {
-  demo: 'Demo · Paris practice', editor: 'Editor export', agent: 'Local agent', ratings: 'Match download', ym: 'YM Tennis Ranking',
+  demo: 'Demo · Paris practice', editor: 'Local analysis', agent: 'Local agent', transfer: 'Verified transfer',
 };
 export function replayTitle(source: ReplaySource) { return t(sourceLabels[source]); }
 
 const sourceNotes: Record<ReplaySource, string> = {
   demo: 'Nine points and 58 shots from Paris Masters practice. Watch the opponent from either end or choose 3D to see both players. Select point 2 for the forehand volley.',
-  editor: 'Opened locally from the video editor.',
+  editor: 'Opened from this device.',
   agent: 'Analysis verified',
-  ratings: 'The file matched the SHA-256 you entered.',
-  ym: 'Tenmulate verified this analysis against the SHA-256 from your YM match.',
+  transfer: 'The analysis was verified during transfer.',
 };
 const results: Record<Shot['result'], string> = {
   in: 'Landed in', out: 'Out of bounds', net: 'Net', winner: 'Winner', ace: 'Ace', fault: 'Fault', let: 'Let', unknown: 'Unknown',
@@ -93,7 +92,7 @@ export function MatchDetails({ data, sha256, source, index, selected, branch, cl
           {branch && <div><dt>{t('Simulation')}</dt><dd>{t(choiceNames[branch.choice])} · {branch.paceKmh} {t('km/h')}</dd></div>}
         </dl>
       </>}
-      <p>{t('Camera and movement are reconstructed. Positions between samples and rebounds fitted to the next contact are estimates. Missing tracks stay blank.')}</p>
+      <p>{t('Camera movement and motion after the last impact are simulated. Gaps in the recorded flight stay blank.')}</p>
       {point.shots.some(s => !s.feetM || !s.opponentM) &&
         <p>{t('When positions are missing, players use nearby contacts or a neutral baseline stance. This does not supply a missing first-person view.')}</p>}
       {!demo && <>

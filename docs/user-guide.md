@@ -793,36 +793,33 @@ Choose **Play all** to start at the first playable point in your selection. On a
 
 ### Open a reviewed analysis
 
-In YM Tennis Ranking, select **Open in Tenmulate** on your match or beside a
-specific reconstruction. Keep both tabs open during verification. The
-replay opens in the new tab with no manual download or digest entry. Allow
-pop-ups for YM if the tab does not open. To revisit it, open it from YM again.
-Choose **Play** or **Play all**. The first visit loads the court and the player
-model. You can press Play while they load. Neither the source video nor an
-export is needed to watch a reviewed singles analysis.
+Choose **Upload JSON**, or drag a local JSON onto Match Replay. Select
+**Open match**. A replay JSON contains the analysis and timing together.
+A plain [analysis JSON](../collaboration/match/README.md) also works. No
+account, link, verification code or movie is required. For older exports,
+open **Separate timing file** and add **Replay cues** from the same revision.
 
-To open your own analysis directly, use **Upload JSON → Local JSON** or drag
-the [reviewed JSON file](../collaboration/match/README.md) onto Match Replay.
-Select **Open match**. The browser checks the file locally and opens it without
-a YM account, a recording or a copied digest. When switching matches use **Open JSON**.
+For a synchronized comparison, select **Match video (optional)** before
+opening the match. Use the original recording or the exact approved edit
+paired with its replay JSON. A different edit or transcode has a different
+identity. Tenmulate verifies the local file and uses the approved cuts for
+an edit. Press **Play** or **Play all** to watch the two views together.
 
-If the editor also supplied **Replay cues**, add that file in the same dialog
-before opening the match. It must belong to this exact revision. It can carry
-reviewed cut boundaries, handedness, incoming-ball responses and footwork.
-Keep both files on your device. The ordinary analysis still works alone.
+In **Camera and cuts**, use **Video above**, **Video below** or **Replay only**.
+**Replay only** hides the video. **Remove** detaches it. **Add synced video**
+lets you pair one later. Preview video is muted. Scrubbing, playback speed
+and point changes follow the replay. An unmapped interval has no picture.
+Simulated alternatives temporarily hide the real footage.
 
-For a file downloaded from a match record, use **Upload JSON → Match download**.
-Copy the SHA-256 from that revision separately. Paste the 64 characters into
-Tenmulate. A digest mismatch can mean you selected another revision or a tool
-rewrote the file. Check the match record and download the original file again.
+An authorized match service can also start a verified transfer from its own
+match page. Keep both tabs open until the replay appears. If it expires,
+start again at the match page.
 
-The import dialog shows the current [reader limit](../collaboration/match/README.md).
-For older 16 MiB readers, use a compatible export. Preserve the original bytes
-and the matching revision digest. Opening a valid file replaces the current replay.
-Canceling or failing validation leaves it intact. No account sign-in, video or
-recording link is needed here. Analysis stays in the current tab and survives
-switching sections. Use **Close match**, reload or close the tab to clear it.
-Practice saves and official results are independent.
+Choose **Open JSON** to switch matches. Canceling or failing a check leaves
+the current replay intact. Files stay in this tab as you switch sections.
+Use **Close match**, reload or close the tab to clear them. Practice saves
+and official results are independent.
+
 An app update can finish in the background while you review a match. Save
 your export before reopening the app to use that update.
 
@@ -830,13 +827,13 @@ your export before reopening the app to use that update.
 
 Your analyst can export a series of reviewed points with `match-export
 --through N --follow-dir DIR`. After the first export appears, choose **Open
-JSON → Local JSON → Follow a review folder** if your browser offers folder
+JSON → Follow a review folder** if your browser offers folder
 access. Select that folder. Keep Match Replay visible. **Play next point**
 lets playback continue as new points arrive. Choose **Stop following** to
 keep the current replay and stop checking for new files.
 
 On other devices, open the first file normally. Select the next revision
-under **Open JSON → Local JSON** and choose **Add reviewed points to this
+under **Open JSON** and choose **Add reviewed points to this
 replay**. You keep your point, time and viewpoint. Each revision must extend
 the previous one without changing earlier shots. If an earlier point needed
 correction or you missed a revision, use **Open match** to start from the
@@ -854,8 +851,19 @@ playback speed. **Play selection** starts the same cut used by the exporter.
 | Shot reel | Choose the hitter and stroke. Try returns by the viewpoint player to compare their preparation on different points. |
 | Editor cut | Available with a linked editor MP4. Follow the approved live intervals, including their exact trims. Holds and unselected clips stay out. |
 
-Use **Eye height**, **Setback**, **Field of view** and **Head tracking** to
-adjust the viewpoint. In **3D**, position the camera before exporting.
+Under **First-person camera**, adjust **Eye height**, **Setback** and
+**Field of view**. **Head tracking** at 100% keeps the original demo feel.
+Try 110–125% for quicker responses without extra zoom.
+
+- **Attention** adjusts the relative pull of the **Ball**, **Opponent**
+  and **Landing target**. Each starts at 100%. The balance shifts during
+  preparation, contact and flight. A target needs a supported landing.
+- **Movement** adds a small rise and dip on the **Split step** and directional
+  sway during **Footwork**. Both start at 0%. Try 30% on each, then adjust
+  them independently. Recorded steps take priority over inferred timing.
+- **Reset camera** restores the demo settings while keeping the cut.
+
+In **3D**, position the camera before exporting.
 Switching views preserves the source time even if the clip starts earlier or later.
 Choose **Reset camera and cuts** to restore the default settings.
 
@@ -912,7 +920,9 @@ Neither changing the camera nor enabling estimates changes the score or stats.
   and drills during this visit. Seeking is silent until you play again.
 - Toggle **Trajectory** to show or hide the line. The ball stays visible
   wherever its position is known. A ring marks each known landing and
-  pulses on impact. An unrecorded bounce gets no marker. Your browser
+  pulses on impact. After a supported final in or out bounce or net strike,
+  **Simulated finish** keeps the ball moving until the cut. It can pass
+  behind the camera. An unrecorded bounce gets no marker. Your browser
   remembers the line setting and uses it to initialize the export dialog.
 - The scrubber shows elapsed time within the current clip. Dots mark contacts. Select
   a shot to pause at its exact contact, or use the speed menu and flight path
@@ -936,16 +946,15 @@ Neither changing the camera nor enabling estimates changes the score or stats.
 
 1. Open **Export video** using the video camera icon. Check the source, point
    count, revision and short file digest. Choose **First person only**, **3D
-   only**, or a comparison showing the real video above that view.
+   only**, or a comparison. Set **Video above** or **Video below**.
 2. For a comparison, select the exact local file used for the analysis. A watch
    link, a different edit, or a fresh transcode cannot establish the same
    timeline. A source mismatch stops export before the first frame.
    For **Editor cut** choose the exact MP4 linked to the cues instead. The
    video can retain its approved scorecards. An arbitrary edit cannot be used.
    For the Paris example, use the original 112-second practice excerpt.
-   The recording stays on your device. A local agent can hand over a verified
-   comparison with this file already selected. Changing from the original to
-   the editor cut or back clears the selection.
+   The recording stays on your device. An attached video is preselected
+   for its matching cut. Switching clocks requires the corresponding file.
    **Include racket and bounce sounds** follows your replay sound setting.
    Clear it for a silent video. If you select **Include court audio** for a
    comparison at 1×, the selected file's sound replaces those effects. Use mono or stereo
@@ -1013,7 +1022,7 @@ export can retain these intervals with the verified recording.
 For jobs over the 256 MiB memory budget, use direct saving or temporary
 browser storage where available. Keep enough space for the file. If both
 options are unavailable, lower the resolution or choose a shorter range.
-The original file, analysis and YM result remain unchanged.
+The original file, analysis and match result remain unchanged.
 
 ### Ask a local agent to render
 

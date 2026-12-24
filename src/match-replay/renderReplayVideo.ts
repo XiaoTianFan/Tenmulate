@@ -120,14 +120,14 @@ export async function renderReplayVideo(options: RenderOptions) {
         pen.fillRect(0, 0, width, height);
         if (original) {
           const sample = original.value;
-          const rect = containRect(sample.width, sample.height, { x: 0, y: 0, width, height: panel });
+          const rect = containRect(sample.width, sample.height, { x: 0, y: selection.videoBelow ? panel : 0, width, height: panel });
           sample.draw(pen, rect.x, rect.y, rect.width, rect.height);
         }
         const pose = segment.timing ? null : timeline.frameAt(timeMs, width / panel, selection.guide, plan.orbit,
           courtId(options.mix.environment));
         const frame = selection.stacked && selection.retainTiming && pose && !pose.beforeHit && !pose.hasFlight ? null : pose;
         // Copy the default WebGL buffer synchronously before yielding.
-        if (frame && capture) pen.drawImage(capture.draw(frame), 0, height - panel, width, panel);
+        if (frame && capture) pen.drawImage(capture.draw(frame), 0, selection.videoBelow ? 0 : height - panel, width, panel);
         drawOverlay(pen, data, plan, selection, i, frame, options.cues);
       } finally { original?.value.close(); }
       await mediaDeadline(source.add(i / fps, 1 / fps, { keyFrame: tick === 0 }), signal, 30_000);

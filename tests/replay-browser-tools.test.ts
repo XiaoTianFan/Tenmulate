@@ -105,7 +105,7 @@ describe('browser tools on the empty match page', () => {
 
   it('never commandeers an occupied page or treats a render as a saved file', async () => {
     const { document, run } = browser();
-    for (const owner of ['manual', 'demo', 'ym', 'ready', 'loading', 'inactive', 'rendering', 'configured', 'loaded']) {
+    for (const owner of ['manual', 'demo', 'transfer', 'ready', 'loading', 'inactive', 'rendering', 'configured', 'loaded']) {
       const open = vi.fn();
       const close = registerReplayTools(document, () => owner, open);
       expect(await run('replay_status')({})).toMatchObject({ state: owner, canPrepare: false, delivery: 'unverified' });

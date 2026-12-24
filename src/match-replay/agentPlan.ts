@@ -1,5 +1,5 @@
 import type { MatchPackage } from '../../collaboration/match/decode.mjs';
-import type { EyeSettings } from './camera';
+import { attentionKeys, movementKeys, trackingMax, type EyeSettings } from './camera';
 import { actors, cuts, strokes, type Edit } from './cuts';
 import { exportPlan, REPLAY_WIDTHS, type ExportSelection } from './exportPlan';
 import { replayView, type LocalCues } from './reviewCues';
@@ -32,7 +32,7 @@ function contactIndex(view: ReturnType<typeof replayView>, plan: ReturnType<type
 }
 
 type Options = Edit & Pick<ExportSelection, 'width' | 'fps' | 'viewer' | 'first' | 'last' | 'guide' | 'audio'> & {
-  camera: EyeSettings; layout: 'pov' | 'comparison' | 'court' | 'court-comparison' | 'diagram'; orbit?: Orbit; retainTiming?: boolean;
+  camera: EyeSettings; videoBelow?: boolean; layout: 'pov' | 'comparison' | 'court' | 'court-comparison' | 'diagram'; orbit?: Orbit; retainTiming?: boolean;
 };
 
 function between(number: number, low: number, high: number) {
@@ -52,10 +52,13 @@ export function validOrbit(orbit: Orbit) {
     between(orbit.x, -9, 9) && between(orbit.z, -18, 18) && between(orbit.azimuth, -180, 180) &&
     between(orbit.elevation, 1, 86) && between(orbit.radius, 1.5, 29);
 }
+const eyeKeys = ['height', 'setback', 'fov', 'tracking', ...attentionKeys, ...movementKeys].join(' ');
 export function validEye(camera: EyeSettings) {
-  return onlyKeys(camera, 'height setback fov tracking') &&
+  return onlyKeys(camera, eyeKeys) &&
     between(camera.height, 1.1, 2.3) && between(camera.setback, 0, 2.5) &&
-    (camera.fov === 0 || between(camera.fov, 50, 135)) && between(camera.tracking, 0, 1);
+    (camera.fov === 0 || between(camera.fov, 50, 135)) && between(camera.tracking, 0, trackingMax) &&
+    attentionKeys.every(k => camera[k] === undefined || between(camera[k]!, 0, 2)) &&
+    movementKeys.every(k => camera[k] === undefined || between(camera[k]!, 0, 1));
 }
 export function validCut({ cut, speed, leadMs, tailMs, minShots, actor, stroke }: Edit) {
   return cuts.includes(cut) && between(speed, .25, 2) && whole(leadMs, 0, 10000) && whole(tailMs, 0, 10000) &&
@@ -67,8 +70,8 @@ export function validCut({ cut, speed, leadMs, tailMs, minShots, actor, stroke }
  * await and never read settings back from the interactive controls. */
 export function inspectRender(bundle: MatchPackage, input: unknown, cues?: LocalCues, paris = false) {
   const options = structuredClone(input) as Options;
-  if (!onlyKeys(options, 'viewer layout width fps first last guide audio cut speed leadMs tailMs minShots actor stroke camera projections orbit retainTiming')
-    || !onlyKeys(options.camera, 'height setback fov tracking')) throw new TypeError('Unknown replay option');
+  if (!onlyKeys(options, 'viewer layout width fps first last guide audio cut speed leadMs tailMs minShots actor stroke camera projections orbit retainTiming videoBelow')
+    || !onlyKeys(options.camera, eyeKeys)) throw new TypeError('Unknown replay option');
   const { layout, viewer, width, fps, first, last, guide, audio, cut, speed, leadMs, tailMs, minShots, actor, stroke, camera } = options;
   const diagram = layout === 'diagram';
   const stacked = diagram || layout === 'comparison' || layout === 'court-comparison';
@@ -85,11 +88,12 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
       (cut === 'editor' && !cues?.data.editor) ||
       (options.retainTiming !== undefined && (typeof options.retainTiming !== 'boolean' ||
         (options.retainTiming && !stacked))) ||
+      (options.videoBelow !== undefined && (typeof options.videoBelow !== 'boolean' || !stacked)) ||
       !validCut(options) || !validEye(camera)) {
     throw new RangeError('Invalid replay options for this analysis');
   }
   const selection: ExportSelection = {
-    viewer, stacked, width, fps, first: first - 1, last: last - 1, guide, audio, effects: false, camera,
+    viewer, stacked, videoBelow: options.videoBelow, width, fps, first: first - 1, last: last - 1, guide, audio, effects: false, camera,
     retainTiming: diagram || options.retainTiming,
     orbit: court ? orbit ?? (paris ? parisHomeOrbit : homeOrbit) : undefined,
     edit: { cut, speed, leadMs, tailMs, minShots, actor, stroke, projections: options.projections, diagram },

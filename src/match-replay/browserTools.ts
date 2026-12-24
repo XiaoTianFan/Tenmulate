@@ -1,5 +1,5 @@
 import { defaultEdit, actors, cuts, strokes, type Edit } from './cuts';
-import { defaultEye, type EyeSettings } from './camera';
+import { defaultEye, trackingMax, type EyeSettings } from './camera';
 import { lensLimits, type Orbit } from './orbit';
 import { onlyKeys, validCut, validEye, validOrbit } from './agentPlan';
 
@@ -20,18 +20,20 @@ const fields = {
   actor: choices(actors), stroke: choices(strokes),
   guide: { type: 'boolean', description: 'Show the flight path or available camera marks.' },
   projections: { type: 'boolean', description: 'Explicit opt-in to labelled lower-confidence estimates. Requires cues.' },
-  camera: { type: 'object', description: 'First-person view only. Height and setback in metres. Set fov to 0 for adaptive framing.',
+  camera: { type: 'object', description: 'First-person view only. Height and setback in metres. Use fov 0 for adaptive framing. Tracking 1 and focus gains 1 match the demo. Split step and footwork default to 0.',
     properties: { height: range(1.1, 2.3), setback: range(0, 2.5), fov: { anyOf: [{ const: 0 }, range(50, 135)] },
-      tracking: range(0, 1) }, required: ['height', 'setback', 'fov', 'tracking'], additionalProperties: false },
+      tracking: range(0, trackingMax), ballFocus: range(0, 2), opponentFocus: range(0, 2), targetFocus: range(0, 2),
+      splitStep: range(0, 1), footwork: range(0, 1) }, required: ['height', 'setback', 'fov', 'tracking'], additionalProperties: false },
   orbit: { type: 'object', description: 'Court view only. Target and radius in metres. Angles and optional horizontal fov in degrees.',
     properties: { x: range(-9, 9), z: range(-18, 18), radius: range(1.5, 29), azimuth: range(-180, 180),
       elevation: range(1, 86), fov: range(lensLimits.min, lensLimits.max) },
     required: ['x', 'z', 'azimuth', 'elevation', 'radius'], additionalProperties: false },
+  videoBelow: { type: 'boolean', description: 'Put the recording below the reconstruction in a comparison.' },
   retainTiming: { type: 'boolean', description: 'Keep timing-only clips in comparisons if requested.' },
 };
 export type BrowserRequest = Edit & {
   sha256: string; cuesSha256?: string; viewer: 'A' | 'B'; layout: typeof layouts[number];
-  first: number; last?: number; retainTiming: boolean; guide: boolean; camera?: EyeSettings; orbit?: Orbit;
+  first: number; last?: number; videoBelow?: boolean; retainTiming: boolean; guide: boolean; camera?: EyeSettings; orbit?: Orbit;
 };
 export const needsMovie = (r: BrowserRequest) => ['comparison', 'court-comparison', 'diagram'].includes(r.layout);
 
@@ -53,6 +55,7 @@ export function browserRequest(input: unknown): BrowserRequest {
       (['full', 'editor'].includes(v.cut) && ('leadMs' in supplied || 'tailMs' in supplied)) ||
       !Number.isSafeInteger(v.first) || v.first < 1 ||
       (v.last !== undefined && (!Number.isSafeInteger(v.last) || v.last < v.first)) ||
+      (v.videoBelow !== undefined && (!needsMovie(v) || typeof v.videoBelow !== 'boolean')) ||
       typeof v.retainTiming !== 'boolean' || (v.retainTiming && !needsMovie(v))) return invalid();
   return v;
 }
@@ -62,7 +65,7 @@ export function browserOptions(r: BrowserRequest, players: readonly string[], co
     ...defaultEdit, viewer: players[r.viewer === 'A' ? 0 : 1], layout: r.layout,
     first: r.first, last: r.last ?? count, cut: r.cut, speed: r.speed, actor: r.actor, stroke: r.stroke,
     leadMs: r.leadMs, tailMs: r.tailMs, minShots: r.minShots, projections: r.projections,
-    retainTiming: r.retainTiming, camera: { ...(r.camera ?? defaultEye) }, orbit: r.orbit,
+    ...(r.videoBelow !== undefined && { videoBelow: r.videoBelow }), retainTiming: r.retainTiming, camera: { ...(r.camera ?? defaultEye) }, orbit: r.orbit,
     width: 960, fps: 30, guide: r.guide, audio: false,
   };
 }
