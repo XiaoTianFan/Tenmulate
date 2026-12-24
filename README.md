@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v42
+`replay` · **active** · v43
 
-Session `11afb74dfb0b` · Until `2026-12-24 23:25:04` UTC
+Session `11afb74dfb0b` · Until `2026-12-24 23:52:55` UTC
 
-PR #30 passed CI. Verified a 432 MiB timing comparison. Checking delayed opening and cancellation of disk writes during slow offline rendering.
+PR #30 verified on the anonymous review build. Adding point and shot diagnostics for filtered and unsupported exports before handoff.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
