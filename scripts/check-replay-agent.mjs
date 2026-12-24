@@ -10,8 +10,11 @@ assert.ok(route.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].incl
   route.port && !route.search && !route.hash && !route.username && !route.password && route.pathname === '/match-replay',
 'Provide a loopback URL ending in /match-replay');
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const nativeTools = process.env.TENMULATE_TEST_WEBMCP === '1';
 const browser = await chromium.launch({
-  executablePath: process.env.TENNIS_CHROMIUM || undefined, args: ['--enable-unsafe-swiftshader'],
+  executablePath: process.env.TENNIS_CHROMIUM || undefined,
+  args: ['--enable-unsafe-swiftshader', ...(nativeTools ?
+    ['--enable-features=WebMCP,WebMCPTesting', '--enable-blink-features=WebMCP,WebMCPTesting'] : [])],
 });
 const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
 const analysis = file('collaboration/match/example.json');
@@ -66,6 +69,41 @@ try {
   assert.ok(await button('Upload JSON').isVisible() && await button('Open demo').isVisible());
   assert.equal(await page.locator('.replay-stage').count(), 0);
   assert.deepEqual(await scratch(), []);
+  const tool = (name, args = {}) => page.evaluate(async ([name, args]) => {
+    const ctx = document.modelContext;
+    const current = (await ctx.getTools()).find(t => t.name === 'tenmulate_' + name);
+    if (!current) throw Error('Replay tool unavailable');
+    const result = await ctx.executeTool(current, args);
+    return typeof result === 'string' ? JSON.parse(result) : result;
+  }, [name, args]);
+  if (nativeTools) {
+    const status = await tool('replay_status');
+    assert.equal(status.canPrepare, true);
+    assert.equal(status.delivery, 'unverified');
+    const staged = await tool('prepare_replay', { sha256, viewer: 'B', layout: 'pov', first: 1, last: 1 });
+    assert.deepEqual(staged, { state: 'awaiting-local-files', files: ['analysis'], opened: false, rendered: false });
+    await waitFor('manual');
+    assert.equal((await tool('replay_status')).canPrepare, false);
+    await assert.rejects(load(), /empty/);
+    const select = page.getByLabel('Choose analysis file');
+    await select.setInputFiles(example);
+    await button('Open match').click();
+    await page.getByRole('alert').waitFor();
+    assert.deepEqual(samples, []);
+    assert.equal(await page.locator('.replay-stage').count(), 0);
+    await select.setInputFiles(analysis);
+    await button('Open match').click();
+    await button('Export video').waitFor();
+    assert.equal((await tool('replay_status')).state, 'manual');
+    await button('Export video').click();
+    const selectValue = name => page.getByRole('dialog').getByRole('combobox', { name, exact: true }).inputValue();
+    assert.equal(await selectValue('Viewpoint'), 'B');
+    assert.equal(await selectValue('First point'), '0');
+    assert.equal(await selectValue('Last point'), '0');
+    await button('Cancel').click();
+    await button('Close match').click();
+    await waitFor('empty');
+  }
   await assert.rejects(load(analysis, '0'.repeat(64)), /rejected|mismatch/);
   await page.getByRole('alert').waitFor();
   assert.equal(await state(), 'empty');
@@ -184,6 +222,8 @@ try {
   await button('Cancel').click();
   await page.getByRole('link', { name: 'Drills', exact: true }).click();
   await page.waitForFunction(() => !window.tenmulateReplay);
+  if (nativeTools) assert.ok(await page.evaluate(async () =>
+    !(await document.modelContext.getTools()).some(t => t.name.startsWith('tenmulate_'))));
   await page.getByRole('link', { name: 'Match Replay', exact: true }).click();
   await waitFor('empty');
   assert.equal(await page.locator('.replay-stage').count(), 0);

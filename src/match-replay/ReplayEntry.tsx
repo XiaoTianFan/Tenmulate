@@ -4,6 +4,8 @@ import type { MatchPackage } from '../../collaboration/match/decode.mjs';
 import { AppHeader, type AppRoute } from '../components/AppHeader';
 import { t } from '../i18n/locale';
 import { AgentReview } from './AgentReview';
+import { registerReplayTools, type BrowserRequest } from './browserTools';
+import { AgentImport } from './AgentImport';
 import { demoSource } from './demoSource';
 import type { PointFolder } from './follow';
 import { ImportDialog, type ReplaySource } from './ImportDialog';
@@ -30,7 +32,7 @@ export function ReplayEntry({ active, onRoute, children }: {
   const [visit, setVisit] = useState<Visit | null>(null);
   const [transfer, setTransfer] = useState<'pending' | 'failed' | null>(() => location.hash === transferFragment ? 'pending' : null);
   const [demo, setDemo] = useState<'loading' | 'failed' | null>(null);
-  const [upload, setUpload] = useState<{ file?: File }>();
+  const [upload, setUpload] = useState<{ file?: File; request?: BrowserRequest }>();
   const [agent, setAgent] = useState<AgentView | 'loading' | 'failed' | null>(null);
   const controller = useRef<ReturnType<typeof createReplayAgent> | null>(null);
   const serial = useRef(0);
@@ -59,16 +61,26 @@ export function ReplayEntry({ active, onRoute, children }: {
     const owner = createReplayAgent(occupied, setAgent, (bundle, cues, initial, name) => accept(bundle, 'agent', undefined, cues, initial, name));
     controller.current = owner;
     window.tenmulateReplay = owner.api;
+    const stopTools = registerReplayTools(document, () => upload?.request ? 'awaiting-local-files' : owner.api.status().state,
+      request => {
+        owner.reservePicker();
+        setDemo(null); setTransfer(null);
+        setUpload({ request });
+      });
     const dismiss = () => { void owner.dismiss(); };
     window.addEventListener('pagehide', dismiss);
     return () => {
       window.removeEventListener('pagehide', dismiss);
+      stopTools();
       if (window.tenmulateReplay === owner.api) delete window.tenmulateReplay;
       controller.current = null;
       void owner.dispose();
       setAgent(null);
     };
-  }, [active, occupied, accept]);
+  }, [active, occupied, accept, upload?.request]);
+  useLayoutEffect(() => {
+    if (!active && upload?.request) clear();
+  }, [active, upload?.request, clear]);
   useLayoutEffect(() => {
     if ((visit && visit.source !== 'demo') || upload || (agent && agent !== 'failed') || transfer === 'pending') return retainReplay();
   }, [visit, upload, !!agent, transfer]);
@@ -140,6 +152,7 @@ export function ReplayEntry({ active, onRoute, children }: {
           <g fill="var(--accent)"><circle cx="55" cy="189" r="5"/><circle cx="216" cy="122" r="5"/></g>
         </svg>
       </section>}
-    {upload && <ImportDialog close={() => clear()} dropped={upload.file} accept={accept}/>}
+    {upload?.request ? <AgentImport request={upload.request} close={() => clear()} accept={accept}/> :
+      upload && <ImportDialog close={() => clear()} dropped={upload.file} accept={accept}/>}
   </main>;
 }

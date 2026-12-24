@@ -22,7 +22,7 @@ export type AgentView = Host & { prepared?: Prepared; progress?: RenderProgress;
 export type Occupied = 'manual' | 'demo' | 'ym' | null;
 const digest = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
-async function read(request: Request, signal: AbortSignal) {
+export async function readAgentSource(request: Request, signal: AbortSignal) {
   if (!onlyKeys(request, 'analysis sha256 cues cuesSha256')) throw new TypeError('Use local files only');
   const { analysis, sha256, cues, cuesSha256 } = request;
   if (!(analysis instanceof File) || !digest(sha256) || (cues != null ?
@@ -49,7 +49,8 @@ export function createReplayAgent(occupied: Occupied,
   display: (view: AgentView | 'loading' | 'failed' | null) => void,
   open: (bundle: MatchPackage, cues?: LocalCues, initial?: InitialReplay, analysisName?: string) => void) {
   let active = true;
-  let session: Awaited<ReturnType<typeof read>> | undefined;
+  let picker = false;
+  let session: Awaited<ReturnType<typeof readAgentSource>> | undefined;
   let prepared: Prepared | undefined;
   let scratch: ScratchMovie | undefined;
   let pending: AbortController | undefined;
@@ -57,7 +58,7 @@ export function createReplayAgent(occupied: Occupied,
   let ready = false;
   let failed = false;
   let finishing: Promise<void> | undefined;
-  const state = () => !active ? 'inactive' : occupied ?? (pending ? (session ? 'rendering' : 'loading') :
+  const state = () => !active ? 'inactive' : picker ? 'manual' : occupied ?? (pending ? (session ? 'rendering' : 'loading') :
     ready ? 'ready' : prepared ? 'configured' : session ? 'loaded' : 'empty');
   const requireSession = (auth: Provenance) => {
     if (!active || !session || auth?.session !== session.receipt.session || auth?.sha256 !== session.receipt.sha256) {
@@ -86,7 +87,7 @@ export function createReplayAgent(occupied: Occupied,
       const job = pending = new AbortController();
       display('loading');
       try {
-        const value = await read(request, job.signal);
+        const value = await readAgentSource(request, job.signal);
         job.signal.throwIfAborted();
         session = value;
         return { ...session.receipt };
@@ -213,7 +214,14 @@ export function createReplayAgent(occupied: Occupied,
       return discard();
     },
   });
-  return { api, dismiss: discard, takeOver() { if (session && !pending && !ready) void api.open(session.receipt); },
+  return { api, dismiss: discard,
+    // Claim the picker synchronously before the React commit so a competing
+    // local client cannot start a different import in the same event turn.
+    reservePicker() {
+      if (state() !== 'empty') throw new Error('Use an empty replay page');
+      picker = true;
+    },
+    takeOver() { if (session && !pending && !ready) void api.open(session.receipt); },
     dispose() { active = false; return discard(); } };
 }
 declare global {

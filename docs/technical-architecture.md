@@ -686,6 +686,33 @@ is no local HTTP listener, path lookup, URL importer, automatic clipboard
 read or message bridge for agents. The separate YM protocol is unchanged.
 Manual, demo and pending YM sessions cannot be replaced through this API.
 
+#### Browser discovery
+
+When the browser provides [WebMCP](https://developer.chrome.com/docs/ai/webmcp/imperative-api)
+on `document.modelContext`, the same top-level route registers two optional
+tools. Closing or leaving the route aborts their registrations.
+
+| Tool | Behavior |
+| --- | --- |
+| `tenmulate_replay_status` | Read the current state and `canPrepare`. Delivery always remains `unverified`. No file data or session keys are returned. |
+| `tenmulate_prepare_replay` | On an empty page only, reserve a local file dialog. Return the required file roles with `opened: false` and `rendered: false`. |
+
+For example, supply the exact analysis digest in `sha256`, `viewer: 'B'`
+(the second player in file order), `layout: 'comparison'`, `cut: 'highlights'`,
+`actor: 'viewer'`, `stroke: 'return'` and `speed: 0.75`. Supply `cuesSha256`
+when using a companion. The first and last point are one-based and inclusive.
+The staged dialog uses the same analysis importer, approved selection
+checks and media verifier. Select the requested local files there and
+choose **Open match**. A digest supplied by an agent proves byte identity,
+not review or ownership. No tool accepts a path, URL, video contents, demo
+shortcut, clipboard or arbitrary code. Use the file API below for unattended
+exports. A browser with no tools still has the normal buttons and file API.
+For an opt-in native registry check on a compatible isolated test browser,
+run `TENMULATE_TEST_WEBMCP=1 node scripts/check-replay-agent.mjs` against
+the loopback production preview.
+
+#### File API
+
 The following example assumes independent local digests, a known viewer ID,
 an empty page and caller-provided `File` objects. The caller implements
 `checkPlan` and `saveAndVerify`. Use the reviewed editor client for a complete

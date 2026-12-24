@@ -778,6 +778,13 @@ In the demo, try **Point 2**, shot three, for the forehand volley. Exporting
 the demo requires a separate confirmation and the movie carries a demo label.
 **Close match** returns to the two choices. Failed imports leave the sample closed.
 
+On supported browsers a local agent can prepare an import here. Check
+the player, cut, point range and short file fingerprints. Choose the
+requested analysis, any matching cues and the correct original or edited
+video for a comparison. **Open match** starts an interactive review. For a
+finished video, ask the agent to render and verify the MP4 or use **Export
+video**. A prepared dialog alone has created no file.
+
 Choose **Play all** to start at the first playable point in your selection. On a narrow screen, open
 **Match details** with the information icon to find **Play all**. Turn
 **Play next point** off to stop at the end of each point.

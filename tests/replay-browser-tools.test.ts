@@ -1,0 +1,96 @@
+import { describe, expect, it, vi } from 'vitest';
+import { browserOptions, browserRequest, registerReplayTools } from '../src/match-replay/browserTools';
+import { createReplayAgent } from '../src/match-replay/replayAgent';
+import { inspectRender } from '../src/match-replay/agentPlan';
+import { sampleMatch } from './fixtures/replay';
+
+type Tool = { name: string; execute: (input: unknown, client?: { signal: AbortSignal }) => Promise<object> };
+function browser() {
+  const tools = new Map<string, Tool>();
+  const registerTool = (tool: Tool, { signal }: { signal: AbortSignal }) => {
+    tools.set(tool.name, tool);
+    signal.addEventListener('abort', () => tools.delete(tool.name), { once: true });
+  };
+  const document = { modelContext: { registerTool } } as unknown as Document;
+  const run = (name: string) => tools.get('tenmulate_' + name)!.execute;
+  return { document, tools, run };
+}
+
+const request = { sha256: sampleMatch.sha256, viewer: 'B', layout: 'comparison' };
+
+describe('browser tools on the empty match page', () => {
+  it('uses player slots and the shared inspector with explicit timing, cut and speed', () => {
+    const r = browserRequest({ ...request, first: 4, layout: 'comparison', retainTiming: true, speed: .75 });
+    const custom = browserOptions(r, ['left', 'right'], 8);
+    expect(custom).toMatchObject({ viewer: 'right', speed: .75, retainTiming: true, first: 4, last: 8, audio: false });
+    const input = browserOptions(r, sampleMatch.data.players, sampleMatch.data.points.length);
+    const { summary } = inspectRender(sampleMatch, input);
+    expect(summary.pointNumbers).toEqual([4]);
+    expect(summary.coverage.timingClips).toBe(1);
+    expect(summary.coverage.selected).toBe(0);
+  });
+
+  it('rejects filenames, URLs, sample shortcuts and contradictory settings before opening any UI', () => {
+    for (const extra of [{ sha256: null }, { sha256: 'a'.repeat(63) }, { cuesSha256: 'b' },
+      { first: 0 }, { first: 3, last: 2 }, { viewer: 'C' }, { url: 'https://example.org/' }, { path: 'file.json' },
+      { demo: true }, { cut: 'editor' }, { layout: 'pov', retainTiming: true }, { actor: 'viewer' },
+      { stroke: 'serve' }, { layout: 'unknown' }, { speed: Infinity }, { speed: .2 }, { speed: 3 }]) {
+      expect(() => browserRequest({ ...request, ...extra })).toThrow();
+    }
+    expect(() => browserRequest(null)).toThrow();
+    expect(() => browserRequest([])).toThrow();
+  });
+
+  it('stages a picker once, never reads a file, and removes both tools with the route', async () => {
+    const { document, tools, run } = browser();
+    const agent = createReplayAgent(null, vi.fn(), vi.fn());
+    const open = vi.fn(() => agent.reservePicker());
+    const stop = registerReplayTools(document, () => agent.api.status().state, open);
+    const prepare = run('prepare_replay'), status = run('replay_status');
+    expect(await status({})).toEqual({
+      state: 'empty', canPrepare: true, delivery: 'unverified', fileApi: 'window.tenmulateReplay', version: 1,
+    });
+    await expect(status({ extra: true })).rejects.toThrow();
+    await expect(prepare(request, { signal: AbortSignal.abort() })).rejects.toThrow();
+    await expect(prepare({ ...request, file: 'analysis' })).rejects.toThrow();
+    expect(open).not.toHaveBeenCalled();
+    const staged = prepare({ ...request, cut: 'editor', cuesSha256: 'a'.repeat(64) });
+    await expect(agent.api.load({} as never)).rejects.toThrow(/empty/);
+    await expect(prepare(request)).rejects.toThrow(/empty/);
+    expect(await staged).toEqual({
+      state: 'awaiting-local-files', opened: false, rendered: false, files: ['analysis', 'cues', 'edit'],
+    });
+    expect(open).toHaveBeenCalledOnce();
+    stop();
+    expect(tools.size).toBe(0);
+    await expect(prepare(request)).rejects.toThrow();
+    await expect(status({})).rejects.toThrow();
+    await agent.dispose();
+  });
+
+  it('never commandeers an occupied page or treats a render as a saved file', async () => {
+    const { document, run } = browser();
+    for (const owner of ['manual', 'demo', 'ym', 'ready', 'loading', 'inactive', 'rendering', 'configured', 'loaded']) {
+      const open = vi.fn();
+      const close = registerReplayTools(document, () => owner, open);
+      expect(await run('replay_status')({})).toMatchObject({ state: owner, canPrepare: false, delivery: 'unverified' });
+      await expect(run('prepare_replay')(request)).rejects.toThrow(/empty/);
+      expect(open).not.toHaveBeenCalled();
+      close();
+    }
+  });
+
+  it('preserves manual entry when native tools are unavailable or the browser declines registration', async () => {
+    const run = (value: unknown) => registerReplayTools(value as Document, () => 'empty', vi.fn());
+    run({})();
+    run({ get modelContext() { throw new Error('disabled'); } })();
+    const { document, tools } = browser();
+    const ctx = (document as unknown as { modelContext: { registerTool: (...args: unknown[]) => void } }).modelContext;
+    const register = ctx.registerTool;
+    ctx.registerTool = vi.fn().mockImplementationOnce(register).mockRejectedValueOnce(new Error('blocked'));
+    const stop = run(document);
+    await Promise.resolve();
+    expect(tools.size).toBe(0);
+    stop();
+  });
+});

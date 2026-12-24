@@ -130,6 +130,10 @@
 .replay-shell.expanded > .app-header, .replay-shell.expanded .replay-rail, .replay-shell.expanded .replay-shots, .replay-shell.expanded .replay-options { display: none; }
 .replay-shell.expanded .replay-player { grid-area: 1/1; }
 .replay-import { display: grid; gap: 16px; }
+.replay-import.replay-browser-files { gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.replay-browser-files .replay-file { padding: 12px; }
+.replay-browser-files .replay-file small { overflow-wrap: anywhere; }
+.replay-browser-files p small { display: block; }
 .replay-import p, .replay-details p { margin: 0; }
 .replay-import small, .replay-details p { color: var(--secondary); font-size: 13px; }
 .replay-file { position: relative; border-radius: 7px; padding: 20px; border: 1px dashed #68869d; background: #0b151e; display: flex; gap: 14px; align-items: center; }

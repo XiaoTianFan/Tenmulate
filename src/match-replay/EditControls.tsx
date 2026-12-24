@@ -22,6 +22,8 @@ function Scale({ name, low, high, step, value, display, change }: {
   </label>;
 }
 export const cutName = (mode: Edit['cut']) => t(cutLabel[mode]);
+export const filterName = (actor: Edit['actor'], stroke: Edit['stroke']) =>
+  t(actorLabel[actor]) + ' · ' + t(strokeLabel[stroke]);
 
 export function EditControls({ value, change, expanded = false, estimates, editor, court, changeCamera }: {
   value: Tuning; change: (v: Tuning) => void; expanded?: boolean; estimates?: boolean;
