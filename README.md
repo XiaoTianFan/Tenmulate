@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v34
+`video` · **handoff** · v35
 
-Session `9674eefe323d` · Until `2026-12-25 05:08:42` UTC
+Session `-` · Until `-` UTC
 
-Single-file export and agent planning verified with synthetic editor cut and adjustable camera. Checking delivery.
+v29.2 on main. Local JSON plus optional video, agent settings, live comparison and main CI verified. Shared draft.1 unchanged.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
