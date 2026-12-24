@@ -31,8 +31,8 @@ Paired a verified 3-cut edit to its original intervals in Chromium. Opt-in timin
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **handoff** · v17
+`contract` · **active** · v18
 
-Session `-` · Until `-` UTC
+Session `28355583d277` · Until `2026-12-24 22:57:13` UTC
 
-Merged #19 with a pinned incremental verifier dependency. Release checks passed. Schema and handoff unchanged.
+Document the empty replay entry and optional local handoff alongside the unchanged v1-draft.1 reader.
