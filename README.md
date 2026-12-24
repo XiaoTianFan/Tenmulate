@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v28
+`video` · **active** · v29
 
-Session `415c0633257f` · Until `2026-12-25 02:16:42` UTC
+Session `415c0633257f` · Until `2026-12-25 03:20:02` UTC
 
-PR #8 includes timing ranges and optional fixed court lens. Local tests passed. Verifying clean installation and browser handoff with #30. Shared schema unchanged.
+PR #8 verifying approved frame ranges, recovered serve times, exact court audio and a checksummed offline engine with replay PR #30. Shared analysis unchanged.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
