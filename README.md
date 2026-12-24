@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v24
+`video` · **active** · v25
 
-Session `415c0633257f` · Until `2026-12-24 22:32:42` UTC
+Session `415c0633257f` · Until `2026-12-24 23:52:58` UTC
 
-Bound editor receipts to replay input. A 423-frame comparison passed playback and color checks. Finishing safeguards for manual and automated handoff.
+Verified the end-to-end practice project from a fresh extraction. Checking individual coverage reasons for plans and delivery receipts in PR #8.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
