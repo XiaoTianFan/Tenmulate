@@ -10,7 +10,7 @@ import { mediaDeadline } from '../video-comparison/mediaResources';
 import type { Match } from '../../collaboration/match/decode.mjs';
 import type { ExportPlan, Segment } from './exportPlan';
 import { REPLAY_SOUND_SEED, replayCues, type ReplayCue } from './replayCues';
-import { courtMaterial } from './replayEnvironment';
+import { courtId, courtMaterial } from './replayEnvironment';
 import type { reconstruct } from './timeline';
 
 type Timeline = ReturnType<typeof reconstruct>;
@@ -64,7 +64,12 @@ export async function openReplayEffects(data: Match, plan: ExportPlan, mp4: bool
         if (active !== segment) {
           active = segment;
           impacts.reset();
-          cues = replayCues(data.points[segment.point], timeline.hits);
+          const point = data.points[segment.point];
+          cues = replayCues(point, timeline.hits).flatMap(cue => {
+            const ms = point.startMs! + cue.time * 1000;
+            return ms >= segment.startMs && ms < segment.endMs ?
+              [{ ...cue, time: (ms - segment.startMs) / (1000 * plan.speed) }] : [];
+          });
           cursor = 0;
           voices = [];
         }
@@ -77,7 +82,8 @@ export async function openReplayEffects(data: Match, plan: ExportPlan, mp4: bool
             const cue = cues[cursor++];
             const level = mix.levels[cue.kind];
             if (level <= 0) continue;
-            const view = timeline.frameAt(segment.startMs + cue.time * 1000, plan.width / plan.panel, false);
+            const view = timeline.frameAt(segment.startMs + cue.time * 1000 * plan.speed, plan.width / plan.panel, false,
+              plan.orbit, courtId(mix.environment));
             const spatial = view && cueSpatialMix(cue.position, view.camera);
             voices.push({ cue, ...impacts.select(palette, material, cue, level, REPLAY_SOUND_SEED, spatial ?? undefined) });
           }

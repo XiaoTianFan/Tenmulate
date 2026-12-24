@@ -1,10 +1,52 @@
-import { homeOrbit } from '../src/match-replay/orbit';
+import { homeOrbit, orbitCamera, parisHomeOrbit, zoomLens } from '../src/match-replay/orbit';
 import { expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { sampleMatch, volleySample } from './fixtures/replay';
 import { reconstruct } from '../src/match-replay/timeline';
 import { cameraRotationRadians } from '../src/domain/camera';
 import { COURT } from '../src/domain/court';
+
+it.each(['timber-hall', 'clay-stadium', 'covered-grass-arena', 'hard-open-arena', 'paris'] as const)(
+  'frames a return well behind the baseline throughout one run in %s', venue => {
+    const { data } = sampleMatch;
+    const point = data.points[0];
+    const returner = point.shots[1];
+    const at = returner.tMs;
+    const hit = { ...returner, feetM: [3.4, 16.4] as const,
+      track: { basis: 'estimated' as const, samples: [[at, 2.5, 16.3, 1.45], [at + 120, 2.15, 14, 1.7]] as const } };
+    const run = reconstruct(data, { ...point, shots: [hit] }, hit.playerId);
+    const orbit = venue === 'paris' ? parisHomeOrbit : homeOrbit;
+    for (const aspect of [16 / 9, .85, 2.2, 16 / 9]) {
+      const frame = run.frameAt(at, aspect, true, orbit, venue)!;
+      const eye = frame.camera;
+      const camera = new PerspectiveCamera(2 * Math.atan(Math.tan(eye.fov * Math.PI / 360) / aspect) * 180 / Math.PI, aspect);
+      camera.position.set(eye.lateral, eye.eyeHeight, -COURT.halfLength - eye.behindBaseline);
+      const { pitch, yaw } = cameraRotationRadians(eye);
+      camera.rotation.set(pitch, yaw, 0, 'YXZ');
+      camera.updateMatrixWorld();
+      const seen = new Vector3().copy(frame.ball!).project(camera);
+      expect(Math.max(Math.abs(seen.x), Math.abs(seen.y))).toBeLessThan(.89);
+      expect(Math.abs(seen.z)).toBeLessThan(1);
+      expect(run.frameAt(at - 180, aspect, false, orbit, venue)!.camera).toEqual(eye);
+      expect(run.frameAt(at + 95, aspect, false, orbit, venue)!.camera).toEqual(eye);
+      const fixed = { ...orbit, fov: 71 };
+      expect(run.frameAt(at, aspect, true, fixed, venue)!.camera).toEqual(orbitCamera(fixed, aspect, venue));
+      expect(run.frameAt(at, aspect, true, orbit, venue)!.camera).toEqual(eye);
+    }
+  });
+
+it('zooms from the displayed lens at a wall and respects a manual lens across aspect changes', () => {
+  const start = { ...homeOrbit, radius: 29 };
+  const before = orbitCamera(start, 16 / 9);
+  const wider = zoomLens(start, 1.22, 97);
+  const after = orbitCamera(wider, 16 / 9);
+  expect(after.behindBaseline).toEqual(before.behindBaseline);
+  expect(after.fov).toBeGreaterThan(97);
+  expect(orbitCamera(wider, .8).fov).toBe(after.fov);
+  expect(zoomLens(wider, 1 / 1.22, 80).fov).toBeCloseTo(97, 7);
+  expect(zoomLens(start, .001, 97).fov).toBe(35);
+  expect(zoomLens(start, 500, 97).fov).toBe(135);
+});
 
 it.each([.83, 1.85, 2.4])('keeps contacts and the other player in the first-person frame at aspect %s', aspect => {
   const { data } = sampleMatch;

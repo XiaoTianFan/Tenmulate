@@ -12,15 +12,15 @@ const pickerWindow = () => window as Window & { showSaveFilePicker?: Picker };
 export const diskAvailable = () => typeof window !== 'undefined' && window.top === window &&
   typeof pickerWindow().showSaveFilePicker === 'function';
 
-export function outputName(codec: ReplayCodec) {
-  return codec === 'avc' ? 'tenmulate-replay.mp4' : 'tenmulate-replay.webm';
+export function outputName(codec: ReplayCodec, demo = false) {
+  return (demo ? 'tenmulate-DEMO-paris' : 'tenmulate-replay') + (codec === 'avc' ? '.mp4' : '.webm');
 }
 
 // Must run inside a user click, before a lazy import can consume activation.
-export async function chooseReplayFile(codec: ReplayCodec, recording?: File) {
+export async function chooseReplayFile(codec: ReplayCodec, recording?: File, demo = false) {
   const ext = codec === 'avc' ? 'mp4' : 'webm';
   const handle = await pickerWindow().showSaveFilePicker!({
-    suggestedName: outputName(codec), excludeAcceptAllOption: true,
+    suggestedName: outputName(codec, demo), excludeAcceptAllOption: true,
     types: [{ description: ext.toUpperCase(), accept: { ['video/' + ext]: ['.' + ext] } }],
   });
   if (!handle.name.toLowerCase().endsWith('.' + ext) || handle.name.toLowerCase() === recording?.name.toLowerCase()) {
@@ -30,29 +30,43 @@ export async function chooseReplayFile(codec: ReplayCodec, recording?: File) {
 }
 
 // Mediabunny closes its target even on cancellation. Forward positional
-// writes only. Commit the browser's temporary file *after* finalization.
+// writes only. The picker runs in the user gesture, but defer opening the
+// writable until the muxer actually flushes its first chunk. A 3D encode
+// may take minutes before that write. Commit only after finalization.
 export function diskOutput(handle: FileSystemFileHandle, signal: AbortSignal) {
   let file: FileSystemWritableFileStream | undefined;
+  let closed = false;
+  const discard = async (stream: FileSystemWritableFileStream) => { await stream.abort().catch(() => {}); };
   const writable = new WritableStream<StreamTargetChunk>({
     async write(chunk) {
       signal.throwIfAborted();
-      if (!file) throw new Error(t('Could not save the video. Check disk space and retry.'));
+      if (closed) throw new DOMException('Aborted', 'AbortError');
+      if (!file) {
+        const stream = await mediaDeadline(handle.createWritable(), signal, 30_000, late => { void discard(late); });
+        if (closed || signal.aborted) {
+          await discard(stream);
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        file = stream;
+      }
       await file.write({ type: 'write', position: chunk.position, data: chunk.data });
     },
   });
   return {
     writable,
-    async start() {
-      signal.throwIfAborted();
-      file = await mediaDeadline(handle.createWritable(), signal, 30_000, late => { void late.abort().catch(() => {}); });
-    },
     async commit() {
       signal.throwIfAborted();
-      if (!file) throw new Error(t('Could not save the video. Check disk space and retry.'));
+      if (closed || !file) throw new Error(t('Could not save the video. Check disk space and retry.'));
+      closed = true;
       await file.close();
       file = undefined;
       return handle.getFile();
     },
-    async abort() { await file?.abort().catch(() => {}); },
+    async abort() {
+      closed = true;
+      const pending = file;
+      file = undefined;
+      if (pending) await discard(pending);
+    },
   };
 }

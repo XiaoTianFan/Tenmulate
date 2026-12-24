@@ -100,7 +100,7 @@ describe('one-time YM handoff', () => {
 it('identifies automatic YM verification separately from both manual imports in match details', () => {
   const noop = () => {};
   const details = (source: 'editor' | 'ratings' | 'ym') => renderToStaticMarkup(createElement(MatchDetails, {
-    source, bundle: sampleMatch, index: 0, selected: 0, branch: null, close: noop, playAll: noop, reset: noop,
+    source, ...sampleMatch, index: 0, selected: 0, branch: null, close: noop, playAll: noop, reset: noop,
   }));
   try {
     setLocale('en');

@@ -43,6 +43,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,glb,json,txt}'],
         globIgnores: ['licenses/mediabunny-replay-source.txt', 'assets/analysis/**', 'assets/{analyze,analysis.worker,pose.worker,poseRuntime,tfjs}*', 'assets/venues/**', 'assets/audience/**',
+          // A fresh install must not fetch the demo on an ordinary visit.
+          'assets/sample-*.js',
           // Optional video tools should not compete with first-page downloads.
           'assets/{renderReplayVideo,encodeReplayAac,verifyRecording.worker,ComparisonExportModal,decodedVideo,nativeVideo,videoFrames,previewFrames,reviewSession,previewFilmstrip,indexVideo.worker,speed.worker,data.worker}-*'],
         manifestTransforms: [async (entries) => ({
@@ -51,6 +53,11 @@ export default defineConfig({
           warnings: [],
         })],
         runtimeCaching: [{
+          urlPattern: /\/assets\/sample-[a-zA-Z0-9_-]+\.js$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'tenmulate-replay-demo-v1', cacheableResponse: { statuses: [200] },
+            expiration: { maxEntries: 2, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true } },
+        }, {
           urlPattern: /\/assets\/(?:analysis\/|(?:analyze|analysis\.worker|pose\.worker|poseRuntime|tfjs)[^/]*\.(?:js|css)$)/,
           handler: 'CacheFirst',
           options: { cacheName: 'tenmulate-analysis-v1', cacheableResponse: { statuses: [200] },

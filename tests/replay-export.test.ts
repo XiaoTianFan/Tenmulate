@@ -139,11 +139,13 @@ describe('save to a chosen file', () => {
       const handle = { write: vi.fn(), close: vi.fn(), abort: vi.fn(async () => {}) };
       const getFile = vi.fn(async () => new File([], 'video.mp4'));
       const controller = new AbortController();
-      const disk = diskOutput({ createWritable: async () => handle, getFile } as unknown as FileSystemFileHandle,
+      const createWritable = vi.fn(async () => handle);
+      const disk = diskOutput({ createWritable, getFile } as unknown as FileSystemFileHandle,
         controller.signal);
-      await disk.start();
       const stream = disk.writable.getWriter();
+      expect(createWritable).not.toHaveBeenCalled();
       for (const position of [1024, 0]) await stream.write({ type: 'write', position, data: new Uint8Array([12]) });
+      expect(createWritable).toHaveBeenCalledTimes(1);
       await stream.close();
       expect(handle.write.mock.calls.map(c => c[0].position)).toEqual([1024, 0]);
       expect(handle.close).not.toHaveBeenCalled();
@@ -156,6 +158,36 @@ describe('save to a chosen file', () => {
       expect(handle.close).toHaveBeenCalledTimes(cancel ? 0 : 1);
       expect(getFile).toHaveBeenCalledTimes(cancel ? 0 : 1);
     }
+  });
+
+  it('never opens or truncates a target when no packets arrive', async () => {
+    const createWritable = vi.fn();
+    const disk = diskOutput({ createWritable } as unknown as FileSystemFileHandle, new AbortController().signal);
+    await disk.writable.getWriter().close();
+    await expect(disk.commit()).rejects.toThrow('Could not save');
+    await disk.abort();
+    expect(createWritable).not.toHaveBeenCalled();
+  });
+
+  it('discards a late writable when cancelled while opening the first chunk', async () => {
+    const controller = new AbortController();
+    const handle = { write: vi.fn(), close: vi.fn(), abort: vi.fn(async () => {}) };
+    let resolve!: (handle: unknown) => void;
+    const createWritable = vi.fn(() => new Promise(done => { resolve = done; }));
+    const disk = diskOutput({ createWritable } as unknown as FileSystemFileHandle, controller.signal);
+    const writer = disk.writable.getWriter();
+    await writer.ready;
+    const write = writer.write({ type: 'write', position: 0, data: new Uint8Array([12]) });
+    await Promise.resolve();
+    expect(createWritable).toHaveBeenCalledTimes(1);
+    controller.abort();
+    await expect(write).rejects.toMatchObject({ name: 'AbortError' });
+    await disk.abort();
+    resolve(handle);
+    await Promise.resolve();
+    expect(handle.abort).toHaveBeenCalledTimes(1);
+    expect(handle.write).not.toHaveBeenCalled();
+    expect(handle.close).not.toHaveBeenCalled();
   });
 });
 

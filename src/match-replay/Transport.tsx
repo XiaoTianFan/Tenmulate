@@ -5,11 +5,13 @@ import { t } from '../i18n/locale';
 import { timestamp, type useReplayClock } from './useReplayClock';
 import { Switch } from './ReplayNavigation';
 
-const Ticks = memo(function Ticks({ point, length }: { point: Point; length: number }) {
-  return point.shots.map(hit => <i key={hit.shotId} style={{ left: (hit.tMs - point.startMs!) / length * 100 + '%' }}/>);
+const Ticks = memo(function Ticks({ point, offset, length }: { point: Point; offset: number; length: number }) {
+  return point.shots.filter(hit => hit.tMs >= offset && hit.tMs < offset + length)
+    .map(hit => <i key={hit.shotId} style={{ left: (hit.tMs - offset) / length * 100 + '%' }}/>);
 });
 
-export function Transport({ point, length, playback, branch, guide, toggleGuide, expanded, expand, prev, next }: {
+export function Transport({ point, offset, length, playback, branch, guide, toggleGuide, expanded, expand, prev, next }: {
+  offset: number;
   point: Point; length: number; playback: ReturnType<typeof useReplayClock>; branch: boolean;
   guide: boolean; toggleGuide: () => void; expanded: boolean; expand: () => void;
   prev: (() => void) | null; next: (() => void) | null;
@@ -23,7 +25,7 @@ export function Transport({ point, length, playback, branch, guide, toggleGuide,
     <div className="replay-seek">
       <div className="replay-track" aria-hidden="true">
         <div style={{ width: progress + '%' }}/>
-        {!branch && !gap && <Ticks point={point} length={length}/>}
+        {!branch && !gap && <Ticks point={point} offset={offset} length={length}/>}
       </div>
       <input aria-label={branch ? t('Simulation time') : t('Point time')} type="range" disabled={gap}
         min={0} max={length} step={1} value={gap ? 0 : Math.round(elapsed)}
@@ -39,7 +41,8 @@ export function Transport({ point, length, playback, branch, guide, toggleGuide,
       <span className="replay-time">{gap ? t('Gap') : <>{timestamp(elapsed, 2)} <span>/ {timestamp(length, 2)}</span></>}</span>
       <label className="replay-speed">{speed}× <ChevronDown size={14}/>
         <select aria-label={t('Playback speed')} value={speed} onChange={e => setSpeed(Number(e.currentTarget.value))}>
-          {[.25, .5, .75, 1, 1.5, 2].map(n => <option value={n} key={n}>{n}×</option>)}
+          {[...new Set([.25, .5, .75, 1, 1.25, 1.5, 2, speed])].sort((a, b) => a - b)
+            .map(n => <option value={n} key={n}>{n}×</option>)}
         </select>
       </label>
       <button className="replay-guide" title={t('Show flight path')} aria-label={t('Show flight path')}

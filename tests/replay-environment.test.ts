@@ -59,7 +59,7 @@ describe('replay courts', () => {
       for (const id of courtIds) {
         const view = { ...switchCourt(id), ...lightingPreset('night'), hardCourtColors: { court: '#114477', runoff: '#2f7521' } };
         const env = storedCourt('paris', JSON.stringify(view));
-        const now = moments.map(ms => timeline.frameAt(ms, 1.7, true, undefined, courtId(env) === 'paris'));
+        const now = moments.map(ms => timeline.frameAt(ms, 1.7, true, undefined, courtId(env)));
         expect(now).toEqual(baseline);
         expect(timeline.surface).toBe(data.surface);
       }

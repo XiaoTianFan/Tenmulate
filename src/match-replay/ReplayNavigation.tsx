@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Info, List, ListVideo, Play, Upload, Video } from 'lucide-react';
+import { ChevronDown, ChevronRight, Info, List, ListVideo, Play, Upload, Video, X } from 'lucide-react';
 import { memo, useLayoutEffect, useRef } from 'react';
 import type { Match } from '../../collaboration/match/decode.mjs';
 import { t, useLocale } from '../i18n/locale';
@@ -11,7 +11,8 @@ export function Switch({ checked }: { checked: boolean }) {
   return <span className={'replay-switch' + (checked ? ' on' : '')} aria-hidden="true"/>;
 }
 
-export const ReplayNavigation = memo(function ReplayNavigation({ data, source, current, auto, setAuto, select, playAll, open }: {
+export const ReplayNavigation = memo(function ReplayNavigation({ data, source, current, auto, setAuto, select, playAll, open, sha256, canPlay, clear }: {
+  sha256: string; canPlay: boolean; clear: () => void;
   data: Match; source: ReplaySource; current: number; auto: boolean;
   setAuto: (value: boolean) => void; select: (point: number) => void; playAll: () => void; open: (dialog: 'import' | 'details' | 'export') => void;
 }) {
@@ -33,14 +34,16 @@ export const ReplayNavigation = memo(function ReplayNavigation({ data, source, c
       <button className="replay-export-open" aria-label={t('Export video')} title={t('Export video')} onClick={() => open('export')}>
         <Video size={18}/><span>{t('Export video')}</span>
       </button>
+      <button className="replay-clear" aria-label={t('Close match')} title={t('Close match')} onClick={clear}><X size={17}/></button>
     </div>
     <button className="replay-info" aria-label={t('Match details')} title={t('Match details')} onClick={() => open('details')}>
       <span><strong>{replayTitle(source)}</strong>
-        <small>{count === 1 ? t('1 point') : t('{n} points', { n: count })} · {t(data.coverage === 'excerpt' ? 'Excerpt' : 'Full match')}</small></span>
+        <small>{count === 1 ? t('1 point') : t('{n} points', { n: count })} · {t(data.coverage === 'excerpt' ? 'Excerpt' : 'Full match')}</small>
+        {source !== 'demo' && <small className="replay-id">{t('Revision {n}', { n: data.revision })} · {sha256.slice(0, 10)}</small>}</span>
       <Info size={17}/>
     </button>
     <div className="replay-inventory"><h2>{t('Points')}</h2>
-      <button onClick={playAll}><ListVideo size={17}/>{t('Play all')}</button>
+      <button disabled={!canPlay} onClick={playAll}><ListVideo size={17}/>{t('Play all')}</button>
     </div>
     <div className="replay-points" ref={list}>
       {data.points.map((point, i) => <button key={point.pointId} aria-current={current === i ? 'true' : undefined}

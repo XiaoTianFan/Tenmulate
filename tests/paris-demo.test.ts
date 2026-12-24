@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { demoSource } from '../src/match-replay/demoSource';
 import { exportPlan } from '../src/match-replay/exportPlan';
 import { parisHomeOrbit } from '../src/match-replay/orbit';
 import { readMatch } from '../src/match-replay/readMatch';
@@ -8,7 +9,9 @@ import { reconstruct } from '../src/match-replay/timeline';
 
 const { data } = parisDemo;
 
-it('opens the Paris package as the sole built-in replay', () => {
+it('recognizes the opt-in sample even when the analysis file has been relabelled', () => {
+  expect(demoSource({ ...data, analysisId: 'my-match' })).toBe(true);
+  expect(demoSource({ ...data, analysisId: 'my-match', recording: { ...data.recording, sha256: 'b'.repeat(64) } })).toBe(false);
   expect(parisVisit).toEqual({ source: 'demo', bundle: parisDemo });
   expect(data.recording).toEqual({
     durationMs: 112033, size: 10552855, sha256: '65be17ba5ac2bbdc722d7d513d129626e71784289732d06cbdbb2285ee731d93',
@@ -47,7 +50,7 @@ it('uses the same opponent for first person, orbit and export across all 58 cont
         const { timeMs } = plan.at(segment.firstFrame + tick);
         expect(timeMs).toBe(shot.tMs);
         const eye = timeline.frameAt(timeMs, 16 / 9, false)!;
-        const orbit = timeline.frameAt(timeMs, 16 / 9, true, parisHomeOrbit, true)!;
+        const orbit = timeline.frameAt(timeMs, 16 / 9, true, parisHomeOrbit, 'paris')!;
         expect(eye.ball).toBeTruthy();
         expect(eye.path).toBeNull();
         expect(eye.nearMotion).toBeNull();

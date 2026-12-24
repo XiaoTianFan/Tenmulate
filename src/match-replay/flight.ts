@@ -26,8 +26,22 @@ export function lastAt<T>(items: readonly T[], ms: number, time: (item: T) => nu
 
 export function originalFlight(hit: ViewShot, next?: ViewShot): Flight {
   const end = hit.samples?.at(-1), contact = next?.samples?.[0];
-  if (!end || !contact || hit.actor === next?.actor || end[0] !== hit.bounce?.tMs) return hit;
+  if (!end || !contact || hit.actor === next?.actor) return hit;
   const dt = (contact[0] - end[0]) / 1000;
+  // Dense calibrated tracks stop just short of the next impact because
+  // the next stroke owns that instant. Reject a reversal or an edit.
+  if (hit.bounce && end[0] > hit.bounce.tMs && dt > 0 && dt <= .08 && end[3] * contact[3] >= 0) {
+    const prior = hit.samples?.at(-2);
+    if (!prior || prior[0] < hit.bounce.tMs || end[0] - prior[0] > 100) return hit;
+    const scale = (contact[0] - end[0]) / (end[0] - prior[0]);
+    const residual = ([1, 2, 3] as const).map(d => contact[d] - end[d] - (end[d] - prior[d]) * scale);
+    if (Math.hypot(...residual) <= .16 + 6 * dt * dt &&
+        Math.hypot(contact[1] - end[1], contact[2] - end[2], contact[3] - end[3]) <= 52 * dt + .02) {
+      return { ...hit, rebound: contact };
+    }
+    return hit;
+  }
+  if (end[0] !== hit.bounce?.tMs) return hit;
   // Do not join an edit, an implausible jump, or a return on the wrong half.
   if (dt < .05 || dt > .85 || end[3] * contact[3] < 0 ||
       Math.hypot(contact[1] - end[1], contact[3] - end[3]) > 48 * dt ||
