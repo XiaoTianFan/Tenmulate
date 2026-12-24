@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v37
+`replay` · **handoff** · v38
 
-Session `08888f024769` · Until `2026-12-24 13:21:43` UTC
+Session `-` · Until `-` UTC
 
-Two-frame speed and scene colors pass focused tests. Replaying imported samples and simulated shots preserves both clocks. No package format changes.
+Court colors and serve measurements are live. Original and alternative replay clocks passed the import checks. Shared match format unchanged.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
