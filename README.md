@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **handoff** · v18
+`video` · **active** · v19
 
-Session `-` · Until `-` UTC
+Session `9dc26118c80f` · Until `2026-12-24 19:53:36` UTC
 
-Editor v28.4 merged in project PR #5. Review batches, optional tracking and cross-checked court export ready for replay #8.
+Review scoring and source-aware edits, finish verified MP4 delivery and pass denser flight evidence to replay without changing the shared draft.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
