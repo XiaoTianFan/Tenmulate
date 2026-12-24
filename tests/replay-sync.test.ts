@@ -47,7 +47,7 @@ it('maps half-open approved clips and leaves source gaps empty, including a frac
 });
 
 it('preserves the final impact and continues net, in/out and rebound samples without adding evidence', () => {
-  for (const [bundle, index] of [[parisDemo, 2], [parisDemo, 3], [parisDemo, 1],
+  for (const [bundle, index] of [[parisDemo, 2], [parisDemo, 3], [parisDemo, 1], [parisDemo, 8],
     [sampleMatch, 0], [sampleMatch, 2]] as const) {
     const { data } = bundle, point = data.points[index];
     const end = point.endMs!, at = point.shots.at(-1)!.track!.samples.at(-1)![0];
@@ -65,6 +65,8 @@ it('preserves the final impact and continues net, in/out and rebound samples wit
       expect(frame(end+1).ball).toBeNull();
     }
   }
+  const high = parisDemo.data.points[5];
+  expect(reconstruct(parisDemo.data, high, 'A').frameAt(high.endMs! - 1, 16/9, false)!.ball).toBeNull();
   const net = afterImpact({ basis: 'measured', samples: [[100,0,1,-3],[200,.2,.81,0]], bounce: null }, 'net','hard',1800)!;
   expect(net(420)!.z).toBeLessThan(0);
   expect(net(420)!.y).toBeLessThan(.81);

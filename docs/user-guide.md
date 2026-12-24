@@ -921,7 +921,8 @@ Neither changing the camera nor enabling estimates changes the score or stats.
 - Toggle **Trajectory** to show or hide the line. The ball stays visible
   wherever its position is known. A ring marks each known landing and
   pulses on impact. After a supported final in or out bounce or net strike,
-  **Simulated finish** keeps the ball moving until the cut. It can pass
+  **Simulated finish** keeps the ball moving until the cut. This can include
+  a wide miss tracked to just before landing. The ball can pass
   behind the camera. An unrecorded bounce gets no marker. Your browser
   remembers the line setting and uses it to initialize the export dialog.
 - The scrubber shows elapsed time within the current clip. Dots mark contacts. Select

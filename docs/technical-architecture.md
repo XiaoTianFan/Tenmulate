@@ -902,7 +902,8 @@ and export agree. Neutral settings retain the previous camera path.
 
 After the final grounded or net impact of a continuous shot sequence,
 `afterImpact` samples a damped fall, rebounds and roll until the source cut.
-The renderer and movie identify the simulated finish. This layer supplies no
+A low, dense, descending wide miss within 120 ms of the ground may finish
+the approach. The renderer and movie identify the simulated finish. This layer supplies no
 track samples, impacts, sound triggers, statistics, score or extra coverage.
 The original flight and its camera remain authoritative.
 

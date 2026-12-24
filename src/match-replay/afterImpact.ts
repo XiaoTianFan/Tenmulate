@@ -21,8 +21,14 @@ export function afterImpact(flight: Flight | undefined, result: Shot['result'], 
     (Math.abs(p.z) < .085 && Math.abs(p.x) <= COURT.doublesWidth / 2 + .15 &&
       p.y <= netHeightAt(p.x) + .17));
   const ground = p.y <= floor + .055 && b[2] <= a[2];
-  if (!landed && !net && !ground) return;
   const dt = (b[0] - a[0]) / 1000;
+  // A wide miss can leave the image a few frames before landing. Allow
+  // only a short, low descent moving away from the net on a dense track.
+  // A high or interrupted flight still has no supported finish.
+  const descending = p.y <= .5 && dt <= .1 && (a[2] - p.y) / dt >= 1 &&
+    (p.y - floor) * dt <= .12 * (a[2] - p.y) && p.z * (p.z - a[3]) > 0 &&
+    (result === 'out' || Math.abs(p.x) > COURT.singlesWidth / 2 || Math.abs(p.z) > COURT.halfLength);
+  if (!landed && !net && !ground && !descending) return;
   const gravity = 9.81;
   const pace = Math.min(1, 49 * dt / Math.max(.001, Math.hypot(p.x - a[1], p.z - a[3])));
   let vx = pace * (p.x - a[1]) / dt, vz = pace * (p.z - a[3]) / dt;
@@ -43,6 +49,8 @@ export function afterImpact(flight: Flight | undefined, result: Shot['result'], 
     const solved = gravity * time / 2 - (p.y - floor) / time;
     if (Math.abs(solved) < 10 && Math.abs(solved - vy) < 3) vy = solved;
   }
+  const side = COURT.doublesWidth / 2 + COURT.internationalSideRunoff;
+  const back = COURT.halfLength + COURT.internationalBackRunoff;
   const wall = (x: number, distance: number, extent: number) => {
     const edge = Math.max(extent, Math.abs(x));
     const at = x + distance;
@@ -67,6 +75,6 @@ export function afterImpact(flight: Flight | undefined, result: Shot['result'], 
       speed *= .68 * Math.exp(-1.15 * delta);
     }
     travel += speed * -Math.expm1(-3.6 * t) / 3.6;
-    return { x: wall(p.x, vx * travel, 9.3), y: floor + Math.max(0, height), z: wall(p.z, vz * travel, 18.3) };
+    return { x: wall(p.x, vx * travel, side), y: floor + Math.max(0, height), z: wall(p.z, vz * travel, back) };
   };
 }

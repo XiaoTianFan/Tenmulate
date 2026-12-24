@@ -28,7 +28,8 @@ export function AgentReview({ view, discard, takeOver }: { view: AgentView; disc
       <span>{data.analysisId} · {bundle.sha256.slice(0, 12)}</span>
       <span>{playerName(data, viewer)} · {t('{n} points', { n: prepared?.plan.pointNumbers.length ?? data.points.length })}</span>
       {prepared && <>
-        <span>{!prepared.plan.coverage.selected ? (prepared.plan.editor ? t('Edit above diagram') : t('Original above diagram')) :
+        <span>{prepared.selection.videoBelow ? (prepared.plan.editor ? t('Replay above edit') : t('Replay above original')) :
+          !prepared.plan.coverage.selected ? (prepared.plan.editor ? t('Edit above diagram') : t('Original above diagram')) :
           !prepared.selection.stacked ? (orbit ? t('3D only') : t('First person only')) :
           prepared.plan.editor ? (orbit ? t('Edit above 3D') : t('Edit above POV')) :
           (orbit ? t('Original above 3D') : t('Original above POV'))}</span>
