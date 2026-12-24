@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v35
+`replay` · **active** · v36
 
-Session `08888f024769` · Until `2026-12-24 12:33:01` UTC
+Session `08888f024769` · Until `2026-12-24 12:59:07` UTC
 
-Separate replay appearance from physics and add shared hard court colors. Improving Tenmulate video serve measurement separately. No exchange changes.
+Implemented dual camera calibration and frame-aware contact cues. Synthetic cases and tablet browser checks pass. Working on presentation-only court palettes.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
