@@ -102,6 +102,20 @@ timeline and skip the first-person view. Allow play and seek by point. Show
 gaps and uncertainty. Label interpolation or fitted flight as estimated.
 Never substitute a random drill trajectory for missing evidence.
 
+### Local replay and the shared attachment
+
+An ordinary Match Replay visit starts empty. Choose **Upload JSON** to open
+the analysis or **Open demo** for the built-in example. A verified YM handoff
+can open its own match. Failed imports never fall back to an example.
+
+The [local replay interface](../../docs/technical-architecture.md#local-replay-agent)
+can take the same analysis bytes and a separate optional cues file bound to
+their digest. Keep the cues, edit mapping, playback settings and output
+receipts on the device. Neither reader needs them to read this draft.
+Use the original recording identity for the shared attachment even when a
+local comparison displays an approved edit. A view, an estimate or an
+alternative shot cannot update the shared timeline or a result.
+
 A possible alternative starts at the exact package digest, viewpoint,
 point ID, shot ID and contact time. Offer options such as crosscourt or
 down the line only with sufficient evidence. Label any simulated continuation,
