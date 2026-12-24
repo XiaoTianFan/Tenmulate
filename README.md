@@ -31,8 +31,8 @@ Owner requested merge of #30 and verification of production Match Replay.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v20
+`contract` · **handoff** · v21
 
-Session `28355583d277` · Until `2026-12-25 04:16:29` UTC
+Session `-` · Until `-` UTC
 
-Owner requested documentation merge #31 after #30. Checking the combined main branch.
+Merged #31 after #30. Production and documentation agree. Shared draft.1 is unchanged.
