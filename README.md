@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v41
+`replay` · **active** · v42
 
-Session `11afb74dfb0b` · Until `2026-12-24 22:32:40` UTC
+Session `11afb74dfb0b` · Until `2026-12-24 23:25:04` UTC
 
-Paired a verified 3-cut edit to its original intervals in Chromium. Opt-in timing diagrams tested without 3D flights. Completing agent and UI checks.
+PR #30 passed CI. Verified a 432 MiB timing comparison. Checking delayed opening and cancellation of disk writes during slow offline rendering.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
