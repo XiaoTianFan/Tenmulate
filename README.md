@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v50
+`replay` · **active** · v51
 
-Session `-` · Until `-` UTC
+Session `d9d07aa83361` · Until `2026-12-25 04:49:13` UTC
 
-Merged #30. Public site passed manual import and both agent exports from main. User testing can resume.
+Unify local import and synced video preview. Extend replay camera tuning and terminal ball motion.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
