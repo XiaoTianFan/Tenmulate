@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v47
+`replay` · **handoff** · v48
 
-Session `11afb74dfb0b` · Until `2026-12-25 03:19:51` UTC
+Session `-` · Until `-` UTC
 
-PR #30 testing half open approved picture intervals, exact editor clocks, continuous court sound and timing only opening serves. No change to shared analysis.
+PR #30 ready. Empty entry, local agent, cuts and verified exports passed. Apply #31 after review. Mixed render time estimates can vary.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
