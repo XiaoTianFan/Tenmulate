@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v51
+`replay` · **active** · v52
 
-Session `d9d07aa83361` · Until `2026-12-25 04:49:13` UTC
+Session `d9d07aa83361` · Until `2026-12-25 05:08:40` UTC
 
-Unify local import and synced video preview. Extend replay camera tuning and terminal ball motion.
+Local import, synced replay, terminal motion and camera ready. Browser controls and build checked. Default camera identical across demo.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
