@@ -89,13 +89,22 @@ export function SelectionMagnifier({
         (sourceHeight / sh) * size
       );
     context.restore();
-    context.strokeStyle = '#f8e92e';
-    context.lineWidth = 1;
+    // Keep the central source pixel visible even on a bright ball or white line.
+    const center = size / 2;
     context.beginPath();
-    context.moveTo(size / 2 - 12, size / 2);
-    context.lineTo(size / 2 + 12, size / 2);
-    context.moveTo(size / 2, size / 2 - 12);
-    context.lineTo(size / 2, size / 2 + 12);
+    for (const side of [-1, 1]) {
+      context.moveTo(center + side * 3, center);
+      context.lineTo(center + side * 12, center);
+      context.moveTo(center, center + side * 3);
+      context.lineTo(center, center + side * 12);
+    }
+    context.strokeStyle = '#07121c';
+    context.lineWidth = 3.5;
+    context.lineCap = 'round';
+    context.stroke();
+    context.strokeStyle = '#f8e92e';
+    context.lineWidth = 1.5;
+    context.lineCap = 'butt';
     context.stroke();
   }, [point, source, source.current?.width, source.current?.height, mirrored, size, rect?.width, rect?.height, crop.x, crop.y, crop.width, crop.height]);
   return (

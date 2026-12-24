@@ -350,6 +350,11 @@
 
 .serve-marking-seek-status { display: flex; align-items: center; gap: 10px; min-height: 1.2em; color: var(--muted); padding-top: 6px; }
 .serve-marking-seek-status[role="alert"] { color: #ffd2ae; }
+.serve-marking-draft .serve-marking-outline {
+  stroke: #07121c;
+  stroke-width: 4px;
+  stroke-linecap: round;
+}
 .serve-marking .serve-contact-reference circle,
 .serve-marking .serve-contact-reference line {
   fill: none;

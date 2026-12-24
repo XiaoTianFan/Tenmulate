@@ -20,6 +20,10 @@ import { useMarkingPreview } from './useMarkingPreview';
 import { MAX_LENS } from './lens';
 import './marking.css';
 
+// A small open centre leaves the chosen ball pixel visible. The dark
+// underlay separates the yellow crosshair from a bright ball or court line.
+const crosshair = 'M-7 0H-3 M3 0H7 M0 -7V-3 M0 3V7';
+
 export function SpeedMarkingModal({
   clip,
   setup,
@@ -120,7 +124,7 @@ export function SpeedMarkingModal({
   };
   const imagePoint = (p: { x: number; y: number }) => {
     const visible = markingToSurface(p, crop, mirrored, lens, picture.width, picture.height);
-    return { x: visible.x * 100, y: visible.y * 100 };
+    return { x: visible.x * width, y: visible.y * height };
   };
   const marked = draft?.frame === frame ? draft.points.map(imagePoint) : [];
   const reference = selection.kind === 'streak' && setup.contact ? imagePoint(setup.contact) : undefined;
@@ -204,29 +208,23 @@ export function SpeedMarkingModal({
                 aria-hidden="true"
               >
                 {marked.length ? (
-                  <line
-                    x1={(reference.x * width) / 100}
-                    y1={(reference.y * height) / 100}
-                    x2={(marked[0].x * width) / 100}
-                    y2={(marked[0].y * height) / 100}
-                  />
+                  <line x1={reference.x} y1={reference.y} x2={marked[0].x} y2={marked[0].y} />
                 ) : null}
-                <circle cx={(reference.x * width) / 100} cy={(reference.y * height) / 100} r="7" />
+                <circle cx={reference.x} cy={reference.y} r="7" />
               </svg>
             ) : null}
             {marked.length && picture.ready ? (
               <svg
                 className="serve-marking-draft"
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
+                viewBox={`0 0 ${width} ${height}`}
                 aria-label={t('Unsaved measurement')}
               >
                 {line ? <line x1={marked[0].x} y1={marked[0].y} x2={marked[1].x} y2={marked[1].y} /> : null}
                 {marked.map((p, i) => (
-                  <path
-                    key={i}
-                    d={`M ${p.x - 500 / width} ${p.y} H ${p.x + 500 / width} M ${p.x} ${p.y - 500 / height} V ${p.y + 500 / height}`}
-                  />
+                  <g key={i} transform={`translate(${p.x} ${p.y})`}>
+                    <path className="serve-marking-outline" d={crosshair} />
+                    <path d={crosshair} />
+                  </g>
                 ))}
               </svg>
             ) : null}

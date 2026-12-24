@@ -612,8 +612,9 @@ strong or off-centre fisheye views may still be unsuitable.
    ring marks the original contact centre. The dialog starts with an
    [enlarged view of contact](images/serve-contact-detail.jpg).
    **Full view** and **Enlarge contact** change only your view while marking.
-   Tap the centre of the furthest visible
-   ball on that same image, a ball radius inside the tip of the streak. Skip this
+   [Hold to magnify the streak](images/serve-contact-magnifier.jpg) and drag
+   the open centre of the crosshair to the last visible ball centre in that
+   picture, one ball radius inside the tip. Skip this
    step for a sharp ball or when the streak belongs to the racket. Changing contact
    to another frame removes this optional point. The result shows the estimated
    travel time, the local frame interval and a signed correction to flight time.
