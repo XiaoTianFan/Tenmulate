@@ -59,7 +59,7 @@ export function EditControls({ value, change, expanded = false, estimates, edito
           display={(edit.tailMs / 1000).toFixed(2) + ' s'} change={tailMs => set({ tailMs })}/>
       </>}
     </div>
-    {expanded && (edit.cut === 'full' || edit.cut === 'editor') && <label className="check-row">
+    {expanded && <label className="check-row">
       <input type="checkbox" checked={!!value.retainTiming} onChange={e => change({ ...value, retainTiming: e.target.checked })}/>
       {t('Keep timing-only clips with a diagram')}
     </label>}

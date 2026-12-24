@@ -369,6 +369,15 @@
 .replay-export-fields select { border: 1px solid var(--line); border-radius: 5px; padding: 8px; color: white; background: #080f16; font-size: 15px; }
 .replay-export-summary { background: #111e29; padding: 12px; border-radius: 6px; }
 .replay-export-summary strong { color: #e1f2ff; }
+.replay-issues { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.replay-issues summary { cursor: pointer; color: var(--accent); padding: 9px 0; font-size: 13px; }
+.replay-issues > div, .replay-issues nav { display: flex; gap: 8px; align-items: center; }
+.replay-issues > div { justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+.replay-issues nav button { padding: 6px; display: grid; border: 1px solid var(--line); background: var(--panel); color: inherit; }
+.replay-issues nav button:not(:disabled):hover { color: var(--accent); }
+.replay-issues small { font-size: 12px; }
+.replay-issues > div > small + small { text-align: end; max-width: 49%; }
+.replay-issues time, .replay-issues em { display: block; font-style: normal; color: var(--accent); }
 .replay-encoding strong { color: white; font-size: 17px; }
 .replay-encoding { gap: 12px; font-variant-numeric: tabular-nums; }
 .replay-export progress { width: 100%; accent-color: var(--accent); }
@@ -544,12 +553,14 @@
   flex: 1 1 130px; display: grid; align-content: center; gap: 3px; min-width: 0;
   margin-inline-end: auto; font-size: 13px; line-height: 1.32; font-variant-numeric: tabular-nums;
 }
+.replay-export-key > div { display: flex; gap: 8px; min-width: 0; }
+.replay-export-key > div span { flex: none; color: var(--focus); }
 .replay-export-key bdi { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--secondary); }
 .replay-export-key.is-demo bdi { color: #ffd18a; font-weight: 700; }
 .replay-export-warning { flex-basis: 100%; color: #ffbe97; font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 525px) {
-  .replay-export-key { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); gap: 8px; }
-  .replay-export-key span { text-align: right; }
+  .replay-export-key { flex-basis: 100%; gap: 2px; }
+  .replay-export-key > div { justify-content: space-between; }
 }
 .replay-cues-input { display: flex; align-items: center; gap: 8px; }
 .replay-cues-input label { position: relative; padding: 9px 12px; border: 1px solid var(--line); flex: 1; min-width: 0; }

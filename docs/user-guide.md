@@ -947,8 +947,19 @@ Neither changing the camera nor enabling estimates changes the score or stats.
    the resolution if your browser runs short of memory or encoder capacity.
    A stacked video has two equal panels. Points without usable tracks or a
    camera position are normally skipped and counted in the summary.
-   To keep the real footage for those points choose **Full points** or
-   **Editor cut** and **Keep timing-only clips with a diagram**. The diagram
+   Expand **Coverage details** to check each omitted shot by point, shot
+   number and recording time. An opening serve with an unknown attempt can
+   shift the displayed shot numbers. The agent receipt links each number
+   to the original shot ID and output frame. **Timing only** is inside a
+   retained interval. **No camera position** means that a ball track exists
+   but the chosen viewer lacks a reliable stance. Try **3D court** for these
+   shots. **No ball track** calls for a review of the source observations.
+   An editor cut, serve replacement or shot filter can also remove valid hits.
+   Choose **Keep timing-only clips with a diagram** to keep real footage for
+   those contacts. **Shot reel** keeps only hits matching the filters. For
+   example, choose your player and returns to review the real return even
+   when the ball disappears. **Compact** keeps the shorter windows.
+   **Full points** and **Editor cut** keep the supplied intervals. The diagram
    marks recorded contacts and bounces as they happen. It cannot recover a
    missing flight. Points with no timed shot stay out.
 4. For a longer selection, enable **Save directly to disk for longer videos**
@@ -964,7 +975,7 @@ Export uses the selected pace, court, camera and cut. It follows the reviewed
 sequence even if you were trying a simulated alternative. Check the selected
 contacts and skipped points before saving. A point may have only some
 supported flights. The browser needs a compatible video encoder. A 3D view
-also needs WebGL. With **Full points** or **Editor cut**, **Camera and cuts**
+also needs WebGL. **Camera and cuts**
 can include timing diagrams during interactive review. Only a comparison
 export can retain these intervals with the verified recording.
 For jobs over the 256 MiB memory budget, use direct saving or temporary

@@ -8,7 +8,7 @@ import { ImportDialog } from './ImportDialog';
 import { FollowReview } from './FollowReview';
 import { Modal } from '../components/Modal';
 import { MatchDetails } from './MatchDetails';
-import { choiceNames, playerName, pointName, pointSummary } from './labels';
+import { choiceNames, cutCount, playerName, pointCount, pointName, pointSummary } from './labels';
 import type { ReplayRenderer } from './guide';
 import { OrbitControls } from './OrbitControls';
 import { homeOrbit, parisHomeOrbit, type Orbit } from './orbit';
@@ -375,8 +375,8 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
         </div>
         {span && <button className="replay-reset" onClick={() => changeSpan()}>{t('All playable points')}</button>}
         <strong role="status">{firstIncluded < 0 ? t('No playable shots in this selection') :
-          t('{n} points', { n: ranges.filter(parts => parts.length).length }) + ' · ' +
-          t('{n} clips', { n: ranges.reduce((sum, parts) => sum + parts.length, 0) })}</strong>
+          pointCount(ranges.filter(parts => parts.length).length) + ' · ' +
+          cutCount(ranges.reduce((sum, parts) => sum + parts.length, 0))}</strong>
       </div>
     </Modal>}
     {dialog === 'export' && <ReplayExportDialog data={data} source={source} sha256={bundle.sha256} cues={cues}

@@ -20,6 +20,8 @@ export const shotName = (shot: Shot) => {
 export const letter = (match: Match, id: string) => match.players[0] === id ? 'A' : 'B';
 export const playerName = (match: Match, id: string) => t('Player {id}', { id: letter(match, id) });
 export const pointName = (i: number) => t('Point {n}', { n: i + 1 });
+export const pointCount = (n: number) => n === 1 ? t('1 point') : t('{n} points', { n });
+export const cutCount = (n: number) => n === 1 ? t('1 clip') : t('{n} clips', { n });
 export function pointSummary(match: Match, index: number) {
   const point = match.points[index];
   if (point.coverage === 'gap') return t('Gap');

@@ -3,7 +3,7 @@ import { DEFAULT_AUDIO_LEVELS } from '../engine/audio/AudioCueEngine';
 import { loadVideoTools } from '../video-comparison/loadVideoTools';
 import { importMatch } from './import';
 import { demoSource } from './demoSource';
-import { onlyKeys, prepareRender, type InitialReplay, type Prepared } from './agentPlan';
+import { inspectRender, onlyKeys, prepareRender, type InitialReplay, type Prepared } from './agentPlan';
 import type { ReplayRenderer } from './guide';
 import { scratchMovie, type ScratchMovie } from './movieStorage';
 import { readCues, type LocalCues } from './reviewCues';
@@ -97,6 +97,13 @@ export function createReplayAgent(occupied: Occupied,
         pending = undefined;
         update();
       }
+    },
+    inspect(auth: Provenance, input: unknown) {
+      const { host, receipt } = requireSession(auth);
+      // Never leave a different configured plan active after inspection.
+      if (pending || ready || prepared) throw new Error('Inspect before configuring a render');
+      const { summary } = inspectRender(host.bundle, input, host.cues, host.environment.hardCourtStyle === 'paris');
+      return { ...receipt, ...structuredClone(summary) };
     },
     configure(auth: Provenance, input: unknown) {
       const { host, receipt } = requireSession(auth);

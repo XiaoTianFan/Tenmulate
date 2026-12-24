@@ -1,6 +1,6 @@
 import type { Match } from '../../collaboration/match/decode.mjs';
 import type { EyeSettings } from './camera';
-import { coverageTotals, defaultEdit, pointRanges, type Edit } from './cuts';
+import { coverageTotals, defaultEdit, pointRanges, type CoverageIssue, type Edit } from './cuts';
 import type { ReviewCues } from './reviewCues';
 import type { Orbit } from './orbit';
 
@@ -27,12 +27,13 @@ export function exportPlan(data: Match, selection: ExportSelection, cues?: Revie
   const segments: Segment[] = [];
   const pointNumbers: number[] = [];
   const coverage = coverageTotals();
+  const review: CoverageIssue[] = [];
   let count = 0, durationMs = 0;
   for (let i = first; i <= last; i++) {
     const point = data.points[i];
     if (!point) continue;
     const ranges = pointRanges(point, viewer, edit, cues?.points[i], coverage, !!selection.orbit,
-      stacked && selection.retainTiming);
+      stacked && selection.retainTiming, { point: i + 1, issues: review });
     if (ranges.length) pointNumbers.push(i + 1);
     for (const { startMs, endMs, editStartMs, timing } of ranges) {
       durationMs += (endMs - startMs) / speed;
@@ -69,7 +70,7 @@ export function exportPlan(data: Match, selection: ExportSelection, cues?: Revie
     const mediaMs = (segment.editStartMs ?? segment.startMs) + (sourceMs - segment.startMs);
     return { point: segment.point, sourceMs, mediaMs, timeMs: segment.contacts.get(tick) ?? sourceMs, tick, segment };
   };
-  return { segments, count, seconds, width, height, panel, fps, bitrate, bytes, at, pointNumbers, speed, coverage, editor, orbit: selection.orbit,
+  return { segments, count, seconds, width, height, panel, fps, bitrate, bytes, at, pointNumbers, speed, coverage, review, editor, orbit: selection.orbit,
     skipped: Math.max(0, last - first + 1 - pointNumbers.length) };
 }
 export type ExportPlan = ReturnType<typeof exportPlan>;

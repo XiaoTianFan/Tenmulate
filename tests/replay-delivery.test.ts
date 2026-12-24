@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MatchPackage, Point, Sample } from '../collaboration/match/decode.mjs';
-import { prepareRender } from '../src/match-replay/agentPlan';
+import { inspectRender, prepareRender } from '../src/match-replay/agentPlan';
 import { defaultEye } from '../src/match-replay/camera';
 import { defaultEdit, pointRanges } from '../src/match-replay/cuts';
 import { exportPlan, fitRange, type ExportSelection } from '../src/match-replay/exportPlan';
@@ -41,21 +41,67 @@ function cues(bundle: MatchPackage = sampleMatch): ReviewCues {
 }
 
 describe('one edit for inspection, POV and comparison', () => {
+  it('inspects gaps, missing flights and empty selections without configuring an empty movie', () => {
+    const noView = { ...options, first: 2, minShots: 5 };
+    const { summary } = inspectRender(sampleMatch, noView);
+    expect(summary.frames).toBe(0);
+    expect(summary.pointNumbers).toEqual([]);
+    expect(summary.review).toHaveLength(5);
+    expect(summary.review[0]).toEqual({ point: 2, shot: null, tMs: null, reason: 'gap', retained: false });
+    expect(summary.review.at(-1)).toEqual({ point: 4, shot: 1, tMs: 14800, reason: 'tooShort', retained: false });
+    expect(() => prepareRender(sampleMatch, noView)).toThrow(/No selected/);
+    const empty = { ...point, coverage: 'gap' as const, shots: [] };
+    const blind = { ...point, nearId: null };
+    const reasons = inspectRender({ ...sampleMatch, data: { ...data, points: [empty, blind] } },
+      { ...options, last: 2 }).summary.review;
+    expect(reasons.map(row => row.reason)).toEqual(['gap', 'unknownEnd', 'unknownEnd', 'unknownEnd']);
+    const full = inspectRender(sampleMatch, options).summary;
+    expect(full.review.at(-1)).toEqual({ point: 4, shot: 1, tMs: 14800, reason: 'noFlight', retained: false });
+    const reel = prepareRender(sampleMatch, { ...options, cut: 'highlights', actor: 'viewer', stroke: 'serve' });
+    expect(reel.summary.review[0]).toEqual({ point: 1, shot: 2, tMs: 1470, reason: 'filter', retained: false });
+    expect(reel.summary.review.filter(r => r.shot !== null)).toHaveLength(5);
+  });
+
   it('keeps the actual recording with discrete timing evidence, never a fabricated camera or a gap', () => {
     const opt = { ...options, layout: 'comparison', cut: 'full', retainTiming: true };
     const { plan, summary } = prepareRender(sampleMatch, opt);
     expect(plan.pointNumbers).toEqual([1, 3, 4]);
     expect(plan.coverage).toMatchObject({ contacts: 7, selected: 6, timingClips: 1, renderedTimingOnly: 1 });
+    expect(summary.review.at(-1)).toEqual({ point: 4, shot: 1, tMs: 14800, reason: 'noFlight', retained: true });
     expect(summary.clips.at(-1)).toMatchObject({ point: 4, fromMs: 14400, toMs: 19200, timing: true });
     expect(prepareRender(sampleMatch, { ...opt, first: 4 }).plan.coverage.selected).toBe(0);
     expect(() => prepareRender(sampleMatch, { ...opt, layout: 'pov' })).toThrow();
-    expect(() => prepareRender(sampleMatch, { ...opt, cut: 'compact' })).toThrow();
+    expect(prepareRender(sampleMatch, { ...opt, cut: 'compact' }).summary.coverage.timingClips).toBe(1);
     const bounce = point.shots[0].bounce!.tMs;
     expect(timingEvidence(point, 0, 399)).toBeUndefined();
     expect(timingEvidence(point, 500, 600)).toBeUndefined();
     expect(timingEvidence(point, 0, bounce - 1)?.landed).toBe(false);
     expect(timingEvidence(point, 0, bounce)?.landed).toBe(true);
   });
+  it('keeps only the requested returns on the original clock when flights are absent', () => {
+    const sparse = { ...point, shots: point.shots.map((s, i) => i === 1 ? { ...s, track: null } : s) };
+    const bundle = { ...sampleMatch, data: { ...data, points: [sparse] } };
+    const opt = { ...options, viewer: 'B', last: 1, cut: 'highlights', stroke: 'return', actor: 'viewer',
+      layout: 'comparison', speed: .75, leadMs: 9000, tailMs: 9000 };
+    expect(() => prepareRender(bundle, opt)).toThrow(/No selected/);
+    const { summary } = prepareRender(bundle, { ...opt, retainTiming: true });
+    expect(summary.clips).toHaveLength(1);
+    expect(summary.clips[0]).toMatchObject({ point: 1, fromMs: 401, toMs: 2910, timing: true });
+    expect(summary.review.map(r => [r.reason, r.retained]))
+      .toEqual([['filter', false], ['noFlight', true], ['filter', false]]);
+    expect(summary.coverage).toMatchObject({ selected: 0, renderedTimingOnly: 1, timingClips: 1 });
+    expect(() => prepareRender(bundle, { ...opt, viewer: 'A', retainTiming: true })).toThrow(/No selected/);
+    const mixed = prepareRender(bundle, { ...opt, actor: 'both', stroke: 'all', retainTiming: true });
+    expect(mixed.plan.segments).toHaveLength(3);
+    expect(mixed.plan.segments.map(s => s.timing)).toEqual([undefined, true, undefined]);
+    expect(mixed.summary.coverage).toMatchObject({ selected: 2, renderedTimingOnly: 1, timingClips: 1 });
+    for (const [i, s] of mixed.plan.segments.entries()) {
+      if (i > 0) expect(mixed.plan.segments[i - 1].endMs).toBeLessThanOrEqual(s.startMs);
+      expect(s.startMs).toBeLessThanOrEqual(point.shots[i].tMs);
+      expect(s.endMs).toBeGreaterThan(point.shots[i].tMs);
+    }
+  });
+
   it('keeps scorecards, captions and speed readouts in the upper panel unobstructed', () => {
     const request = { ...selection, stacked: true };
     const plan = exportPlan(data, request);
@@ -80,6 +126,8 @@ describe('one edit for inspection, POV and comparison', () => {
     ] };
     const local = { data: validateCues(file, sampleMatch), digest: '3'.repeat(64) };
     const opt = { ...options, cut: 'editor', layout: 'comparison', audio: true };
+    expect(prepareRender(sampleMatch, opt, local).summary.review.at(-1))
+      .toEqual({ point: 4, shot: 1, tMs: 14800, reason: 'outsideCut', retained: false });
     const { plan, summary } = prepareRender(sampleMatch, opt, local);
     expect(plan.count).toEqual(282);
     expect(plan.pointNumbers).toEqual([1, 3]);
@@ -116,6 +164,8 @@ describe('one edit for inspection, POV and comparison', () => {
     const last = { ...first, tMs: 2400, attempt: 2 as const, bounce: { tMs: 2930, xyM: null },
       track: { ...first.track!, samples: first.track!.samples.map(([t, x, y, z]): Sample => [t + 2000, x, y, z]) } };
     const p = { ...point, shots: [first, last] };
+    expect(exportPlan({ ...data, points: [p] }, { ...selection, last: 0 }).review)
+      .toEqual([{ point: 1, shot: 1, tMs: 400, reason: 'reset', retained: false }]);
     expect(pointRanges(p, 'B', { ...defaultEdit, leadMs: 0, tailMs: 0 })).toEqual([{ startMs: 2400, endMs: 2931 }]);
     expect(pointRanges(p, 'B', { ...defaultEdit, minShots: 2 })).toEqual([]);
     expect(pointRanges(p, 'B', { ...defaultEdit, cut: 'full' })).toEqual([{ startMs: 0, endMs: 4800 }]);
@@ -144,7 +194,7 @@ describe('one edit for inspection, POV and comparison', () => {
 
   it('selects actual returns with identical clocks at both output sizes and fractional speeds', () => {
     const opt = { ...options, viewer: 'B', cut: 'highlights', actor: 'viewer', stroke: 'return', speed: .65 };
-    const { plan } = prepareRender(sampleMatch, opt);
+    const { plan, summary } = prepareRender(sampleMatch, opt);
     const { plan: pair } = prepareRender(sampleMatch, { ...opt, width: 1920, layout: 'comparison' });
     expect(plan.segments).toEqual(pair.segments);
     expect(plan.coverage.selected).toBe(2);
@@ -153,8 +203,21 @@ describe('one edit for inspection, POV and comparison', () => {
     expect(plan.at(0).sourceMs).toEqual(620);
     expect(plan.at(1).sourceMs).toBeCloseTo(620 + 650 / 30);
     expect(plan.at(Math.round((1470 - 620) * 30 / 650)).timeMs).toBe(1470);
+    expect(summary.contactIndex).toHaveLength(7);
+    expect(summary.contactIndex[0]).toMatchObject({ clip: null, frame: null, shot: 1 });
+    const returns = summary.contactIndex.filter(hit => hit.clip !== null);
+    expect(returns.map(hit => [hit.point, hit.shot, hit.clip])).toEqual([[1, 2, 1], [3, 2, 2]]);
+    for (const hit of returns) expect(plan.at(hit.frame!).timeMs).toBe(hit.tMs);
     expect(() => prepareRender(sampleMatch, { ...opt, viewer: 'A' })).toThrow(/No selected/);
     expect(() => prepareRender(sampleMatch, { ...opt, layout: 'comparison', audio: true })).toThrow();
+  });
+
+  it('reports the retained clip without claiming an output tick when a contact falls at the cut', () => {
+    const p = { ...point, endMs: 2911, shots: point.shots.map((s, i) => i === 2 ? { ...s, track: null, bounce: null } : s) };
+    const bundle = { ...sampleMatch, data: { ...data, points: [p] } };
+    const { summary } = prepareRender(bundle, { ...options, last: 1, cut: 'full' });
+    expect(summary.contactIndex[2]).toMatchObject({ clip: 1, tMs: 2910, frame: null });
+    expect(summary.contactIndex[0]).toMatchObject({ clip: 1, tMs: 400, frame: 12 });
   });
 
   it('allows an explicit court camera when the chosen player has no view and keeps the same clock', () => {
@@ -163,6 +226,7 @@ describe('one edit for inspection, POV and comparison', () => {
     const bundle = { ...sampleMatch, data: { ...data, points: [missing] } };
     const one = { ...options, last: 1 };
     expect(() => prepareRender(bundle, one)).toThrow(/No selected/);
+    expect(inspectRender(bundle, one).summary.review.map(r => r.reason)).toEqual(['noView', 'noView', 'noView']);
     const court = prepareRender(bundle, { ...one, layout: 'court', orbit });
     const stacked = prepareRender(bundle, { ...one, layout: 'court-comparison', orbit });
     expect(stacked.plan.height).toBe(2 * court.plan.height);
@@ -218,6 +282,9 @@ describe('measured and drawing layers', () => {
     expect(hitterChoices(p.shots[0], timeline.hits[0], 'A', 'hard')).toEqual([]);
     const prepared = prepareRender(bundle, { ...options, last: 1, cut: 'highlights', stroke: 'serve' }, local);
     expect(prepared.summary.coverage).toMatchObject({ unnumberedServes: 1, selected: 1, contacts: 3 });
+    expect(prepared.summary.contactIndex[0]).toMatchObject({ origin: 'opening', shotId, shot: 1, clip: 1 });
+    expect(prepared.summary.contactIndex[1]).toMatchObject({ origin: 'analysis', shotId: shots[0].shotId,
+      pointId: point.pointId, shot: 2, clip: null, frame: null });
     expect(JSON.stringify([bundle, r])).toBe(before);
     const bad = [
       { attempt: 1 }, { shotId: shots[0].shotId }, { form: 'volley' }, { playerId: 'B' }, { result: 'ace' },

@@ -86,6 +86,17 @@ try {
   assert.equal(auth.pointCount, 4);
   assert.equal(await page.locator('.replay-stage canvas').count(), 0);
   const configure = (a, o) => page.evaluate(([a, o]) => window.tenmulateReplay.configure(a, o), [a, o]);
+  const inspect = (a, o) => page.evaluate(([a, o]) => window.tenmulateReplay.inspect(a, o), [a, o]);
+  await assert.rejects(inspect({ ...auth, sha256: '0'.repeat(64) }, options), /matching agent/);
+  const empty = await inspect(auth, { ...options, first: 4, last: 4 });
+  assert.equal(empty.frames, 0);
+  assert.deepEqual(empty.contactIndex.map(h => [h.point, h.shot, h.tMs, h.clip, h.frame]), [[4, 1, 14800, null, null]]);
+  assert.deepEqual(empty.review, [{ point: 4, shot: 1, tMs: 14800, reason: 'noFlight', retained: false }]);
+  assert.equal(await state(), 'loaded');
+  await assert.rejects(page.evaluate(a => window.tenmulateReplay.render(a), auth), /Configure/);
+  const inspected = await inspect(auth, options);
+  assert.equal(inspected.coverage.selected, 1);
+  assert.deepEqual(inspected.review.map(row => row.reason), ['filter', 'filter']);
   await assert.rejects(configure({ ...auth, sha256: '0'.repeat(64) }, options), /matching agent/);
   const timed = await configure(auth, { ...options, first: 4, last: 4, cut: 'full', stroke: 'all',
     retainTiming: true, layout: 'comparison' });
@@ -94,6 +105,8 @@ try {
   await page.locator('.replay-diagram canvas').waitFor();
   assert.equal(await page.locator('.replay-stage canvas').count(), 1);
   const plan = await configure(auth, options);
+  assert.deepEqual(plan, inspected);
+  await assert.rejects(inspect(auth, options), /before configuring/);
   assert.deepEqual(plan.pointNumbers, [1]);
   assert.equal(plan.coverage.selected, 1);
   await assert.rejects(configure(auth, { ...options, last: 9 }), /options/);
@@ -121,6 +134,7 @@ try {
   }, auth);
   assert.equal(done.receipt.movieSha256, done.sha256);
   assert.equal(done.receipt.frames, plan.frames);
+  assert.deepEqual(done.receipt.contactIndex, plan.contactIndex);
   assert.equal(done.receipt.bytes, done.bytes);
   assert.ok(done.bytes > 1000 && !done.receipt.verifiedOriginal);
   await waitFor('ready');

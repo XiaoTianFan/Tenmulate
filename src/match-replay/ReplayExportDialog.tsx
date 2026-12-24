@@ -10,7 +10,7 @@ import { loadVideoTools } from '../video-comparison/loadVideoTools';
 import { chooseReplayFile, diskAvailable, outputName, type ReplayCodec } from './exportFile';
 import { exportPlan, fitRange, REPLAY_WIDTHS, type ExportSelection } from './exportPlan';
 import type { ReplayRenderer } from './guide';
-import { playerName, pointName } from './labels';
+import { cutCount, playerName, pointCount, pointName } from './labels';
 import type { RenderProgress } from './renderReplayVideo';
 import { timestamp } from './useReplayClock';
 import { EditControls, type Tuning } from './EditControls';
@@ -59,7 +59,7 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
   const count = data.points.length;
   const selection = useMemo(() => ({
     ...settings, ...tuning, demo, orbit, audio: settings.stacked && settings.audio && tuning.edit.speed === 1,
-    retainTiming: settings.stacked && tuning.retainTiming && ['full', 'editor'].includes(tuning.edit.cut),
+    retainTiming: settings.stacked && tuning.retainTiming,
     first: range === 'custom' ? settings.first : range === 'all' ? 0 : current,
     last: range === 'custom' ? settings.last : range === 'all' ? count - 1 : current,
   }), [count, current, range, settings, tuning, demo, orbit]);
@@ -178,10 +178,14 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
     </> : <>
     {error && <strong role="alert" className="replay-export-warning">{error}</strong>}
     <div className={'replay-export-key' + (demo ? ' is-demo' : '')} aria-live="polite">
-      <bdi title={demo ? replayTitle(source) : analysisName || data.analysisId}>
-        {demo ? replayTitle(source) : (analysisName || replayTitle(source)) + ' · ' + sha256.slice(0, 10)}
-      </bdi>
-      <span>{diagramsOnly && t('Timing diagram') + ' · '}{t('{n} of {total} points', { n: plan.pointNumbers.length, total: selection.last - selection.first + 1 })}
+      <div>
+        <bdi title={demo ? replayTitle(source) : analysisName || data.analysisId}>
+          {demo ? replayTitle(source) : analysisName || replayTitle(source)}
+        </bdi>
+        {!demo && <span dir="ltr" title={sha256}>{sha256.slice(0, 10)}</span>}
+      </div>
+      <span>{diagramsOnly && t('Timing diagram') + ' · '}{selection.last === selection.first && plan.pointNumbers.length ?
+        pointName(selection.first) : t('Points · {n} / {total}', { n: plan.pointNumbers.length, total: selection.last - selection.first + 1 })}
         {' · '}{timestamp(plan.seconds * 1000, 1)}</span>
     </div>
     <button className="secondary-button" onClick={close}>{t('Cancel')}</button>
@@ -189,7 +193,7 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
     </>}>
     <div className="replay-import replay-export">
       <div className={'replay-source' + (demo ? ' is-demo' : '')}>
-        <strong>{replayTitle(source)} · {t('{n} points', { n: count })}</strong>
+        <strong>{replayTitle(source)} · {pointCount(count)}</strong>
         <small>{data.analysisId} · {t('Revision {n}', { n: data.revision })} · {sha256.slice(0, 12)}</small>
         {demo && !progress && !result && <label className="check-row">
           <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/>
@@ -231,11 +235,11 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
           <label className="check-row"><input type="checkbox" checked={audio} disabled={tuning.edit.speed !== 1}
             onChange={() => patch({ audio: !audio })}/>
             {t('Include court audio (AAC or Opus)')} · 1×</label>
-          {['full', 'editor'].includes(tuning.edit.cut) && <label className="check-row">
+          <label className="check-row">
             <input type="checkbox" checked={!!selection.retainTiming}
               onChange={() => { tune({ ...tuning, retainTiming: !selection.retainTiming }); setError(''); }}/>
             {t('Keep timing-only clips with a diagram')}
-          </label>}
+          </label>
         </>}
         <EditControls value={tuning} editor={!!cues?.data.editor} change={value => {
           if ((tuning.edit.cut === 'editor') !== (value.edit.cut === 'editor')) setRecording(undefined);
@@ -270,8 +274,8 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
         {diskAvailable() && <label className="check-row"><input type="checkbox" checked={direct}
           onChange={() => { setDirect(!direct); setError(''); }}/>{t('Save directly to disk for longer videos')}</label>}
         <div className="replay-export-summary">
-          <strong>{plan.pointNumbers.length === 1 ? t('1 point') : t('{n} points', { n: plan.pointNumbers.length })} · {t('{n} clips', { n: plan.segments.length })} · {timestamp(plan.seconds * 1000, 1)} · ≈ {size(plan.bytes)}</strong>
-          {plan.skipped > 0 && <small>{t('{n} points skipped by filters or missing evidence', { n: plan.skipped })}</small>}
+          <strong>{pointCount(plan.pointNumbers.length)} · {cutCount(plan.segments.length)} · {timestamp(plan.seconds * 1000, 1)} · ≈ {size(plan.bytes)}</strong>
+          {plan.skipped > 0 && <small>{t('Skipped points · {n}', { n: plan.skipped })}</small>}
           <Coverage plan={plan}/>
           {unavailable && plan.coverage.selected > 0 && <strong role="alert">{t('3D renderer unavailable')}</strong>}
           {!plan.count && <strong role="alert">{t('No playable shots in this selection')}</strong>}

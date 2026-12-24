@@ -79,7 +79,9 @@ export async function renderReplayVideo(options: RenderOptions) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const pen = canvas.getContext('2d', { alpha: false });
+  // A timing-only job composites decoded frames and text for the encoder.
+  // Avoid a per-frame transfer through a software WebGL adapter in that case.
+  const pen = canvas.getContext('2d', { alpha: false, willReadFrequently: !plan.coverage.selected });
   if (!pen) throw new Error(t('Cannot open a drawing surface. Try a lower resolution.'));
   const file = destination && diskOutput(destination.handle, signal);
   const target = file ? new StreamTarget(file.writable, { chunked: true, chunkSize: 2 * 1024 * 1024 }) : new BufferTarget();

@@ -14,6 +14,13 @@ export const defaultEdit: Edit = {
   cut: 'compact', speed: 1, leadMs: 850, tailMs: 650, minShots: 1, actor: 'both', stroke: 'all',
 };
 type Range = { startMs: number; endMs: number; editStartMs?: number; timing?: true };
+/** One entry per contact that lacks a selected 3D flight. A retained
+ * contact is still visible on the clip clock. Point-only rows use null. */
+export type CoverageIssue = {
+  point: number; shot: number | null; tMs: number | null; retained: boolean;
+  reason: 'gap' | 'tooShort' | 'reset' | 'outsideCut' | 'filter' | 'noFlight' | 'unknownEnd' | 'noView';
+};
+type Review = { point: number; issues: CoverageIssue[] };
 function hasEye(shot: Shot, sign: number, viewer: string) {
   const feet = shot.playerId === viewer ? shot.feetM : shot.opponentM;
   return !!feet && validFeet([-sign * feet[0], 0, sign * feet[1]], true);
@@ -46,20 +53,24 @@ export function lastMark(shot: Shot, i: number, row?: ReviewPoint) {
 /** Half-open, nonoverlapping source intervals. A time-only point or a
  * single contact position without a flight cannot anchor a POV export. */
 export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: ReviewPoint,
-  totals = coverageTotals(), orbit = false, retainTiming = false): Range[] {
+  totals = coverageTotals(), orbit = false, retainTiming = false, review?: Review): Range[] {
   const point = drawing(source, cues, edit.projections);
   const { startMs, endMs, shots } = point;
-  if (point.coverage === 'gap' || startMs === null || endMs === null || endMs <= startMs) return [];
+  const gap = point.coverage === 'gap' || startMs === null || endMs === null || endMs <= startMs;
+  if (gap || !shots.length) {
+    review?.issues.push({ point: review.point, shot: null, tMs: startMs, retained: false, reason: 'gap' });
+    return [];
+  }
   const sign = point.nearId === viewer ? 1 : -1;
   const eyes = shots.map(shot => !!point.nearId && hasEye(shot, sign, viewer));
   const direct = source.shots.map(shot => !!point.nearId && hasEye(shot, sign, viewer));
-  const usable = shots.map((shot, i) => {
+  const missing = shots.map((shot, i): CoverageIssue['reason'] | null => {
     totals.contacts++;
     if (shot.stroke === 'serve' && shot.attempt === null) totals.unnumberedServes++;
     const track = shot.track?.samples;
     if (!track || track.length < 2 || track[1][0] - track[0][0] > 400) {
       totals.missingTrack++;
-      return false;
+      return 'noFlight';
     }
     if (source.shots[i].track) totals.tracks++;
     else totals.projected++;
@@ -67,21 +78,27 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
     if (!point.nearId || (!orbit && !eyes[i] && !(eyes[i - 1] && linked(point, i, cues)) &&
         !(eyes[i + 1] && linked(point, i + 1, cues)))) {
       totals.missingView++;
-      return false;
+      return point.nearId ? 'noView' : 'unknownEnd';
     }
     totals.playable++;
-    return true;
+    return null;
   });
-  const live = shots.flatMap((shot, i) => shot.stroke === 'serve' &&
-    (shot.result === 'let' || shot.result === 'fault') && shots[i + 1]?.stroke === 'serve' ? [] : [i]);
-  if (live.length < edit.minShots) return [];
+  const usable = missing.map(reason => !reason);
+  const replaced = (shot: Shot, i: number) => shot.stroke === 'serve' &&
+    (shot.result === 'let' || shot.result === 'fault') && shots[i + 1]?.stroke === 'serve';
+  const live = shots.flatMap((shot, i) => replaced(shot, i) ? [] : [i]);
+  const tooShort = live.length < edit.minShots;
+  if (tooShort && !review) return [];
   const intervals: Range[] = [];
   const editor = edit.cut === 'editor';
   const windows: [number, number, number?][] = editor
     ? (cues?.editor ?? []).map(c => [c.fromMs, c.toMs, c.inMs])
     : cues?.cuts ?? [[startMs, endMs]];
   const full = edit.cut === 'full' || editor, reel = edit.cut === 'highlights';
-  const candidates = full ? shots.map((_, i) => i) : live;
+  const candidates = tooShort ? [] : full ? shots.map((_, i) => i) : live;
+  // Review is opt-in for plans only. The hot playback path needs no list.
+  const omitted = review && shots.map((shot, i): CoverageIssue['reason'] | null =>
+    tooShort ? 'tooShort' : !full && replaced(shot, i) ? 'reset' : 'outsideCut');
   let cursor = 0;
   for (const [from, to, editStartMs] of windows) {
     let prior: Range | undefined;
@@ -91,12 +108,17 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
       const i = candidates[cursor++], shot = shots[i];
       if (shot.tMs < from) continue;
       timed = true;
-      if (!usable[i] || (reel && !matches(point, i, viewer, edit, cues))) continue;
-      totals.selected++;
-      if (!source.shots[i].track) totals.selectedProjections++;
-      if (!direct[i]) {
-        if (orbit) totals.courtOnly++;
-        else totals.estimatedEyes++;
+      const reason = reel && !matches(point, i, viewer, edit, cues) ? 'filter' : missing[i];
+      if (omitted) omitted[i] = reason;
+      if (reason === 'filter' || (reason && (full || !retainTiming))) continue;
+      const diagram = !!reason;
+      if (!diagram) {
+        totals.selected++;
+        if (!source.shots[i].track) totals.selectedProjections++;
+        if (!direct[i]) {
+          if (orbit) totals.courtOnly++;
+          else totals.estimatedEyes++;
+        }
       }
       if (full) {
         if (!prior) {
@@ -108,7 +130,7 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
       }
       const next = shots[i + 1]?.tMs ?? Infinity;
       const previous = shots[i - 1];
-      const continuous = previous && usable[i - 1] && linked(point, i, cues);
+      const continuous = previous && (usable[i - 1] || diagram) && linked(point, i, cues);
       const lower = !previous ? from : Math.max(from, previous.tMs + 1, breaksBefore(point, i, cues)
         ? breakTime(point, i, cues) : continuous ? 0 : Math.min(shot.tMs, lastMark(previous, i - 1, cues) + 1));
       const start = Math.max(lower, shot.tMs - edit.leadMs);
@@ -118,11 +140,17 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
       if (end <= start) continue;
       // Preserve a normal rebound inside a rally. Never join a missing
       // middle shot, an edited source gap or a long reset between serves.
-      if (prior && last + 1 === i && continuous &&
+      if (prior && !prior.timing && !diagram && last + 1 === i && continuous &&
           (start <= prior.endMs || (!reel && shot.tMs - lastMark(previous, i - 1, cues) <= 950))) {
         prior.endMs = Math.max(prior.endMs, end);
       } else {
-        prior = { startMs: start, endMs: end };
+        // Hand off at most once. Keep the real incoming ball in a return
+        // reel but never repeat footage or draw a reply across a shortfall.
+        prior = { startMs: Math.max(start, prior?.endMs ?? from), endMs: end };
+        if (diagram) {
+          prior.timing = true;
+          totals.timingClips++;
+        }
         intervals.push(prior);
       }
       last = i;
@@ -134,8 +162,11 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
       totals.timingClips++;
     }
   }
-  if (full) for (const [i, shot] of shots.entries()) {
-    if (!usable[i] && intervals.some(r => shot.tMs >= r.startMs && shot.tMs < r.endMs)) totals.renderedTimingOnly++;
+  if (full || retainTiming || review) for (const [i, shot] of shots.entries()) {
+    const retained = !usable[i] && intervals.some(r => shot.tMs >= r.startMs && shot.tMs < r.endMs);
+    if (retained) totals.renderedTimingOnly++;
+    const reason = omitted?.[i];
+    if (reason && review) review.issues.push({ point: review.point, shot: i + 1, tMs: shot.tMs, reason, retained });
   }
   return intervals;
 }

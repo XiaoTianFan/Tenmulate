@@ -5,6 +5,32 @@ import { exportPlan, REPLAY_WIDTHS, type ExportSelection } from './exportPlan';
 import { replayView, type LocalCues } from './reviewCues';
 import { homeOrbit, parisHomeOrbit, type Orbit } from './orbit';
 
+// The optional opening serve changes the displayed shot number. Keep the
+// stable file IDs and exact output clock for every contact, including cuts.
+function contactIndex(view: ReturnType<typeof replayView>, plan: ReturnType<typeof exportPlan>,
+  first: number, last: number, cues?: LocalCues) {
+  let clip = 0;
+  const result = [];
+  for (let i = first; i <= last; i++) {
+    const point = view.data.points[i];
+    const local = cues?.data.points[i]?.opening?.shot.shotId;
+    for (const [j, shot] of point.shots.entries()) {
+      const { tMs, shotId } = shot;
+      while (clip < plan.segments.length && plan.segments[clip].endMs <= tMs) clip++;
+      const segment = plan.segments[clip];
+      const kept = segment?.point === i && segment.startMs <= tMs;
+      let frame = null;
+      if (kept) {
+        const tick = Math.min(segment.count - 1, Math.round((tMs - segment.startMs) * plan.fps / (1000 * plan.speed)));
+        if (segment.contacts.get(tick) === tMs) frame = segment.firstFrame + tick;
+      }
+      result.push({ point: i + 1, pointId: point.pointId, shot: j + 1, shotId, tMs,
+        origin: local === shotId ? 'opening' : 'analysis', clip: kept ? clip + 1 : null, frame });
+    }
+  }
+  return result;
+}
+
 type Options = Edit & Pick<ExportSelection, 'width' | 'fps' | 'viewer' | 'first' | 'last' | 'guide' | 'audio'> & {
   camera: EyeSettings; layout: 'pov' | 'comparison' | 'court' | 'court-comparison'; orbit?: Orbit; retainTiming?: boolean;
 };
@@ -22,7 +48,7 @@ export function onlyKeys(value: unknown, allowed: string) {
 
 /** Public options are one-based. Copy every submitted value before any
  * await and never read settings back from the interactive controls. */
-export function prepareRender(bundle: MatchPackage, input: unknown, cues?: LocalCues, paris = false) {
+export function inspectRender(bundle: MatchPackage, input: unknown, cues?: LocalCues, paris = false) {
   const options = structuredClone(input) as Options;
   if (!onlyKeys(options, 'viewer layout width fps first last guide audio cut speed leadMs tailMs minShots actor stroke camera projections orbit retainTiming')
     || !onlyKeys(options.camera, 'height setback fov tracking')) throw new TypeError('Unknown replay option');
@@ -41,7 +67,7 @@ export function prepareRender(bundle: MatchPackage, input: unknown, cues?: Local
       (options.projections !== undefined && (typeof options.projections !== 'boolean' || (options.projections && !cues))) ||
       (cut === 'editor' && !cues?.data.editor) ||
       (options.retainTiming !== undefined && (typeof options.retainTiming !== 'boolean' ||
-        (options.retainTiming && (!stacked || (cut !== 'full' && cut !== 'editor'))))) ||
+        (options.retainTiming && !stacked))) ||
       !cuts.includes(cut) || !between(speed, .25, 2) || !whole(leadMs, 0, 10000) || !whole(tailMs, 0, 10000) ||
       !whole(minShots, 1, 512) || !actors.includes(actor) || !strokes.includes(stroke) ||
       (cut !== 'highlights' && (actor !== 'both' || stroke !== 'all')) ||
@@ -57,13 +83,18 @@ export function prepareRender(bundle: MatchPackage, input: unknown, cues?: Local
   };
   const view = replayView(bundle.data, cues);
   const plan = exportPlan(view.data, selection, view.cues?.data);
-  if (!plan.count) throw new RangeError('No selected points with a supported camera and ball track');
   const { height, count: frames, seconds, pointNumbers, skipped, coverage } = plan;
   const clips = plan.segments.map(s => ({ point: s.point + 1, fromMs: s.startMs, toMs: s.endMs,
     firstFrame: s.firstFrame, frames: s.count, ...(s.editStartMs === undefined ? {} : { editStartMs: s.editStartMs }),
     ...(s.timing ? { timing: true } : {}) }));
-  return { selection, plan, view, summary: { options, width, height, fps, frames, seconds, pointNumbers, skipped, coverage, clips,
+  return { selection, plan, view, summary: { options, width, height, fps, frames, seconds, pointNumbers, skipped, coverage, clips, review: plan.review,
+    contactIndex: contactIndex(view, plan, first - 1, last - 1, cues),
     editorSha256: plan.editor?.sha256 ?? null, orbit: selection.orbit ?? null } };
+}
+export function prepareRender(bundle: MatchPackage, input: unknown, cues?: LocalCues, paris = false) {
+  const result = inspectRender(bundle, input, cues, paris);
+  if (!result.plan.count) throw new RangeError('No selected points with a supported camera and ball track. Inspect coverage before rendering.');
+  return result;
 }
 export type Prepared = ReturnType<typeof prepareRender>;
 export type InitialReplay = { selection: ExportSelection; point: number; recording?: File };

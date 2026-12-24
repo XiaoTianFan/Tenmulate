@@ -717,6 +717,28 @@ Omit both cues fields if unused. `load` checks the digest in a worker and
 returns the session, analysis ID, revision, point count, document digest,
 recording digest and optional cues digest. Use the returned session and
 digest together for every job operation. `status()` exposes state and progress.
+While the state is `loaded`, `api.inspect(key, options)` checks the same
+selection as `configure` without activating the renderer. It permits zero
+frames for diagnosis. Call `configure` separately before a render. Both
+summaries and the movie receipt include `review`, in source order. Each row
+has one-based `point` and `shot`, the original `tMs`, `reason` and `retained`.
+A gap has a null shot and may have a null time. A local opening serve counts
+in the displayed sequence. These numbers never replace stable match IDs.
+Rows cover every contact outside the 3D selection. A true `retained` flag
+means its time is inside a retained interval, including diagram-only clips.
+Reasons are `gap`, `tooShort`, `reset`, `filter`, `outsideCut`, `noFlight`,
+`noView` and `unknownEnd`. Filters take precedence over missing evidence.
+Inspection after configuration is rejected so the previous plan cannot
+be mistaken for the selection under inspection.
+
+`contactIndex` maps every shot in the requested range, even when filtered
+out. Join `point` and `shot` to `review`. Use `pointId` and `shotId` for
+the exact source row. `origin` is `analysis` or `opening` (local cue only).
+`tMs` stays on the recording clock. `clip` is one-based or null if cut.
+`frame` is a zero-based output frame. Divide by `fps` to seek in the movie.
+It is null for omitted contacts and when a retained contact has no output
+frame within half a tick. Use the clip and recording time in that case.
+
 `configure` validates one-based inclusive bounds and returns the source
 clips, output frame spans, settings, skipped points and track, viewpoint and
 selection counts. Reject a stale ID, hash, duration, empty selection or
@@ -733,7 +755,7 @@ Failed verification leaves the agent in control so it can correct the input.
 | --- | --- |
 | `layout` | `pov` or `court` without media. `comparison` or `court-comparison` with one verified file. |
 | `cut` | `full`, `compact`, `highlights` or `editor` with a bound edit. Lead and tail are 0–10000 ms. Minimum shots 1–512. |
-| `retainTiming` | Optional boolean for `full` or `editor` comparisons. Keep the verified video with discrete event diagrams during unsupported flights. |
+| `retainTiming` | Optional boolean for any comparison cut. Keep the verified video with discrete event diagrams during unsupported flights. |
 | `projections` | Optional boolean. Enable only by request with local cues. The default uses reviewed tracks. |
 | `actor`, `stroke` | `both`, `viewer` or `opponent`. `all`, `serve`, `return`, `forehand`, `backhand`, `volley` or `overhead`. Filters apply only to highlights. |
 | Output | Width 640, 960, 1280 or 1920, 30 or 60 fps, 0.25–2× speed. Audio requires a comparison at 1×. |
@@ -791,7 +813,11 @@ including variable frame rate. The closest output tick samples the exact
 racket pose at contact. Partial points keep only the supplied interval.
 Gaps are always omitted. Normally intervals without a usable viewpoint
 and flight are also skipped. With `retainTiming`, a verified comparison
-can include these intervals if at least one timed hit exists. The lower
+can include these intervals if at least one timed hit exists. Compact and
+highlight cuts keep only the eligible contact windows after filters, with
+an explicit diagram segment for each unsupported hit. No lead or tail can
+duplicate the preceding segment. Full and editor cuts can mix court and
+diagram at the recorded event times. The lower
 panel shows only available events up to the current time, discrete positions
 at contact and known bounces. Unknown ends suppress the map. In the receipt,
 `coverage.timingClips` counts whole diagram intervals, `renderedTimingOnly`
