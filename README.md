@@ -31,8 +31,8 @@ Owner requested merge of #30 and verification of production Match Replay.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **handoff** · v19
+`contract` · **active** · v20
 
-Session `-` · Until `-` UTC
+Session `28355583d277` · Until `2026-12-25 04:16:29` UTC
 
-PR #31 documents the empty entry and local handoff after #30. 28 checks passed. The shared reader, schema and attachment are unchanged.
+Owner requested documentation merge #31 after #30. Checking the combined main branch.
