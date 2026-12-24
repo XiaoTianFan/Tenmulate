@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v25
+`video` · **active** · v26
 
-Session `415c0633257f` · Until `2026-12-24 23:52:58` UTC
+Session `415c0633257f` · Until `2026-12-25 01:15:06` UTC
 
-Verified the end-to-end practice project from a fresh extraction. Checking individual coverage reasons for plans and delivery receipts in PR #8.
+PR #8 passed both CI runs. Documenting optional browser discovery and verifying the final portable client and checker. Shared JSON unchanged.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
