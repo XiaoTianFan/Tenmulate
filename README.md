@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v33
+`video` · **active** · v34
 
-Session `9674eefe323d` · Until `2026-12-25 04:50:20` UTC
+Session `9674eefe323d` · Until `2026-12-25 05:08:42` UTC
 
-Package analysis and edit timing in one local file and expose replay camera controls to agents.
+Single-file export and agent planning verified with synthetic editor cut and adjustable camera. Checking delivery.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
