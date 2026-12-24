@@ -9,7 +9,7 @@ import { timestamp } from './useReplayClock';
 const cause: Record<CoverageIssue['reason'], string> = {
   gap: 'Gap', tooShort: 'Too few shots', reset: 'Replaced serve',
   outsideCut: 'Outside cut', filter: 'Shot filter', noFlight: 'No ball track',
-  unknownEnd: 'Court end unknown', noView: 'No camera position',
+  unknownEnd: 'Court end unknown', noView: 'No camera position', diagram: 'Diagram selected',
 };
 const pageSize = 8;
 
@@ -34,7 +34,7 @@ function ReviewList({ rows }: { rows: CoverageIssue[] }) {
     {rows.slice(first, first + pageSize).map(r => <div key={r.point + '-' + r.shot}>
       <small>{pointName(r.point - 1)}{r.shot && ' · ' + t('Shot {n}', { n: r.shot })}
         {r.tMs != null && <time>{timestamp(r.tMs)}</time>}</small>
-      <small>{t(cause[r.reason])}{r.retained && <em>{t('Timing only')}</em>}</small>
+      <small>{t(cause[r.reason])}{r.retained && r.reason !== 'diagram' && <em>{t('Timing only')}</em>}</small>
     </div>)}
   </details>;
 }

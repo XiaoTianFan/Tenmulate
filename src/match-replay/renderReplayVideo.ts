@@ -6,13 +6,12 @@ import { t } from '../i18n/locale';
 import { containRect } from '../video-comparison/exportLayout';
 import { MAX_EXPORT_BYTES } from '../video-comparison/exportPlan';
 import { mediaDeadline } from '../video-comparison/mediaResources';
-import { frameAt } from '../video-comparison/timeline';
 import { readVideoFrames } from '../video-comparison/videoFrames';
 import { openCourtSound } from './exportAudio';
 import { openReplayEffects, type ReplayMix } from './exportEffects';
 import { diskOutput, outputName, type ReplayCodec } from './exportFile';
 import { drawOverlay } from './exportOverlay';
-import type { ExportPlan, ExportSelection } from './exportPlan';
+import { pictureAt, type ExportPlan, type ExportSelection } from './exportPlan';
 import type { ReplayCapture, ReplayRenderer } from './guide';
 import { reconstruct } from './timeline';
 import { verifyRecording } from './verifyRecording';
@@ -56,13 +55,7 @@ async function originalFrames({ selection, recording, data, progress, signal, pl
   if (!recording) throw new Error(plan.editor ? t('Choose editor MP4') : t('Choose original video'));
   const index = await verifyRecording(recording, plan.editor ?? data.recording, signal,
     fraction => progress({ phase: 'verifying', fraction }), !!plan.editor);
-  // Analysis stamps are integer milliseconds. Allow for the rounding of
-  // fractional presentation timestamps without assuming a constant rate.
-  const at = (i: number) => {
-    const { mediaMs, segment } = plan.at(i);
-    const end = (segment.editStartMs ?? segment.startMs) + segment.endMs - segment.startMs;
-    return frameAt(index, Math.min(end - .001, mediaMs + .5) / 1000);
-  };
+  const at = (i: number) => pictureAt(index, plan, i);
   return readVideoFrames(recording, index, { length: plan.count, at }, signal);
 }
 
@@ -81,7 +74,7 @@ export async function renderReplayVideo(options: RenderOptions) {
   canvas.height = height;
   // A timing-only job composites decoded frames and text for the encoder.
   // Avoid a per-frame transfer through a software WebGL adapter in that case.
-  const pen = canvas.getContext('2d', { alpha: false, willReadFrequently: !plan.coverage.selected });
+  const pen = canvas.getContext('2d', { alpha: false, willReadFrequently: plan.coverage.renderedTimingOnly > plan.coverage.selected });
   if (!pen) throw new Error(t('Cannot open a drawing surface. Try a lower resolution.'));
   const file = destination && diskOutput(destination.handle, signal);
   const target = file ? new StreamTarget(file.writable, { chunked: true, chunkSize: 2 * 1024 * 1024 }) : new BufferTarget();
@@ -130,8 +123,9 @@ export async function renderReplayVideo(options: RenderOptions) {
           const rect = containRect(sample.width, sample.height, { x: 0, y: 0, width, height: panel });
           sample.draw(pen, rect.x, rect.y, rect.width, rect.height);
         }
-        const frame = segment.timing ? null : timeline.frameAt(timeMs, width / panel, selection.guide, plan.orbit,
+        const pose = segment.timing ? null : timeline.frameAt(timeMs, width / panel, selection.guide, plan.orbit,
           courtId(options.mix.environment));
+        const frame = selection.stacked && selection.retainTiming && pose && !pose.beforeHit && !pose.hasFlight ? null : pose;
         // Copy the default WebGL buffer synchronously before yielding.
         if (frame && capture) pen.drawImage(capture.draw(frame), 0, height - panel, width, panel);
         drawOverlay(pen, data, plan, selection, i, frame, options.cues);

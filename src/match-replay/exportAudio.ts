@@ -2,7 +2,7 @@ import { ALL_FORMATS, BlobSource, EncodedAudioPacketSource, EncodedPacket, Encod
 import { t } from '../i18n/locale';
 import { mediaDeadline } from '../video-comparison/mediaResources';
 import { aacClock } from './audioClock';
-import type { ExportPlan } from './exportPlan';
+import { completeEditorMovie, type ExportPlan } from './exportPlan';
 
 /** Copy compressed court sound only when explicitly requested. Do not
  * decode, play or send audio. Keep packet timestamps relative to the
@@ -23,6 +23,7 @@ export async function openCourtSound(file: File, plan: ExportPlan, mp4: boolean,
     const source = new EncodedAudioPacketSource(codec);
     let cursor = -1, packet: EncodedPacket | null = null, sent = 0;
     let copied = false;
+    const continuous = completeEditorMovie(plan);
     const writePacket = (p: EncodedPacket) =>
       mediaDeadline(source.add(p, sent++ ? undefined : { decoderConfig }), signal);
     const fillGap = async (time: number, account: (bytes: number) => void) => {
@@ -38,14 +39,15 @@ export async function openCourtSound(file: File, plan: ExportPlan, mp4: boolean,
       source, close,
       async write(frame: number, account: (bytes: number) => void) {
         const { segment } = plan.at(frame);
-        const from = (segment.editStartMs ?? segment.startMs) / 1000, start = segment.firstFrame / plan.fps;
-        if (cursor !== segment.firstFrame) {
-          cursor = segment.firstFrame;
+        const base = continuous ? 0 : segment.firstFrame;
+        const from = continuous ? 0 : (segment.editStartMs ?? segment.startMs) / 1000, start = base / plan.fps;
+        if (cursor !== base) {
+          cursor = base;
           packet = await mediaDeadline(sink.getPacket(from), signal)
             ?? await mediaDeadline(sink.getFirstPacket(), signal);
         }
-        const until = from + (frame + 1 - segment.firstFrame) / plan.fps;
-        const end = from + Math.min((segment.endMs - segment.startMs) / 1000, segment.count / plan.fps);
+        const until = from + (frame + 1 - base) / plan.fps;
+        const end = continuous ? plan.seconds : from + Math.min((segment.endMs - segment.startMs) / 1000, segment.count / plan.fps);
         while (packet && packet.timestamp < Math.min(until, end)) {
           signal.throwIfAborted();
           // Never pull sound in from an adjacent, unselected interval.

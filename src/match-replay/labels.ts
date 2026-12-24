@@ -1,6 +1,14 @@
 import type { Match, Shot } from '../../collaboration/match/decode.mjs';
 import { t } from '../i18n/locale';
 import type { Choice } from './alternative';
+import type { ReviewShot } from './reviewCues';
+
+/** Render the sourced range with outward rounding. Do not print solver precision. */
+export function serveSpeed(launch: NonNullable<ReviewShot['launch']>) {
+  const value = launch.range ? Math.floor(launch.range[0]) + '–' + Math.ceil(launch.range[1])
+    : String(Math.round(launch.kph));
+  return value + ' ' + t('km/h');
+}
 
 const strokes: Record<Shot['stroke'], string> = {
   forehand: 'Forehand', backhand: 'Backhand', serve: 'Serve', overhead: 'Overhead', tweener: 'Tweener', unknown: 'Unknown shot',

@@ -764,7 +764,9 @@ in the displayed sequence. These numbers never replace stable match IDs.
 Rows cover every contact outside the 3D selection. A true `retained` flag
 means its time is inside a retained interval, including diagram-only clips.
 Reasons are `gap`, `tooShort`, `reset`, `filter`, `outsideCut`, `noFlight`,
-`noView` and `unknownEnd`. Filters take precedence over missing evidence.
+`noView`, `unknownEnd` and `diagram`. The last reason identifies a usable
+flight intentionally shown as events in a continuous diagram. Filters
+take precedence over missing evidence.
 Inspection after configuration is rejected so the previous plan cannot
 be mistaken for the selection under inspection.
 
@@ -790,7 +792,8 @@ Failed verification leaves the agent in control so it can correct the input.
 
 | Field | Accepted values |
 | --- | --- |
-| `layout` | `pov` or `court` without media. `comparison` or `court-comparison` with one verified file. |
+| `layout` | `pov` or `court` without media. `comparison`, `court-comparison` or `diagram` with one verified file. |
+| `diagram` layout | Keep one event panel below the recording. Implies `retainTiming`. No camera, inferred trajectory or WebGL surface is used. Omit projections and orbit. |
 | `cut` | `full`, `compact`, `highlights` or `editor` with a bound edit. Lead and tail are 0–10000 ms. Minimum shots 1–512. |
 | `retainTiming` | Optional boolean for any comparison cut. Keep the verified video with discrete event diagrams during unsupported flights. |
 | `projections` | Optional boolean. Enable only by request with local cues. The default uses reviewed tracks. |
@@ -817,12 +820,15 @@ can supply hands, accepted speed and spin evidence, phases, response cues,
 support positions, second bounces and continuity. A verified in-serve with an
 unknown attempt can appear before a linked return in a partial point. This
 presentation-only serve keeps a null ordinal. It cannot change coverage in
-the source, issue a chart identity or anchor a simulated branch.
+the source, issue a chart identity or anchor a simulated branch. A local
+opening with `timingOnly: true` must have a null track. It can carry
+observed image marks and height bands. It cannot supply a projected arc.
 
 The optional `imageMarks` on a local shot contains `width`, `height` and
 2–64 `[tMs, xPx, yPx]` observations before the bounce, next hit or cut.
 Pixels are in the original camera image, measured right and down from the
-top left. The marks require a source clock and a shot without a 3D track.
+top left. The marks require a source clock. They can coexist with a 3D track
+but always come from the recording. They are never projections of that track.
 Only the timing diagram reads them. The camera panel draws discrete samples
 up to the current time, regardless of the selected court end. No sample
 provides a height, speed, depth, camera position or synthetic reply.
@@ -836,6 +842,11 @@ timestamp after the supporting net observations and before the bounce in the
 same cut. The diagram gates each value on its own clock, even after a seek.
 The ranges are sensitivity scenarios. They never drive the renderer, camera,
 coverage or scoring. They may be present without `imageMarks`.
+The diagram gives height ranges priority over hit-to-bounce intervals and
+serve readouts. It shows these only after a recorded bounce. Serve estimates
+use outward-rounded speed ranges. An observed response uses its own time and
+is never labelled as reaction latency. Rings show support samples through the
+current time with no extrapolation.
 
 `projections` defaults to false. When explicitly enabled it can draw labelled,
 lower-confidence estimates from the local file. A sensitivity screen and a
@@ -850,7 +861,17 @@ digest, length, duration and chronological intervals. Each interval maps
 of the approved cut. An unselected point or inserted hold can create a gap on
 either clock. Intervals never overlap, reverse order or bridge a missing
 source range. The pose stays on the source clock. Video and AAC use the edit
-clock only for the explicit editor cut. No addresses, account identifiers,
+clock only for the explicit editor cut. A new CFR export also records
+`frameClock: {fps: [numerator, denominator], frames}` and half-open
+`[inFrame, outFrame)` picture ranges. The reader checks the MP4 presentation
+timestamps against that grid. It resamples within each range and rounds
+cumulative output duration once per cut. Each receipt echoes `editFrames`.
+This prevents a fractional master time from showing the previous scoreboard.
+At normal speed a complete, contiguous edit keeps one AAC clock through
+point boundaries. Partial exports still exclude packets crossing a cut.
+Older cues and original recordings use presentation timestamps.
+
+No addresses, account identifiers,
 local filenames, score approvals or editor snapshots enter this file. Keep it
 out of YM, the follow folder and the shared analysis.
 

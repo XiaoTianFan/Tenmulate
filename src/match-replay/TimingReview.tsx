@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Match } from '../../collaboration/match/decode.mjs';
 import { t, useLocale } from '../i18n/locale';
-import { drawTiming, heightLabels, timingEvidence, visibleMarks } from './timingPanel';
+import { drawTiming, heightLabels, timingEvidence, timingNotes, visibleMarks } from './timingPanel';
 import type { ReviewPoint } from './reviewCues';
 import { playerName, shotName } from './labels';
 import { timestamp } from './useReplayClock';
@@ -23,7 +23,8 @@ export function TimingReview({ data, index, viewer, ms, start, end, demo = false
   const locale = useLocale();
   const event = timingEvidence(data.points[index], start, ms);
   const marks = guide && visibleMarks(row, event, ms)?.marks.length;
-  const bands = heightLabels(row, event, ms).map(b => ' · ' + b.name + ' ' + b.value).join('');
+  const bands = [...heightLabels(row, event, ms), ...timingNotes(row, event, ms)]
+    .map(b => ' · ' + b.name + ' ' + b.value).join('');
   const text = event ? playerName(data, event.hit.playerId) + ' · ' + shotName(event.hit) + ' · ' +
     (event.landed ? t('Bounce') + ' ' + timestamp(event.hit.bounce!.tMs) : t('Contact') + ' ' + timestamp(event.hit.tMs)) :
     t('Before contact');

@@ -5,7 +5,7 @@ import { Modal } from '../components/Modal';
 import { t } from '../i18n/locale';
 import type { Alternative } from './alternative';
 import type { ReplaySource } from './ImportDialog';
-import { choiceNames, playerName, pointName, shotName } from './labels';
+import { choiceNames, playerName, pointName, serveSpeed, shotName } from './labels';
 import { timestamp } from './useReplayClock';
 import type { LocalCues } from './reviewCues';
 
@@ -77,8 +77,8 @@ export function MatchDetails({ data, sha256, source, index, selected, branch, cl
           <div><dt>{t('Ball samples')}</dt><dd>{shot.track ?
             t(shot.track.basis === 'measured' ? 'Measured' : 'Estimated') + ' · ' + shot.track.samples.length : t('Unavailable')}</dd></div>
           {shot.bounce && <div><dt>{t('Source bounce')}</dt><dd>{timestamp(shot.bounce.tMs)}</dd></div>}
-          {cue?.launch && <div><dt>{t('Serve speed')}</dt><dd>{cue.launch.kph} {t('km/h')} · {t(cue.launch.method)}
-            {cue.launch.range && <> · {cue.launch.range.join('–')}</>}</dd></div>}
+          {cue?.launch && <div><dt>{t(cue.launch.range ? 'Estimated launch speed' : 'Serve speed')}</dt>
+            <dd>{serveSpeed(cue.launch)} · {t(cue.launch.method)}</dd></div>}
           {cue?.secondBounceMs && <div><dt>{t('Second bounce')}</dt><dd>{timestamp(cue.secondBounceMs)}</dd></div>}
           {cue && cue.spin !== 'unknown' && <div><dt>{t('Spin')}</dt><dd>{t(cue.spin)} · {t(cue.spinBasis)}</dd></div>}
           {cue?.response && <div><dt>{t('Response')}</dt><dd>{t(cue.response.action)} · {timestamp(cue.response.tMs)}</dd></div>}

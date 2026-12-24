@@ -63,19 +63,20 @@ export function EditControls({ value, change, expanded = false, estimates, edito
           display={(edit.tailMs / 1000).toFixed(2) + ' s'} change={tailMs => set({ tailMs })}/>
       </>}
     </div>
-    {expanded && <label className="check-row">
+    {expanded && !edit.diagram && <label className="check-row">
       <input type="checkbox" checked={!!value.retainTiming} onChange={e => change({ ...value, retainTiming: e.target.checked })}/>
       {t('Keep timing-only clips with a diagram')}
     </label>}
-    {estimates && <label className="check-row">
+    {estimates && !edit.diagram && <label className="check-row">
       <input type="checkbox" checked={!!edit.projections} onChange={e => set({ projections: e.target.checked })}/>
       {t('Include less certain estimates from replay cues')}
     </label>}
     <div className="replay-segments replay-camera-kind" role="group" aria-label={t('Camera')}>
-      <button aria-pressed={!court} onClick={() => changeCamera(false)}>{t('First person')}</button>
-      <button aria-pressed={court} onClick={() => changeCamera(true)}>{t('3D court')}</button>
+      <button aria-pressed={!edit.diagram && !court} onClick={() => changeCamera(false)}>{t('First person')}</button>
+      <button aria-pressed={!edit.diagram && court} onClick={() => changeCamera(true)}>{t('3D court')}</button>
+      <button aria-pressed={!!edit.diagram} onClick={() => set({ diagram: true, projections: false })}>{t('Diagram')}</button>
     </div>
-    {orbit ? <details open={expanded || undefined}>
+    {edit.diagram ? null : orbit ? <details open={expanded || undefined}>
       <summary>{t('3D camera')}</summary>
       <div className="replay-export-fields">
         <Scale name={t('Azimuth')} low={-180} high={180} step={1} value={orbit.azimuth}

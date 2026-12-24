@@ -1,6 +1,6 @@
 import type { Match, Point } from '../../collaboration/match/decode.mjs';
 import { t } from '../i18n/locale';
-import { letter, playerName, shotName } from './labels';
+import { letter, playerName, serveSpeed, shotName } from './labels';
 import { shotIndex } from './timeline';
 import { timestamp } from './useReplayClock';
 import type { ReviewPoint } from './reviewCues';
@@ -13,6 +13,25 @@ export function timingEvidence(point: Point, start: number, ms: number) {
   const hit = point.shots[index];
   if (!hit || hit.tMs < start) return;
   return { hit, index, landed: !!hit.bounce && hit.bounce.tMs <= ms };
+}
+
+/** Each row appears only after its evidence. A delayed observation
+ * of the receiver is not a reaction time. Never reveal the point call. */
+export function timingNotes(row: ReviewPoint | undefined, event: ReturnType<typeof timingEvidence>, ms: number) {
+  if (!event || ms < event.hit.tMs) return [];
+  const cue = row?.shots[event.index], hit = event.hit;
+  const known = cue?.shotId === hit.shotId && cue.sourceClock ? cue : undefined;
+  const notes: { name: string; value: string; slot: number }[] = [];
+  if (event.landed && known) {
+    notes.push({ name: t('Hit to bounce'), value: t('{n} ms', { n: hit.bounce!.tMs - hit.tMs }), slot: 0 });
+    if (known.launch) notes.push({ name: t(known.launch.range ? 'Estimated launch speed' : 'Serve speed'),
+      value: serveSpeed(known.launch), slot: 1 });
+  }
+  const reply = known?.response;
+  if (reply && reply.tMs <= ms && !notes.some(n => n.slot === 1)) {
+    notes.push({ name: t('Response'), value: t(reply.action) + ' · ' + timestamp(reply.tMs, 2), slot: 1 });
+  }
+  return notes;
 }
 
 /** Original image coordinates stay independent of court orientation, camera
@@ -103,7 +122,17 @@ export function drawTiming(ctx: Pen, data: Match, i: number, viewer: string, ms:
       ctx.fill();
     }
   }
+  // If there are no verified image observations, keep the contact clock
+  // visible. The absence of a trajectory is never drawn as a stationary ball.
+  if (!image && lead && guide) {
+    const x = compact ? 22 : 271, y = compact ? 165 : 108;
+    ink(x, y, t('Since contact'), 20, grey, 345);
+    ink(x, y + 52, t('{n} ms', { n: Math.floor(ms - lead.tMs) }), 33, '#fff', 345);
+    if (lead.timingErrorMs !== undefined)
+      ink(x, y + 94, t('Contact ± {n} ms', { n: lead.timingErrorMs }), 20, grey, 345);
+  }
   const labels = heightLabels(row, event, ms);
+  for (const item of timingNotes(row, event, ms)) if (!labels.some(l => l.slot === item.slot)) labels.push(item);
   for (const { name, value, slot } of labels) {
     const x = compact ? 22 + 186 * slot : 271 + 195 * slot;
     ink(x, compact ? 424 : 417, name, compact ? 20 : 18, grey, 172);
@@ -146,6 +175,20 @@ export function drawTiming(ctx: Pen, data: Match, i: number, viewer: string, ms:
       mark(lead.feetM, lead.playerId);
       mark(lead.opponentM, data.players.find(id => id !== lead.playerId));
       if (event.landed) mark(lead.bounce!.xyM);
+      const cue = row?.shots[event!.index];
+      const supports = cue?.sourceClock && cue.shotId === lead.shotId
+        ? cue.support.filter(m => m.tMs <= ms && Math.abs(m.xyM[0]) <= 11 && Math.abs(m.xyM[1]) <= 15.6) : [];
+      if (supports.length) {
+        for (const m of supports) {
+          ctx.strokeStyle = m.playerId === viewer ? lime : mint;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(x(m.xyM[0]), y(m.xyM[1]), 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ink(compact ? 393 : 659, compact ? 64 : 87, t('Footwork marks') + ' · ' + supports.length,
+          compact ? 16 : 18, grey, compact ? 210 : 240);
+      }
     }
   }
   const left = compact ? 22 : 34, span = compact ? 596 : 892;

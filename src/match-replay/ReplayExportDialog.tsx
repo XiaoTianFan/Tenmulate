@@ -57,12 +57,16 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
   const task = useRef<AbortController | null>(null);
   const patch = (changes: Partial<ExportSelection>) => { setSettings({ ...settings, ...changes }); setError(''); };
   const count = data.points.length;
+  const diagram = !!tuning.edit.diagram;
+  const stacked = diagram || settings.stacked;
   const selection = useMemo(() => ({
-    ...settings, ...tuning, demo, orbit, audio: settings.stacked && settings.audio && tuning.edit.speed === 1,
-    retainTiming: settings.stacked && tuning.retainTiming,
+    ...settings, ...tuning, demo, stacked, orbit: diagram ? undefined : orbit,
+    audio: stacked && settings.audio && tuning.edit.speed === 1,
+    effects: !diagram && settings.effects,
+    retainTiming: diagram || (stacked && tuning.retainTiming),
     first: range === 'custom' ? settings.first : range === 'all' ? 0 : current,
     last: range === 'custom' ? settings.last : range === 'all' ? count - 1 : current,
-  }), [count, current, range, settings, tuning, demo, orbit]);
+  }), [count, current, range, settings, tuning, demo, orbit, stacked, diagram]);
   const plan = useMemo(() => exportPlan(data, selection, cues?.data), [data, selection, cues]);
   useEffect(() => {
     needCourt(plan.coverage.selected > 0);
@@ -77,7 +81,7 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
   const pick = plan.editor ? t('Choose editor MP4') : t('Choose original video');
   const valid = confirmed && (!unavailable || !plan.coverage.selected) && plan.count && (direct ? compatible : temporary || !large) &&
     (!selection.stacked || recording?.size === expected.size);
-  const { width, fps, stacked, guide, first, last } = settings;
+  const { width, fps, guide, first, last } = settings;
   const { audio } = selection;
   const cancel = () => task.current?.abort();
   // Pick a compatible container before the save click. The system dialog
@@ -215,9 +219,12 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
         {result.type === 'video/webm' && <small>{t('This browser supports WebM export. Try a browser with H.264 encoding for MP4.')}</small>}
       </> : <>
         <div className="replay-segments replay-output" role="group" aria-label={t('Video layout')}>
-          {[false, true].map(both => <button key={String(both)} aria-pressed={stacked === both} onClick={() => patch({ stacked: both })}>
+          {[false, true].map(both => <button key={String(both)} aria-pressed={stacked === both} onClick={() => {
+            if (!both && diagram) changeCamera(!!orbit);
+            patch({ stacked: both });
+          }}>
             <span className="replay-layout" aria-hidden="true">{both && <i/>}<i/></span>
-            {!both ? (orbit ? t('3D only') : t('First person only')) : diagramsOnly ?
+            {!both ? (orbit ? t('3D only') : t('First person only')) : diagram || diagramsOnly ?
               (plan.editor ? t('Edit above diagram') : t('Original above diagram')) : plan.editor ?
               (orbit ? t('Edit above 3D') : t('Edit above POV')) : (orbit ? t('Original above 3D') : t('Original above POV'))}
           </button>)}
@@ -235,14 +242,15 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
           <label className="check-row"><input type="checkbox" checked={audio} disabled={tuning.edit.speed !== 1}
             onChange={() => patch({ audio: !audio })}/>
             {t('Include court audio (AAC or Opus)')} · 1×</label>
-          <label className="check-row">
+          {!diagram && <label className="check-row">
             <input type="checkbox" checked={!!selection.retainTiming}
               onChange={() => { tune({ ...tuning, retainTiming: !selection.retainTiming }); setError(''); }}/>
             {t('Keep timing-only clips with a diagram')}
-          </label>
+          </label>}
         </>}
         <EditControls value={tuning} editor={!!cues?.data.editor} change={value => {
           if ((tuning.edit.cut === 'editor') !== (value.edit.cut === 'editor')) setRecording(undefined);
+          if (value.edit.diagram && !stacked) patch({ stacked: true });
           tune(value); setError('');
         }} estimates={hasProjections(cues?.data.points)}
           orbit={orbit} changeOrbit={pose => { changeOrbit(pose); setError(''); }}
@@ -267,8 +275,9 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
             {[30, 60].map(rate => <option key={rate} value={rate}>{t('{n} fps', { n: rate })}</option>)}
           </select></label>
         </div>
-        <label className="check-row"><input type="checkbox" checked={guide} onChange={() => patch({ guide: !guide })}/>{t('Show flight path')}</label>
-        {!(stacked && audio) && (hasImpacts
+        <label className="check-row"><input type="checkbox" checked={guide} onChange={() => patch({ guide: !guide })}/>
+          {diagram ? t('Camera view · 2D marks') : t('Show flight path')}</label>
+        {!diagram && !(stacked && audio) && (hasImpacts
           ? <label className="check-row"><input type="checkbox" checked={!!settings.effects}
               onChange={e => patch({ effects: e.target.checked })}/>{t('Include racket and bounce sounds')}</label>
           : <small>{t('Raise contact or bounce volume in Court & sound to include effects.')}</small>)}
@@ -288,7 +297,7 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
               {t('Use points {first}–{last}', { first: smaller.first + 1, last: smaller.last + 1 })}
             </button>}
           </>}
-          <small>{t('Only the original point sequence is exported. Player motion is approximate. Files stay on this device.')}</small>
+          {!diagram && <small>{t('Only the original point sequence is exported. Player motion is approximate. Files stay on this device.')}</small>}
         </div>
       </>}
       {result && error && <strong role="alert">{error}</strong>}

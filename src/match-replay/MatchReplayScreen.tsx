@@ -116,7 +116,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   const timeline = useMemo(() => reconstruct(data, point, viewer, branch, {
     row: cues?.data.points[current], hands: cues?.data.hands, camera: tuning.camera, projections: tuning.edit.projections,
   }), [data, point, current, viewer, branch, cues, tuning.camera, tuning.edit.projections]);
-  const hasView = !gap && !slice?.timing && !!point.nearId && timeline.hasTrack && (timeline.hasEye || orbit);
+  const hasView = !gap && !tuning.edit.diagram && !slice?.timing && !!point.nearId && timeline.hasTrack && (timeline.hasEye || orbit);
   const hasNext = current + 1 < data.points.length;
   const loading = hasView && rig === 'loading';
   const playback = useReplayClock(active && !dialog, length, 0, () => {
@@ -222,12 +222,16 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
     if (variation) atSource(viewer, orbit);
   };
   const changeView = (id: string) => {
-    if (orbit || id !== viewer) { atSource(id, false); setViewer(id); }
+    if (orbit || id !== viewer || tuning.edit.diagram) {
+      const next = { ...tuning, edit: { ...tuning.edit, diagram: false } };
+      atSource(id, false, next); setViewer(id); setTuning(next);
+    }
     setOrbit(false);
   };
   const changeCamera = (court: boolean) => {
-    if (court === orbit) return;
-    atSource(viewer, court); setOrbit(court);
+    if (court === orbit && !tuning.edit.diagram) return;
+    const next = { ...tuning, edit: { ...tuning.edit, diagram: false } };
+    atSource(viewer, court, next); setOrbit(court); setTuning(next);
   };
   const tryShot = (choice: Choice) => {
     const result = simulate(bundle, point, index, hit, viewer, choice);
@@ -263,7 +267,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   }, [active]);
 
   if (!active) return null;
-  const diagram = !gap && !branch && (!!slice?.timing || !timeline.hasTrack || point.nearId === null ||
+  const diagram = !gap && !branch && (tuning.edit.diagram || !!slice?.timing || !timeline.hasTrack || point.nearId === null ||
     (tuning.retainTiming && slice && ((!orbit && !state.feet) || (state.i >= 0 && !state.flight?.samples))));
   const offerOrbit = !diagram && !orbit && !state.feet && timeline.hasTrack;
   const explanation = gap ? t('No shots were recorded for this point.')
@@ -317,9 +321,9 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
           <span>{status}</span>
         </button>
         <div className="replay-segments replay-views" role="group" aria-label={t('Viewpoint')}>
-          {data.players.map(id => <button key={id} aria-pressed={!orbit && id === viewer} aria-label={playerName(data, id)}
+          {data.players.map(id => <button key={id} aria-pressed={!tuning.edit.diagram && !orbit && id === viewer} aria-label={playerName(data, id)}
             onClick={() => changeView(id)}><span>{playerName(data, id)}</span><span className="replay-short-name">{data.players[0] === id ? 'A' : 'B'}</span></button>)}
-          <button className="replay-orbit-toggle" aria-pressed={orbit} title={t('3D view')} aria-label={t('3D view')}
+          <button className="replay-orbit-toggle" aria-pressed={!tuning.edit.diagram && orbit} title={t('3D view')} aria-label={t('3D view')}
             onClick={() => changeCamera(true)}>{t('3D')}</button>
         </div>
         <div className="replay-stage-settings">
@@ -347,7 +351,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
           expanded={expanded} expand={() => setExpanded(!expanded)}
           prev={current === 0 ? null : () => choosePoint(current - 1)} next={hasNext ? () => choosePoint(current + 1) : null}/>
         <ShotStrip data={data} current={current} index={state.i} select={chooseShot}/>
-        {!gap && timeline.hasTrack && point.nearId !== null && <div className="replay-options">
+        {!gap && !tuning.edit.diagram && timeline.hasTrack && point.nearId !== null && <div className="replay-options">
           {showOptions ? <>
             <strong>{t('Try another shot')}</strong>
             {choices.map(choice => <button key={choice} aria-pressed={branch?.choice === choice} onClick={() => tryShot(choice)}>

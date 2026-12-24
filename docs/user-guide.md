@@ -968,6 +968,17 @@ Neither changing the camera nor enabling estimates changes the score or stats.
    but the chosen viewer lacks a reliable stance. Try **3D court** for these
    shots. **No ball track** calls for a review of the source observations.
    An editor cut, serve replacement or shot filter can also remove valid hits.
+   Use the approved MP4 with its matching cues for an **Editor cut**.
+   New cues retain the exact first and last pictures of each interval.
+   At the same frame rate and normal speed a complete cut keeps every
+   approved picture. A return can still follow a timing-only serve when
+   the original flight is unclear.
+   Choose **Camera and cuts → Diagram** to see the same panel throughout,
+   even on flights with 3D data. Each new hit clears the old marks.
+   Rings mark observed foot placements after contact. When available, the
+   hit-to-bounce interval and serve speed appear after the bounce. A range
+   is an estimate. A response time on this panel is a recording timestamp.
+   Export places your recording or approved cut above the diagram.
    Choose **Keep timing-only clips with a diagram** to keep real footage for
    those contacts. **Shot reel** keeps only hits matching the filters. For
    example, choose your player and returns to review the real return even

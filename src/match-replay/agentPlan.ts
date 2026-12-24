@@ -32,7 +32,7 @@ function contactIndex(view: ReturnType<typeof replayView>, plan: ReturnType<type
 }
 
 type Options = Edit & Pick<ExportSelection, 'width' | 'fps' | 'viewer' | 'first' | 'last' | 'guide' | 'audio'> & {
-  camera: EyeSettings; layout: 'pov' | 'comparison' | 'court' | 'court-comparison'; orbit?: Orbit; retainTiming?: boolean;
+  camera: EyeSettings; layout: 'pov' | 'comparison' | 'court' | 'court-comparison' | 'diagram'; orbit?: Orbit; retainTiming?: boolean;
 };
 
 function between(number: number, low: number, high: number) {
@@ -70,7 +70,8 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
   if (!onlyKeys(options, 'viewer layout width fps first last guide audio cut speed leadMs tailMs minShots actor stroke camera projections orbit retainTiming')
     || !onlyKeys(options.camera, 'height setback fov tracking')) throw new TypeError('Unknown replay option');
   const { layout, viewer, width, fps, first, last, guide, audio, cut, speed, leadMs, tailMs, minShots, actor, stroke, camera } = options;
-  const stacked = layout === 'comparison' || layout === 'court-comparison';
+  const diagram = layout === 'diagram';
+  const stacked = diagram || layout === 'comparison' || layout === 'court-comparison';
   const court = layout === 'court' || layout === 'court-comparison';
   const orbit = options.orbit;
   if (orbit !== undefined && (!court || !validOrbit(orbit))) {
@@ -80,6 +81,7 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
       ![30, 60].includes(fps) || !whole(first, 1, bundle.data.points.length) || !whole(last, first, bundle.data.points.length) ||
       typeof guide !== 'boolean' || typeof audio !== 'boolean' || (audio && (!stacked || speed !== 1)) ||
       (options.projections !== undefined && (typeof options.projections !== 'boolean' || (options.projections && !cues))) ||
+      (diagram && (options.projections || options.retainTiming === false)) ||
       (cut === 'editor' && !cues?.data.editor) ||
       (options.retainTiming !== undefined && (typeof options.retainTiming !== 'boolean' ||
         (options.retainTiming && !stacked))) ||
@@ -88,15 +90,16 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
   }
   const selection: ExportSelection = {
     viewer, stacked, width, fps, first: first - 1, last: last - 1, guide, audio, effects: false, camera,
-    retainTiming: options.retainTiming,
+    retainTiming: diagram || options.retainTiming,
     orbit: court ? orbit ?? (paris ? parisHomeOrbit : homeOrbit) : undefined,
-    edit: { cut, speed, leadMs, tailMs, minShots, actor, stroke, projections: options.projections },
+    edit: { cut, speed, leadMs, tailMs, minShots, actor, stroke, projections: options.projections, diagram },
   };
   const view = replayView(bundle.data, cues);
   const plan = exportPlan(view.data, selection, view.cues?.data);
   const { height, count: frames, seconds, pointNumbers, skipped, coverage } = plan;
   const clips = plan.segments.map(s => ({ point: s.point + 1, fromMs: s.startMs, toMs: s.endMs,
     firstFrame: s.firstFrame, frames: s.count, ...(s.editStartMs === undefined ? {} : { editStartMs: s.editStartMs }),
+    ...(s.editFrames ? { editFrames: s.editFrames } : {}),
     ...(s.timing ? { timing: true } : {}) }));
   return { selection, plan, view, summary: { options, width, height, fps, frames, seconds, pointNumbers, skipped, coverage, clips, review: plan.review,
     contactIndex: contactIndex(view, plan, first - 1, last - 1, cues),

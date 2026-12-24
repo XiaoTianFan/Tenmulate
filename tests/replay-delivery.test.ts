@@ -3,11 +3,13 @@ import type { MatchPackage, Point, Sample } from '../collaboration/match/decode.
 import { inspectRender, prepareRender } from '../src/match-replay/agentPlan';
 import { defaultEye } from '../src/match-replay/camera';
 import { defaultEdit, pointRanges } from '../src/match-replay/cuts';
-import { exportPlan, fitRange, type ExportSelection } from '../src/match-replay/exportPlan';
+import { completeEditorMovie, exportPlan, fitRange, pictureAt, type ExportSelection } from '../src/match-replay/exportPlan';
+import { createFrameIndex } from '../src/video-comparison/timeline';
+import { sameEditorClock } from '../src/match-replay/verifyRecording';
 import { originalFlight, ballAt } from '../src/match-replay/flight';
 import { outputName } from '../src/match-replay/exportFile';
 import { drawOverlay } from '../src/match-replay/exportOverlay';
-import { heightLabels, timingEvidence, visibleMarks } from '../src/match-replay/timingPanel';
+import { heightLabels, timingEvidence, timingNotes, visibleMarks } from '../src/match-replay/timingPanel';
 import { replayView, validateCues, type ReviewCues } from '../src/match-replay/reviewCues';
 import { hitterChoices } from '../src/match-replay/alternative';
 import { scratchMovie } from '../src/match-replay/movieStorage';
@@ -60,6 +62,25 @@ describe('one edit for inspection, POV and comparison', () => {
     const reel = prepareRender(sampleMatch, { ...options, cut: 'highlights', actor: 'viewer', stroke: 'serve' });
     expect(reel.summary.review[0]).toEqual({ point: 1, shot: 2, tMs: 1470, reason: 'filter', retained: false });
     expect(reel.summary.review.filter(r => r.shot !== null)).toHaveLength(5);
+  });
+
+  it('can show a stable diagram for every contact without hiding the available tracks', () => {
+    const input = { ...options, layout: 'diagram', cut: 'full' };
+    const { plan, summary, selection: chosen } = prepareRender(sampleMatch, input);
+    expect(chosen.stacked).toBe(true);
+    expect(chosen.retainTiming).toBe(true);
+    expect(plan.pointNumbers).toEqual([1, 3, 4]);
+    expect(plan.coverage).toMatchObject({ tracks: 6, selected: 0, renderedTimingOnly: 7, timingClips: 3 });
+    expect(summary.review.filter(x => x.reason === 'diagram' && x.retained)).toHaveLength(6);
+    expect(summary.review.find(x => x.reason === 'noFlight')).toMatchObject({ point: 4, retained: true });
+    expect(summary.clips.every(x => x.timing)).toBe(true);
+    expect(summary.contactIndex.filter(x => x.frame !== null)).toHaveLength(7);
+    expect(prepareRender(sampleMatch, { ...input, cut: 'compact' }).plan.segments.length).toBe(3);
+    const returns = prepareRender(sampleMatch, { ...input, cut: 'highlights', stroke: 'return' });
+    expect(returns.plan.coverage.selected).toBe(0);
+    expect(returns.plan.coverage.renderedTimingOnly).toBe(2);
+    expect(() => prepareRender(sampleMatch, { ...input, retainTiming: false })).toThrow();
+    expect(() => prepareRender(sampleMatch, { ...input, projections: true }, { data: cues(), digest: 'f'.repeat(64) })).toThrow();
   });
 
   it('keeps the actual recording with discrete timing evidence, never a fabricated camera or a gap', () => {
@@ -140,7 +161,28 @@ describe('one edit for inspection, POV and comparison', () => {
       Object.assign(copy.points[0].shots[1], change);
       expect(() => validateCues(copy, bundle)).toThrow();
     }
-    expect(() => validateCues(input, { ...bundle, data: { ...data, points: [point] } })).toThrow();
+    const tracked = { ...bundle, data: { ...data, points: [point] } };
+    const observed = validateCues(input, tracked);
+    const timed = prepareRender(tracked, { ...opt, layout: 'diagram' }, { data: observed, digest: local.digest });
+    expect(timed.plan.coverage.tracks).toBe(3);
+    expect(timed.plan.coverage.selected).toBe(0);
+    expect(visibleMarks(observed.points[0], timingEvidence(point, 0, 1550), 1550)?.marks).toHaveLength(2);
+  });
+
+  it('waits for the response and bounce and avoids false precision in launch estimates', () => {
+    const first = cues().points[0], cue = first.shots[0];
+    cue.launch = { method: 'endpoint', kph: 113.511, range: [92.999, 139.325] };
+    cue.response = { tMs: 720, action: 'turns', direction: 'right', toward: 'left', state: 'travelling' };
+    const notes = (ms: number) => timingNotes(first, timingEvidence(point, 0, ms), ms);
+    expect(notes(719)).toEqual([]);
+    expect(notes(720)).toEqual([{ name: 'Response', value: 'turns · 00:00.72', slot: 1 }]);
+    expect(notes(929)).toHaveLength(1);
+    expect(notes(930).map(n => n.value)).toEqual(['530 ms', '92–140 km/h']);
+    cue.launch = { method: 'display', kph: 201, range: null };
+    expect(notes(944)[1]).toEqual({ name: 'Serve speed', value: '201 km/h', slot: 1 });
+    expect(notes(1470)).toHaveLength(0);
+    cue.sourceClock = false;
+    expect(notes(1200)).toEqual([]);
   });
 
   it('shows height estimates only at impact and after net evidence, independent of the graphic guide', () => {
@@ -241,6 +283,52 @@ describe('one edit for inspection, POV and comparison', () => {
       { point: 2 }, { point: 4 }, { privatePath: 'hidden' }, { inMs: 6900, outMs: 11600 }]) {
       const bad = structuredClone(file);
       Object.assign(bad.editor!.clips[1], change);
+      expect(() => validateCues(bad, sampleMatch)).toThrow(/Invalid/);
+    }
+  });
+
+  it('keeps all approved pictures and the continuous audio clock across fractional edit boundaries', () => {
+    const file = cues();
+    file.editor = { sha256: 'c'.repeat(64), size: 10, durationMs: 9400, frameClock: { fps: [30, 1], frames: 282 }, clips: [
+      { point: 1, fromMs: 0, toMs: 4691, inMs: 0, outMs: 4691, inFrame: 0, outFrame: 141 },
+      { point: 3, fromMs: 9600, toMs: 14309, inMs: 4691, outMs: 9400, inFrame: 141, outFrame: 282 },
+    ] };
+    const local = { data: validateCues(file, sampleMatch), digest: '3'.repeat(64) };
+    const opt = { ...options, cut: 'editor', layout: 'comparison', audio: true };
+    const { plan, summary } = prepareRender(sampleMatch, opt, local);
+    const index = createFrameIndex(Array.from({ length: 282 }, (_, i) => ({ timestamp: i / 30, duration: 1 / 30 })));
+    expect(sameEditorClock(index, file.editor.frameClock!)).toBe(true);
+    expect(sameEditorClock({ ...index, end: 9.39 }, file.editor.frameClock!)).toBe(false);
+    const wrong = index.timestamps.slice();
+    wrong[140] += .004;
+    expect(sameEditorClock({ ...index, timestamps: wrong }, file.editor.frameClock!)).toBe(false);
+    expect(completeEditorMovie(plan)).toBe(true);
+    const head = structuredClone(file);
+    Object.assign(head.editor!.clips[0], { inMs: 5, fromMs: 5 });
+    const trimmed = { ...local, data: validateCues(head, sampleMatch) };
+    expect(completeEditorMovie(prepareRender(sampleMatch, opt, trimmed).plan)).toBe(false);
+    expect(summary.clips.map(x => x.editFrames)).toEqual([[0, 141], [141, 282]]);
+    expect(Array.from({ length: plan.count }, (_, i) => pictureAt(index, plan, i)))
+      .toEqual(Array.from({ length: 282 }, (_, i) => i));
+    const part = prepareRender(sampleMatch, { ...opt, first: 3 }, local).plan;
+    expect(completeEditorMovie(part)).toBe(false);
+    expect(pictureAt(index, part, 0)).toBe(141);
+    for (const speed of [.5, 1.5, 2]) {
+      const other = prepareRender(sampleMatch, { ...opt, audio: false, speed }, local).plan;
+      expect(completeEditorMovie(other)).toBe(false);
+      const split = other.segments[1].firstFrame;
+      expect(pictureAt(index, other, split - 1)).toBeLessThan(141);
+      expect(pictureAt(index, other, split)).toBe(141);
+      expect(pictureAt(index, other, other.count - 1)).toBeLessThan(282);
+    }
+    for (const change of [{ inFrame: 140 }, { outFrame: 283 }, { inFrame: null }, { inFrame: 141.4 }]) {
+      const bad = structuredClone(file);
+      Object.assign(bad.editor!.clips[1], change);
+      expect(() => validateCues(bad, sampleMatch)).toThrow(/Invalid/);
+    }
+    for (const change of [{ fps: [0, 1] }, { fps: [30, 0] }, { frames: 283 }, { privatePath: 'hidden' }]) {
+      const bad = structuredClone(file);
+      Object.assign(bad.editor!.frameClock!, change);
       expect(() => validateCues(bad, sampleMatch)).toThrow(/Invalid/);
     }
   });
@@ -364,6 +452,47 @@ describe('one edit for inspection, POV and comparison', () => {
 });
 
 describe('measured and drawing layers', () => {
+  it('retains a timed opening without a 3D flight only as a checked local diagram', () => {
+    const [serve, ...shots] = point.shots;
+    const source: Point = { ...point, coverage: 'partial', shots };
+    const bundle = { ...sampleMatch, data: { ...data, points: [source] } };
+    const r = cues(bundle), first = r.points[0], shotId = point.pointId + '-serve';
+    first.shots[0].phase = 'return';
+    first.opening = {
+      timingOnly: true, shot: { ...serve, shotId, track: null, attempt: null },
+      cue: { ...cues().points[0].shots[0], shotId,
+        imageMarks: { width: 320, height: 180, marks: [[400, 140, 90], [500, 143, 80]] },
+        heightBands: { contactCm: [220, 270], clearanceCm: null, visibleFromMs: null } },
+    };
+    const before = JSON.stringify([bundle, r]);
+    const local = { data: validateCues(r, bundle), digest: '0'.repeat(64) };
+    const reel = { ...options, last: 1, cut: 'highlights', stroke: 'serve', layout: 'comparison' };
+    const skipped = inspectRender(bundle, reel, local);
+    expect(skipped.summary.frames).toBe(0);
+    expect(skipped.summary.review[0]).toMatchObject({ reason: 'noFlight', retained: false });
+    const { summary, view } = prepareRender(bundle, { ...reel, retainTiming: true }, local);
+    expect(summary.clips).toMatchObject([{ point: 1, timing: true }]);
+    expect(summary.coverage).toMatchObject({ unnumberedServes: 1, selected: 0, contacts: 3,
+      missingTrack: 1, timingClips: 1, renderedTimingOnly: 1 });
+    expect(summary.contactIndex[0]).toMatchObject({ origin: 'opening', shotId, shot: 1, clip: 1, frame: 12 });
+    expect(summary.contactIndex[1]).toMatchObject({ shotId: shots[0].shotId, shot: 2, frame: null });
+    const p = view.data.points[0], cue = view.cues!.data.points[0], event = timingEvidence(p, 0, 420);
+    expect(visibleMarks(cue, event, 420)?.marks).toEqual([[400, 140, 90]]);
+    expect(heightLabels(cue, event, 420)[0].value).toContain('220');
+    expect(cue.shots[1].linked).toBe(true);
+    expect(p.shots[0].track).toBeNull();
+    expect(JSON.stringify([bundle, r])).toBe(before);
+    for (const bad of [{ timingOnly: false }, { timingOnly: 'yes' },
+      { shot: { ...first.opening.shot, track: serve.track } },
+      { shot: { ...first.opening.shot, bounce: { tMs: 930.7, xyM: [0, 4] } } },
+      { shot: { ...first.opening.shot, bounce: { tMs: 930, xyM: [0, -4] } } },
+      { cue: { ...first.opening.cue, projection: {} } }]) {
+      const copy = structuredClone(r);
+      Object.assign(copy.points[0].opening!, bad);
+      expect(() => validateCues(copy, bundle)).toThrow();
+    }
+  });
+
   it('can show an unnumbered local serve without adding a scored contact or creating an alternative', () => {
     const [serve, ...shots] = point.shots;
     const source: Point = { ...point, coverage: 'partial', shots };

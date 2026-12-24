@@ -30,6 +30,19 @@ describe('browser tools on the empty match page', () => {
     expect(summary.coverage.selected).toBe(0);
   });
 
+  it('retains the recording for a continuous diagram and rejects conflicting camera presets', () => {
+    const r = browserRequest({ ...request, layout: 'diagram', cut: 'full' });
+    expect(r.retainTiming).toBe(true);
+    const input = browserOptions(r, sampleMatch.data.players, sampleMatch.data.points.length);
+    const { summary } = inspectRender(sampleMatch, input);
+    expect(summary.pointNumbers).toEqual([1, 3, 4]);
+    expect(summary.coverage).toMatchObject({ selected: 0, tracks: 6, renderedTimingOnly: 7, timingClips: 3 });
+    for (const patch of [{ retainTiming: false }, { projections: true, cuesSha256: sampleMatch.sha256 },
+      { camera: { height: 1.65, setback: .75, fov: 100, tracking: .5 } }]) {
+      expect(() => browserRequest({ ...request, layout: 'diagram', ...patch })).toThrow();
+    }
+  });
+
   it('carries fixed camera, cuts and explicit estimates across the native file picker', () => {
     const orbit = { x: -1, z: -7, azimuth: 5, elevation: 30, radius: 18, fov: 110 };
     const source = { ...request, layout: 'court-comparison', guide: false, leadMs: 170, tailMs: 601, minShots: 3, orbit };

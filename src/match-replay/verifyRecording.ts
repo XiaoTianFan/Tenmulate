@@ -1,6 +1,14 @@
 import type { Match } from '../../collaboration/match/decode.mjs';
 import { indexVideo } from '../video-comparison/localVideo';
 import { t } from '../i18n/locale';
+import type { FrameClock } from './reviewCues';
+import type { FrameIndex } from '../video-comparison/timeline';
+
+export function sameEditorClock(index: FrameIndex, grid: FrameClock) {
+  const step = grid.fps[1] / grid.fps[0];
+  return index.timestamps.length === grid.frames && Math.abs(index.end - grid.frames * step) < .001 &&
+    index.timestamps.every((t, i) => Math.abs(t - i * step) < .001);
+}
 
 export function hashFile(file: File, signal: AbortSignal, progress: (fraction: number) => void = () => {}) {
   return new Promise<string>((resolve, reject) => {
@@ -21,7 +29,7 @@ export function hashFile(file: File, signal: AbortSignal, progress: (fraction: n
   });
 }
 
-export async function verifyRecording(file: File, recording: Match['recording'], signal: AbortSignal,
+export async function verifyRecording(file: File, recording: Match['recording'] & { frameClock?: FrameClock }, signal: AbortSignal,
   progress: (value: number) => void, editor = false) {
   const mismatch = () => new Error(editor ? t('Choose the exact editor MP4 linked to these cues.')
     : t('This recording does not match the analysis. Select the exact original file.'));
@@ -36,6 +44,7 @@ export async function verifyRecording(file: File, recording: Match['recording'],
       indexVideo(file, task.signal).catch(() => { throw new Error(t('Cannot read this video. Try an MP4, MOV or WebM file.')); }),
     ]);
     if (Math.abs(index.end * 1000 - recording.durationMs) > Math.max(100, 1000 / index.fps)) throw mismatch();
+    if (editor && recording.frameClock && !sameEditorClock(index, recording.frameClock)) throw mismatch();
     return index;
   } finally {
     abort();

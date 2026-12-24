@@ -8,7 +8,7 @@ export const actors = ['both', 'viewer', 'opponent'] as const;
 export const strokes = ['all', 'serve', 'return', 'forehand', 'backhand', 'volley', 'overhead'] as const;
 export type Edit = {
   cut: typeof cuts[number]; speed: number; leadMs: number; tailMs: number; minShots: number;
-  actor: typeof actors[number]; stroke: typeof strokes[number]; projections?: boolean;
+  actor: typeof actors[number]; stroke: typeof strokes[number]; projections?: boolean; diagram?: boolean;
 };
 export const defaultEdit: Edit = {
   cut: 'compact', speed: 1, leadMs: 850, tailMs: 650, minShots: 1, actor: 'both', stroke: 'all',
@@ -18,7 +18,7 @@ type Range = { startMs: number; endMs: number; editStartMs?: number; timing?: tr
  * contact is still visible on the clip clock. Point-only rows use null. */
 export type CoverageIssue = {
   point: number; shot: number | null; tMs: number | null; retained: boolean;
-  reason: 'gap' | 'tooShort' | 'reset' | 'outsideCut' | 'filter' | 'noFlight' | 'unknownEnd' | 'noView';
+  reason: 'gap' | 'tooShort' | 'reset' | 'outsideCut' | 'filter' | 'noFlight' | 'unknownEnd' | 'noView' | 'diagram';
 };
 type Review = { point: number; issues: CoverageIssue[] };
 function hasEye(shot: Shot, sign: number, viewer: string) {
@@ -54,7 +54,10 @@ export function lastMark(shot: Shot, i: number, row?: ReviewPoint) {
  * single contact position without a flight cannot anchor a POV export. */
 export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: ReviewPoint,
   totals = coverageTotals(), orbit = false, retainTiming = false, review?: Review): Range[] {
-  const point = drawing(source, cues, edit.projections);
+  // A continuous diagram is a presentation choice. Keep the evidence
+  // counts intact even when a usable flight is deliberately left out.
+  if (edit.diagram) retainTiming = true;
+  const point = drawing(source, cues, !edit.diagram && edit.projections);
   const { startMs, endMs, shots } = point;
   const gap = point.coverage === 'gap' || startMs === null || endMs === null || endMs <= startMs;
   if (gap || !shots.length) {
@@ -81,7 +84,7 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
       return point.nearId ? 'noView' : 'unknownEnd';
     }
     totals.playable++;
-    return null;
+    return edit.diagram ? 'diagram' : null;
   });
   const usable = missing.map(reason => !reason);
   const replaced = (shot: Shot, i: number) => shot.stroke === 'serve' &&
@@ -140,7 +143,7 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
       if (end <= start) continue;
       // Preserve a normal rebound inside a rally. Never join a missing
       // middle shot, an edited source gap or a long reset between serves.
-      if (prior && !prior.timing && !diagram && last + 1 === i && continuous &&
+      if (prior && (!!prior.timing === diagram) && (!diagram || edit.diagram) && last + 1 === i && continuous &&
           (start <= prior.endMs || (!reel && shot.tMs - lastMark(previous, i - 1, cues) <= 950))) {
         prior.endMs = Math.max(prior.endMs, end);
       } else {

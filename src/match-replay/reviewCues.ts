@@ -20,13 +20,15 @@ export type ReviewShot = {
   support: { playerId: string; tMs: number; kind: 'support' | 'split' | 'push' | 'brake'; xyM: [number, number] }[];
   launch: null | { kph: number; method: 'display' | 'radar' | 'joint' | 'endpoint' | 'partial'; range: [number, number] | null };
 };
-export type EditorClip = { point: number; fromMs: number; toMs: number; inMs: number; outMs: number };
+export type FrameClock = { fps: [number, number]; frames: number };
+export type EditorClip = { point: number; fromMs: number; toMs: number; inMs: number; outMs: number;
+  inFrame?: number; outFrame?: number };
 export type ReviewPoint = { pointId: string; cuts: [number, number][]; shots: ReviewShot[]; editor?: EditorClip[];
-  opening?: { shot: Shot; cue: ReviewShot } };
+  opening?: { shot: Shot; cue: ReviewShot; timingOnly?: true } };
 export type ReviewCues = {
   schema: 'tenmulate-replay-cues/v1'; sha256: string; analysisId: string; revision: number;
   hands: Record<string, Hand>; points: ReviewPoint[];
-  editor?: Match['recording'] & { clips: EditorClip[] };
+  editor?: Match['recording'] & { clips: EditorClip[]; frameClock?: FrameClock };
 };
 export type LocalCues = { data: ReviewCues; digest: string };
 
@@ -73,7 +75,7 @@ export function replayView(data: Match, cues?: LocalCues) {
 
 function validateOpening(row: ReviewPoint, point: Point, players: readonly string[], ids: Set<string>) {
   const opening = row.opening!;
-  fields(opening, 'shot cue');
+  fields(opening, 'shot cue', 'timingOnly');
   const { shot, cue } = opening;
   const first = point.shots[0], reply = row.shots[0];
   fields(shot, 'shotId tMs playerId stroke form attempt result confidence feetM opponentM bounce track', 'timingErrorMs');
@@ -89,26 +91,37 @@ function validateOpening(row: ReviewPoint, point: Point, players: readonly strin
     check(mark === null || (pair(mark) && Math.abs(mark[0]) <= 30 && Math.abs(mark[1]) <= 50));
   }
   const { track, bounce, tMs } = shot;
-  fields(track, 'basis samples');
   fields(bounce, 'tMs xyM');
   const sign = point.serverId === point.nearId ? -1 : 1;
-  check(Number.isSafeInteger(tMs) && tMs >= row.cuts[0][0] && bounce && pair(bounce.xyM) &&
+  check(Number.isSafeInteger(tMs) && tMs >= row.cuts[0][0] && bounce && Number.isSafeInteger(bounce.tMs) && pair(bounce.xyM) &&
     tMs < bounce.tMs && bounce.tMs < first.tMs && bounce.xyM[1] * sign < 0 &&
     Math.abs(bounce.xyM[0]) <= 4.4 && Math.abs(bounce.xyM[1]) <= 6.7);
+  // A verified in-bounce and a linked return can survive the rejection
+  // of an unstable flight. A damaged tracked opening must still fail.
+  if (Object.hasOwn(opening, 'timingOnly')) {
+    check(opening.timingOnly === true && track === null && first.confidence !== 'low');
+  } else {
+    validateOpeningTrack(track, tMs, first.tMs, bounce.tMs, bounce.xyM, sign);
+  }
+  ids.add(shot.shotId);
+  const expanded = includeOpening(row, point);
+  validatePoint(expanded.row, expanded.point, players, ids);
+}
+
+function validateOpeningTrack(track: Shot['track'], tMs: number, stop: number,
+  bounceMs: number, landing: readonly [number, number], sign: number) {
+  fields(track, 'basis samples');
   check(track && track.basis === 'estimated' && Array.isArray(track.samples) &&
     track.samples.length >= 2 && track.samples.length <= 2048);
   let last: number | undefined, landed = false;
   for (const k of track.samples) {
     check(Array.isArray(k) && k.length === 4 && k.every(Number.isFinite) && Number.isSafeInteger(k[0]) &&
-      k[0] < first.tMs && Math.abs(k[1]) <= 30 && Math.abs(k[2]) <= 50 && k[3] >= 0 && k[3] <= 60);
+      k[0] < stop && Math.abs(k[1]) <= 30 && Math.abs(k[2]) <= 50 && k[3] >= 0 && k[3] <= 60);
     check(last === undefined ? k[0] === tMs && sign * k[2] > 0 : k[0] > last && k[0] - last <= 400);
-    if (k[0] === bounce.tMs) landed = k[3] <= .1 && Math.hypot(k[1] - bounce.xyM[0], k[2] - bounce.xyM[1]) <= .1;
+    if (k[0] === bounceMs) landed = k[3] <= .1 && Math.hypot(k[1] - landing[0], k[2] - landing[1]) <= .1;
     last = k[0];
   }
   check(landed);
-  ids.add(shot.shotId);
-  const expanded = includeOpening(row, point);
-  validatePoint(expanded.row, expanded.point, players, ids);
 }
 
 function validatePoint(row: ReviewPoint, point: Point, players: readonly string[], ids: Set<string>) {
@@ -153,7 +166,7 @@ function validatePoint(row: ReviewPoint, point: Point, players: readonly string[
       const image = cue.imageMarks!;
       fields(image, 'width height marks');
       const { width, height, marks } = image;
-      check(!shot.track && shot.confidence !== 'low' && cue.sourceClock &&
+      check(shot.confidence !== 'low' && cue.sourceClock &&
         [width, height].every(n => Number.isSafeInteger(n) && n >= 1 && n <= 32768) &&
         Array.isArray(marks) && marks.length >= 2 && marks.length <= 64);
       let previous = shot.tMs - 1;
@@ -213,19 +226,35 @@ export function validateCues(input: unknown, bundle: MatchPackage): ReviewCues {
   data.points.forEach((row, i) => validatePoint(row, bundle.data.points[i], bundle.data.players, ids));
   if (Object.hasOwn(data, 'editor')) {
     const movie = data.editor!;
-    fields(movie, 'sha256 size durationMs clips');
+    fields(movie, 'sha256 size durationMs clips', 'frameClock');
     check(typeof movie.sha256 === 'string' && /^[a-f0-9]{64}$/.test(movie.sha256) &&
       Number.isSafeInteger(movie.size) && movie.size > 0 && Number.isSafeInteger(movie.durationMs) &&
       movie.durationMs > 0 && movie.durationMs <= 86400000 &&
       Array.isArray(movie.clips) && movie.clips.length > 0 && movie.clips.length <= 20000);
+    const grid = movie.frameClock;
+    let tickMs = 0, lastFrame = 0;
+    if (Object.hasOwn(movie, 'frameClock')) {
+      fields(grid, 'fps frames');
+      check(grid && pair(grid.fps) && grid.fps.every(n => Number.isSafeInteger(n) && n >= 1) &&
+        Number.isSafeInteger(grid.frames) && grid.frames >= 1);
+      const fps = grid.fps[0] / grid.fps[1];
+      tickMs = 1000 / fps;
+      check(fps >= 1 && fps <= 240 && Math.abs(grid.frames * tickMs - movie.durationMs) <= .500001);
+    }
     let source = 0, edited = 0, previous = 0, cut = 0;
     for (const clip of movie.clips) {
-      fields(clip, 'point fromMs toMs inMs outMs');
+      fields(clip, 'point fromMs toMs inMs outMs' + (grid ? ' inFrame outFrame' : ''));
       const { point, fromMs, toMs, inMs, outMs } = clip;
       check([point, fromMs, toMs, inMs, outMs].every(Number.isSafeInteger) &&
         point >= 1 && previous <= point && point <= data.points.length &&
         source <= fromMs && fromMs < toMs && edited <= inMs && outMs <= movie.durationMs &&
         toMs - fromMs === outMs - inMs);
+      if (grid) {
+        const a = clip.inFrame!, b = clip.outFrame!;
+        check(Number.isSafeInteger(a) && Number.isSafeInteger(b) && lastFrame <= a && a < b && b <= grid.frames &&
+          Math.abs(a * tickMs - inMs) <= tickMs / 2 + 1 && Math.abs(b * tickMs - outMs) <= tickMs / 2 + 2);
+        lastFrame = b;
+      }
       if (point !== previous) cut = 0;
       const cuts = data.points[point - 1].cuts;
       while (cut < cuts.length && cuts[cut][1] <= fromMs) cut++;

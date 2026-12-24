@@ -3,6 +3,7 @@ import type { EyeSettings } from './camera';
 import { coverageTotals, defaultEdit, pointRanges, type CoverageIssue, type Edit } from './cuts';
 import type { ReviewCues } from './reviewCues';
 import type { Orbit } from './orbit';
+import { frameAt, type FrameIndex } from '../video-comparison/timeline';
 
 export const REPLAY_WIDTHS = [640, 960, 1280, 1920] as const;
 export type ExportSelection = {
@@ -12,7 +13,7 @@ export type ExportSelection = {
   edit?: Edit; camera?: EyeSettings; orbit?: Orbit; demo?: boolean; retainTiming?: boolean;
 };
 export type Segment = {
-  point: number; startMs: number; endMs: number; editStartMs?: number; timing?: true;
+  point: number; startMs: number; endMs: number; editStartMs?: number; editFrames?: [number, number]; timing?: true;
   firstFrame: number; count: number; contacts: Map<number, number>;
 };
 
@@ -23,20 +24,31 @@ export function exportPlan(data: Match, selection: ExportSelection, cues?: Revie
   const edit = selection.edit ?? { ...defaultEdit, cut: 'full' };
   const speed = edit.speed;
   const editor = edit.cut === 'editor' ? cues?.editor : undefined;
+  if (edit.diagram && (!stacked || !selection.retainTiming || edit.projections))
+    throw new RangeError('A continuous diagram needs a comparison without projections');
   if (!(speed >= .25 && speed <= 2) || (selection.audio && speed !== 1)) throw new RangeError('Invalid recording speed');
   const segments: Segment[] = [];
   const pointNumbers: number[] = [];
   const coverage = coverageTotals();
   const review: CoverageIssue[] = [];
-  let count = 0, durationMs = 0;
+  const grid = editor?.frameClock;
+  let count = 0, durationMs = 0, editedFrames = 0;
   for (let i = first; i <= last; i++) {
     const point = data.points[i];
     if (!point) continue;
     const ranges = pointRanges(point, viewer, edit, cues?.points[i], coverage, !!selection.orbit,
       stacked && selection.retainTiming, { point: i + 1, issues: review });
     if (ranges.length) pointNumbers.push(i + 1);
+    const approved = grid ? new Map(cues?.points[i].editor?.map(c => [c.inMs, c] as const)) : undefined;
     for (const { startMs, endMs, editStartMs, timing } of ranges) {
-      durationMs += (endMs - startMs) / speed;
+      let editFrames: [number, number] | undefined;
+      if (grid) {
+        const row = approved?.get(editStartMs!);
+        if (row?.inFrame === undefined || row.outFrame === undefined) throw new RangeError('Missing editor frames');
+        editFrames = [row.inFrame, row.outFrame];
+        editedFrames += row.outFrame - row.inFrame;
+        durationMs = editedFrames * grid.fps[1] * 1000 / (grid.fps[0] * speed);
+      } else durationMs += (endMs - startMs) / speed;
       const frames = Math.max(1, Math.round(durationMs * fps / 1000) - count);
       const contacts = new Map<number, number>();
       for (const shot of point.shots) {
@@ -47,7 +59,7 @@ export function exportPlan(data: Match, selection: ExportSelection, cues?: Revie
         const frame = Math.min(frames - 1, Math.round(tick));
         if (Math.abs(frame - tick) <= .500001) contacts.set(frame, shot.tMs);
       }
-      segments.push({ point: i, startMs, endMs, editStartMs, timing, firstFrame: count, count: frames, contacts });
+      segments.push({ point: i, startMs, endMs, editStartMs, editFrames, timing, firstFrame: count, count: frames, contacts });
       count += frames;
     }
   }
@@ -74,6 +86,33 @@ export function exportPlan(data: Match, selection: ExportSelection, cues?: Revie
     skipped: Math.max(0, last - first + 1 - pointNumbers.length) };
 }
 export type ExportPlan = ReturnType<typeof exportPlan>;
+
+/** An approved CFR edit may have been resampled from a fractional master
+ * clock. Stay inside each half-open output range, even at slow motion. */
+export function pictureAt(index: FrameIndex, plan: ExportPlan, i: number) {
+  const { mediaMs, segment, tick } = plan.at(i);
+  const grid = plan.editor?.frameClock;
+  if (segment.editFrames && grid) {
+    const [first, stop] = segment.editFrames;
+    const elapsed = tick * plan.speed * grid.fps[0] / (plan.fps * grid.fps[1]);
+    return Math.min(stop - 1, first + Math.floor(elapsed + 1e-7));
+  }
+  // Original VFR recordings and older cues only declare integer milliseconds.
+  const end = (segment.editStartMs ?? segment.startMs) + segment.endMs - segment.startMs;
+  return frameAt(index, Math.min(end - .001, mediaMs + .5) / 1000);
+}
+
+/** The MP4 already contains the approved audio edits. Only read it as one
+ * stream when all its pictures and all the approved intervals survived. */
+export function completeEditorMovie(plan: ExportPlan) {
+  const movie = plan.editor, grid = movie?.frameClock, clips = plan.segments;
+  if (!grid || !movie || plan.speed !== 1 || !clips.length || movie.clips.length !== clips.length ||
+      movie.clips[0].inMs > 1 || Math.abs(movie.clips.at(-1)!.outMs - movie.durationMs) > 1 ||
+      Math.abs(plan.seconds - grid.frames * grid.fps[1] / grid.fps[0]) > .001 ||
+      clips[0].editFrames?.[0] !== 0 || clips.at(-1)?.editFrames?.[1] !== grid.frames) return false;
+  return clips.every((clip, i) => i === 0 || (clip.editFrames?.[0] === clips[i - 1].editFrames?.[1] &&
+    Math.abs(movie.clips[i].inMs - movie.clips[i - 1].outMs) <= 1));
+}
 
 /** Leave room for variable-rate encoding and the container index. */
 export function fitRange(plan: ExportPlan, byteLimit: number) {

@@ -73,10 +73,10 @@ export function AgentImport({ request: r, accept, close }: {
     </button>
   </>}>
     <div className="replay-import replay-browser-files" onChange={() => setError('')}>
-      <p>{t('Player {id}', { id: r.viewer })} · {court ? t('3D court') : t('First person')} · {cutName(r.cut)} · {r.speed}×
+      <p>{t('Player {id}', { id: r.viewer })} · {r.layout === 'diagram' ? t('Timing diagram') : court ? t('3D court') : t('First person')} · {cutName(r.cut)} · {r.speed}×
         <small>{t('Points')} {r.first}–{r.last ?? t('End of match')}
           {r.cut === 'highlights' && ' · ' + filterName(r.actor, r.stroke)}
-          {r.retainTiming && ' · ' + t('Timing diagram')}</small>
+          {r.retainTiming && r.layout !== 'diagram' && ' · ' + t('Timing diagram')}</small>
         {r.projections && <small>{t('Include less certain estimates from replay cues')}</small>}
         {r.orbit && <small>{t('3D camera')} · {r.orbit.azimuth}° / {r.orbit.elevation}° · {r.orbit.radius + ' m'}
           {r.orbit.fov && ' · ' + t('Field of view') + ' ' + r.orbit.fov + '°'}</small>}

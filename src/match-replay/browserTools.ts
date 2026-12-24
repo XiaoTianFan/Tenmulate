@@ -8,7 +8,7 @@ import { onlyKeys, validCut, validEye, validOrbit } from './agentPlan';
 const hash = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 const index = { type: 'integer', minimum: 1 };
 const choices = (values: readonly string[]) => ({ type: 'string', enum: values });
-const layouts = ['pov', 'court', 'comparison', 'court-comparison'] as const;
+const layouts = ['pov', 'court', 'comparison', 'court-comparison', 'diagram'] as const;
 const range = (minimum: number, maximum: number) => ({ type: 'number', minimum, maximum });
 const handle = { type: 'integer', minimum: 0, maximum: 10000 };
 const fields = {
@@ -33,17 +33,19 @@ export type BrowserRequest = Edit & {
   sha256: string; cuesSha256?: string; viewer: 'A' | 'B'; layout: typeof layouts[number];
   first: number; last?: number; retainTiming: boolean; guide: boolean; camera?: EyeSettings; orbit?: Orbit;
 };
-export const needsMovie = (r: BrowserRequest) => r.layout === 'comparison' || r.layout === 'court-comparison';
+export const needsMovie = (r: BrowserRequest) => ['comparison', 'court-comparison', 'diagram'].includes(r.layout);
 
 export function browserRequest(input: unknown): BrowserRequest {
   const invalid = () => { throw new TypeError('Check file digests, viewpoint, layout, range and cut.'); };
   if (!onlyKeys(input, Object.keys(fields).join(' '))) return invalid();
   const supplied = structuredClone(input) as Partial<BrowserRequest>;
-  const v = { ...defaultEdit, first: 1, retainTiming: false, guide: true, ...supplied } as BrowserRequest;
+  const diagram = supplied.layout === 'diagram';
+  const v = { ...defaultEdit, first: 1, retainTiming: diagram, guide: true, ...supplied } as BrowserRequest;
   const court = v.layout === 'court' || v.layout === 'court-comparison';
   const valid = (s: string) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
   if (!valid(v.sha256) || (v.cuesSha256 !== undefined && !valid(v.cuesSha256)) ||
       !['A', 'B'].includes(v.viewer) || !layouts.includes(v.layout) || !validCut(v) ||
+      (diagram && (!v.retainTiming || v.projections || v.camera !== undefined)) ||
       (v.camera !== undefined && (court || !validEye(v.camera))) ||
       (v.orbit !== undefined && (!court || !validOrbit(v.orbit))) ||
       (v.projections !== undefined && typeof v.projections !== 'boolean') ||
