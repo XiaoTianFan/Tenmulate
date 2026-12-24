@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v23
+`video` · **active** · v24
 
-Session `415c0633257f` · Until `2026-12-24 21:38:22` UTC
+Session `415c0633257f` · Until `2026-12-24 22:32:42` UTC
 
-POV and comparison MP4s passed decode and BT.709 checks. Verifying local-only uncertainty, coverage and exact source intervals with replay.
+Bound editor receipts to replay input. A 423-frame comparison passed playback and color checks. Finishing safeguards for manual and automated handoff.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
