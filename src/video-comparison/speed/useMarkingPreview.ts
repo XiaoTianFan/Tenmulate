@@ -10,7 +10,8 @@ export function useMarkingPreview(
   index: FrameIndex,
   frame: number,
   canvas: RefObject<HTMLCanvasElement | null>,
-  lens = 0
+  lens = 0,
+  singleFrame = false
 ) {
   const renderer = useRef<LensRenderer | undefined>(undefined);
   useEffect(
@@ -23,6 +24,7 @@ export function useMarkingPreview(
   return useReviewPreview(file, index, frame, true, canvas, {
     pixels: 2560 * 1440,
     retainDetail: true,
+    singleFrame,
     revision: lens,
     paint: (image, output) => {
       if (lens || renderer.current) {

@@ -31,6 +31,9 @@ type Entry = { owner: ReviewCache; image: ReviewImage; bytes: number };
 export class ReviewCachePool {
   private entries = new Map<ReviewImage, Entry>();
   private owners = new Map<object, ReviewCache>();
+  // Keep the last two marking pictures (typically contact and bounce) across
+  // dialog closes. These are owned canvases, charged to the same global LRU.
+  private details: Entry[] = [];
   bytes = 0;
   constructor(readonly limit = SCRUB_CACHE_BYTES) {}
   acquire(key: object) {
@@ -45,6 +48,38 @@ export class ReviewCachePool {
   get activeCount() {
     return Math.max(1, [...this.owners.values()].filter((c) => c.active > 0).length);
   }
+  get navigationBudget() {
+    return this.limit - this.details.reduce((sum, entry) => sum + entry.bytes, 0);
+  }
+  private releaseDetail(entry: Entry) {
+    this.details.splice(this.details.indexOf(entry), 1);
+    this.bytes -= entry.bytes;
+    closeReviewImage(entry.image);
+  }
+  rememberDetail(owner: ReviewCache, image: ReviewImage) {
+    const bytes = image.canvas.width * image.canvas.height * 4;
+    // Leave at least a third of the pool available to all navigation surfaces.
+    if (!bytes || bytes > this.limit / 3) return closeReviewImage(image);
+    const old = this.details.find((e) => e.owner === owner && e.image.frame === image.frame);
+    if (old) this.releaseDetail(old);
+    if (this.details.length === 2) this.releaseDetail(this.details[0]!);
+    while (this.bytes + bytes > this.limit) this.remove(this.entries.keys().next().value!);
+    this.details.push({ owner, image, bytes });
+    this.bytes += bytes;
+  }
+  /** Transfer ownership back to the live modal. Never hold a hardware sample. */
+  takeDetail(owner: ReviewCache, frame: number) {
+    const match = this.details.find((e) => e.owner === owner && e.image.frame === frame);
+    if (!match) return;
+    const { canvas } = match.image;
+    if (!canvas.width || !canvas.height || canvas.getContext('2d')?.isContextLost?.()) {
+      this.releaseDetail(match);
+      return;
+    }
+    this.details.splice(this.details.indexOf(match), 1);
+    this.bytes -= match.bytes;
+    return match.image;
+  }
   touch(image: ReviewImage) {
     const entry = this.entries.get(image);
     if (entry) {
@@ -54,7 +89,7 @@ export class ReviewCachePool {
   }
   add(owner: ReviewCache, image: ReviewImage) {
     const bytes = image.canvas.width * image.canvas.height * 4;
-    if (bytes > this.limit) {
+    if (bytes > this.navigationBudget) {
       closeReviewImage(image);
       return false;
     }
@@ -74,6 +109,7 @@ export class ReviewCachePool {
   release(owner: ReviewCache) {
     if (--owner.references > 0) return;
     for (const image of owner.frames.values()) this.remove(image);
+    for (const e of this.details.slice()) if (e.owner === owner) this.releaseDetail(e);
     this.owners.delete(owner.key);
   }
 }
@@ -81,6 +117,8 @@ export class ReviewCache {
   readonly frames = new Map<number, ReviewImage>();
   references = 0;
   active = 0;
+  // Shared by the card and its annotations only for this file's lifetime.
+  slowNativeSeek = false;
   constructor(
     readonly pool: ReviewCachePool,
     readonly key: object
@@ -120,7 +158,7 @@ export class ReviewCache {
       2,
       Math.min(
         SCRUB_CACHE_FRAMES,
-        Math.floor(this.pool.limit / this.pool.activeCount / (size.width * size.height * 4))
+        Math.floor(this.pool.navigationBudget / this.pool.activeCount / (size.width * size.height * 4))
       )
     );
   }

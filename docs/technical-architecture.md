@@ -880,8 +880,11 @@ Analysis/source coordinates and final export resolution remain unchanged. Consum
 samples and canvases are released immediately. Startup and underrun recovery prime a short runway of decoded frames.
 Capability/sample waits have cancellable ten-second deadlines that also close late
 frames. If the capability probe or decoding fails, the reader continues from the first
-undelivered request using an isolated native HTMLVideoElement. It seeks indexed
-sample interiors, snapshots them into owned canvases, and feeds the same bounded
+undelivered request using an isolated, paused HTMLVideoElement. It lets the initial
+picture settle before the first seek so a delayed playback pause cannot substitute
+an opening frame for the contact frame. A metadata-only preload can request the
+first picture without starting playback. The reader seeks indexed sample
+interiors, snapshots them into owned canvases, and feeds the same bounded
 queue and presentation barrier. This covers files exposed by the native decoder
 but not WebCodecs; it is slower than sequential hardware decoding. Aborting wakes
 pending media waits, closes iterators, releases snapshots and revokes local URLs.
@@ -909,8 +912,15 @@ publishes a picture; actual drawing publishes the source frame for annotations.
 Cache hits paint synchronously, even while a different foreground seek is pending.
 Uncached drag requests coalesce, and late results can populate the cache but cannot
 overwrite a newer picture. After 180 ms without movement, a cached navigation
-picture refines to the usual review resolution. The modal retains just its current
-detail snapshot for lens changes. Navigation never waits for that refinement.
+picture refines to the usual review resolution. Marking prioritizes the selected
+picture over neighboring frames. Locked streak and court-line dialogs skip
+neighbor prefetch altogether. If one native seek already takes 180 ms or
+longer, the card and marker stop speculative seeks for that file while
+continuing to refine and cache requested frames. The modal owns its current full-detail snapshot
+for lens changes. On close, the pool can keep the last two marking pictures
+across all clips for immediate reuse by subsequent markings. These count toward
+the same 48 MiB limit and leave at least a third for navigation. Removing a clip
+releases its snapshots. Navigation never waits for refinement.
 The nearby runway covers up to 0.8 nominal source seconds / 48 frames, favors the
 scrub direction, and shrinks with active clip count to share the memory budget.
 Prefetch continues during sustained scrubbing, refills in batches, and evicts

@@ -7,6 +7,7 @@ import type { FrameIndex } from './timeline';
 type Options = {
   pixels: number;
   retainDetail?: boolean;
+  singleFrame?: boolean;
   revision?: number;
   paint?: (image: ReviewImage, output: HTMLCanvasElement) => void;
   onPresented?: (frame: number) => void;
@@ -53,6 +54,7 @@ export function useReviewPreview(
           index,
           pixels: options.pixels,
           retainDetail: options.retainDetail,
+          singleFrame: options.singleFrame,
           host: canvas.current?.parentElement ?? undefined,
           pending: (busy) => {
             if (!controller.signal.aborted) setPicture((p) => (p.busy === busy ? p : { ...p, busy }));
@@ -106,7 +108,7 @@ export function useReviewPreview(
       reader?.dispose();
       session.current = undefined;
     };
-  }, [file, index, canvas, options.pixels, options.retainDetail, attempt]);
+  }, [file, index, canvas, options.pixels, options.retainDetail, options.singleFrame, attempt]);
   useEffect(() => {
     session.current?.setActive(active && !document.hidden);
   }, [active]);

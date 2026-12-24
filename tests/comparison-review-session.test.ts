@@ -15,9 +15,9 @@ function reader() {
     for (const frame of frames) { const s = sample(frame); try { consume(s); } finally { s.close(); } }
   }), dispose: vi.fn() } satisfies ReviewReader;
 }
-function setup(source = reader(), file = new File([], 'stroke.mp4'), pool = new ReviewCachePool()) {
+function setup(source = reader(), file = new File([], 'stroke.mp4'), pool = new ReviewCachePool(), retainDetail = false, singleFrame = false) {
   const present = vi.fn(), pending = vi.fn(), error = vi.fn();
-  const session = new ReviewSession({ file, index, pixels: 1280 * 720, reader: () => source, pool, present, pending, error });
+  const session = new ReviewSession({ file, index, pixels: 1280 * 720, retainDetail, singleFrame, reader: () => source, pool, present, pending, error });
   sessions.push(session); session.setActive(true);
   return { session, source, pool, present, pending, error, file };
 }
@@ -37,6 +37,28 @@ describe('bounded shared navigation pictures', () => {
     expect(pool.bytes).toBeLessThanOrEqual(pool.limit); expect(a.frames.size + b.frames.size).toBe(3);
     expect(canvases.filter(c => c.width * c.height > 0)).toHaveLength(3);
     a.release(); b.release(); expect(pool.bytes).toBe(0); expect(canvases.every(c => !c.width && !c.height)).toBe(true);
+  });
+  it('charges at most two source pictures to the shared budget and isolates clip identities', () => {
+    const pool = new ReviewCachePool(SCRUB_PIXELS * 4 * 3), a = pool.acquire({}), b = pool.acquire({});
+    const picture = (n: number) => snapshotReviewFrame(sample(n), SCRUB_PIXELS);
+    const hit = picture(22), next = picture(36), other = picture(22);
+    for (let i = 0; i < 3; i++) a.put(picture(i));
+    pool.rememberDetail(a, hit);
+    pool.rememberDetail(a, next);
+    expect(a.frames.size).toBe(1);
+    expect(pool.navigationBudget).toBe(SCRUB_PIXELS * 4);
+    expect(pool.takeDetail(b, 22)).toBeUndefined();
+    pool.rememberDetail(b, other);
+    expect(hit.canvas.width).toBe(0);
+    expect(pool.bytes).toBe(pool.limit);
+    expect(pool.takeDetail(a, 22)).toBeUndefined();
+    other.canvas.width = 0;
+    expect(pool.takeDetail(b, 22)).toBeUndefined();
+    expect(other.canvas.height).toBe(0);
+    a.release(); b.release();
+    expect(next.canvas.width).toBe(0);
+    expect(pool.bytes).toBe(0);
+    expect(canvases.every(c => !c.width && !c.height)).toBe(true);
   });
   it('invalidates a lost cached canvas so it can be decoded again instead of presenting black', () => {
     const pool = new ReviewCachePool(), cache = pool.acquire({}); const image = snapshotReviewFrame(sample(1), SCRUB_PIXELS); cache.put(image);
@@ -86,6 +108,33 @@ describe('responsive paused review', () => {
     session.request(300); await tick(80); session.request(250); await tick(80);
     const reverse = source.fill.mock.calls.find(c => c[0][0] === 249); expect(reverse).toBeDefined(); expect(reverse![0][1]).toBe(248);
   });
+  it('avoids speculative native seeks on slow files but keeps refining and stepping', async () => {
+    const native = { ...reader(), nativeMode: true };
+    native.get.mockImplementationOnce(async frame => {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      return sample(frame);
+    });
+    const card = setup(native);
+    card.session.request(301); await tick(600);
+    expect(card.present.mock.lastCall?.[0].frame).toBe(301);
+    expect(native.fill).not.toHaveBeenCalled();
+    card.session.setActive(false);
+    const modal = setup(reader(), card.file, card.pool, true);
+    modal.session.request(301);
+    expect(modal.present.mock.lastCall?.[1]).toBe(false);
+    await tick(600);
+    expect(modal.present.mock.lastCall?.[1]).toBe(true);
+    modal.session.request(302); await tick(600);
+    expect(modal.source.get.mock.calls.map(c => c[0])).toEqual([301, 302]);
+    expect(modal.source.fill).not.toHaveBeenCalled();
+    modal.session.dispose();
+    card.session.setActive(true); await tick(600);
+    expect(card.present.mock.lastCall?.[1]).toBe(true);
+    expect(native.fill).not.toHaveBeenCalled();
+    const other = setup({ ...reader() }, new File([], 'other.mp4'), card.pool);
+    other.session.request(301); await tick(120);
+    expect(other.source.fill).toHaveBeenCalled();
+  });
   it('cache hits bypass a slow foreground seek and its late result cannot overwrite the newer displayed frame', async () => {
     const { session, source, present } = setup();
     session.request(0); await tick(80);
@@ -114,6 +163,55 @@ describe('responsive paused review', () => {
     expect(source.get).toHaveBeenCalledTimes(1);
     expect(source.fill.mock.calls.length).toBeGreaterThan(4);
     expect(source.fill.mock.calls.length).toBeLessThan(20);
+  });
+  it('reopens both measurements at full detail without another seek and frees them with the card', async () => {
+    const card = setup();
+    card.session.setActive(false);
+    const mark = () => setup(reader(), card.file, card.pool, true);
+    const originals = new Map();
+    for (const frame of [21, 35]) {
+      const modal = mark();
+      modal.session.request(frame); await tick();
+      const image = modal.present.mock.lastCall![0];
+      expect(image.canvas.width).toBe(1280);
+      originals.set(frame, image);
+      modal.session.dispose();
+    }
+    for (const frame of [21, 35, 21]) {
+      const modal = mark();
+      modal.session.request(frame);
+      expect(modal.present.mock.lastCall).toEqual([originals.get(frame), true]);
+      expect(modal.source.get).not.toHaveBeenCalled();
+      modal.session.dispose();
+      expect(card.pool.bytes).toBeLessThanOrEqual(card.pool.limit);
+    }
+    card.session.dispose();
+    expect(card.pool.bytes).toBe(0);
+    expect(canvases.every(c => !c.width && !c.height)).toBe(true);
+  });
+  it('reads only the exact frame for locked streak and mapping views, even on a cache hit', async () => {
+    const card = setup();
+    card.session.request(30); await tick(80);
+    card.session.setActive(false);
+    const modal = setup(reader(), card.file, card.pool, true, true);
+    modal.session.request(35); await tick(60);
+    expect(modal.present.mock.lastCall?.[1]).toBe(true);
+    expect(modal.source.get.mock.calls.map(c => c[0])).toEqual([35]);
+    await tick(1000);
+    expect(modal.source.fill).not.toHaveBeenCalled();
+  });
+  it('refines the selected marking frame before any speculative batch can block it', async () => {
+    const card = setup();
+    card.session.request(30); await tick(80);
+    card.session.setActive(false);
+    const modal = setup(reader(), card.file, card.pool, true);
+    modal.session.request(42);
+    expect(modal.present.mock.lastCall?.[1]).toBe(false);
+    await tick(170);
+    expect(modal.source.fill).not.toHaveBeenCalled();
+    await tick(35);
+    expect(modal.source.get).toHaveBeenCalledWith(42, -10, expect.any(AbortSignal), false);
+    expect(modal.present.mock.lastCall?.[1]).toBe(true);
   });
   it('opens a modal and resumes the card from the same frame cache without a foreground seek', async () => {
     const a = setup(); a.session.request(10); await tick(80); a.session.setActive(false);

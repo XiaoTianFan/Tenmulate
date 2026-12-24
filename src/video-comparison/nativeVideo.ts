@@ -32,14 +32,49 @@ export function mountNativeVideo(video: HTMLVideoElement, host?: HTMLElement) {
   (dialog ?? document.body).append(video);
 }
 
+// A paused WebKit player can report loadeddata before its first picture has
+// reached the canvas source. Let that paint finish once per decoder, not once
+// per seek. Background tabs may have a suspended animation clock.
+function settleFirstPicture(signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  if (typeof requestAnimationFrame !== 'function') return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const finish = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      if (signal.aborted) reject(new DOMException('Aborted', 'AbortError'));
+      else resolve();
+    };
+    const frame = requestAnimationFrame(finish);
+    const timer = setTimeout(finish, 120);
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
+
 export async function openNativeVideo(video: HTMLVideoElement, url: string, signal: AbortSignal) {
+  // Never start playback to prime decoding. Its pending pause can race the
+  // first indexed seek, leaving frame zero cached as contact even after seeked.
+  let prime: ReturnType<typeof setTimeout> | undefined;
+  const metadata = () => {
+    // A mobile player can limit preload to metadata. Request the first
+    // picture explicitly if it stays there without decoding any pixels.
+    prime = setTimeout(() => {
+      if (video.readyState === 1 && !video.seeking) video.currentTime = 0.001;
+    }, 250);
+  };
+  video.addEventListener('loadedmetadata', metadata, { once: true });
   try {
     await waitForMedia(video, 'loadeddata', signal, () => {
-      video.src = url; video.load();
-      // Loaded data owns completion; a play promise itself can remain pending.
-      void video.play().catch(() => {});
+      video.src = url;
+      video.load();
     });
-  } finally { video.pause(); }
+  } finally {
+    clearTimeout(prime);
+    video.removeEventListener('loadedmetadata', metadata);
+  }
+  if (video.seeking) await waitForMedia(video, 'seeked', signal, () => {});
+  await settleFirstPicture(signal);
 }
 
 export async function seekNativeVideo(video: HTMLVideoElement, time: number, signal: AbortSignal) {

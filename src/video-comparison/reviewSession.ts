@@ -11,6 +11,8 @@ import {
 import type { FrameIndex } from './timeline';
 import type { ReviewFrame } from './videoFrames';
 
+const REFINE_MS = 180;
+
 export type ReviewReader = Pick<PreviewFrames, 'get' | 'fill' | 'dispose'> & {
   useNative?: () => void;
   readonly nativeMode?: boolean;
@@ -21,6 +23,7 @@ type Options = {
   host?: HTMLElement;
   pixels: number;
   retainDetail?: boolean;
+  singleFrame?: boolean;
   present: (image: ReviewImage, detail: boolean) => void;
   pending: (busy: boolean) => void;
   error: (message: string) => void;
@@ -82,7 +85,7 @@ export class ReviewSession {
       this.job?.controller.abort();
       this.source?.dispose();
       this.source = undefined;
-      if (this.detail) closeReviewImage(this.detail);
+      if (this.detail) this.cache.pool.rememberDetail(this.cache, this.detail);
       this.detail = undefined;
       this.refined = -1;
       this.shown = -1;
@@ -98,6 +101,13 @@ export class ReviewSession {
     this.failed = -1;
     this.prefetchFailed = -1;
     if (!this.active) return;
+    if (this.options.retainDetail && this.detail?.frame !== frame) {
+      const recovered = this.cache.pool.takeDetail(this.cache, frame);
+      if (recovered) {
+        if (this.detail) closeReviewImage(this.detail);
+        this.detail = recovered;
+      }
+    }
     const image = this.detail?.frame === frame ? this.detail : this.cache.get(frame);
     try {
       if (image) this.paint(image, image === this.detail);
@@ -159,15 +169,29 @@ export class ReviewSession {
       cached = this.cache.has(target),
       elapsed = performance.now() - this.requestedAt;
     const needsDetail = this.shown === target && this.refined !== target;
+    // Locked streak and court views only need this exact source picture.
+    const delay = this.options.singleFrame ? 0 : REFINE_MS;
     if (this.job) {
       if (needsDetail && this.job.kind === 'prefetch') {
-        if (elapsed >= 180) this.job.controller.abort();
-        else this.schedule(180 - elapsed);
+        if (elapsed >= delay) this.job.controller.abort();
+        else this.schedule(delay - elapsed);
       }
       return;
     }
+    // On reopening an annotation, a whole batch of speculative native seeks
+    // can otherwise keep a magnified contact at scrub resolution for seconds.
+    if (this.options.retainDetail && needsDetail && elapsed < delay) {
+      this.schedule(delay - elapsed);
+      return;
+    }
     const kind =
-      !cached && this.shown !== target ? 'target' : needsDetail && elapsed >= 180 ? 'detail' : 'prefetch';
+      !cached && this.shown !== target ? 'target' : needsDetail && elapsed >= delay ? 'detail' : 'prefetch';
+    // With long keyframe intervals, a single native seek can already exceed
+    // the refinement delay. Avoid queuing dozens of seeks for an idle picture.
+    if (kind === 'prefetch' && (this.options.singleFrame || this.cache.slowNativeSeek)) {
+      if (needsDetail) this.schedule(delay - elapsed);
+      return;
+    }
     const window = this.width
       ? reviewWindow(this.options.index, target, this.direction, this.cache.capacity(this.width, this.height))
       : [];
@@ -183,7 +207,7 @@ export class ReviewSession {
         this.prefetchFailed === target ||
         (!enough && covered(target - 1) && covered(target + 1)))
     ) {
-      if (needsDetail && elapsed < 180) this.schedule(180 - elapsed);
+      if (needsDetail && elapsed < delay) this.schedule(delay - elapsed);
       return;
     }
     // Prepare the immediate direction first. In native mode a reverse seek has no
@@ -215,16 +239,18 @@ export class ReviewSession {
         );
       } else {
         let sample: ReviewFrame;
+        const foreground = kind === 'target' || this.options.retainDetail;
+        const started = performance.now();
         try {
           sample = await this.source.get(
             target,
-            kind === 'target' ? -10 : 0,
+            foreground ? -10 : 0,
             job.controller.signal,
-            kind === 'detail'
+            !foreground
           );
         } catch (error) {
           if (
-            kind !== 'target' ||
+            !foreground ||
             target !== this.wanted ||
             job.controller.signal.aborted ||
             !this.source?.useNative
@@ -236,7 +262,11 @@ export class ReviewSession {
           sample = await this.source.get(target, -10, job.controller.signal);
         }
         try {
-          if (!job.controller.signal.aborted && this.active) this.accept(sample, target === this.wanted);
+          if (!job.controller.signal.aborted && this.active) {
+            if (this.source?.nativeMode && performance.now() - started >= REFINE_MS)
+              this.cache.slowNativeSeek = true;
+            this.accept(sample, target === this.wanted);
+          }
         } finally {
           sample.close();
         }

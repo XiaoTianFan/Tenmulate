@@ -53,7 +53,7 @@ export function SpeedMarkingModal({
     titleId = useId(),
     hintId = useId();
   const [size, setSize] = useState({ width: 1, height: 1 });
-  const picture = useMarkingPreview(clip.file, clip.index!, frame, canvas, lens);
+  const picture = useMarkingPreview(clip.file, clip.index!, frame, canvas, lens, bounds.start === bounds.end);
   useEffect(() => {
     setWaiting(false);
     if (picture.ready) return;
