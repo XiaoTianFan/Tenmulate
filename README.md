@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v49
+`replay` · **handoff** · v50
 
-Session `11afb74dfb0b` · Until `2026-12-25 04:16:27` UTC
+Session `-` · Until `-` UTC
 
-Owner requested merge of #30 and verification of production Match Replay.
+Merged #30. Public site passed manual import and both agent exports from main. User testing can resume.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
