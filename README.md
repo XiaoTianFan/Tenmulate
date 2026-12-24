@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v36
+`replay` · **active** · v37
 
-Session `08888f024769` · Until `2026-12-24 12:59:07` UTC
+Session `08888f024769` · Until `2026-12-24 13:21:43` UTC
 
-Implemented dual camera calibration and frame-aware contact cues. Synthetic cases and tablet browser checks pass. Working on presentation-only court palettes.
+Two-frame speed and scene colors pass focused tests. Replaying imported samples and simulated shots preserves both clocks. No package format changes.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
