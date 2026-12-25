@@ -1,6 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Crosshair, RotateCcw, SkipBack, SkipForward, X, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  ScanLine,
+  Eraser,
+  Crosshair,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  X,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react';
 import { t } from '../../i18n/locale';
 import { ClipTimeline } from '../ClipTimeline';
 import { normalizeCrop } from '../crop';
@@ -8,6 +18,7 @@ import { clamp, formatTime } from '../timeline';
 import type { ComparisonClip } from '../types';
 import { SpeedSelection, isCourtSelection, selectionName } from './SpeedSelection';
 import {
+  COURT_LINES,
   isNetLine,
   supportsHalf,
   type CourtLine,
@@ -16,6 +27,7 @@ import {
 } from './types';
 import { markingBounds, markingToSurface, streakDetailCrop, type ServeMark } from './marking';
 import { mappingLines, proposedReferenceIssue } from './cameraMotion';
+import { useCourtDrafts } from './useCourtDrafts';
 import { useMarkingPreview } from './useMarkingPreview';
 import { MAX_LENS } from './lens';
 import './marking.css';
@@ -43,11 +55,11 @@ export function SpeedMarkingModal({
     frameOnly = selection.kind === 'courtFrame';
   const lines = mappingLines(setup, anchor);
   const [frame, setFrame] = useState(() => clamp(selection.frame, bounds.start, bounds.end));
-  const [span, setSpan] = useState<'full' | 'half'>(() => lines[selection.kind as CourtLine]?.span ?? 'full');
   const [lens, setLens] = useState(setup.lens ?? 0);
   const streak = selection.kind === 'streak';
   const [detail, setDetail] = useState(streak);
   const [waiting, setWaiting] = useState(false);
+  const [unfinished, setUnfinished] = useState(false);
   const [draft, setDraft] = useState<ServeMark | null>(null),
     [revision, setRevision] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null),
@@ -82,15 +94,33 @@ export function SpeedMarkingModal({
     height = width / sourceAspect;
   const line = isCourtSelection(selection.kind),
     mirrored = !!clip.mirrored;
+  const court = useCourtDrafts(
+    selection,
+    lines,
+    frame,
+    lens,
+    picture,
+    canvas,
+    crop,
+    mirrored,
+    setup.netSupports === 'doubles'
+  );
+  const { active, span } = court;
+  const selected = line ? { ...selection, kind: active } : selection;
   // The modal's navigation bounds are not an edit to the user's excerpt.
   const reviewClip = {
     ...clip,
     trim: bounds,
     contact:
-      clip.contact !== null && clip.contact >= bounds.start && clip.contact <= bounds.end ? clip.contact : null
+      clip.contact !== null && clip.contact >= bounds.start && clip.contact <= bounds.end
+        ? clip.contact
+        : null
   };
   const frameIssue = frameOnly ? proposedReferenceIssue(setup, clip.index!, anchor, frame) : undefined;
-  const canSave = picture.ready && !frameIssue && (frameOnly || draft?.frame === frame);
+  const canSave =
+    picture.ready &&
+    !frameIssue &&
+    (frameOnly || (line ? court.count > 0 && !court.scanning && !unfinished : draft?.frame === frame));
   const discarded = frameOnly && Object.values(lines).some((mark) => mark?.frame !== frame);
   useLayoutEffect(() => {
     const element = dialog.current!,
@@ -115,11 +145,17 @@ export function SpeedMarkingModal({
     const next = clamp(Math.round(value), bounds.start, bounds.end);
     if (next !== frame) {
       setDraft(null);
+      court.reset();
       setFrame(next);
     }
   };
   const reset = () => {
+    court.reset();
     setDraft(null);
+    setRevision((value) => value + 1);
+  };
+  const restartGesture = () => {
+    setUnfinished(false);
     setRevision((value) => value + 1);
   };
   const imagePoint = (p: { x: number; y: number }) => {
@@ -133,13 +169,15 @@ export function SpeedMarkingModal({
     : selection.kind === 'streak'
       ? 'The ring marks contact. Mark the last visible ball centre along the outgoing streak, just inside its tip.'
       : line
-        ? isNetLine(selection.kind)
-          ? 'Set the net top first, then the ground directly beneath it. Hold and move to refine either point.'
-          : selection.kind === 'nearCenter'
-            ? 'Set the near service-line T intersection first, then the ground beneath the net centre. Mark the full 6.4 m line, not a short visible fragment. Use another clear frame if needed.'
-            : span === 'half'
-              ? 'Set the centre mark first, then either singles sideline. The other court references identify the half automatically.'
-              : 'Set one singles endpoint, then the other. Hold and move to refine each point; a third press starts a new line.'
+        ? court.marks[active]
+          ? 'Tap to move the nearest endpoint or drag it. Hold to magnify.'
+          : isNetLine(active)
+            ? 'Set the net top first, then the ground directly beneath it. Hold and move to refine either point.'
+            : active === 'nearCenter'
+              ? 'Set the near service-line T intersection first, then the ground beneath the net centre. Mark the full 6.4 m line, not a short visible fragment. Use another clear frame if needed.'
+              : span === 'half'
+                ? 'Set the centre mark first, then either singles sideline. The other court references identify the half automatically.'
+                : 'Set one singles endpoint, then the other. Hold to magnify.'
         : 'Hold to magnify and move the crosshair onto the ball centre.';
   return createPortal(
     <dialog
@@ -177,7 +215,7 @@ export function SpeedMarkingModal({
             {setup.motion?.enabled && (frameOnly || line)
               ? t(anchor === 'first' ? 'First mapping' : 'Second mapping') + ' · '
               : ''}
-            {t(selectionName(selection.kind))}
+            {t(court.all ? 'Detect court lines' : selectionName(selection.kind))}
           </h2>
           <p title={clip.name}>{clip.name}</p>
         </div>
@@ -219,7 +257,6 @@ export function SpeedMarkingModal({
                 viewBox={`0 0 ${width} ${height}`}
                 aria-label={t('Unsaved measurement')}
               >
-                {line ? <line x1={marked[0].x} y1={marked[0].y} x2={marked[1].x} y2={marked[1].y} /> : null}
                 {marked.map((p, i) => (
                   <g key={i} transform={`translate(${p.x} ${p.y})`}>
                     <path className="serve-marking-outline" d={crosshair} />
@@ -231,7 +268,11 @@ export function SpeedMarkingModal({
             {!frameOnly ? (
               <SpeedSelection
                 key={revision}
-                selection={selection}
+                selection={selected}
+                lines={court.surface}
+                suggestions={court.suggestions}
+                onLine={court.edit}
+                onPartialLine={setUnfinished}
                 crop={crop}
                 mirrored={mirrored}
                 width={picture.width}
@@ -240,7 +281,7 @@ export function SpeedMarkingModal({
                 ready={picture.ready}
                 canvas={canvas}
                 lens={lens}
-                onStart={() => setDraft(null)}
+                onStart={line ? court.begin : () => setDraft(null)}
                 onSelect={(points, radius, selectedFrame, pixelFloor) =>
                   setDraft({ points, radius, frame: selectedFrame, pixelFloor })
                 }
@@ -295,21 +336,70 @@ export function SpeedMarkingModal({
         </aside>
       </div>
       <div className="serve-marking-review">
-        {supportsHalf(selection.kind) ? (
-          <label className="serve-marking-span">
-            {t('Line span')}
-            <select
-              aria-label={t('Line span')}
-              value={span}
-              onChange={(event) => {
-                setSpan(event.target.value as 'full' | 'half');
-                reset();
-              }}
-            >
-              <option value="full">{t('Full singles width')}</option>
-              <option value="half">{t('Half width · detect side')}</option>
-            </select>
-          </label>
+        {line ? (
+          <div className="serve-court-tools">
+            {court.all ? (
+              <label>
+                <select
+                  aria-label={t('Selected court line')}
+                  value={active}
+                  onChange={(event) => {
+                    court.select(event.target.value as CourtLine);
+                    restartGesture();
+                  }}
+                >
+                  {court.choices.map((key) => (
+                    <option key={key} value={key}>
+                      {court.marks[key]?.span === 'half' ? '½ ' : court.marks[key] ? '✓ ' : ''}
+                      {t(COURT_LINES[key])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {supportsHalf(active) ? (
+              <label className="serve-marking-span">
+                <span>{t('Line span')}</span>
+                <select
+                  aria-label={t('Line span')}
+                  value={span}
+                  onChange={(event) => {
+                    court.clear(false, event.target.value as 'full' | 'half');
+                    restartGesture();
+                  }}
+                >
+                  <option value="full">{t('Full singles width')}</option>
+                  <option value="half">{t('Half width')}</option>
+                </select>
+              </label>
+            ) : null}
+            {court.canScan ? (
+              <button
+                type="button"
+                disabled={court.scanning || !picture.ready}
+                onClick={() => {
+                  court.retry();
+                  restartGesture();
+                }}
+              >
+                <ScanLine size={16} />
+                {t('Detect again')}
+              </button>
+            ) : null}
+            {court.all ? (
+              <button
+                type="button"
+                disabled={!court.marks[active] && !unfinished}
+                onClick={() => {
+                  court.clear(false);
+                  restartGesture();
+                }}
+              >
+                <Eraser size={16} />
+                {t('Clear line')}
+              </button>
+            ) : null}
+          </div>
         ) : null}
         <div className="serve-marking-navigation">
           {streak ? (
@@ -367,7 +457,21 @@ export function SpeedMarkingModal({
         <div className="serve-marking-seek-status" role={picture.error ? 'alert' : 'status'}>
           {picture.width > 0 && !picture.ready && (waiting || picture.error)
             ? t(picture.error || 'Seeking frame…')
-            : ''}
+            : line && picture.ready
+              ? court.scanning
+                ? t('Detecting court lines…')
+                : unfinished
+                  ? t('Set the second endpoint or clear the line.')
+                  : court.failed
+                    ? t('Detection unavailable. Draw manually or try again.')
+                    : court.noMatch
+                      ? t('No clear match. Draw the line or choose another frame.')
+                      : court.suggestions.length
+                        ? t('Review dashed lines before saving.')
+                        : court.count
+                          ? t('Check endpoints before saving.')
+                          : t('Draw manually')
+              : ''}
           {picture.error ? (
             <button type="button" onClick={picture.retry}>
               {t('Try again')}
@@ -390,6 +494,14 @@ export function SpeedMarkingModal({
                 )}
               </small>
             ) : null
+          ) : line ? (
+            <small>
+              {t(
+                court.all
+                  ? 'Only new lines are added. Saved marks stay unchanged.'
+                  : 'Clear canvas to start over. Cancel keeps saved marks.'
+              )}
+            </small>
           ) : (
             <small>
               {t('Release to set, or hold still for 5 seconds. Lift before placing another point.')}{' '}
@@ -404,7 +516,18 @@ export function SpeedMarkingModal({
           )}
         </div>
         <div className="serve-marking-actions">
-          {!frameOnly ? (
+          {line ? (
+            <button
+              type="button"
+              onClick={() => {
+                court.clear(true);
+                restartGesture();
+              }}
+            >
+              <Eraser size={16} />
+              {t('Clear canvas')}
+            </button>
+          ) : !frameOnly ? (
             <button type="button" onClick={reset} aria-label={t('Redraw measurement')}>
               <RotateCcw size={16} />
               {t('Redraw')}
@@ -418,17 +541,22 @@ export function SpeedMarkingModal({
             className="serve-marking-save"
             disabled={!canSave}
             onClick={() => {
-              if (canSave)
-                onSave({
-                  ...(frameOnly ? { frame, points: [], radius: 0, pixelFloor: 1 } : draft!),
-                  lens,
-                  ...(supportsHalf(selection.kind) ? { span } : {})
-                });
+              if (!canSave) return;
+              const empty = { frame, points: [], radius: 0, pixelFloor: 1 };
+              if (court.all) onSave({ ...empty, lens, newLines: court.marks });
+              else if (line) onSave({ ...court.marks[active]!, radius: 0, lens });
+              else onSave({ ...(frameOnly ? empty : draft!), lens });
             }}
           >
-            {t(
-              frameOnly ? (discarded ? 'Change frame and clear lines' : 'Use this frame') : 'Save measurement'
-            )}
+            {court.all
+              ? t('Save lines ({count})', { count: court.count })
+              : t(
+                  frameOnly
+                    ? discarded
+                      ? 'Change frame and clear lines'
+                      : 'Use this frame'
+                    : 'Save measurement'
+                )}
           </button>
         </div>
       </footer>

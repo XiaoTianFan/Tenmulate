@@ -6,6 +6,11 @@ describe('standalone app routes',()=>{
     for(const [route,path] of Object.entries(APP_PATHS)){expect(routeFromPath(path)).toBe(route);expect(routeFromPath(path+'/')).toBe(route);}
     expect(routeFromPath('/')).toBe('practice');expect(routeFromPath('/missing')).toBe('practice');
   });
+  it('keeps old comparison bookmarks while linking to Video Analysis', () => {
+    expect(APP_PATHS.comparison).toBe('/video-analysis');
+    expect(routeFromPath('/video-comparison')).toBe('comparison');
+    expect(routeFromPath('/video-comparison/')).toBe('comparison');
+  });
   it('intercepts ordinary clicks while preserving modified and nonprimary link navigation',()=>{
     const click={button:0,metaKey:false,ctrlKey:false,shiftKey:false,altKey:false,defaultPrevented:false};
     expect(isPlainNavigation(click)).toBe(true);
@@ -14,6 +19,6 @@ describe('standalone app routes',()=>{
   });
   it('serves all standalone paths on Vercel without rewriting asset or venue URLs',()=>{
     const config=JSON.parse(readFileSync('vercel.json','utf8'));
-    expect(config.rewrites).toEqual(Object.values(APP_PATHS).map(source=>({source,destination:'/index.html'})));
+    expect(config.rewrites).toEqual([...Object.values(APP_PATHS), '/video-comparison'].map(source=>({source,destination:'/index.html'})));
   });
 });

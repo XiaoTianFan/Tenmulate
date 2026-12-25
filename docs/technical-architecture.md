@@ -7,7 +7,8 @@ account service or remote motion-inference service. Optional pose and point anal
 runs locally in browser workers.
 
 The active section follows the URL (`/quick-practice`, `/drills`, `/editor`,
-`/video-comparison` or `/match-replay`). Native links preserve modified clicks.
+`/video-analysis` or `/match-replay`). The legacy `/video-comparison` URL still opens
+Video Analysis. Native links preserve modified clicks.
 `useAppRoute` uses history pushState/popstate without remounting the shared court
 provider or an opened comparison or replay session. Route changes flush editor
 drafts and cancel pending launches. Root and trailing slashes canonicalize to a
@@ -989,7 +990,7 @@ The build verifies the locked version and emits the corresponding MPL source.
 On upgrades, prefer a supported option when available and check both preview
 and direct file output with sound, multiple cuts and 30 and 60 fps.
 
-## Local video comparison
+## Local video analysis
 
 `src/video-comparison/` owns a separate review surface. Its lightweight shell is
 bundled with navigation, so entering the page cannot suspend behind a codec download.
@@ -1303,10 +1304,29 @@ acceptance limits are tracked in [open work](open-questions.md).
 `video-comparison/speed/` implements browser-only endpoint reconstruction, adapted
 from Tennis Match Edit's deterministic `launch_speed.py` (see attribution). There
 is no agent, visual model, upload or backend dependency. The opt-in module worker
-is created for court fitting after sufficient independent references are marked,
-or for explicit speed estimation, and terminated on completion, cancellation, changed
-evidence, page deactivation or clip removal. Results carry the input signature and
-frame-index identity; late replies cannot replace newer settings.
+handles line suggestions, camera fitting and explicit speed estimation in separate
+cancellable instances. Completion, changed evidence, cancellation, page deactivation
+and clip removal release the worker. Calibration and estimation retain the input
+signature and frame-index identity.
+
+Opening an unmarked court reference or **Detect court lines** starts a debounced
+scan of the already painted, oriented, lens-corrected preview. It transfers one
+RGBA copy capped at 1280 pixels on the long edge. No video file or model weights
+are sent over the network. Local paired-edge contrast and density weighting
+separate candidate paint from texture. Normal voting and a weighted orthogonal
+line fit propose transverse and converging stripes. Candidate homographies are
+scored against the rest of the court, including the centre line and doubles
+alleys. Occlusion and boundary checks limit suggestions to reviewable spans.
+A half needs evidence of the T or centre tick. Net tape, strap and doubles
+post checks require local contrast at the projected locations. Singles sticks
+remain manual. Calibration still checks the reviewed measurements independently.
+
+The scan key includes frame, lens, image and crop dimensions and retry number.
+Pointer or keyboard input takes priority over pending results. Visible pairs
+are converted back to original source points with a resolution-dependent
+uncertainty floor. The display mirror is applied only when drawing. An explicit
+batch save fills empty keys on the selected anchor and frame. A single-line
+save replaces only that line. Clearing and cancel operate on drafts.
 
 Annotations use original oriented source coordinates, independent of crop/mirror.
 Each baseline/service-line or net segment retains its source frame, annotation
@@ -1478,8 +1498,10 @@ Its `ClipTimeline` inherits the crop and marking bounds, reusing zoom/pan withou
 handles; review never drives linked playback. Background analysis and comparison
 playback pause during marking. Closing releases the decoder, restores document
 scrolling and returns focus; late tool loads cannot reopen the dialog.
-Line gestures commit the release position as the start, then commit the next release
-as the end; a third press replaces the line. Ball contact, bounce and flight marks
+Two releases establish a line. Subsequent presses choose the nearest endpoint in
+display pixels, using the active line to break ties. Dragging locks that endpoint
+until release. Clearing re-enables the two-release gesture. Keyboard users can
+select either end with 1 or 2. Ball contact, bounce and flight marks
 commit the exact release position, including tiny adjustments; dragging moves a
 single crosshair without forming or averaging a region. Screen/source resolution
 still supplies an uncertainty floor without changing the saved point. Pointer

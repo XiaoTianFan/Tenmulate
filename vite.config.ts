@@ -97,7 +97,7 @@ export default defineConfig({
         // Review queries select client-side state, not a different HTML shell.
         ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^(camera|version|venue|quality|audience|timeOfDay|lighting)$/],
         navigateFallback: '/index.html',
-        navigateFallbackAllowlist: [/^\/(?:quick-practice|drills|editor|video-comparison|match-replay|index\.html)\/?(?:\?|$)/, /^\/(?:\?|$)/],
+        navigateFallbackAllowlist: [/^\/(?:quick-practice|drills|editor|video-analysis|video-comparison|match-replay|index\.html)\/?(?:\?|$)/, /^\/(?:\?|$)/],
         navigateFallbackDenylist: [/^\/venue-review\.html/, /^\/__tenmulate\//],
       },
     }),

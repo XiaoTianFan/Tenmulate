@@ -28,7 +28,7 @@ schedule. Completed features belong in the user guide and architecture.
   and lower-confidence drawings on more independent club recordings before
   treating any single-camera reconstruction as a measurement.
   Timing precision of the original review limits the contact alignment.
-- **Video comparison:** nine high-resolution/high-frame-rate videos require
+- **Video analysis:** nine high-resolution/high-frame-rate videos require
   target-device decoder and memory testing. Shared decoded-frame playback preserves
   contact alignment but can buffer under load; native compatibility decoding can
   be slower. Real-device codec/profile coverage, export encoder support and large
@@ -91,8 +91,11 @@ schedule. Completed features belong in the user guide and architecture.
   camera stabilization, calibrated physical units for general tracks/poses, general 3D reconstruction and durable
   analysis-session storage are not implemented.
 
-- **Serve-speed validation:** manual full-court/net calibration and endpoint flight
-  reconstruction now provide a conditional launch-speed estimate. Validate against
+- **Serve-speed validation:** reviewed court/net calibration and endpoint flight
+  reconstruction provide a conditional launch-speed estimate. Court-line suggestions
+  target clear baseline views. Side angles, clutter, occlusion, severe crops or
+  distortion can still produce missing or incorrect references. Test more devices
+  and surfaces, particularly when tape overlaps distant paint. Validate against
   radar and accurately measured camera/court geometry across real footage and
   physical mobile devices before making accuracy claims. Contact height is now
   derived conditional on an assumed depth inside the serving baseline; contact

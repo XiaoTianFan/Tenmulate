@@ -1,3 +1,4 @@
+import { ScanLine } from 'lucide-react';
 import { cameraPoint } from './lens';
 import { useId, useState } from 'react';
 import { t } from '../../i18n/locale';
@@ -124,6 +125,7 @@ export function SpeedPanel({
               : frame;
     onSelect({ kind, anchor, frame: target ?? frame });
   };
+  const unmarked = COURT_KEYS.find((key) => !group.lines[key]);
   const canEstimate =
     !!contactCamera &&
     !mappingBusy &&
@@ -278,6 +280,24 @@ export function SpeedPanel({
                 onEdit={onEdit}
                 chooseFrame={() => select('courtFrame')}
               />
+              <button
+                className="speed-detect-court"
+                type="button"
+                aria-haspopup="dialog"
+                disabled={!unmarked || !markingBounds(clip, setup, unmarked, anchor)}
+                onClick={() =>
+                  unmarked &&
+                  onSelect({
+                    kind: unmarked,
+                    allLines: true,
+                    anchor,
+                    frame: moving ? (mappingFrame(setup, anchor) ?? frame) : frame
+                  })
+                }
+              >
+                <ScanLine size={17} />
+                {t('Detect court lines')}
+              </button>
               <p className="motion-help">
                 {t(
                   'Reduced minimum: the complete near centre service line, the far baseline, one other baseline or service line, and the net-centre vertical. Baselines and service lines may use half or full width. Extra lines and side supports improve calibration.'
@@ -428,9 +448,7 @@ export function SpeedPanel({
                   {!calibration.camera.reduced &&
                   (coverage.halfLines > 0 || coverage.netLines < 3 || !group.lines.near) ? (
                     <p className="motion-help">
-                      {t(
-                        'Partial court mapping uses fewer references. Add visible full lines or the other net support to reduce sensitivity.'
-                      )}
+                      {t('Partial mapping. Add other visible lines to reduce sensitivity to marking errors.')}
                     </p>
                   ) : null}
                   {calibration.camera.quality === 'review' ? (
@@ -594,8 +612,8 @@ export function SpeedPanel({
                     <>
                       <dt>{t('Streak travel / frame')}</dt>
                       <dd>
-                        {(timing.travelSeconds! * 1000).toFixed(1)} / {(timing.frameSeconds * 1000).toFixed(1)}{' '}
-                        ms
+                        {(timing.travelSeconds! * 1000).toFixed(1)} /{' '}
+                        {(timing.frameSeconds * 1000).toFixed(1)} ms
                       </dd>
                       <dt>{t('Flight time correction')}</dt>
                       <dd>

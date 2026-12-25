@@ -16,7 +16,7 @@ export function AppHeader({ route, onRoute }: AppHeaderProps) {
     <header className="app-header">
       <strong className="wordmark">Tenmulate</strong>
       <nav aria-label={t("Primary navigation")}>
-        {([['practice', 'Quick Practice'], ['drills', 'Drills'], ['editor', 'Editor'], ['comparison', 'Video Comparison'], ['replay', 'Match Replay']] as const).map(([key, label]) =>
+        {([['practice', 'Quick Practice'], ['drills', 'Drills'], ['editor', 'Editor'], ['comparison', 'Video Analysis'], ['replay', 'Match Replay']] as const).map(([key, label]) =>
           <a key={key} href={APP_PATHS[key]} className={route === key ? 'nav-item active' : 'nav-item'} aria-current={route === key ? 'page' : undefined}
             onClick={event => { if (isPlainNavigation(event)) { event.preventDefault(); onRoute(key); } }}>{t(label)}</a>)}
       </nav>

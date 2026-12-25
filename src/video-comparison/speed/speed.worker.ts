@@ -1,9 +1,11 @@
+import { detectCourt } from './courtDetection';
 import { estimateServe } from './estimate';
 import { calibrate, CalibrationError } from './geometry';
 import type { SpeedRequest } from './types';
 self.onmessage = ({ data }: MessageEvent<SpeedRequest>) => {
   try {
-    if (data.kind === 'calibrate')
+    if (data.kind === 'detectCourt') self.postMessage({ lines: detectCourt(data.input) });
+    else if (data.kind === 'calibrate')
       self.postMessage({ camera: calibrate(data.input.setup, data.input.width, data.input.height) });
     else self.postMessage({ result: estimateServe(data.input, (progress) => self.postMessage({ progress })) });
   } catch (error) {

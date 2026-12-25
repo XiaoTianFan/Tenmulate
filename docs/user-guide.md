@@ -4,7 +4,7 @@ Tenmulate is for shadow-swing timing, incoming-ball judgment and tactical mental
 rehearsal. Use a large display and clear enough space for your full swing and
 movement. The app cannot check your room or measure your actual stroke.
 
-You can bookmark `/quick-practice`, `/drills`, `/editor`, `/video-comparison`
+You can bookmark `/quick-practice`, `/drills`, `/editor`, `/video-analysis`
 and `/match-replay`, open them in new tabs or use browser Back and Forward.
 Refreshing keeps the current section. Reselect local comparison videos and
 match analysis files after a refresh.
@@ -299,9 +299,9 @@ synchronized at contact.
   at the same time before contact. On both serves the front foot lands as
   the trailing leg swings back. An overhead skips the service toss.
 
-## Video Comparison
+## Video Analysis
 
-Open **Video Comparison** and select **Choose videos**, or drop up to nine
+Open **Video Analysis** and select **Choose videos**, or drop up to nine
 clips onto the page. Use **Add videos** to the right of the loaded clips to
 add more. At nine clips, remove a clip to free a slot. Files are read on your device and
 never uploaded. Each video initially displays its full image, including portrait
@@ -628,10 +628,26 @@ strong or off-centre fisheye views may still be unsuitable.
    Add clear ball positions at several times where possible. A consistent majority
    can exclude an obvious outlier; excluded frame numbers are shown and retained in JSON.
    Incompatible observations request review instead of forcing an implausible path.
-2. In **Map the court**, use **Fixed camera** for a stationary view. You can
+2. In **Map the court**, choose **Detect court lines** on a clear frame. For
+   best results use a view from behind a baseline showing both sidelines. The
+   scan runs on your device. Review the dashed lines and their endpoints. A
+   **½** marks a centre-to-sideline reference. Select a line by name or drag
+   its endpoint. Use **Clear line** to exclude it or redraw it with two taps.
+   **Clear canvas** removes every draft in the dialog. **Detect again** finds
+   missing lines. **Save lines** adds the reviewed set without replacing saved
+   marks. Cancel to discard this review.
+
+   Opening a single line also suggests its endpoints when possible. A saved
+   line reopens for adjustment. No clear result? Draw manually or choose another
+   frame. Side views, clipped corners, lens distortion, low contrast and people
+   in the way can hide landmarks. Only use a half when you can see its centre
+   and one singles endpoint. Mark singles sticks manually. Save your edits
+   before changing frames or adjusting the lens.
+
+   Use **Fixed camera** for a stationary view. You can
    select a clear frame for each line. For slight handheld movement, choose
    **Two frames** after marking both ball positions. Draw the first set on the
-   contact frame, then switch to **Second mapping** to draw the court again on
+   contact frame, then switch to **Second mapping** to scan or mark the court again on
    the bounce frame. Both sets need enough lines. Use **Choose reference frame**
    on either set if a player blocks a landmark. Pick two frames in order, at
    least a quarter of the flight apart. Saving a new reference clears only
@@ -663,7 +679,7 @@ strong or off-centre fisheye views may still be unsuitable.
    the full-screen dialog at its saved frame. New lines open at the chosen reference
    frame in two-frame mode. Near and far are relative to the camera.
    For any near or far baseline or service line, choose **Line span → Full singles
-   width** or **Half width · detect side** inside the dialog. A half line runs
+   width** or **Half width** inside the dialog. A half line runs
    from the baseline's centre mark, or the service-line/centre-line intersection,
    to one singles sideline; an arbitrary cropped fragment does not establish scale.
    Half-line detection uses the **complete near centre service line**, or the
@@ -674,14 +690,14 @@ strong or off-centre fisheye views may still be unsuitable.
    stronger calibration and select their type (doubles posts or singles sticks).
    Either support can be A
    or B; the app infers the side. Add the other support when visible. Follow the
-   physical post/strap even when it leans in the image. **Press, move and release**
-   to fix the start; press, move and release again to fix the end. A third press
-   starts a new line. Holding either endpoint still for five seconds confirms it;
-   lift and press again to place the next endpoint. A floating 4× magnifier
-   preserves pixel edges without smoothing. The dialog shows cross-only marks
-   for endpoints and balls; the saved main-card overlay retains its circular
-   ball markers. Two taps
-   or arrow keys and Enter also work. The modal inherits the card's image crop,
+   physical post or strap even when it leans in the image. To draw, press, move
+   and release once per end. Once both handles appear, a click or tap moves the
+   closest endpoint. A drag keeps the same end selected until release. Hold for
+   the 4× magnifier. A steady five-second hold also confirms the position.
+   With the picture focused, press **1** or **2** to choose an endpoint, aim with
+   the arrow keys and press **Enter**. Hold Shift for larger adjustments. For
+   a complete redraw choose **Clear canvas**. Cancel keeps the saved line.
+   The modal inherits the card's image crop,
    mirroring and selected time excerpt, including in its thumbnail lane.
    Marks stay in original-video coordinates and source time, so cropping does
    not change their calibration or the speed estimate. Reset or expand the card's

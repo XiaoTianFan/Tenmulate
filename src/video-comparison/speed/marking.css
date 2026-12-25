@@ -371,3 +371,72 @@
 @media (min-width: 442px) and (min-height: 551px) {
   .serve-marking-navigation .serve-streak-lock::after { content: ' · '; }
 }
+
+.serve-court-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.serve-court-tools label {
+  min-width: 0;
+  margin: 0;
+}
+.serve-court-tools button, .serve-court-tools select {
+  min-height: 35px;
+  border-radius: 0;
+}
+.serve-court-tools select {
+  max-width: 100%;
+  padding: 5px 8px;
+  background: #172127;
+  color: var(--text);
+  border: 1px solid #34424a;
+  font: inherit;
+}
+.serve-court-tools label:first-child:not(.serve-marking-span) select {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.serve-court-tools select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.serve-court-tools ~ .serve-marking-seek-status {
+  color: #bdd5df;
+  font-size: 12px;
+}
+.speed-selection .serve-court-drafts g { color: #79ebff; }
+.speed-selection .serve-court-drafts .is-active { color: var(--accent); }
+.speed-selection .serve-court-drafts line {
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.speed-selection .serve-court-drafts .serve-line-edge {
+  stroke: #04151ad9;
+  stroke-width: 3.5;
+}
+.speed-selection .serve-court-drafts .is-suggested { stroke-dasharray: 7 4; }
+.speed-selection .serve-court-drafts circle {
+  fill: #07121c59;
+  stroke: currentColor;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 1px #07121c);
+}
+@media (max-width: 700px), (max-height: 550px) {
+  .serve-court-tools { font-size: 12px; gap: 4px; }
+  .serve-court-tools label { flex: 1 1 145px; }
+  .serve-court-tools select { width: 100%; min-width: 0; }
+  .serve-court-tools .serve-marking-span { flex: 0 0 134px; flex-wrap: nowrap; gap: 4px; }
+  .serve-court-tools .serve-marking-span span { display: none; }
+  .serve-court-tools button, .serve-court-tools select { padding-inline: 6px; }
+  .serve-court-tools .serve-marking-span select { flex: 1; }
+  .serve-court-tools select { text-overflow: ellipsis; }
+  .serve-court-tools label:first-child:not(.serve-marking-span) { flex: 1 1 136px; }
+}
+@media (max-width: 440px) {
+  .serve-marking-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+  .serve-marking-actions button { padding-inline: 7px; font-size: 12px; flex: 1 1 auto; }
+}
