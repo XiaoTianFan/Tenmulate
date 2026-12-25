@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v68
+`replay` · **handoff** · v69
 
-Session `43f0f5a93a57` · Until `2026-12-25 18:52:00` UTC
+Session `-` · Until `-` UTC
 
-PR 38 live and verified. Checking a follow up for faint strokes and weak rebound support at thirty frames per second. Speed physics unchanged.
+PR 38 and 39 merged. Video Analysis serves and single line editing live. Production smoke and release checks passed. No shared format changes.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
