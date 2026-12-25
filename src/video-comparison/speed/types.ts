@@ -27,7 +27,11 @@ export type CourtMapping = {
   halves: Partial<Record<GroundLine, 'left' | 'right'>>;
   supports: Partial<Record<'netA' | 'netB', 'left' | 'right'>>;
 };
-export type BallMark = Point & { frame: number; radius: number };
+export type BallMark = Point & {
+  frame: number; radius: number;
+  /** Fitted source seconds from the nearest PTS. Absent on manual marks. */
+  offsetSeconds?: number;
+};
 export type CourtLines = Partial<Record<CourtLine, CourtMark>>;
 export type CourtAnchor = 'first' | 'second';
 export type CourtMotion = {
@@ -78,8 +82,9 @@ export const newServeSetup = (): ServeSetup => ({
   showBallOverlay: true
 });
 export type SpeedSelection = {
-  /** Collect unsaved court references from one frame in one review. */
-  allLines?: boolean;
+  detectServe?: boolean;
+  /** A single unsaved reference from the panel. Never expose its neighbours to hit testing. */
+  suggestion?: CourtMark;
   kind: CourtLine | 'contact' | 'bounce' | 'flight' | 'streak' | 'courtFrame';
   anchor?: CourtAnchor;
   frame: number;
@@ -151,11 +156,14 @@ export type SpeedResult = {
   rangeKph: [number, number];
   horizontalMeanKph: number;
   flightSeconds: number;
+  fittedTiming?: {hitOffset: number; bounceOffset: number};
   distance: number;
   contact3D: number[];
   contactHeightRange: [number, number];
   bounce3D: number[];
   velocity: number[];
+  /** Unit ground-plane tangent when intermediate marks support an arc. */
+  launchDirection?:[number,number];
   camera: Camera;
   netClearance: number;
   flightRms: number | null;

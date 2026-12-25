@@ -5,6 +5,7 @@ import { measureStreak, refineAdvance } from './streak';
 import { fitFlight, flightResidual, refitFlight, type FlightObservation } from './flightFit';
 import { calibrate, atHeight, atDepth, contactCourtDepth, COURT } from './geometry';
 import { reconstruct } from './physics';
+import { lateralBend, serveArc } from './serveArc';
 import {
   type Point,
   type ServeSetup,
@@ -39,7 +40,8 @@ function candidate(
   duration: number,
   depth: number,
   drag: number,
-  lift: number
+  lift: number,
+  bend = 0
 ) {
   const contact = atDepth(
       projection.contact.p,
@@ -65,23 +67,20 @@ function candidate(
     throw new Error(
       'The reconstructed contact and bounce do not describe a serve across the net. Check serving end, contact depth, court lines and ball marks.'
     );
-  const model = reconstruct(distance, duration, height, COURT.ballRadius, drag, lift);
+  const arc = serveArc(dx, dy, bend);
+  const model = reconstruct(arc.distance, duration, height, COURT.ballRadius, drag, lift);
   const path = model.path.map((q) => {
-    const xyz: [number, number, number] = [
-      contact[0] + (dx * q.distance) / distance,
-      contact[1] + (dy * q.distance) / distance,
-      q.z
-    ];
+    const [x, y] = arc.step(q.distance);
+    const xyz: [number, number, number] = [contact[0] + x, contact[1] + y, q.z];
     return { ...projection.pixel(xyz, q.time / duration), z: q.z, time: q.time, world: xyz };
   });
-  const crossing = ((COURT.net - contact[1]) / dy) * distance;
   let clearance = Infinity;
-  for (let i = 1; i < model.path.length; i++)
-    if (model.path[i].distance >= crossing) {
-      const a = model.path[i - 1],
-        b = model.path[i],
-        t = (crossing - a.distance) / (b.distance - a.distance);
-      const x = contact[0] + (dx * crossing) / distance;
+  for (let i = 1; i < path.length; i++)
+    if ((path[i].world[1] - COURT.net) * dy >= 0) {
+      const a = path[i - 1],
+        b = path[i];
+      const t = (COURT.net - a.world[1]) / (b.world[1] - a.world[1]);
+      const x = a.world[0] + (b.world[0] - a.world[0]) * t;
       const support = setup.netSupports === 'doubles' ? 6.399 : 5.029;
       clearance =
         a.z +
@@ -90,7 +89,7 @@ function candidate(
         (COURT.centerHeight + (COURT.postHeight - COURT.centerHeight) * (x / support) ** 2);
       break;
     }
-  return { contact, bounce, distance, model, path, clearance };
+  return { contact, bounce, distance, model, path, clearance, tangent: arc.tangent };
 }
 
 export function estimateServe(
@@ -169,6 +168,8 @@ export function estimateServe(
         p.frame >= input.contact! &&
         p.frame <= s.bounce!.frame &&
         Number.isFinite(p.x + p.y + p.radius) &&
+        (p.offsetSeconds === undefined ||
+          Math.abs(p.offsetSeconds) <= 0.501 * frameHalfSpan(input, p.frame)) &&
         p.x >= 0 &&
         p.x <= 1 &&
         p.y >= 0 &&
@@ -177,9 +178,14 @@ export function estimateServe(
     )
   )
     throw new Error('Ball checks must lie between contact and the first bounce.');
-  const nominal = (times[s.bounce.frame] - times[input.contact]) / s.slowdown;
+  // A manual streak and a fitted strike are alternative timing cues.
+  // The two-frame camera model is anchored to the original picture times.
+  const hitOffset = s.streak || moving ? 0 : (s.contact.offsetSeconds ?? 0);
+  const bounceOffset = moving ? 0 : (s.bounce.offsetSeconds ?? 0);
+  const nominal = (times[s.bounce.frame] + bounceOffset - times[input.contact] - hitOffset) / s.slowdown;
   const timeError =
-    (s.frameError * (frameHalfSpan(input, input.contact) + frameHalfSpan(input, s.bounce.frame))) / s.slowdown;
+    (s.frameError * (frameHalfSpan(input, input.contact) + frameHalfSpan(input, s.bounce.frame))) /
+    s.slowdown;
   if (!Number.isFinite(nominal + timeError) || nominal - timeError <= 0.03 || nominal + timeError > 3)
     throw new Error('Contact and bounce timing is too uncertain. Check the frames and recording slowdown.');
   const { width, height, index } = input;
@@ -193,13 +199,24 @@ export function estimateServe(
       .filter((p) => p.frame > input.contact! && p.frame < s.bounce!.frame)
       .map((p) => ({
         ...p,
-        fraction: ((times[p.frame] - times[input.contact!]) / s.slowdown + advance) / (nominal + advance),
+        fraction:
+          ((times[p.frame] + (moving ? 0 : (p.offsetSeconds ?? 0)) - times[input.contact!] - hitOffset) /
+            s.slowdown +
+            advance) /
+          (nominal + advance),
         sigma: Math.max(1, annotationError, p.radius)
       }));
+  // Independent lateral agreement protects the lift fit from a slice.
+  // Keep the original straight ground path with sparse/contradictory marks.
+  const bend = lateralBend(
+    (side) => candidate(s, flightProjection(cameras, 0), nominal, s.contactDepth, s.drag, 0, side),
+    observations(s, 0),
+    width
+  );
   const solve = (advance: number, strict: boolean) => {
     const projection = flightProjection(cameras, advance / nominal);
     return fitFlight(
-      (lift) => candidate(s, projection, nominal + advance, s.contactDepth, s.drag, lift),
+      (lift) => candidate(s, projection, nominal + advance, s.contactDepth, s.drag, lift, bend),
       observations(s, advance),
       width,
       height,
@@ -226,7 +243,7 @@ export function estimateServe(
           const projection = flightProjection(cameras, offset / nominal);
           const points = observations(s, offset);
           const make = (lift: number) =>
-            candidate(s, projection, nominal + offset, s.contactDepth, s.drag, lift);
+            candidate(s, projection, nominal + offset, s.contactDepth, s.drag, lift, bend);
           const fitted = refitFlight(
             make,
             points.filter((_, j) => trial.fit.observations[j].used),
@@ -272,7 +289,7 @@ export function estimateServe(
         for (const d of [-1, 1])
           variants.push({
             setup: s,
-            duration: nominal + a * timeError,
+            duration: (times[s.bounce.frame] - times[input.contact]) / s.slowdown + a * timeError,
             depth: s.contactDepth + b * s.depthError,
             drag: s.drag + c * s.dragError,
             lift: (d < 0 ? fit.liftRange[0] : fit.liftRange[1]) + d * s.liftError,
@@ -369,7 +386,9 @@ export function estimateServe(
     const b =
       !second || v.refit === 'first'
         ? second
-        : calibrate(forAnchor(v.setup, 'second'), width, height, false, second.mapping, { reference: second });
+        : calibrate(forAnchor(v.setup, 'second'), width, height, false, second.mapping, {
+            reference: second
+          });
     return { camera: a, motion: b && cameraMotion(v.setup, index, width, height, a, b) };
   };
   let collisionVariants = 0;
@@ -384,7 +403,8 @@ export function estimateServe(
           v.duration + phase,
           v.depth,
           v.drag,
-          v.lift
+          v.lift,
+          bend
         );
         const mark = measureStreak(input, v.setup, nominal, trial.path, annotationError);
         // Move with the perturbed endpoint, keeping the fitted phase inside
@@ -398,7 +418,8 @@ export function estimateServe(
               );
       }
       const projection = flightProjection(fitted, phase / nominal);
-      const make = (lift: number) => candidate(v.setup, projection, v.duration + phase, v.depth, v.drag, lift);
+      const make = (lift: number) =>
+        candidate(v.setup, projection, v.duration + phase, v.depth, v.drag, lift, v.nominalClock ? 0 : bend);
       const r = make(v.lift);
       let collision = r.clearance < 0;
       if (accepted.length) {
@@ -432,6 +453,7 @@ export function estimateServe(
     rangeKph,
     horizontalMeanKph: (3.6 * base.distance) / duration,
     flightSeconds: duration,
+    ...(hitOffset !== 0 || bounceOffset !== 0 ? { fittedTiming: { hitOffset, bounceOffset } } : {}),
     distance: base.distance,
     contact3D: base.contact,
     contactHeightRange: [Math.min(...heights), Math.max(...heights)],
@@ -443,7 +465,8 @@ export function estimateServe(
     netClearance: base.clearance,
     flightRms,
     checkedPoints: fit.observations.length,
-    flightFit: fit,
+    ...(bend ? { launchDirection: base.tangent } : {}),
+    flightFit: bend ? { ...fit, lateralBendMeters: bend } : fit,
     variants: variants.length,
     collisionVariants,
     path: base.path

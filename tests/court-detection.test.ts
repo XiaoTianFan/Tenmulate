@@ -163,6 +163,13 @@ describe('line review', () => {
       kind: 'service',
       index: 0
     });
+    // Even a touch on the neighbouring line's other end can only
+    // update an endpoint on the selected line.
+    expect(closestEnd({ near: a, service: b }, 'near', b[1], 340, 180)).toMatchObject({
+      kind: 'near',
+      index: 1
+    });
+    expect(closestEnd({ service: b }, 'near', b[0], 340, 180)).toBeUndefined();
     expect(closestEnd({ near: a }, 'near', { x: 0.36, y: 0.6 }, 500, 100)).toMatchObject({
       kind: 'near',
       index: 0

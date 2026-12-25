@@ -1,12 +1,13 @@
 import type { BallMark, Point } from './types';
 
 // Effective Magnus coefficient, not an inferred spin rate. Negative lift bends
-// the ball downward (topspin). Motion remains in the endpoint vertical plane.
+// the ball downward (topspin). The horizontal path is supplied separately.
 export const MAX_FITTED_LIFT = 0.04;
 export type FlightObservation = BallMark & { fraction: number; sigma: number };
 export type FlightFit = {
   method: 'endpoints' | 'flight-points';
   lift: number;
+  lateralBendMeters?: number;
   liftRange: [number, number];
   observations: {
     frame: number;

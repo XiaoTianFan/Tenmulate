@@ -50,14 +50,16 @@ export function SpeedOverlay({
   const inside = start !== undefined && end !== undefined && frame >= start && frame <= end;
   const time =
     index && start !== undefined
-      ? (index.timestamps[frame] - index.timestamps[start]) / setup.slowdown +
+      ? (index.timestamps[frame] - index.timestamps[start] - (result?.fittedTiming?.hitOffset ?? 0)) /
+          setup.slowdown +
         (result?.streakFit?.advanceSeconds ?? 0)
       : -1;
   // A point seen at an earlier time is tied to that picture. Show metric
   // geometry in the current view, never a frozen trace across camera motion.
   const fraction =
     moving && index && inside && end > start
-      ? (index.timestamps[frame] - index.timestamps[start]) / (index.timestamps[end] - index.timestamps[start])
+      ? (index.timestamps[frame] - index.timestamps[start]) /
+        (index.timestamps[end] - index.timestamps[start])
       : 0;
   const view = useMemo(
     () => (moving && inside && first && motion ? cameraAt(first, motion, fraction) : undefined),

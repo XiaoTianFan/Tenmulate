@@ -15,6 +15,7 @@ import {
 } from './types';
 
 export type ServeMark = {
+  offsetSeconds?: number;
   /** Explicitly reviewed new lines only. */
   newLines?: CourtLines;
   points: Point[];
@@ -162,7 +163,13 @@ export function applyServeMark(
       }
     });
   }
-  const ball = { ...points[0], frame, radius: Math.max(radius, pixelFloor) };
+  const ball = {
+    x: points[0].x,
+    y: points[0].y,
+    frame,
+    radius: Math.max(radius, pixelFloor),
+    ...(mark.offsetSeconds !== undefined ? { offsetSeconds: mark.offsetSeconds } : {})
+  };
   if (kind === 'streak') return setup.contact?.frame === frame ? { ...setup, streak: ball } : setup;
   if (kind === 'flight')
     return {

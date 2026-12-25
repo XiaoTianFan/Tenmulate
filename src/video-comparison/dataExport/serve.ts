@@ -33,7 +33,11 @@ export function serveSpeedData(request: DataExportRequest) {
   let contactPosition: number[] | null = null,
     bouncePosition: number[] | null = null;
   if (camera && (!moving || motion)) {
-    const hitView = cameraAt(camera, motion, advance ? -advance / result!.streakFit!.nominalFlightSeconds : 0);
+    const hitView = cameraAt(
+      camera,
+      motion,
+      advance ? -advance / result!.streakFit!.nominalFlightSeconds : 0
+    );
     const landView = cameraAt(camera, motion, 1);
     try {
       if (setup.contact?.frame === clip.contact)
@@ -70,7 +74,10 @@ export function serveSpeedData(request: DataExportRequest) {
     if (previous) totalLength += Math.hypot(...point.world.map((v, axis) => v - previous.world[axis]));
     return {
       physicalSecondsSinceContact: point.time,
-      sourceTimeSeconds: timeAt(clip, setup.contact!.frame)! + (point.time - advance) * setup.slowdown,
+      sourceTimeSeconds:
+        timeAt(clip, setup.contact!.frame)! +
+        (result?.fittedTiming?.hitOffset ?? 0) +
+        (point.time - advance) * setup.slowdown,
       imageNormalized: { x: point.x, y: point.y },
       imagePixels: pixel(point),
       courtPositionMeters: point.world,
@@ -80,7 +87,7 @@ export function serveSpeedData(request: DataExportRequest) {
   return {
     ...exportMetadata(clip, 'serve-speed'),
     method:
-      'Endpoint reconstruction with quadratic drag and optional robust Magnus-lift fitting from intermediate ball points. No sidespin. Sensitivity envelope, not a statistical confidence interval.',
+      'Endpoint reconstruction with quadratic drag and optional robust Magnus-lift fitting from intermediate ball points. Consistent flight marks can support a circular horizontal arc. No spin rate is inferred. Sensitivity envelope, not a statistical confidence interval.',
     reference:
       'https://github.com/XiaoTianFan/tennis-point-edit-review/tree/2b63d12ad7dfb85c30d4c2e3d38e5c9d873a6b78',
     status: result
@@ -102,6 +109,10 @@ export function serveSpeedData(request: DataExportRequest) {
         'launchKph/rangeKph/horizontalMeanKph: km/h; distance: horizontal contact-to-bounce metres; velocity: [horizontal along-flight, vertical] m/s; flightSeconds: physical seconds; path x/y: normalized image, z/world: metres, time: physical seconds since contact.',
       errors:
         'camera rms/checkError/residuals/pixelError and flightRms: source pixels. netClearance/contact3D/contactHeightRange/bounce3D: metres.',
+      fittedTiming:
+        'offsetSeconds is the motion fit relative to a source frame in seconds. hitOffset and bounceOffset are the offsets actually used, before recording slowdown. Manual events use original frame times.',
+      lateralBend:
+        'lateralBendMeters measures signed horizontal midpoint displacement toward (-dy, dx) relative to the contact-to-bounce chord. launchDirection is a horizontal unit tangent.',
       assumptions:
         'contactDepth/depthError: metres; frameError: frames per endpoint; slowdown: source-seconds / physical-second; drag/dragError/liftError and fitted lift/liftRange: 1/m. Negative lift bends the flight downward (topspin); this is not a spin-rate measurement. lens: dimensionless radial correction, held fixed in the sensitivity trials. flightFit reports per-point residuals and excluded outliers.',
       cameraMotion:
@@ -191,8 +202,12 @@ export function serveSpeedData(request: DataExportRequest) {
           arcLengthMeters: totalLength,
           horizontalDistanceMeters: result!.distance,
           launchVelocityMetersPerSecond: [
-            (result!.velocity[0] * (result!.bounce3D[0] - result!.contact3D[0])) / result!.distance,
-            (result!.velocity[0] * (result!.bounce3D[1] - result!.contact3D[1])) / result!.distance,
+            result!.velocity[0] *
+              (result!.launchDirection?.[0] ??
+                (result!.bounce3D[0] - result!.contact3D[0]) / result!.distance),
+            result!.velocity[0] *
+              (result!.launchDirection?.[1] ??
+                (result!.bounce3D[1] - result!.contact3D[1]) / result!.distance),
             result!.velocity[1]
           ]
         }

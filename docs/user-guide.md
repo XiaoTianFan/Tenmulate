@@ -596,18 +596,34 @@ Partial views can work when these references and
 the contact/first-bounce ball positions are visible. Use standard court and net dimensions. Mild centred lens distortion can be corrected manually;
 strong or off-centre fisheye views may still be unsuitable.
 
-1. Select **Contact ball position** to open the full-screen marking dialog. Its
-   own thumbnail timeline, zoom/pan and frame-step buttons let you find racket
-   impact; position the crosshair on the ball centre, then **Save measurement**.
-   Saving also sets the card's contact frame. Open **First bounce ball position**,
-   find the first ground impact in the dialog and save its ball mark. Mark
-   the ball, not its shadow. Hold to magnify contact, bounce and flight-correction
-   positions and drag to fine-tune the crosshair. Releasing marks that exact point,
-   even after a tiny adjustment; the drag is not averaged into a region. Holding
-   still for five seconds also confirms the last position and dismisses the
-   magnifier. Lift before marking another point; moving or releasing after
-   automatic confirmation does not move the mark. There must
-   be no earlier bounce or net touch.
+1. Pause near the toss and choose **Detect contact and bounce**. For slow-motion
+   footage, set **Recording slowdown factor** first. The scan looks around the
+   playhead for up to three seconds of real play inside the excerpt. It runs on
+   your device and works best with a fixed baseline camera, a visible toss,
+   a clear flight and several pictures after the first bounce.
+
+   Check the contact crosshair, then choose **Review bounce**. Use the arrows to
+   step one frame, zoom to inspect the ball and tap or drag to its centre. Hold
+   to magnify. With the picture focused, arrow keys move one source pixel,
+   Shift moves ten and Enter places the mark. The crosshair button restores
+   the initial mark. Check the first ground impact, excluding shadows, earlier
+   bounces and net touches. You can keep or omit the intermediate ball marks.
+   **Save serve** applies the pair together, replaces the prior ball marks
+   and sets the card's synchronization frame. **Cancel** leaves the card alone.
+
+   A suggestion is the nearest indexed picture to a fitted event. The ball can
+   be blurred or between exposures. On a fixed camera, reviewed suggestions
+   can keep a timing correction within that frame. Moving a mark or selecting
+   another frame uses the selected picture's timestamp for that event.
+   Reopen either mark to adjust it. Check **Near baseline** or **Far baseline**
+   before estimating.
+
+   For manual review, open **Contact ball position** and **First bounce ball
+   position** in turn. Pick the frame on the thumbnail timeline, place the
+   ball centre and choose **Save measurement**. A steady five-second hold
+   confirms the position. Lift before marking another point. If the ball
+   disappears or the camera cuts away, leave that event unmarked.
+   If detection needs a camera map, complete step 2 and retry.
 
    If the contact image shows an outgoing streak, use **Mark streak end**. A cyan
    ring marks the original contact centre. The dialog starts with an
@@ -628,17 +644,18 @@ strong or off-centre fisheye views may still be unsuitable.
    Add clear ball positions at several times where possible. A consistent majority
    can exclude an obvious outlier; excluded frame numbers are shown and retained in JSON.
    Incompatible observations request review instead of forcing an implausible path.
-2. In **Map the court**, choose **Detect court lines** on a clear frame. For
-   best results use a view from behind a baseline showing both sidelines. The
-   scan runs on your device. Review the dashed lines and their endpoints. A
-   **½** marks a centre-to-sideline reference. Select a line by name or drag
-   its endpoint. Use **Clear line** to exclude it or redraw it with two taps.
-   **Clear canvas** removes every draft in the dialog. **Detect again** finds
-   missing lines. **Save lines** adds the reviewed set without replacing saved
-   marks. Cancel to discard this review.
+2. In **Map the court**, review any dashed suggestions from the serve scan
+   or select **Detect court lines** on a clear frame. Use a view from behind
+   a baseline showing both sidelines. The overview is read-only. Choose a
+   line by name **on the card**. Only that line opens in the drawing dialog.
+   Tap or drag its nearest endpoint, or use **Clear canvas** to draw the
+   chosen line from scratch. **Save measurement** applies that line alone.
+   **Cancel** leaves the saved line intact.
 
-   Opening a single line also suggests its endpoints when possible. A saved
-   line reopens for adjustment. No clear result? Draw manually or choose another
+   Dismiss unwanted suggestions with ×. **Save lines** fills the remaining
+   empty entries without replacing saved marks. To scan another frame, close
+   the overview, move the playhead and use the same detection button.
+   To draw manually, choose a missing line directly or select another
    frame. Side views, clipped corners, lens distortion, low contrast and people
    in the way can hide landmarks. Only use a half when you can see its centre
    and one singles endpoint. Mark singles sticks manually. Save your edits
@@ -768,11 +785,12 @@ type and check for camera movement or lens distortion. Two frames can only estim
 smooth drift. Use a continuous take without cuts or sudden shakes. Small residuals alone do not
 prove the depth assumption or camera model is correct.
 
-This is an on-device physical model, **not a radar reading**. Gravity and quadratic
-drag determine the endpoint-only estimate. With intermediate points, bounded signed
-Magnus lift is fitted in the vertical plane joining contact and bounce. Thus the
-ground projection remains straight; sidespin and wind are not inferred. Effective
-lift is not a measured spin rate. The original zero-lift result is retained when
+The app estimates launch speed from video. Gravity and quadratic drag determine
+the endpoint-only estimate. Intermediate points can support vertical lift.
+With four or more consistent positions spread across the flight, the model
+can also fit sideways bend. The reported bend is the horizontal distance from
+the straight path at its midpoint. A single video cannot independently measure
+spin rate, wind or radar speed. The original zero-lift result is retained when
 points already agree within their marking precision. Timing, geometry, contact depth,
 drag and lift are varied for the sensitivity range, with height re-derived in each
 scenario. The manual lens setting is held fixed in these trials.

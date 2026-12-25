@@ -178,13 +178,20 @@ export function ComparisonPane({ active, reviewActive, onServe, onEstimate, onMa
       </div>
       <MotionPanel active={active} sourceReady={sourceReady} {...dimensions} clip={clip} frame={frame} view={timelineView} linked={linked} analysis={analysis} onEdit={onMotion} onSelect={select} onFrame={onFrame} onPause={onPause}/>
       <SpeedPanel maps={maps} active={active} sourceReady={sourceReady} clip={clip} setup={serve} frame={frame} {...dimensions} controls={speedControls}
+        detecting={speedSelection?.detectServe ? speedSelection.frame : undefined}
+        onDetected={next => {
+          if (next?.contact && next.bounce && next.contact.frame >= excerpt.start && next.bounce.frame <= excerpt.end && next.contact.frame < next.bounce.frame) {
+            onServe(() => next, next.contact.frame);
+          }
+          setSpeedSelection(null);
+        }}
         onEdit={edit => { setSpeedSelection(null); onServe(edit); }} onSelect={selectSpeed} onPause={onPause}/>
       <div className="comparison-pane-footer"><span>{t('Local clip')}</span><div>
         <button aria-label={t('Move {name} left', { name: clip.name })} disabled={position === 0} onClick={() => onMove(-1)}><ArrowLeft size={14}/></button>
         <button aria-label={t('Move {name} right', { name: clip.name })} disabled={position === count - 1} onClick={() => onMove(1)}><ArrowRight size={14}/></button>
       </div></div>
     </div>
-    {speedSelection && active ? <SpeedMarkingModal clip={clip} setup={serve} selection={speedSelection} onSave={selectedSpeed} onClose={() => setSpeedSelection(null)}/> : null}
+    {speedSelection && !speedSelection.detectServe && active ? <SpeedMarkingModal clip={clip} setup={serve} selection={speedSelection} onSave={selectedSpeed} onClose={() => setSpeedSelection(null)}/> : null}
     <div className="comparison-resize" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={t('Resize {name}', { name: clip.name })} aria-valuemin={280} aria-valuemax={1000} aria-valuenow={Math.round(clip.width)}
       onPointerDown={event => { capture(event); resize.current = { x: event.clientX, width: event.currentTarget.parentElement!.getBoundingClientRect().width }; }}
       onPointerMove={event => { if (resize.current && event.currentTarget.hasPointerCapture(event.pointerId)) onResize(clamp(resize.current.width + event.clientX - resize.current.x, 280, 1000)); }}
