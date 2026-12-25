@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v54
+`replay` · **active** · v55
 
-Session `a839ea079153` · Until `2026-12-25 08:15:14` UTC
+Session `a839ea079153` · Until `2026-12-25 08:19:18` UTC
 
-Diagnose faint first-person split-step and footwork controls. Preserve neutral camera, compare projected and displayed motion.
+Reproduced weak movement on the live demo. Adding bounded head angles to split and stride while retaining the default camera.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
