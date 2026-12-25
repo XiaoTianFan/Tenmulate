@@ -1,4 +1,4 @@
-import { Scissors, ArrowUp, ArrowUpRight, CircleDot, Info, RotateCcw, SlidersHorizontal, Unplug, Volume2, VolumeX } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, CircleDot, Info, RotateCcw, SlidersHorizontal, Unplug } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MatchPackage } from '../../collaboration/match/decode.mjs';
 import { AppHeader, type AppRoute } from '../components/AppHeader';
@@ -6,7 +6,6 @@ import { t } from '../i18n/locale';
 import { hitterChoices, simulate, type Alternative, type Choice } from './alternative';
 import { ImportDialog } from './ImportDialog';
 import { FollowReview } from './FollowReview';
-import { Modal } from '../components/Modal';
 import { MatchDetails } from './MatchDetails';
 import { choiceNames, cutCount, playerName, pointCount, pointName, pointSummary } from './labels';
 import type { ReplayRenderer } from './guide';
@@ -20,7 +19,7 @@ import { useReplayAudio } from './useReplayAudio';
 import { ReplayExportDialog } from './ReplayExportDialog';
 import { ReplayNavigation, ShotStrip } from './ReplayNavigation';
 import { ReplayEntry, type Visit, type VisitControls } from './ReplayEntry';
-import { defaults, EditControls, cutName, type Tuning } from './EditControls';
+import { defaults, EditControls, type Tuning } from './EditControls';
 import { pointRanges } from './cuts';
 import { hasProjections } from './projection';
 import { TimingReview } from './TimingReview';
@@ -46,7 +45,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   const [video, setVideo] = useState(attached);
   const [placement, place] = useState<Placement>(attached ? (preset?.videoBelow ? 'below' : 'above') : 'off');
   const { data, cues } = useMemo(() => replayView(bundle.data, local), [bundle, local]);
-  const [dialog, setDialog] = useState<'import' | 'details' | 'export' | 'settings' | 'tuning' | null>(null);
+  const [dialog, setDialog] = useState<'import' | 'details' | 'export' | 'settings' | 'venue' | null>(null);
   useLayoutEffect(() => {
     if (dialog === 'import' || dialog === 'export') return retainReplay();
   }, [dialog]);
@@ -55,7 +54,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   const [viewer, setViewer] = useState(preset?.viewer ?? data.players[0]);
   const demo = source === 'demo';
   const fallback = defaultCourt(courtSurface(data.surface), demo);
-  const [environment, setEnvironment] = useState(() => readCourt(fallback));
+  const [environment, setEnvironment] = useState(() => initial?.environment ?? readCourt(fallback));
   const venue = courtId(environment);
   const [orbit, setOrbit] = useState(!!preset?.orbit);
   const [rig, setRig] = useState<'loading' | 'ready' | 'error' | 'unsupported'>('loading');
@@ -71,7 +70,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   const [exportCourt, needCourt] = useState(false);
   const changeVenue = (next: EnvironmentConfiguration) => {
     if (camera.current === homeOrbit || camera.current === parisHomeOrbit) {
-      camera.current = courtId(next) === 'paris' ? parisHomeOrbit : homeOrbit;
+      changeOrbit(courtId(next) === 'paris' ? parisHomeOrbit : homeOrbit);
     }
     setEnvironment(next);
     try { window.localStorage.setItem(venueKey(fallback), JSON.stringify(next)); }
@@ -216,9 +215,9 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
     setPart(Math.max(0, selected)); setInspect(selected < 0);
     seek(time - (ranges[current][selected]?.startMs ?? point.startMs!));
   }, [point, current, ranges, seek]);
-  const open = useCallback((which: 'import' | 'details' | 'export' | 'settings' | 'tuning') => {
+  const open = useCallback((which: 'import' | 'details' | 'export' | 'settings' | 'venue') => {
     if (which === 'import' && demo) { clear(true); return; }
-    if (which === 'export' || which === 'tuning') setDialogOrbit(camera.current);
+    if (which === 'export' || which === 'settings' || which === 'venue') setDialogOrbit(camera.current);
     pause(); setWaiting(false); setDropped(undefined); setDialog(which);
   }, [pause, demo, clear]);
   const close = useCallback(() => { setDialog(null); setDropped(undefined); }, []);
@@ -344,7 +343,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
         </div>}
         </div>
         <button className={'replay-status' + (branch ? ' simulated' : '')} onClick={() => open('details')} title={t('Match details')}>
-          <strong>{demo && t('Demo') + ' · '}{pointName(current)} / {data.points.length}<Info size={14}/></strong>
+          <strong><span>{demo && t('Demo') + ' · '}{pointName(current)}<span className="replay-status-count"> / {data.points.length}</span></span><Info size={14}/></strong>
           <span>{status}</span>
         </button>
         <div className="replay-segments replay-views" role="group" aria-label={t('Viewpoint')}>
@@ -354,17 +353,9 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
             onClick={() => changeCamera(true)}>{t('3D')}</button>
         </div>
         <div className="replay-stage-settings">
-          <button className="replay-tune-button" aria-haspopup="dialog" aria-label={t('Camera and cuts')}
-            title={t('Camera and cuts')} onClick={() => open('tuning')}>
-            <Scissors size={16}/><span>{cutName(tuning.edit.cut)}</span>
-          </button>
-          <button onClick={sound.toggleSound} aria-label={sound.audible ? t('Mute all sound') : t('Unmute all sound')}
-            title={sound.audible ? t('Mute all sound') : t('Unmute all sound')}>
-            {sound.audible ? <Volume2 size={17}/> : <VolumeX size={17}/>}
-          </button>
-          <button className="replay-settings-open" aria-haspopup="dialog" aria-label={t('Court & sound')}
-            title={t('Court & sound')} onClick={() => open('settings')}>
-            <SlidersHorizontal size={16}/><span>{t('Court & sound')}</span>
+          <button className="replay-settings-open" aria-haspopup="dialog" aria-label={t('Configuration')}
+            title={t('Configuration')} onClick={() => open('settings')}>
+            <SlidersHorizontal size={17}/><span>{t('Configuration')}</span>
           </button>
         </div>
         {expanded && branch && <button className="replay-restore" onClick={restore}><RotateCcw size={16}/>{t('Original')}</button>}
@@ -400,11 +391,8 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
     {dialog === 'import' && <ImportDialog close={close} dropped={dropped}
       current={source === 'editor' && data.coverage === 'excerpt' ? bundle : undefined}
       append={next => { close(); extend(next); }} accept={accept}/>}
-    {dialog === 'tuning' && <Modal title={t('Camera and cuts')} onClose={close} actions={<>
-      <button className="secondary-button" onClick={close}>{t('Done')}</button>
-      <button className="primary-button inline" disabled={firstIncluded < 0} onClick={playAll}>{t('Play selection')}</button>
-    </>}>
-      <div className="replay-settings replay-cuts">
+    {(dialog === 'settings' || dialog === 'venue') && <ReplaySettings value={environment} change={changeVenue}
+      close={close} fallback={fallback} startOnVenue={dialog === 'venue'} play={firstIncluded < 0 ? undefined : playAll}>
         <VideoSettings bundle={bundle} cues={local} video={video} attach={attach} placement={placement} place={place}/>
         <EditControls value={tuning} change={tune} expanded estimates={hasProjections(cues?.data.points)} editor={!!cues?.data.editor}
           orbit={orbit ? dialogOrbit : undefined} changeOrbit={changeOrbit} changeCamera={changeCamera}/>
@@ -422,15 +410,13 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
         <strong role="status">{firstIncluded < 0 ? t('No playable shots in this selection') :
           pointCount(ranges.filter(parts => parts.length).length) + ' · ' +
           cutCount(ranges.reduce((sum, parts) => sum + parts.length, 0))}</strong>
-      </div>
-    </Modal>}
+    </ReplaySettings>}
     {dialog === 'export' && <ReplayExportDialog data={data} source={source} sha256={bundle.sha256} cues={cues}
       analysisName={analysisName} needCourt={needCourt} preset={preset} video={video}
       presetRecording={linkedForCut} placement={placement}
       span={span} orbit={orbit ? dialogOrbit : undefined} changeOrbit={changeOrbit} changeCamera={changeCamera}
       tuning={tuning} tune={tune} environment={environment} initialGuide={guide} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
-    {dialog === 'settings' && <ReplaySettings value={environment} change={changeVenue} close={close} fallback={fallback}/>}
-    {dialog === 'details' && <MatchDetails cues={cues} venue={venue} setVenue={() => open('settings')} data={data} sha256={bundle.sha256} source={source} index={current} selected={index} branch={branch}
+    {dialog === 'details' && <MatchDetails cues={cues} venue={venue} setVenue={() => open('venue')} data={data} sha256={bundle.sha256} source={source} index={current} selected={index} branch={branch}
       close={close} playAll={playAll} reset={clearMatch}/>}
   </main>;
 }

@@ -25,9 +25,9 @@ describe('canonical scene registry', () => {
     expect(VENUE_IDS.filter((id) => !isOutdoorVenue(id))).toEqual(['timber-hall', 'clay-stadium', 'covered-grass-arena']);
   });
 
-  it('keeps the Paris practice variant only on the indoor hard court and disables spectators there', () => {
-    const first = normalizeEnvironmentConfiguration({ venue: 'timber-hall', hardCourtStyle: 'paris', audience: 'full' });
-    expect(first).toMatchObject({ venue: 'timber-hall', hardCourtStyle: 'paris', audience: 'empty' });
+  it.each(['paris', 'air-hall'] as const)('keeps %s on the indoor hard court and disables spectators there', hardCourtStyle => {
+    const first = normalizeEnvironmentConfiguration({ venue: 'timber-hall', hardCourtStyle, audience: 'full' });
+    expect(first).toMatchObject({ venue: 'timber-hall', hardCourtStyle, audience: 'empty' });
     expect(normalizeEnvironmentConfiguration(first)).toEqual(first);
     for (const venue of VENUE_IDS.filter(id => id !== 'timber-hall')) {
       const next = normalizeEnvironmentConfiguration({ ...first, venue, audience: 'full' });

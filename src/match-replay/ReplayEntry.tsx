@@ -1,3 +1,4 @@
+import { StartPanel } from '../components/StartPanel';
 import { ArrowUpRight, FileUp, Play } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { MatchPackage } from '../../collaboration/match/decode.mjs';
@@ -131,30 +132,18 @@ export function ReplayEntry({ active, onRoute, children }: {
           else clear();
         }}>{t('Cancel')}</button>
       </section> :
-      <section className="replay-start">
-        <div className="replay-start-copy">
-          <h1>{t('Match replay')}</h1>
-          {transfer === 'failed' && <p role="alert">{t('Could not open this replay')} · {t('Reopen the match from the original tab or choose an analysis file here.')}</p>}
-          {demo === 'failed' && <p role="alert">{t('Could not open this replay')}</p>}
-          {agent === 'failed' && <p role="alert">{t('Agent import failed. No match was opened.')}</p>}
-          <button type="button" className="replay-start-import" onClick={() => clear(true)}>
-            <FileUp size={22}/><strong>{t('Upload JSON')}</strong><ArrowUpRight size={20}/>
-          </button>
-          <button type="button" aria-label={t('Open demo')} onClick={() => { setTransfer(null); setDemo('loading'); }}>
-            <Play size={20}/><strong>{t('Open demo')}</strong><span>{t('Paris practice')}</span>
-          </button>
-          <small>{t('Drop a match analysis here. Files stay on this device.')}</small>
-        </div>
-        <svg className="replay-start-court" viewBox="0 0 310 250" aria-hidden="true" fill="none">
-          <path fill="currentColor" fillOpacity=".045" d="M14 216 104 38H207L297 216Z"/>
-          <g stroke="currentColor" strokeWidth="1.6" strokeLinejoin="miter">
-            <path d="M14 216 104 38H207L297 216ZM49 216 117 38M262 216 194 38M79 137H232M110 57H201M155.5 57V137"/>
-            <path d="M51 85H260M51 78V92M260 78V92" strokeWidth="3"/>
-          </g>
-          <g stroke="var(--accent)" strokeWidth="2"><path d="M55 189Q141 14 216 122"/><path strokeDasharray="4 5" d="M216 122Q229 88 252 79"/></g>
-          <g fill="var(--accent)"><circle cx="55" cy="189" r="5"/><circle cx="216" cy="122" r="5"/></g>
-        </svg>
-      </section>}
+      <StartPanel mode="replay" title={t('Match replay')}>
+        {transfer === 'failed' && <p role="alert">{t('Could not open this replay')} · {t('Reopen the match from the original tab or choose an analysis file here.')}</p>}
+        {demo === 'failed' && <p role="alert">{t('Could not open this replay')}</p>}
+        {agent === 'failed' && <p role="alert">{t('Agent import failed. No match was opened.')}</p>}
+        <button type="button" className="start-primary" onClick={() => clear(true)}>
+          <FileUp size={22}/><strong>{t('Upload JSON')}</strong><ArrowUpRight size={20}/>
+        </button>
+        <button type="button" aria-label={t('Open demo')} onClick={() => { setTransfer(null); setDemo('loading'); }}>
+          <Play size={20}/><strong>{t('Open demo')}</strong>
+        </button>
+        <small>{t('Drop a match analysis here. Files stay on this device.')}</small>
+      </StartPanel>}
     {upload?.request ? <AgentImport request={upload.request} close={() => clear()} accept={accept}/> :
       upload && <ImportDialog close={() => clear()} dropped={upload.file} accept={accept}/>}
   </main>;

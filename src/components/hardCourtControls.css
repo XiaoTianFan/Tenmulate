@@ -37,18 +37,16 @@
   padding: 2px;
   height: 42px;
   border: 2px solid transparent;
-  border-radius: 7px;
   cursor: pointer;
 }
 @media (hover: hover) {
   .hard-color-presets button:hover { border-color: #637583; background: transparent; }
 }
-.hard-color-presets button[aria-pressed=true] { border-color: var(--accent, #ecf54a); background: transparent; }
+.hard-color-presets button[aria-pressed=true] { border-color: var(--accent, #d7ef64); background: transparent; }
 .hard-color-presets button > span {
   display: grid;
   place-items: center;
   height: 100%;
-  border-radius: 3px;
 }
 .hard-color-presets i {
   display: block;
@@ -77,7 +75,6 @@
   margin-top: 5px;
   padding: 0 4px;
   border: 1px solid #374954;
-  border-radius: 6px;
   color: #8fa3b2;
   background: #080f16;
   font: 13px ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -96,8 +93,8 @@
 }
 .hard-color-field input[type=color]:focus-visible { outline: none; }
 .hard-color-field input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
-.hard-color-field input[type=color]::-webkit-color-swatch { border: 1px solid #ffffff3b; border-radius: 4px; }
-.hard-color-field input[type=color]::-moz-color-swatch { border: 1px solid #ffffff3b; border-radius: 4px; }
+.hard-color-field input[type=color]::-webkit-color-swatch { border: 1px solid #ffffff3b; }
+.hard-color-field input[type=color]::-moz-color-swatch { border: 1px solid #ffffff3b; }
 .hard-colors .hard-color-field .hard-color-hex {
   width: 100%;
   height: 38px;

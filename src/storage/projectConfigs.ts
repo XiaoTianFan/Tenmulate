@@ -1,7 +1,7 @@
 import type { CameraPositionPresetV1, PerspectivePresetV1, PracticePreferencesV1 } from './appStorage.ts';
 import { SHOT_CAMERA_RANGES } from '../domain/cameraRanges.ts';
 import { normalizeHardCourtColors } from '../domain/hardCourtColors.ts';
-import { VENUE_IDS } from '../domain/environment.ts';
+import { isPracticeHall, VENUE_IDS } from '../domain/environment.ts';
 
 export const PROJECT_CONFIGS_ENDPOINT = '/__tenmulate/project/configs';
 export const PRACTICE_CATEGORIES = ['Quick Rally', 'Return Practice', 'Serve & Volley', 'Net & Overhead'] as const;
@@ -39,7 +39,7 @@ export function validatePracticeConfig(value: unknown): PracticePreferencesV1 {
   const environment = fields(v.environment, ['lightDirection', 'lightIntensity', 'timeOfDay', 'weatherIntensity', 'windDirection', 'windSpeedMps']);
   if (!VENUE_IDS.includes(environment.venue as typeof VENUE_IDS[number]) || !['empty','half','full'].includes(String(environment.audience))
     || environment.hardCourtColors !== undefined && !normalizeHardCourtColors(environment.hardCourtColors)
-    || environment.hardCourtStyle !== undefined && (environment.hardCourtStyle !== 'paris' || environment.venue !== 'timber-hall' || environment.audience !== 'empty')
+    || environment.hardCourtStyle !== undefined && (!isPracticeHall(environment.hardCourtStyle) || environment.venue !== 'timber-hall' || environment.audience !== 'empty')
     || !['day','golden-hour','night','indoor-neutral','indoor-warm','indoor-bright'].includes(String(environment.lighting))
     || !['clear','overcast','rain'].includes(String(environment.weather))) throw new Error('Invalid environment configuration.');
   if (!record(v.rallyShot) || !['groundstroke','drop-shot','volley','overhead','lob'].includes(String(v.rallyShot.type))

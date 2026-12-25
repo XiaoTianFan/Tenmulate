@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { browserOptions, browserRequest, registerReplayTools } from '../src/match-replay/browserTools';
 import { createReplayAgent } from '../src/match-replay/replayAgent';
+import { homeOrbit, parisHomeOrbit } from '../src/match-replay/orbit';
 import { inspectRender } from '../src/match-replay/agentPlan';
 import { sampleMatch } from './fixtures/replay';
 
@@ -19,6 +20,22 @@ function browser() {
 const request = { sha256: sampleMatch.sha256, viewer: 'B', layout: 'comparison' };
 
 describe('browser tools on the empty match page', () => {
+  it('selects the requested hall and its camera even if the page used a different hall', () => {
+    for (const [venue, orbit] of [['practice-hall-1', parisHomeOrbit], ['practice-hall-2', homeOrbit]] as const) {
+      const input = browserRequest({ ...request, layout: 'court', venue });
+      const opts = browserOptions(input, sampleMatch.data.players, sampleMatch.data.points.length);
+      const { selection, summary } = inspectRender(sampleMatch, opts, undefined, venue === 'practice-hall-2');
+      expect(summary.options.venue).toBe(venue);
+      expect(selection.orbit).toEqual(orbit);
+      expect(selection.camera).toMatchObject({ splitStep: .25, footwork: .25 });
+      const still = { ...opts, layout: 'pov', camera: { ...opts.camera, splitStep: 0, footwork: 0 } };
+      expect(inspectRender(sampleMatch, still).selection.camera).toMatchObject({ splitStep: 0, footwork: 0 });
+      expect(() => inspectRender(sampleMatch, { ...opts, venue: 'bad-venue' })).toThrow();
+    }
+    expect(() => browserRequest({ ...request, venue: 'https://example.invalid' })).toThrow();
+    expect(() => browserRequest({ ...request, layout: 'diagram', venue: 'practice-hall-2' })).toThrow();
+  });
+
   it('uses player slots and the shared inspector with explicit timing, cut and speed', () => {
     const r = browserRequest({ ...request, first: 4, layout: 'comparison', retainTiming: true, speed: .75 });
     const custom = browserOptions(r, ['left', 'right'], 8);

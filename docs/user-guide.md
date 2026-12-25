@@ -148,7 +148,9 @@ per set or the number of sets switches that setup to complete sets.
 
 Drills rehearse a sequence of **your shots**, with opponent feeds/returns and
 movement between views. Choose an existing drill and **Edit drill**, or select
-**Create new drill**. A fresh editor with no recovered draft is blank.
+**Create new drill**. Opening **Editor** directly offers **Create new drill**
+and **Go to Drills** unless a draft is available. Select a shot in the left
+column to start the preview.
 
 Open **Venue & court colors** in the drill library or editor to choose the court,
 surface and lighting. Hard courts include the [same color controls](#adjust-hard-court-colors).
@@ -299,17 +301,16 @@ synchronized at contact.
 
 ## Video Comparison
 
-Open **Video Comparison** beside Quick Practice, Drills and Editor. Click the empty
-video zone to choose local videos, or drop up to nine clips onto the page. A vacant
-slot remains to the right of the loaded clips for adding more; at nine clips it
-shows the limit until a clip is removed. Files are read on your device and
+Open **Video Comparison** and select **Choose videos**, or drop up to nine
+clips onto the page. Use **Add videos** to the right of the loaded clips to
+add more. At nine clips, remove a clip to free a slot. Files are read on your device and
 never uploaded. Each video initially displays its full image, including portrait
 clips. Drag a pane's grip to reorder it and its right edge to change
 its width. Arrow buttons also reorder panes; a focused grip or resize edge accepts
-the left/right arrow keys. Wide arrangements scroll horizontally. The video area
-uses the available lane height and adapts when the window is resized or the device
-rotates. Scroll down within the lanes to reach each clip's thumbnails and controls;
-the shared playback controls stay visible below the lanes.
+the left/right arrow keys. Wide arrangements scroll horizontally. Each pane
+adapts to the picture's aspect ratio. Tall clips can fill the lane height.
+Scroll down within the lanes for clip controls. Shared playback controls
+stay visible below the lanes.
 
 Use the **Mirror video horizontally** button beside a clip's close button to flip
 that video and its thumbnail images left to right, for example to compare
@@ -773,7 +774,7 @@ playback speeds. Changing measurement inputs removes the option until re-estimat
 
 Open [**Match Replay**](https://tenmulate.xiaotianfanx.com/match-replay).
 The page starts empty. Choose **Upload JSON** for your own analysis or
-**Open demo** for nine points and 58 estimated shots from Paris practice.
+**Open demo** for nine points and 58 estimated shots.
 In the demo, try **Point 2**, shot three, for the forehand volley. Exporting
 the demo requires a separate confirmation and the movie carries a demo label.
 **Close match** returns to the two choices. Failed imports leave the sample closed.
@@ -789,7 +790,7 @@ Choose **Play all** to start at the first playable point in your selection. On a
 **Match details** with the information icon to find **Play all**. Turn
 **Play next point** off to stop at the end of each point.
 
-![Player A approaching the net for the forehand volley on point two in the Paris practice hall](images/match-replay.jpg)
+![Player A approaching the net for the forehand volley on point two in Practice Hall 1](images/match-replay.jpg)
 
 ### Open a reviewed analysis
 
@@ -841,6 +842,9 @@ latest complete file instead.
 
 ### Set the pace and view
 
+Open **Configuration** at the upper right of the court. On a small screen,
+use the sliders icon. Choose **Camera and cuts**, **Venue** or **Sound**.
+
 In **Camera and cuts**, set the first and last points, minimum rally length and
 playback speed. **Play selection** starts the same cut used by the exporter.
 
@@ -858,11 +862,11 @@ Try 110–125% for quicker responses without extra zoom.
 - **Attention** adjusts the relative pull of the **Ball**, **Opponent**
   and **Landing target**. Each starts at 100%. The balance shifts during
   preparation, contact and flight. A target needs a supported landing.
-- **Movement** starts at 0% on both sliders. **Split step** lifts the view
+- **Movement** starts at 25% on both sliders. **Split step** lifts the view
   and dips it on landing around the opponent’s strike. **Footwork** adds
   a rhythmic rise and directional sway while your player moves between
   positions. Recorded steps take priority over inferred timing. The camera
-  settles when the player stops.
+  settles when the player stops. Set either slider to 0% to turn it off.
 - To compare, open **Full points** in the demo as Player A. Play point 1
   with one slider at 100% and the other at 0%. Watch the net at 1.7–1.9 s
   for the split or 2–3 s for the steps. Try 30% for a lighter effect.
@@ -906,10 +910,10 @@ Neither changing the camera nor enabling estimates changes the score or stats.
   to follow a recorded ball track. **Estimated positions** means the models
   use adjacent hits, the ball at contact or a stationary baseline stance.
   A missing first-person view stays unavailable for playback and export.
-- Open **Court & sound** with the sliders icon beside the speaker. Preview
-  indoor or outdoor hard, clay and grass courts, or the Paris practice hall.
-  Choose lighting, direction, intensity and spectator seating. The Paris
-  hall has no spectator stands. For a hard surface, choose a preset or adjust
+- Open **Configuration → Venue**. Choose **Practice Hall 1** for the
+  truss roof, **Practice Hall 2** for the air dome, or one of the six
+  other courts. Choose lighting, direction, intensity and spectator seating
+  where available. Neither practice hall has stands. On hard courts you can adjust
   [both court colors](#adjust-hard-court-colors) live, including while paused.
   Outdoors, set a time from 05:00 to 23:00
   in 15-minute steps, weather, wind speed and direction. **Done** closes
@@ -920,9 +924,9 @@ Neither changing the camera nor enabling estimates changes the score or stats.
   venue's colors without resetting the time or other scene settings. In
   [portrait view](images/court-colors-phone.jpg), the court stays above
   the settings panel as you scroll.
-- Press **Play** to hear both rackets and known bounces. The speaker button
-  mutes or restores sound. Under **Court & sound → Sound**, adjust contact,
-  bounce, ambience and crowd levels. These controls also apply to practice
+- Press **Play** to hear both rackets and known bounces. In
+  **Configuration → Sound**, mute or restore all sound, or adjust
+  contact, bounce, ambience and crowd levels. These controls also apply to practice
   and drills during this visit. Seeking is silent until you play again.
 - Toggle **Trajectory** to show or hide the line. The ball stays visible
   wherever its position is known. A ring marks each known landing and
@@ -959,7 +963,7 @@ Neither changing the camera nor enabling estimates changes the score or stats.
    timeline. A source mismatch stops export before the first frame.
    For **Editor cut** choose the exact MP4 linked to the cues instead. The
    video can retain its approved scorecards. An arbitrary edit cannot be used.
-   For the Paris example, use the original 112-second practice excerpt.
+   For the built-in demo, use the original 112-second practice excerpt.
    The recording stays on your device. An attached video is preselected
    for its matching cut. Switching clocks requires the corresponding file.
    **Include racket and bounce sounds** follows your replay sound setting.
@@ -1072,9 +1076,11 @@ In the [hard](images/outdoor-hard.jpg), [clay](images/outdoor-clay.jpg) and
 launch speed in km/h for either side. Slowing playback keeps the same
 reading. The [indoor courts](images/indoor-courts.jpg) use hall lighting.
 
-Choose **Paris practice hall · Hard** in practice setup for the indoor hard
-court with green curtains and overhead trusses. You can save the venue with
-your session or [look around the hall](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=paris-practice&camera=corner).
+Two indoor hard courts are available in practice setup, drills, the editor
+and Match Replay. You can save the venue with your practice session.
+
+- [**Practice Hall 1**](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=paris-practice&camera=corner) has green curtains and overhead trusses.
+- [**Practice Hall 2**](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=air-hall&camera=corner) puts the blue court under an air-supported roof with indirect lighting. The nets on either side separate the neighboring courts.
 
 [Inspect all courts](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=clay-sunset-arena&quality=performance&audience=full&camera=corner).
 Drag to look around, then pinch or use the wheel to zoom. Choose a camera

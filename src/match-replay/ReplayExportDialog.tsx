@@ -201,10 +201,10 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
     <div className="replay-import replay-export">
       <div className={'replay-source' + (demo ? ' is-demo' : '')}>
         <strong>{replayTitle(source)} · {pointCount(count)}</strong>
-        <small>{data.analysisId} · {t('Revision {n}', { n: data.revision })} · {sha256.slice(0, 12)}</small>
+        {!demo && <small>{data.analysisId} · {t('Revision {n}', { n: data.revision })} · {sha256.slice(0, 12)}</small>}
         {demo && !progress && !result && <label className="check-row">
           <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/>
-          {t('Export the Paris demo')}
+          {t('Export the demo')}
         </label>}
       </div>
       {progress ? <div className="replay-encoding">
@@ -289,7 +289,7 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
         {!diagram && !(stacked && audio) && (hasImpacts
           ? <label className="check-row"><input type="checkbox" checked={!!settings.effects}
               onChange={e => patch({ effects: e.target.checked })}/>{t('Include racket and bounce sounds')}</label>
-          : <small>{t('Raise contact or bounce volume in Court & sound to include effects.')}</small>)}
+          : <small>{t('Raise the contact or bounce volume under Configuration → Sound to include effects.')}</small>)}
         {diskAvailable() && <label className="check-row"><input type="checkbox" checked={direct}
           onChange={() => { setDirect(!direct); setError(''); }}/>{t('Save directly to disk for longer videos')}</label>}
         <div className="replay-export-summary">

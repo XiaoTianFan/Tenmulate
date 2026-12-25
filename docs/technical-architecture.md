@@ -634,9 +634,16 @@ Orbit constraints keep the lens inside the venue. First person needs only
 the opponent. A camera change during inspection preserves source time.
 
 Extra travel, acceleration and stroke speed are scoped to
-replay. Normal practice keeps its movement limits. The optional Paris hall
-uses the indoor hard court with a procedural enclosure, so the court scale
-and replay coordinate transform stay unchanged. Camera motion changes the immutable
+replay. Normal practice keeps its movement limits. The two practice halls
+share the indoor hard court, its anchors, net and coordinate transform.
+`hardCourtStyle` preserves the original `paris` key for Practice Hall 1.
+`air-hall` selects Practice Hall 2. The scene manager waits for the selected
+enclosure before export, even when both choices share the same base court.
+The dome uses an elliptical orbit boundary and pulls a low sideline camera
+inside the chairs. Its neighboring courts are scenery. Hiding the roof for
+the overhead view also hides hanging lights and divider nets.
+
+Camera motion changes the immutable
 orbit state in a ref. That invalidates one paused frame without advancing
 either player's clock or duplicating the scene.
 
@@ -814,8 +821,9 @@ Failed verification leaves the agent in control so it can correct the input.
 | `projections` | Optional boolean. Enable only by request with local cues. The default uses reviewed tracks. |
 | `actor`, `stroke` | `both`, `viewer` or `opponent`. `all`, `serve`, `return`, `forehand`, `backhand`, `volley` or `overhead`. Filters apply only to highlights. |
 | Output | Width 640, 960, 1280 or 1920, 30 or 60 fps, 0.25–2× speed. Audio requires a comparison at 1×. |
-| `camera` | Eye height 1.1–2.3 m, setback 0–2.5 m, horizontal field 50–135° or 0 for automatic, tracking 0–1.25 (default 1). Optional `ballFocus`, `opponentFocus` and `targetFocus` are 0–2 (default 1). Optional `splitStep` and `footwork` are 0–1 (default 0). |
+| `camera` | Eye height 1.1–2.3 m, setback 0–2.5 m, horizontal field 50–135° or 0 for automatic, tracking 0–1.25 (default 1). Optional `ballFocus`, `opponentFocus` and `targetFocus` are 0–2 (default 1). Optional `splitStep` and `footwork` are 0–1 (each defaults to 0.25). Zero disables the corresponding motion. |
 | `videoBelow` | Optional boolean for comparison and diagram layouts. True places the verified video under the reconstruction. |
+| `venue` | Optional for 3D and first-person layouts. Use `practice-hall-1`, `practice-hall-2` or one of the six `VENUE_IDS`. An explicit choice applies only to the request. It leaves saved settings and match data intact. Omit for diagrams. |
 | `orbit` | Optional in court views. Target `x` ±9 m and `z` ±18 m, `azimuth` ±180°, `elevation` 1–86°, `radius` 1.5–29 m. An optional `fov` locks the horizontal lens at 35–135° independently of `camera.fov`. Omit `orbit` for home framing. |
 
 `render` checks media bytes before encoding. `cancel(key)` interrupts the

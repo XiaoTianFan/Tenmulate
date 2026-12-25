@@ -24,7 +24,7 @@ export type ClipMotion = {
   tracks: MotionTrack[]; pose: PoseAnalysis; view: MotionVisibility;
   trail: number; joints: string[]; plots: MotionPlot[];
 };
-export const COLORS = ['#f6e62d', '#46d9ff', '#f78ac8', '#8be090', '#ffb565', '#c4a1ff'];
+export const COLORS = ['#d7ef64', '#46d9ff', '#f78ac8', '#8be090', '#ffb565', '#c4a1ff'];
 export const JOINTS: Record<string, { name: string; points: [number, number, number] }> = {
   leftElbow: { name: 'Left elbow', points: [5, 7, 9] }, rightElbow: { name: 'Right elbow', points: [6, 8, 10] },
   leftKnee: { name: 'Left knee', points: [11, 13, 15] }, rightKnee: { name: 'Right knee', points: [12, 14, 16] },

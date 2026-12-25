@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n/locale';
 import { prepareRender } from './agentPlan';
+import { courtLabel } from '../domain/venueSelection';
+import { renderCourt, renderVenueId } from './replayEnvironment';
 import { browserOptions, needsMovie, type BrowserRequest } from './browserTools';
 import { cutName, filterName } from './EditControls';
 import { readAgentSource } from './replayAgent';
@@ -60,7 +62,7 @@ export function AgentImport({ request: r, accept, close }: {
         await verifyRecording(recording, plan.editor ?? bundle.data.recording, job.signal, () => {}, editor);
         job.signal.throwIfAborted();
       }
-      accept(bundle, 'agent', undefined, host.cues, { selection, point: plan.segments[0].point, recording }, analysisName);
+      accept(bundle, 'agent', undefined, host.cues, { selection, point: plan.segments[0].point, recording, environment: renderCourt(environment, r.venue) }, analysisName);
     } catch {
       if (!job.signal.aborted) { setError(failure); task.current = null; setReading(false); }
     }
@@ -77,6 +79,7 @@ export function AgentImport({ request: r, accept, close }: {
         <small>{t('Points')} {r.first}–{r.last ?? t('End of match')}
           {r.cut === 'highlights' && ' · ' + filterName(r.actor, r.stroke)}
           {r.retainTiming && r.layout !== 'diagram' && ' · ' + t('Timing diagram')}</small>
+        {r.venue && <small>{t(courtLabel(renderVenueId(r.venue)))}</small>}
         {stacked && <small>{r.videoBelow ? t('Video below') : t('Video above')}</small>}
         {r.projections && <small>{t('Include less certain estimates from replay cues')}</small>}
         {r.orbit && <small>{t('3D camera')} · {r.orbit.azimuth}° / {r.orbit.elevation}° · {r.orbit.radius + ' m'}

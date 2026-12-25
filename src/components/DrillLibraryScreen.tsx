@@ -4,11 +4,10 @@ import { SaveCancelled } from '../storage/savePolicy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, FileUp, PencilLine, Play, Trash2 } from 'lucide-react';
 import { rhythmFromLegacyInterval } from '../engine/session/rhythm';
-import { PLAYER_DRILLS } from '../content/playerDrills';
+import { newDrill, uniqueTitle } from '../app/newDrill';
 import { copyPlayerDrill, parsePlayerDrillJson } from '../content/playerMigration';
 import type { DrillDefinitionV2, OpponentHand } from '../content/types';
 import { playerDrillForHand } from '../content/playerHandedness';
-import { drillNameKey } from '../storage/projectCatalog';
 import { PlayerHandControls } from './PlayerHandControls';
 import { RangeField } from './RangeField';
 import { downloadDrill } from '../content/validation';
@@ -62,17 +61,7 @@ export function DrillLibraryScreen({ environment, surface, onCourtChange, route,
     }, 100);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [selected, validSet, rhythm, interval, movement, repetitions, restSeconds, onPrepare, prepareKey]);
-  const uniqueTitle = (base: string) => {
-    let title = base, suffix = 2;
-    while (drills.some(drill => drillNameKey(drill.title) === drillNameKey(title))) {
-      const ending = ' ' + suffix++; title = base.slice(0, 100 - ending.length) + ending;
-    }
-    return title;
-  };
-  const createNew = () => {
-    const source = copyPlayerDrill(playerDrillForHand(PLAYER_DRILLS[0]!, playerHand));
-    onEdit({ ...source, title: uniqueTitle(t('New drill')), description: '', events: [], defaultRepetitions: 1 });
-  };
+  const createNew = () => onEdit(newDrill(drills, playerHand));
   const importFile = async (file?: File) => {
     if (!file) return;
     setBusy(true);
@@ -128,7 +117,7 @@ export function DrillLibraryScreen({ environment, surface, onCourtChange, route,
             <button className="primary-button" type="button" disabled={busy || !validSet || !selected.events.length} onClick={() => onRun(selected, rhythm, interval, movement, { repetitions, restSeconds })}><Play size={17}/> {t("Run drill")}</button>
             <button className="secondary-button full-width" type="button" disabled={busy} onClick={() => onEdit(selected)}><PencilLine size={16}/> {t("Edit drill")}</button>
             <button className="secondary-button full-width" type="button" disabled={busy} onClick={() => {
-              const copy = copyPlayerDrill(selected); onEdit({ ...copy, title: uniqueTitle(t('Copy of {0}', { '0': selected.title })) });
+              const copy = copyPlayerDrill(selected); onEdit({ ...copy, title: uniqueTitle(drills, t('Copy of {0}', { '0': selected.title })) });
             }}><Copy size={16}/> {t("Make editable copy")}</button>
             <button className="text-action centered" type="button" onClick={() => downloadDrill(selected)}><Download size={15}/> {t("Export JSON")}</button>
             <button className="danger-action" type="button" disabled={busy || inProject && !writable} onClick={() => void remove()}><Trash2 size={15}/> {t("Delete drill")}</button>

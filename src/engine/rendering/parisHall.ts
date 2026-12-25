@@ -2,24 +2,9 @@ import * as T from 'three';
 
 type Coordinates = [number, number, number];
 
-/** The dark green practice enclosure used for the comparison film.
- * Keep the registered regulation floor, filtered weave and tape from the
- * indoor hard court. Everything else is built locally, with no texture fetch. */
 export function installParisHall(root: T.Group, performance: boolean) {
-  root.traverse((object) => {
-    if (!(object instanceof T.Mesh || object instanceof T.Sprite || object instanceof T.Line)) return;
-    if (
-      object.userData.surfaceRole ||
-      object.userData.role === 'filtered-net' ||
-      object.name === 'Net cable, headband and centre strap'
-    )
-      return;
-    object.visible = false;
-    // Old roof meshes must stay hidden when leaving the overhead editor.
-    delete object.userData.arenaPart;
-  });
   const group = new T.Group();
-  group.name = 'Paris practice hall';
+  group.name = 'Practice Hall 1';
   group.userData.arenaPart = 'roof';
   root.add(group);
   const mats: Record<number, T.MeshBasicMaterial> = {};

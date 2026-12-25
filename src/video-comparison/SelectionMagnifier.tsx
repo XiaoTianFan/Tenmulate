@@ -102,7 +102,7 @@ export function SelectionMagnifier({
     context.lineWidth = 3.5;
     context.lineCap = 'round';
     context.stroke();
-    context.strokeStyle = '#f8e92e';
+    context.strokeStyle = '#d7ef64';
     context.lineWidth = 1.5;
     context.lineCap = 'butt';
     context.stroke();

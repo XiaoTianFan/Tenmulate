@@ -1,14 +1,15 @@
-import { MapPin, RotateCcw, Volume2, VolumeX } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
+import { MapPin, RotateCcw, Scissors, Volume2, VolumeX } from 'lucide-react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { HardCourtControls } from '../components/HardCourtControls';
 import { Modal } from '../components/Modal';
 import {
-  isOutdoorVenue, VENUE_LABELS, type AudienceOccupancy, type EnvironmentConfiguration,
+  isOutdoorVenue, type AudienceOccupancy, type EnvironmentConfiguration,
   type LightingPreset, type WeatherCondition,
 } from '../domain/environment';
 import { practiceAudio } from '../engine/audio/AudioCueEngine';
 import { useAudioSettings } from '../hooks/useAudioSettings';
 import { t } from '../i18n/locale';
+import { courtLabel } from '../domain/venueSelection';
 import { clockLabel, courtId, courtIds, courtMaterial, lightingPreset, switchCourt, timePreset, type ReplayCourtId } from './replayEnvironment';
 
 type EnvironmentProps = {
@@ -16,7 +17,7 @@ type EnvironmentProps = {
   change: (value: EnvironmentConfiguration) => void;
 };
 
-export const venueName = (id: ReplayCourtId) => id === 'paris' ? t('Paris practice hall · Hard') : t(VENUE_LABELS[id]);
+export const venueName = (id: ReplayCourtId) => t(courtLabel(id));
 
 function Range({ name, value, min, max, step, text, change, disabled }: {
   name: string; value: number; min: number; max: number; step: number; text: string;
@@ -52,7 +53,7 @@ function CourtOptions({ value: env, change }: EnvironmentProps) {
         </select>
       </label>
       <label>{t('Audience')}
-        <select value={env.audience} disabled={env.hardCourtStyle === 'paris'}
+        <select value={env.audience} disabled={!!env.hardCourtStyle}
           onChange={e => patch({ audience: e.target.value as AudienceOccupancy })}>
           <option value="empty">{t('Empty')}</option><option value="half">{t('Half seated')}</option>
           <option value="full">{t('Fully seated')}</option>
@@ -110,21 +111,26 @@ function SoundOptions({ empty }: { empty: boolean }) {
   </>;
 }
 
-export function ReplaySettings({ value, change, close, fallback }: EnvironmentProps & {
-  close: () => void; fallback: ReplayCourtId;
+export function ReplaySettings({ value, change, close, fallback, startOnVenue, play, children }: EnvironmentProps & {
+  close: () => void; fallback: ReplayCourtId; startOnVenue: boolean; play?: () => void; children: ReactNode;
 }) {
-  const [sound, setSound] = useState(false);
-  return <Modal title={t('Court & sound')} onClose={close} actions={<>
-    {!sound && <button className="secondary-button" onClick={() => change(switchCourt(fallback))}>
+  const [section, setSection] = useState<'edit' | 'venue' | 'sound'>(startOnVenue ? 'venue' : 'edit');
+  return <Modal title={t('Configuration')} onClose={close} actions={<>
+    {section === 'venue' && <button className="secondary-button" onClick={() => change(switchCourt(fallback))}>
       <RotateCcw size={15}/>{t('Reset court')}</button>}
-    <button className="primary-button inline" onClick={close}>{t('Done')}</button>
+    <button className={section === 'edit' ? 'secondary-button' : 'primary-button inline'} onClick={close}>{t('Done')}</button>
+    {section === 'edit' && <button className="primary-button inline" disabled={!play} onClick={play}>{t('Play selection')}</button>}
   </>}>
     <div className="replay-settings">
-      <div className="replay-segments" role="group" aria-label={t('Replay settings')}>
-        <button aria-pressed={!sound} onClick={() => setSound(false)}><MapPin size={15}/>{t('Venue')}</button>
-        <button aria-pressed={sound} onClick={() => setSound(true)}><Volume2 size={16}/>{t('Sound')}</button>
+      <div className="replay-segments replay-sections" role="group" aria-label={t('Replay settings')}>
+        <button aria-pressed={section === 'edit'} onClick={() => setSection('edit')}><Scissors size={15}/>{t('Camera and cuts')}</button>
+        <button aria-pressed={section === 'venue'} onClick={() => setSection('venue')}><MapPin size={15}/>{t('Venue')}</button>
+        <button aria-pressed={section === 'sound'} onClick={() => setSection('sound')}><Volume2 size={16}/>{t('Sound')}</button>
       </div>
-      {sound ? <SoundOptions empty={value.audience === 'empty'}/> : <CourtOptions value={value} change={change}/>}
+      <div key={section} className="replay-section-body">
+        {section === 'edit' ? children : section === 'venue' ? <CourtOptions value={value} change={change}/> :
+          <SoundOptions empty={value.audience === 'empty'}/>}
+      </div>
     </div>
   </Modal>;
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Crosshair, Download, Link2, Pause, Play, Plus, SkipBack, SkipForward, X } from 'lucide-react';
+import { StartPanel } from '../components/StartPanel';
+import { ArrowUpRight, Crosshair, Download, FileVideo, Link2, Pause, Play, Plus, SkipBack, SkipForward, X } from 'lucide-react';
 import { AppHeader, type AppRoute } from '../components/AppHeader';
 import { t } from '../i18n/locale';
 import { ComparisonPane } from './ComparisonPane';
@@ -155,6 +156,12 @@ export function VideoComparisonScreen({ active, onRoute }: { active: boolean; on
         onChange={event => { addFiles(Array.from(event.target.files ?? [])); event.target.value = ''; }}/>
       {notice ? <div className="comparison-notice" role="alert"><span>{t(notice)}</span><button aria-label={t('Dismiss')} onClick={() => setNotice('')}><X size={16}/></button></div> : null}
       <div className="comparison-lanes-viewport" ref={row}>
+        {!clips.length ? <StartPanel mode="comparison" title={t('Video Comparison')}>
+          <button type="button" className="start-primary" onClick={() => input.current?.click()}>
+            <FileVideo size={22}/><strong>{t('Choose videos')}</strong><ArrowUpRight size={20}/>
+          </button>
+          <small>{t('Drop up to 9 videos here. Files stay on this device.')}</small>
+        </StartPanel> :
         <div className="comparison-panes">
           {clips.map((clip, position) => {
             const frame = frameFor(clip);
@@ -174,21 +181,21 @@ export function VideoComparisonScreen({ active, onRoute }: { active: boolean; on
               onResize={width => update(clip.id, { width })} onMove={direction => move(clip.id, position + direction)} onDrag={drag} onDragEnd={() => {}}
               onCanvas={(id, canvas) => { if (canvas) canvases.set(id, canvas); else canvases.delete(id); }}/>
           })}
-          <button type="button" className={`comparison-add-slot${clips.length ? '' : ' is-empty'}`} disabled={clips.length >= 9}
+          <button type="button" className="comparison-add-slot" disabled={clips.length >= 9}
             aria-label={t(clips.length >= 9 ? 'Video limit reached' : 'Choose videos')} onClick={() => input.current?.click()}>
             <Plus size={30} strokeWidth={1.5}/>
-            <span>{t(clips.length >= 9 ? 'Remove a clip to add another.' : 'Drop videos or click to choose')}</span>
+            <span>{t(clips.length >= 9 ? 'Remove a clip to add another.' : 'Add videos')}</span>
             <small>{t('{count}/9 videos', { count: clips.length })}</small>
           </button>
-        </div>
+        </div>}
       </div>
     </section>
-    <footer className="comparison-transport">
+    {clips.length > 0 && <footer className="comparison-transport">
       <div className="comparison-transport-top"><div className="comparison-transport-buttons">
         <button aria-label={t('Previous synced frame')} disabled={!linked} onClick={() => seek(stepComparison(aligned, time, -1))}><SkipBack size={18}/></button>
         <button className="comparison-play" aria-label={t(playing ? 'Pause comparison' : 'Play comparison')} disabled={!linked || range.end <= range.start} onClick={() => { if (!playing && time >= range.end) setTime(range.start); setPlaying(!playing); }}>{playing ? <Pause size={21}/> : <Play size={21}/>}</button>
         <button aria-label={t('Next synced frame')} disabled={!linked} onClick={() => seek(stepComparison(aligned, time, 1))}><SkipForward size={18}/></button>
-        <button className="comparison-jump" disabled={!allAligned || range.start > 0 || range.end < 0} onClick={() => { pause(); setLinked(true); setTime(0); }}><Crosshair size={17}/>{t('Contact frame')}</button>
+        <button className="comparison-jump" title={t('Contact frame')} disabled={!allAligned || range.start > 0 || range.end < 0} onClick={() => { pause(); setLinked(true); setTime(0); }}><Crosshair size={17}/><span>{t('Contact frame')}</span></button>
       </div><output className="comparison-clock">{formatTime(time, true)}<small>{t('from contact')}</small></output>
       <div className="comparison-transport-options">
         <label className="comparison-global-speed"><span>{t('Playback speed')}</span>
@@ -204,7 +211,7 @@ export function VideoComparisonScreen({ active, onRoute }: { active: boolean; on
         {range.end > range.start && range.start <= 0 && range.end >= 0 ? <span className="comparison-zero" style={{ left: `${-range.start / (range.end - range.start) * 100}%` }} aria-hidden="true"/> : null}
       </div><span>{formatTime(range.end, true)}</span></div>
       <p role="status">{buffering ? t('Preparing synchronized frames…') : linked ? t('All clips follow contact time. Shorter clips hold at their edges. Sound is muted.') : allAligned ? t('Timelines unlinked. Adjust each clip independently, then link to compare.') : t('Set a contact frame in every clip to unlock synchronized playback.')}</p>
-    </footer>
+    </footer>}
     {exporting && active ? <ComparisonExportLoader pendingAnalysis={Object.values(analysis.statuses).some(status => !status.error)} clips={exportClips} rate={rate} previews={exportPreviews} onClose={() => { setExporting(false); setExportClips([]); setExportPreviews({}); }}/> : null}
   </main>;
 }

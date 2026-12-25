@@ -27,8 +27,11 @@ export function DrillTimeline({ drill, selectedId, onSelect, onInsert, onMove, o
   }} onDrop={event => drop(event, events.length)} onDragLeave={event => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropIndex(null);
   }}>
-    <div className="timeline-toolbar"><button type="button" className={`opening-chip${selectedId === 'launch' ? ' selected' : ''}`} onClick={() => onSelect('launch')}>{t("Opening · Opponent")} {drill.launch.ball.family === 'serve' ? t("serve") : t("feed")}</button>
-      {events.map((event, index) => event.openingFeed ? <button type="button" key={event.id} className={`opening-chip${selectedId === `opening:${event.id}` ? ' selected' : ''}`} onClick={() => onSelect(`opening:${event.id}`)}>{t("Opening before")} {index + 1}</button> : null)}
+    <div className="timeline-toolbar">
+      <div className="timeline-openings">
+        <button type="button" className={`opening-chip${selectedId === 'launch' ? ' selected' : ''}`} onClick={() => onSelect('launch')}>{t("Opening · Opponent")} {drill.launch.ball.family === 'serve' ? t("serve") : t("feed")}</button>
+        {events.map((event, index) => event.openingFeed ? <button type="button" key={event.id} className={`opening-chip${selectedId === `opening:${event.id}` ? ' selected' : ''}`} onClick={() => onSelect(`opening:${event.id}`)}>{t("Opening before")} {index + 1}</button> : null)}
+      </div>
       <strong>{drill.title}</strong><span>{events.length} {t("player shots")}</span>
       <button type="button" className="sequence-preview-button" disabled={previewDisabled && !playing} aria-pressed={playing} onClick={onPreview}>{playing ? <Square size={14}/> : <Play size={14}/>} {playing ? t("Stop preview") : t("Preview sequence")}</button></div>
     <div className="timeline-body">

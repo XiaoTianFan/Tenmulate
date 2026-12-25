@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { PracticeHall } from '../../domain/environment';
+import { venueHardCourtColors, type HardCourtRole } from '../../domain/hardCourtColors';
 import { COURT, type SurfaceId } from '../../domain/court';
 import { COURT_PAINT_GLSL } from './courtPaint';
 import { NET_SUN_GLSL } from './filteredNet';
@@ -179,7 +181,12 @@ type Override = { colorA: { value: THREE.Color }; colorB: { value: THREE.Color }
 
 /** An authored surface and a user-selected alternative share metre-scale
  * texture coordinates, independent of each venue export's UV layout. */
-export function dressSurface(material: THREE.MeshStandardMaterial, surface: SurfaceId, override?: Override, paris?: 'court' | 'runoff') {
+export function dressSurface(material: THREE.MeshStandardMaterial, surface: SurfaceId, override?: Override,
+  hall?: { id: PracticeHall; role: HardCourtRole }) {
+  const dome = hall?.id === 'air-hall';
+  const pigment = hall && (dome ? new THREE.Color(venueHardCourtColors('timber-hall', hall.id)[hall.role])
+    : hall.role === 'court' ? new THREE.Color(.064,.245,.171) : new THREE.Color(.084,.085,.103));
+  const paint = pigment ? `diffuseColor.rgb = vec3(` + pigment.toArray().join(',') + ');' : '';
   if (material.userData.courtDetail === surface) return;
   const atlasTexture = material.userData.courtDetail ? atlas! : acquireAtlas(material);
   material.userData.courtDetail = surface;
@@ -191,7 +198,7 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
        float lane = abs(fract(courtPoint.x / 2.74) - .5);
        float edge = max(.001, fwidth(courtPoint.x) / 5.48);
        diffuseColor.rgb *= .82 + .36 * smoothstep(.25 - edge, .25 + edge, lane);` : '';
-  material.customProgramCacheKey = () => 'court-surface-v4-' + surface + (paris ?? '') + (override ? '-alternative' : compact ? '-compact' : '');
+  material.customProgramCacheKey = () => 'court-surface-v4-' + surface + (hall ? hall.id + hall.role : '') + (override ? '-alternative' : compact ? '-compact' : '');
   material.onBeforeCompile = shader => {
     shader.uniforms.courtAtlas = { value: atlasTexture };
     if (surface === 'hard') shader.uniforms.hardCourtPigment = { value: pigments.get(material)! };
@@ -217,7 +224,7 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
       ` + shader.fragmentShader
       .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${NET_SUN_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        ${paris ? 'diffuseColor.rgb = ' + (paris === 'court' ? 'vec3(.064,.245,.171);' : 'vec3(.084,.085,.103);') : ''}
+        ${paint}
         vec2 grit = texture2D(courtAtlas, courtPoint * ${surface === 'grass' ? 'vec2(.46,.106)' : 'vec2(.46,.23)'}).rg - .5;
         vec2 coarse = texture2D(courtAtlas, courtPoint * vec2(.015,.0075)).rg - .5;
         float packedZ = .8 * courtPoint.y + 1.2 * (courtPoint.y - clamp(courtPoint.y, -10., 10.));
@@ -242,7 +249,17 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
         diffuseColor.rgb = mix(diffuseColor.rgb, chalk, paint);
         // Gentle bounce falloff. Local occlusion at equipment feet and wall
         // joints is batched separately so openings do not get a dark fringe.
-        ${paris ? `
+        ${dome ? `
+        // The apron runs directly into the neighbouring courts. Occlude
+        // benches, chair feet, net posts and the curved membrane skirt.
+        vec2 bench = max(vec2(0.),abs(courtAbs-vec2(8.37,2.7))-vec2(.18,1.26));
+        vec2 chair = max(vec2(0.),abs(courtAbs-vec2(8.04,0.))-vec2(.36,.95));
+        vec2 table = max(vec2(0.),abs(courtAbs-vec2(8.06,4.47))-vec2(.22,.23));
+        vec2 gear = max(vec2(0.),abs(courtAbs-vec2(7.89,3.14))-vec2(.09,.38));
+        float shade = min(.82,.08 + .5 * pow(smoothstep(15.,19.2,courtAbs.y),2.)
+          + .05 * cos(courtPoint.y * .88) + .4 * exp(-4.8 * length(bench))
+          + .45 * exp(-4. * length(chair)) + .31 * exp(-7. * length(table))
+          + .41 * step(0.,courtPoint.x*courtPoint.y) * exp(-9. * length(gear)) + .45 * exp(-8. * distance(courtAbs,vec2(6.4,0.))));` : hall ? `
         // Wall falloff and small contact shadows for the bench and posts.
         float shade = clamp(.066*smoothstep(4.6,10.,courtAbs.x)+.14*smoothstep(10.7,18.4,courtAbs.y)
           +.27*pow(smoothstep(7.4,9.74,courtAbs.x),5.)+.29*pow(smoothstep(17.3,18.7,courtAbs.y),3.)

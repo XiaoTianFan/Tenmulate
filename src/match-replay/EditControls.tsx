@@ -1,6 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { t } from '../i18n/locale';
-import { attentionKeys, defaultEye, movementKeys, trackingMax, type EyeSettings } from './camera';
+import { attentionKeys, defaultEye, defaultMovement, movementKeys, trackingMax, type EyeSettings } from './camera';
 import { actors, cuts, defaultEdit, strokes, type Edit } from './cuts';
 import { lensLimits, type Orbit } from './orbit';
 
@@ -118,7 +118,7 @@ export function EditControls({ value, change, expanded = false, estimates, edito
       <h4>{t('Movement')}</h4>
       <div className="replay-export-fields">
         {movementKeys.map((key, i) => <Scale key={key} name={[t('Split step'), t('Footwork')][i]}
-          low={0} high={1} step={.05} value={camera[key] ?? 0} display={Math.round(100 * (camera[key] ?? 0)) + '%'}
+          low={0} high={1} step={.05} value={camera[key] ?? defaultMovement[key]} display={Math.round(100 * (camera[key] ?? defaultMovement[key])) + '%'}
           change={v => eye({ [key]: v })}/>)}
       </div>
       <button className="replay-reset" type="button" onClick={() => change({ ...value, camera: defaultEye })}>

@@ -7,6 +7,7 @@ import { reconstruct, type ReplayFrame } from './timeline';
 import { timestamp } from './useReplayClock';
 import { Coverage } from './Coverage';
 import { TimingReview } from './TimingReview';
+import { courtId, courtLabel } from '../domain/venueSelection';
 import { replayView } from './reviewCues';
 
 export function AgentReview({ view, discard, takeOver }: { view: AgentView; discard: () => void; takeOver: () => void }) {
@@ -33,6 +34,7 @@ export function AgentReview({ view, discard, takeOver }: { view: AgentView; disc
           !prepared.selection.stacked ? (orbit ? t('3D only') : t('First person only')) :
           prepared.plan.editor ? (orbit ? t('Edit above 3D') : t('Edit above POV')) :
           (orbit ? t('Original above 3D') : t('Original above POV'))}</span>
+        {prepared.plan.coverage.selected > 0 && <span>{t(courtLabel(courtId(environment)))}</span>}
         {prepared.plan.editor && <span>{t('Editor cut')} · {prepared.plan.editor.sha256.slice(0, 10)}</span>}
         <span>{prepared.plan.width} × {prepared.plan.height} · {timestamp(prepared.plan.seconds * 1000, 1)}</span>
         <Coverage plan={prepared.plan}/>

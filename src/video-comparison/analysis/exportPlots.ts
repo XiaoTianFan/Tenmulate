@@ -36,7 +36,7 @@ export function drawExportPlots(ctx: CanvasRenderingContext2D, clip: ComparisonC
       ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(marker, graphTop); ctx.lineTo(marker, top + height - 3); ctx.strokeStyle = '#d5b96a'; ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(marker, graphTop); ctx.lineTo(marker + 3, graphTop + 3); ctx.lineTo(marker, graphTop + 6); ctx.lineTo(marker - 3, graphTop + 3); ctx.closePath(); ctx.fillStyle = '#d5b96a'; ctx.fill();
     }
-    ctx.beginPath(); ctx.moveTo(x(frame), graphTop); ctx.lineTo(x(frame), top + height - 3); ctx.strokeStyle = '#f6e62d'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x(frame), graphTop); ctx.lineTo(x(frame), top + height - 3); ctx.strokeStyle = '#d7ef64'; ctx.stroke();
   }
   ctx.restore();
 }

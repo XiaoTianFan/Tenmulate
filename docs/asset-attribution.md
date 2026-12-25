@@ -27,7 +27,7 @@ Source verification uses [@noble/hashes](https://github.com/paulmillr/noble-hash
 2.5.1, MIT, © Paul Miller ([license](../public/licenses/noble-hashes.txt)).
 Hashing reads local video chunks without uploading them.
 
-The [Paris practice demo](../src/match-replay/paris.json) uses estimated
+The [replay demo](../src/match-replay/paris.json) uses estimated
 trajectories fitted to the [2023 Paris Masters practice recording](https://www.youtube.com/watch?v=C4Gl-T2dtss).
 It contains anonymous A/B positions and estimated ball paths. The bundled
 practice models perform stock strokes at the supplied contact times. Recording
@@ -92,13 +92,19 @@ recorded or calibrated examples of every shot type.
 
 ## Venues and audience
 
-The Paris practice hall adapts the project's original comparison-render scene.
+Practice Hall 1 adapts the project's original comparison-render scene.
 `src/engine/rendering/parisHall.ts` builds the curtain folds, overhead structure,
 fixtures and court equipment procedurally. It uses the shared regulation court,
 net and lighting. No recording, image of an athlete or tournament artwork is
 part of the venue.
 
-Venues use original parameterized Blender geometry. Reference photography is not
+Practice Hall 2 is original procedural geometry in `airHall.ts`,
+`airHallFabric.ts` and `airHallFixtures.ts`. Two user-supplied indoor court
+views informed the proportions, lighting and fixtures. The hall dimensions
+are estimates. The playable court uses the shared regulation model.
+No images, video, player likenesses or audio from those recordings are bundled.
+
+The six base venues use original parameterized Blender geometry. Reference photography is not
 distributed as runtime imagery. Poly Haven's brushed-concrete material is CC0;
 source links, license and hashes are retained in the source records.
 

@@ -2,12 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { options, simulate } from '../src/match-replay/alternative';
 import { reconstruct } from '../src/match-replay/timeline';
 import { sampleMatch } from './fixtures/replay';
+import { courtLabel } from '../src/domain/venueSelection';
 import { isOutdoorVenue } from '../src/domain/environment';
 import {
-  clockLabel, courtId, courtIds, courtMaterial, defaultCourt, lightingPreset, storedCourt, switchCourt, timePreset, venueKey,
+  clockLabel, courtId, courtIds, courtMaterial, defaultCourt, lightingPreset, renderCourt, storedCourt, switchCourt, timePreset, venueKey,
 } from '../src/match-replay/replayEnvironment';
 
 describe('replay courts', () => {
+  it('keeps old saves and treats explicit render venues as one-off choices', () => {
+    const saved = storedCourt('timber-hall', JSON.stringify(switchCourt('paris')));
+    expect(courtLabel(courtId(saved))).toBe('Practice Hall 1');
+    const dome = renderCourt(saved, 'practice-hall-2');
+    expect(courtLabel(courtId(dome))).toBe('Practice Hall 2');
+    expect(storedCourt('paris', JSON.stringify(dome))).toEqual(dome);
+    expect(renderCourt(dome, 'practice-hall-1')).toEqual(saved);
+    expect(renderCourt(saved)).toBe(saved);
+    expect(courtId(saved)).toBe('paris');
+  });
+
   it('uses the match surface by default and keeps demo preferences separate', () => {
     expect(defaultCourt('hard', true)).toBe('paris');
     expect(defaultCourt('hard', false)).toBe('timber-hall');

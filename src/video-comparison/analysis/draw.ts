@@ -54,7 +54,7 @@ export function drawMotion(context: CanvasRenderingContext2D, motion: ClipMotion
     const joint = JOINTS[id], signal = jointSignal(pose, index, id), value = signal.values[frame - pose.start], point = joint && sampleAt(pose, frame, joint.points[1]);
     if (!Number.isFinite(value) || !point) continue;
     const estimated = signal.states[frame - pose.start] === ESTIMATED;
-    context.fillStyle = '#f6e62d'; label(`${estimated ? '≈' : ''}${value.toFixed(0)}°`, point);
+    context.fillStyle = '#d7ef64'; label(`${estimated ? '≈' : ''}${value.toFixed(0)}°`, point);
   }
   context.restore();
 }

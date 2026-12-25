@@ -7,7 +7,7 @@ import { inspectRender, onlyKeys, prepareRender, type InitialReplay, type Prepar
 import type { ReplayRenderer } from './guide';
 import { scratchMovie, type ScratchMovie } from './movieStorage';
 import { readCues, type LocalCues } from './reviewCues';
-import { defaultCourt, readCourt } from './replayEnvironment';
+import { defaultCourt, readCourt, renderCourt } from './replayEnvironment';
 import type { RenderProgress } from './renderReplayVideo';
 import { hashFile, verifyRecording } from './verifyRecording';
 
@@ -51,7 +51,7 @@ export function createReplayAgent(occupied: Occupied,
   let active = true;
   let picker = false;
   let session: Awaited<ReturnType<typeof readAgentSource>> | undefined;
-  let prepared: Prepared | undefined;
+  let prepared: (Prepared & { environment: Host['environment'] }) | undefined;
   let scratch: ScratchMovie | undefined;
   let pending: AbortController | undefined;
   let progress: RenderProgress | undefined;
@@ -67,7 +67,7 @@ export function createReplayAgent(occupied: Occupied,
     return session;
   };
   const update = () => {
-    if (active) display(session ? { ...session.host, prepared, progress, ready, failed } : failed ? 'failed' : null);
+    if (active) display(session ? { ...session.host, environment: prepared?.environment ?? session.host.environment, prepared, progress, ready, failed } : failed ? 'failed' : null);
   };
   const discard = async () => {
     pending?.abort();
@@ -113,7 +113,8 @@ export function createReplayAgent(occupied: Occupied,
       prepared = undefined;
       failed = true;
       try {
-        prepared = prepareRender(host.bundle, input, host.cues, host.environment.hardCourtStyle === 'paris');
+        const result = prepareRender(host.bundle, input, host.cues, host.environment.hardCourtStyle === 'paris');
+        prepared = { ...result, environment: renderCourt(host.environment, result.summary.options.venue) };
         failed = false;
         return { ...receipt, ...structuredClone(prepared.summary) };
       } finally { update(); }
@@ -147,7 +148,7 @@ export function createReplayAgent(occupied: Occupied,
           update();
         }
       }
-      const initial = prepared && { selection: prepared.selection, point: prepared.plan.segments[0].point,
+      const initial = prepared && { selection: prepared.selection, point: prepared.plan.segments[0].point, environment: prepared.environment,
         recording: recording ?? undefined };
       session = prepared = undefined;
       active = false;
@@ -158,7 +159,7 @@ export function createReplayAgent(occupied: Occupied,
     async render(auth: Provenance, recording?: File | null) {
       const { host, receipt } = requireSession(auth);
       if (!prepared || pending || ready) throw new Error('Configure one new render first');
-      const { selection, plan, summary, view } = prepared;
+      const { selection, plan, summary, view, environment } = prepared;
       if (selection.stacked ? !(recording instanceof File) : recording != null) {
         failed = true;
         update();
@@ -183,7 +184,7 @@ export function createReplayAgent(occupied: Occupied,
         const file = await tools.renderReplayVideo({
           selection, plan, renderer: host.renderer, recording: recording ?? undefined, data: view.data,
           cues: view.cues?.data, destination: output?.destination, signal, progress: report,
-          mix: { environment: host.environment, levels: DEFAULT_AUDIO_LEVELS },
+          mix: { environment, levels: DEFAULT_AUDIO_LEVELS },
         });
         signal.throwIfAborted();
         if (!file.size) throw new Error('Empty video');

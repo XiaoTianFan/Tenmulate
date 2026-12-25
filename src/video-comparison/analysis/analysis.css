@@ -1,14 +1,14 @@
 .motion-panel { margin-top: 12px; border-top: 1px solid #29343d; color: #dce5ea; font-size: 12px; }
 .motion-panel button, .motion-panel select, .motion-panel input { font: inherit; }
-.motion-panel button { min-height: 34px; padding: 6px 9px; border: 1px solid #34424a; border-radius: 5px; background: #172127; color: inherit; cursor: pointer; }
+.motion-panel button { min-height: 34px; padding: 6px 9px; border: 1px solid #34424a; background: #172127; color: inherit; cursor: pointer; }
 .motion-panel button:disabled { opacity: .45; cursor: default; }
 .motion-disclosure { width: 100%; display: flex; justify-content: space-between; margin-top: 10px; }
 .motion-panel-body { display: grid; gap: 12px; padding-top: 10px; }
 .motion-help { margin: 0; color: #a6b3bb; line-height: 1.5; }
-.motion-panel fieldset { min-width: 0; margin: 0; padding: 10px; border: 1px solid #34424a; border-radius: 6px; display: grid; gap: 10px; }
+.motion-panel fieldset { min-width: 0; margin: 0; padding: 10px; border: 1px solid #34424a; display: grid; gap: 10px; }
 .motion-panel legend { padding: 0 5px; }
 .motion-panel label { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.motion-panel select, .motion-track-title input:not([type=checkbox]) { min-width: 0; max-width: 100%; padding: 5px; border: 1px solid #34424a; border-radius: 4px; color: inherit; background: #0b1217; }
+.motion-panel select, .motion-track-title input:not([type=checkbox]) { min-width: 0; max-width: 100%; padding: 5px; border: 1px solid #34424a; color: inherit; background: #0b1217; }
 .motion-track { border-left: 2px solid #50636e; padding-left: 10px; display: grid; gap: 7px; }
 .motion-track-title { display: flex; align-items: center; gap: 5px; }
 .motion-track-title input:not([type]) { flex: 1; width: 70px; }
@@ -17,18 +17,18 @@
 .motion-anchors > span { display: inline-flex; gap: 1px; }
 .motion-anchors button { font-size: 10px; }
 .motion-coverage, .motion-plot-readout { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.motion-status { display: grid; gap: 8px; border: 1px solid #7e7431; padding: 9px; border-radius: 5px; }
-.motion-status progress { width: 100%; accent-color: #f6e62d; }
-.motion-plot { background: #090f13; padding: 8px; border: 1px solid #29343d; border-radius: 6px; }
+.motion-status { display: grid; gap: 8px; border: 1px solid #557597; padding: 9px; }
+.motion-status progress { width: 100%; accent-color: var(--accent); }
+.motion-plot { background: #090f13; padding: 8px; border: 1px solid #29343d; }
 .motion-plot-controls { display: flex; gap: 4px; }
 .motion-plot-controls select { flex: 1; width: 30%; }
 .motion-plot-readout { margin: 8px 0; font-size: 10px; }
-.motion-plot-readout output { color: #f6e62d; font-variant-numeric: tabular-nums; }
+.motion-plot-readout output { color: var(--accent); font-variant-numeric: tabular-nums; }
 .motion-plot svg { width: 100%; height: 100px; touch-action: none; cursor: crosshair; overflow: hidden; }
 .motion-plot path { fill: none; vector-effect: non-scaling-stroke; }
 .motion-plot-grid { stroke: #29343d; stroke-width: 1; }
 .motion-plot-line { stroke: #46d9ff; stroke-width: 1.5; }
-.motion-plot-cursor { stroke: #f6e62d; stroke-width: 1; }
+.motion-plot-cursor { stroke: var(--accent); stroke-width: 1; }
 .motion-plot-contact { pointer-events: none; }
 .motion-plot-contact-line { stroke: #d5b96a; stroke-width: 1; stroke-dasharray: 4 4; }
 .motion-plot .motion-plot-contact-head { fill: #d5b96a; stroke: #d5b96a; }
@@ -36,32 +36,32 @@
 .motion-plot-axis { display: flex; justify-content: space-between; gap: 4px; color: #a6b3bb; font-size: 9px; }
 .comparison-source .motion-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 .motion-selection { position: absolute; inset: 0; z-index: 5; }
-.motion-selection-surface { position: absolute; inset: 0; cursor: crosshair; touch-action: none; outline: 2px solid #f6e62d; outline-offset: -2px; }
-.motion-selection-surface > span { position: absolute; border: 2px solid #f6e62d; background: #f6e62d22; pointer-events: none; }
+.motion-selection-surface { position: absolute; inset: 0; cursor: crosshair; touch-action: none; outline: 2px solid var(--focus); outline-offset: -2px; }
+.motion-selection-surface > span { position: absolute; border: 2px solid var(--accent); background: #d7ef6422; pointer-events: none; }
 .export-motion-options { display: grid; gap: 10px; margin: 12px 0; }
 .export-motion-options fieldset { display: flex; flex-wrap: wrap; gap: 10px; border: 1px solid #34424a; padding: 10px; }
 .export-motion-options legend { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .export-motion-options label { display: flex; gap: 6px; align-items: center; }
 @media (pointer: coarse) { .motion-panel button, .motion-panel select { min-height: 40px; } }
-.motion-panel input[type=checkbox] { accent-color: #f6e62d; }
-.motion-selection-aim { display: none; position: absolute; transform: translate(-50%, -50%); color: #f6e62d; font-size: 24px; font-style: normal; pointer-events: none; }
+.motion-panel input[type=checkbox] { accent-color: var(--accent); }
+.motion-selection-aim { display: none; position: absolute; transform: translate(-50%, -50%); color: var(--accent); font-size: 24px; font-style: normal; pointer-events: none; }
 .motion-selection-surface:focus-visible .motion-selection-aim { display: block; }
 
-.motion-selection-tools { padding: 10px 12px; background: #172127; border-block: 1px solid #7e7431; color: #e9eff2; font-size: 12px; display: grid; gap: 8px; }
+.motion-selection-tools { padding: 10px 12px; background: #172127; border-block: 1px solid #557597; color: #e9eff2; font-size: 12px; display: grid; gap: 8px; }
 .motion-selection-tools p { margin: 0; line-height: 1.5; }
 .motion-selection-navigation { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.motion-selection-navigation button { min-height: 40px; min-width: 40px; border: 1px solid #89959c; border-radius: 4px; color: inherit; background: #0b1217; }
+.motion-selection-navigation button { min-height: 40px; min-width: 40px; border: 1px solid #89959c; color: inherit; background: #0b1217; }
 .motion-endpoints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .motion-anchors > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .motion-coverage { flex-wrap: wrap; }
 .motion-plots-section { border-top: 1px solid #29343d; margin-top: 12px; }
 
-.motion-selection-step { position: absolute; top: 8px; left: 8px; right: 8px; padding: 6px 8px; font-size: 12px; color: #f6e62d; background: #080c0fcc; z-index: 1; pointer-events: none; }
+.motion-selection-step { position: absolute; top: 8px; left: 8px; right: 8px; padding: 6px 8px; font-size: 12px; color: var(--accent); background: #080c0fcc; z-index: 1; pointer-events: none; }
 
 .motion-section-heading { display: flex; align-items: start; gap: 6px; margin-top: 10px; }
 .motion-section-heading > .motion-disclosure { flex: 1; min-width: 0; width: auto; margin-top: 0; gap: 8px; }
 .data-export-controls { flex: 0 0 auto; max-width: 45%; }
-.data-export-button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; box-sizing: border-box; padding: 6px 9px; border: 1px solid #34424a; border-radius: 5px; background: #172127; color: inherit; font: inherit; text-decoration: none; }
+.data-export-button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; box-sizing: border-box; padding: 6px 9px; border: 1px solid #34424a; background: #172127; color: inherit; font: inherit; text-decoration: none; }
 .data-export-button svg { flex: 0 0 auto; }
 .data-export-error { display: block; max-width: 180px; color: #ffd2ae; font-size: 11px; padding-top: 6px; }
 @media (pointer: coarse) { .data-export-button { min-height: 40px; } }

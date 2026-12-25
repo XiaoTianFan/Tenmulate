@@ -5,7 +5,7 @@
   --scrollbar-inset: 2px;
   --scrollbar-thumb: #627580;
   --scrollbar-hover: #9aadb7;
-  --scrollbar-active: var(--accent, #f2df21);
+  --scrollbar-active: var(--accent, #d7ef64);
   --scrollbar-track: rgb(111 139 155 / 6%);
 }
 
@@ -20,12 +20,11 @@
 @supports selector(::-webkit-scrollbar) {
   * { scrollbar-width: auto; scrollbar-color: auto; }
   ::-webkit-scrollbar { width: var(--scrollbar-size); height: var(--scrollbar-size); }
-  ::-webkit-scrollbar-track { border-radius: 999px; background: var(--scrollbar-track); }
+  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
   ::-webkit-scrollbar-thumb {
     min-width: 28px;
     min-height: 28px;
     border: var(--scrollbar-inset) solid transparent;
-    border-radius: 999px;
     background: var(--scrollbar-thumb);
     background-clip: padding-box;
   }

@@ -202,6 +202,16 @@ try {
     await button(choice).click();
     assert.equal(await cursor.inputValue(), '60');
   }
+  assert.equal(await page.locator('.replay-stage-settings button').count(), 1);
+  await button('Configuration').click();
+  for (const name of ['Split step', 'Footwork']) {
+    assert.equal(await page.getByRole('slider', { name, exact: true }).inputValue(), '0.25');
+  }
+  await button('Venue').click();
+  const court = page.getByRole('combobox', { name: 'Replay court' });
+  assert.deepEqual((await court.locator('option').allTextContents()).slice(0, 2), ['Practice Hall 1', 'Practice Hall 2']);
+  await button('Sound').click();
+  assert.ok(await page.getByRole('slider', { name: 'Ball contact' }).isVisible());
   await button('Camera and cuts').click();
   assert.equal(await button('Shot reel').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.getByLabel('Eye height', { exact: true }).inputValue(), '1.55');
@@ -221,8 +231,9 @@ try {
   await waitFor('demo');
   await button('Export video').click();
   assert.equal(await button('Render video').isEnabled(), false);
-  assert.ok(await page.getByLabel('Export the Paris demo').isVisible());
-  assert.ok((await key.innerText()).includes('Paris practice'));
+  assert.ok(await page.getByLabel('Export the demo').isVisible());
+  assert.match(await key.innerText(), /Demo/);
+  assert.doesNotMatch(await page.locator('body').innerText(), /\bParis\b/i);
   await assert.rejects(load(), /empty/);
   assert.ok(samples.length > 0, 'Run this test against a production preview');
   await button('Cancel').click();
