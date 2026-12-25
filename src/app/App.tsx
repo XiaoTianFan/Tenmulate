@@ -1,3 +1,6 @@
+import { ArrowUpRight, Library, PencilLine } from 'lucide-react';
+import { StartPanel } from '../components/StartPanel';
+import { newDrill } from './newDrill';
 import { routeFromPath } from './routes';
 import { useAppRoute } from './useAppRoute';
 import { t, message as translateMessage } from '../i18n/locale';
@@ -183,11 +186,14 @@ function AppRoutes({ appData }: { appData: ReturnType<typeof useAppData> }) {
         onSave={saveDrill} onTest={(drill, trajectoryEnabled) => { void drillLaunch(drill, { trajectoryEnabled }); }}/>
       : <main className="app-shell editor-empty-shell">
         <AppHeader route={route} onRoute={navigate}/>
-        <section className="editor-empty-state">
-          <h1>{t('No drill open')}</h1>
-          <p>{t('Open a drill or create a new one from the Drills page to start editing.')}</p>
-          <button type="button" className="primary-button inline" onClick={() => navigate('drills')}>{t('Go to Drills')}</button>
-        </section>
+        <StartPanel mode="drill" title={t('Drill editor')}>
+          <button type="button" className="start-primary" onClick={() => editDrill(newDrill(drills, appData.data.drillPlayerHand))}>
+            <PencilLine size={21}/><strong>{t('Create new drill')}</strong><ArrowUpRight size={20}/>
+          </button>
+          <button type="button" onClick={() => navigate('drills')}>
+            <Library size={21}/><strong>{t('Go to Drills')}</strong>
+          </button>
+        </StartPanel>
       </main>
       : route === 'comparison' || route === 'replay' ? null : <SetupScreen route={route} cameraPositionPresets={positions} perspectivePresets={perspectives}
         initialPreferences={appData.data.preferences} onRoute={navigate} onStart={setLaunch} onSaveCameraPositionPreset={savePosition}

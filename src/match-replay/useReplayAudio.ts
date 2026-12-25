@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Point } from '../../collaboration/match/decode.mjs';
 import type { EnvironmentConfiguration } from '../domain/environment';
 import { practiceAudio } from '../engine/audio/AudioCueEngine';
@@ -13,8 +13,7 @@ import type { useReplayClock } from './useReplayClock';
 export function useReplayAudio(active: boolean, playback: ReturnType<typeof useReplayClock>, waiting: boolean,
   environment: EnvironmentConfiguration, timeline: ReturnType<typeof reconstruct>, point: Point, branch: Alternative | null,
   slice?: { startMs: number; endMs: number }) {
-  const { audioLevels, soundEnabled, setSoundEnabled, crowdEnabled } = useAudioSettings();
-  const status = useSyncExternalStore(practiceAudio.subscribe, practiceAudio.getSnapshot);
+  const { audioLevels, soundEnabled, crowdEnabled } = useAudioSettings();
   const levels = useMemo(() => crowdEnabled ? audioLevels : { ...audioLevels, crowd: 0 }, [audioLevels, crowdEnabled]);
   const { running, onTick, speed } = playback;
   const playing = running && !waiting && point.coverage !== 'gap';
@@ -65,10 +64,5 @@ export function useReplayAudio(active: boolean, playback: ReturnType<typeof useR
   const unlock = useCallback(() => {
     if (soundEnabled && ['idle', 'locked', 'unavailable'].includes(practiceAudio.getSnapshot())) practiceAudio.unlock();
   }, [soundEnabled]);
-  const audible = soundEnabled && status !== 'locked' && status !== 'unavailable';
-  const toggleSound = () => {
-    if (!audible) practiceAudio.unlock();
-    setSoundEnabled(!audible);
-  };
-  return { camera, unlock, toggleSound, audible };
+  return { camera, unlock };
 }

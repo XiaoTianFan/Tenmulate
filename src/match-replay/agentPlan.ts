@@ -1,5 +1,7 @@
 import type { MatchPackage } from '../../collaboration/match/decode.mjs';
-import { attentionKeys, movementKeys, trackingMax, type EyeSettings } from './camera';
+import type { EnvironmentConfiguration } from '../domain/environment';
+import { renderVenues, type RenderVenue } from './replayEnvironment';
+import { attentionKeys, defaultMovement, movementKeys, trackingMax, type EyeSettings } from './camera';
 import { actors, cuts, strokes, type Edit } from './cuts';
 import { exportPlan, REPLAY_WIDTHS, type ExportSelection } from './exportPlan';
 import { replayView, type LocalCues } from './reviewCues';
@@ -32,7 +34,7 @@ function contactIndex(view: ReturnType<typeof replayView>, plan: ReturnType<type
 }
 
 type Options = Edit & Pick<ExportSelection, 'width' | 'fps' | 'viewer' | 'first' | 'last' | 'guide' | 'audio'> & {
-  camera: EyeSettings; videoBelow?: boolean; layout: 'pov' | 'comparison' | 'court' | 'court-comparison' | 'diagram'; orbit?: Orbit; retainTiming?: boolean;
+  camera: EyeSettings; venue?: RenderVenue; videoBelow?: boolean; layout: 'pov' | 'comparison' | 'court' | 'court-comparison' | 'diagram'; orbit?: Orbit; retainTiming?: boolean;
 };
 
 function between(number: number, low: number, high: number) {
@@ -70,7 +72,7 @@ export function validCut({ cut, speed, leadMs, tailMs, minShots, actor, stroke }
  * await and never read settings back from the interactive controls. */
 export function inspectRender(bundle: MatchPackage, input: unknown, cues?: LocalCues, paris = false) {
   const options = structuredClone(input) as Options;
-  if (!onlyKeys(options, 'viewer layout width fps first last guide audio cut speed leadMs tailMs minShots actor stroke camera projections orbit retainTiming videoBelow')
+  if (!onlyKeys(options, 'viewer layout venue width fps first last guide audio cut speed leadMs tailMs minShots actor stroke camera projections orbit retainTiming videoBelow')
     || !onlyKeys(options.camera, eyeKeys)) throw new TypeError('Unknown replay option');
   const { layout, viewer, width, fps, first, last, guide, audio, cut, speed, leadMs, tailMs, minShots, actor, stroke, camera } = options;
   const diagram = layout === 'diagram';
@@ -80,7 +82,8 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
   if (orbit !== undefined && (!court || !validOrbit(orbit))) {
     throw new RangeError('Use a valid 3D camera for a court layout');
   }
-  if ((!stacked && !court && layout !== 'pov') || !bundle.data.players.includes(viewer) || !REPLAY_WIDTHS.includes(width) ||
+  if ((options.venue !== undefined && (diagram || !renderVenues.includes(options.venue))) ||
+      (!stacked && !court && layout !== 'pov') || !bundle.data.players.includes(viewer) || !REPLAY_WIDTHS.includes(width) ||
       ![30, 60].includes(fps) || !whole(first, 1, bundle.data.points.length) || !whole(last, first, bundle.data.points.length) ||
       typeof guide !== 'boolean' || typeof audio !== 'boolean' || (audio && (!stacked || speed !== 1)) ||
       (options.projections !== undefined && (typeof options.projections !== 'boolean' || (options.projections && !cues))) ||
@@ -92,10 +95,11 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
       !validCut(options) || !validEye(camera)) {
     throw new RangeError('Invalid replay options for this analysis');
   }
+  const compactHall = options.venue ? options.venue === 'practice-hall-1' : paris;
   const selection: ExportSelection = {
-    viewer, stacked, videoBelow: options.videoBelow, width, fps, first: first - 1, last: last - 1, guide, audio, effects: false, camera,
+    viewer, stacked, videoBelow: options.videoBelow, width, fps, first: first - 1, last: last - 1, guide, audio, effects: false, camera: { ...defaultMovement, ...camera },
     retainTiming: diagram || options.retainTiming,
-    orbit: court ? orbit ?? (paris ? parisHomeOrbit : homeOrbit) : undefined,
+    orbit: court ? orbit ?? (compactHall ? parisHomeOrbit : homeOrbit) : undefined,
     edit: { cut, speed, leadMs, tailMs, minShots, actor, stroke, projections: options.projections, diagram },
   };
   const view = replayView(bundle.data, cues);
@@ -115,4 +119,4 @@ export function prepareRender(bundle: MatchPackage, input: unknown, cues?: Local
   return result;
 }
 export type Prepared = ReturnType<typeof prepareRender>;
-export type InitialReplay = { selection: ExportSelection; point: number; recording?: File };
+export type InitialReplay = { selection: ExportSelection; point: number; recording?: File; environment?: EnvironmentConfiguration };

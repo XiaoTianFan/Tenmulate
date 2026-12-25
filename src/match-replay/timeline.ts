@@ -3,7 +3,7 @@ import { pointView, type Position, type ViewShot } from '../../collaboration/mat
 import { afterImpact } from './afterImpact';
 import { planOrbit, type Orbit } from './orbit';
 import type { ReplayCourtId } from './replayEnvironment';
-import { validFeet, type EyeSettings } from './camera';
+import { defaultMovement, validFeet, type EyeSettings } from './camera';
 import type { ReviewCues, ReviewPoint } from './reviewCues';
 import { headMotion, reviewedMovement } from './movement';
 import { breaksBefore, breakTime, drawing, linked } from './projection';
@@ -323,8 +323,10 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
     hits.at(-1)?.actor === viewer && point.shots.at(-1)?.form === 'volley' &&
     !['net', 'out', 'fault', 'let'].includes(point.shots.at(-1)!.result));
   const observed = reviewedMovement(point, viewer, positions, options.row, connected);
-  const walking = !branch && (options.camera?.splitStep || options.camera?.footwork)
-    ? headMotion(positions, viewer, options.row, connected, options.camera.splitStep, options.camera.footwork) : null;
+  const split = options.camera?.splitStep ?? defaultMovement.splitStep;
+  const travel = options.camera?.footwork ?? defaultMovement.footwork;
+  const walking = !branch && (split || travel)
+    ? headMotion(positions, viewer, options.row, connected, split, travel) : null;
   const courtCamera = planOrbit(hits);
   const followFeet = (ms: number, i: number, feet: Vec3) => observed(ms, i, stepPath(ms, i, feet));
   const gaze = planGaze(branch?.anchor.tMs ?? point.startMs ?? 0,

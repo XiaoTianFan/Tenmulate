@@ -1,6 +1,7 @@
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import type { ReplayCourtId } from './replayEnvironment';
 import type { ReplayFrame } from './timeline';
 
 // Native WebGL line width is one physical pixel, which gets lost on a tablet.
@@ -36,7 +37,7 @@ export type ReplayCapture = {
 };
 export type ReplayRenderer = {
   beginReplayCapture: (width: number, height: number) => ReplayCapture;
-  replayReadiness: (needPartner?: boolean) => 'loading' | 'ready' | 'error';
+  replayReadiness: (needPartner?: boolean, venue?: ReplayCourtId) => 'loading' | 'ready' | 'error';
 };
 export type ReplayReader = {
   orbit?: boolean;

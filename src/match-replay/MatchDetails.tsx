@@ -10,12 +10,12 @@ import { timestamp } from './useReplayClock';
 import type { LocalCues } from './reviewCues';
 
 const sourceLabels: Record<ReplaySource, string> = {
-  demo: 'Demo · Paris practice', editor: 'Local analysis', agent: 'Local agent', transfer: 'Verified transfer',
+  demo: 'Demo', editor: 'Local analysis', agent: 'Local agent', transfer: 'Verified transfer',
 };
 export function replayTitle(source: ReplaySource) { return t(sourceLabels[source]); }
 
 const sourceNotes: Record<ReplaySource, string> = {
-  demo: 'Nine points and 58 shots from Paris Masters practice. Watch the opponent from either end or choose 3D to see both players. Select point 2 for the forehand volley.',
+  demo: 'Nine points and 58 shots. Watch the opponent from either end or choose 3D to see both players. Select point 2 for the forehand volley.',
   editor: 'Opened from this device.',
   agent: 'Analysis verified',
   transfer: 'The analysis was verified during transfer.',
@@ -48,7 +48,7 @@ export function MatchDetails({ data, sha256, source, index, selected, branch, cl
       </div>
       <p>{t(sourceNotes[source])}</p>
       {setVenue && venue && <button className="secondary-button" onClick={setVenue}>
-        {t('Court & sound')} · {venueName(venue)}
+        {t('Venue')} · {venueName(venue)}
       </button>}
       <dl>
         {data.players.map(id => <div key={id}><dt>{player(id)}</dt><dd>{id}</dd></div>)}

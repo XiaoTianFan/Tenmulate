@@ -7,6 +7,16 @@ export {
   clockLabel, courtId, courtIds, courtMaterial, lightingPreset, switchCourt, timePreset, type CourtId as ReplayCourtId,
 } from '../domain/venueSelection';
 
+// Stable, human-readable agent choices. Old saved court IDs remain local.
+export const renderVenues = ['practice-hall-1', 'practice-hall-2', ...VENUE_IDS] as const;
+export type RenderVenue = typeof renderVenues[number];
+export function renderVenueId(requested: RenderVenue): ReplayCourtId {
+  return requested === 'practice-hall-1' ? 'paris' : requested === 'practice-hall-2' ? 'air-hall' : requested;
+}
+export function renderCourt(saved: EnvironmentConfiguration, requested?: RenderVenue) {
+  return requested === undefined ? saved : switchCourt(renderVenueId(requested));
+}
+
 // A match supplies the fallback view. Only the scene and acoustics use the
 // chosen venue. Reconstructed and alternative shots retain the match surface.
 export function defaultCourt(surface: SurfaceId, demo: boolean): ReplayCourtId {

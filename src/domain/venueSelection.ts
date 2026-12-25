@@ -1,6 +1,10 @@
 import {
   DEFAULT_ENVIRONMENT,
   isOutdoorVenue,
+  isPracticeHall,
+  practiceHalls,
+  VENUE_LABELS,
+  type PracticeHall,
   SCENE_DEFINITIONS,
   VENUE_IDS,
   type EnvironmentConfiguration,
@@ -8,10 +12,11 @@ import {
   type VenueId
 } from './environment';
 
-export type CourtId = VenueId | 'paris';
-export const courtIds: readonly CourtId[] = ['paris', ...VENUE_IDS];
-export const courtId = (env: EnvironmentConfiguration): CourtId =>
-  env.hardCourtStyle === 'paris' ? 'paris' : env.venue;
+export type CourtId = VenueId | PracticeHall;
+export const courtIds: readonly CourtId[] = [...practiceHalls, ...VENUE_IDS];
+export const courtId = (env: EnvironmentConfiguration): CourtId => env.hardCourtStyle ?? env.venue;
+const hallNames: Record<PracticeHall, string> = { paris: 'Practice Hall 1', 'air-hall': 'Practice Hall 2' };
+export const courtLabel = (id: CourtId) => isPracticeHall(id) ? hallNames[id] : VENUE_LABELS[id];
 export const courtMaterial = (env: EnvironmentConfiguration) => SCENE_DEFINITIONS[env.venue].defaultSurface;
 const presetHours = { day: 14, 'golden-hour': 18.5, night: 21.5 };
 export function lightingPreset(lighting: LightingPreset) {
@@ -29,14 +34,14 @@ export function clockLabel(hours: number) {
 
 // Select compatible lighting and weather. The caller decides which surface to simulate.
 export function switchCourt(id: CourtId, previous?: EnvironmentConfiguration): EnvironmentConfiguration {
-  const venue = id === 'paris' ? 'timber-hall' : id;
+  const venue = isPracticeHall(id) ? 'timber-hall' : id;
   const outdoor = isOutdoorVenue(venue);
   const sameSetting = previous && isOutdoorVenue(previous.venue) === outdoor;
   const { hardCourtStyle: _style, ...rest } = previous ?? { ...DEFAULT_ENVIRONMENT, audience: 'empty' };
   return {
     ...rest,
     venue,
-    ...(id === 'paris' ? ({ hardCourtStyle: 'paris', audience: 'empty' } as const) : {}),
+    ...(isPracticeHall(id) ? ({ hardCourtStyle: id, audience: 'empty' } as const) : {}),
     ...(sameSetting ? {} : lightingPreset(SCENE_DEFINITIONS[venue].defaultLighting)),
     ...(outdoor ? {} : ({ weather: 'clear', weatherIntensity: 0, windSpeedMps: 0 } as const))
   };

@@ -57,11 +57,16 @@ export const SCENE_DEFINITIONS: Readonly<Record<VenueId, SceneDefinition>> = Obj
   },
 });
 
+// Keep the original hall ID so saved projects and replay links still load.
+export const practiceHalls = ['paris', 'air-hall'] as const;
+export type PracticeHall = typeof practiceHalls[number];
+export const isPracticeHall = (id: unknown): id is PracticeHall => practiceHalls.some(hall => id === hall);
+
 export type EnvironmentConfiguration = Readonly<{
   audience: AudienceOccupancy;
   venue: VenueId;
   /** A fabric practice enclosure using the registered indoor hard court. */
-  hardCourtStyle?: 'paris';
+  hardCourtStyle?: PracticeHall;
   /** Optional appearance only. Ignored while the active surface is clay or grass. */
   hardCourtColors?: HardCourtColors;
   lighting: LightingPreset;
@@ -110,11 +115,12 @@ export const normalizeEnvironmentConfiguration = (value: unknown): EnvironmentCo
   const candidate = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
   const weather = candidate.weather === 'overcast' || candidate.weather === 'rain' ? candidate.weather : 'clear';
   const colors = normalizeHardCourtColors(candidate.hardCourtColors);
-  const paris = candidate.venue === 'timber-hall' && candidate.hardCourtStyle === 'paris';
+  const hall = candidate.venue === 'timber-hall' && isPracticeHall(candidate.hardCourtStyle)
+    ? candidate.hardCourtStyle : undefined;
   return {
     ...(colors ? { hardCourtColors: colors } : {}),
-    audience: paris ? 'empty' : normalizeAudienceOccupancy(candidate.audience),
-    ...(paris ? { hardCourtStyle: 'paris' as const } : {}),
+    audience: hall ? 'empty' : normalizeAudienceOccupancy(candidate.audience),
+    ...(hall ? { hardCourtStyle: hall } : {}),
     venue: normalizeVenueId(candidate.venue),
     lighting: candidate.lighting === 'day' || candidate.lighting === 'golden-hour' || candidate.lighting === 'night'
       || candidate.lighting === 'indoor-neutral' || candidate.lighting === 'indoor-warm' || candidate.lighting === 'indoor-bright'

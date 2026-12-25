@@ -1,3 +1,4 @@
+import { renderVenues, type RenderVenue } from './replayEnvironment';
 import { defaultEdit, actors, cuts, strokes, type Edit } from './cuts';
 import { defaultEye, trackingMax, type EyeSettings } from './camera';
 import { lensLimits, type Orbit } from './orbit';
@@ -15,12 +16,12 @@ const fields = {
   sha256: { ...hash, description: 'Expected SHA-256 of the exact analysis JSON bytes.' },
   cuesSha256: { ...hash, description: 'Digest of the local cues file, required for editor cuts.' },
   viewer: { ...choices(['A', 'B']), description: 'A is the first listed player. B is the second.' },
-  layout: choices(layouts), cut: choices(cuts), first: index, last: index,
+  venue: choices(renderVenues), layout: choices(layouts), cut: choices(cuts), first: index, last: index,
   speed: range(.25, 2), leadMs: handle, tailMs: handle, minShots: { ...index, maximum: 512 },
   actor: choices(actors), stroke: choices(strokes),
   guide: { type: 'boolean', description: 'Show the flight path or available camera marks.' },
   projections: { type: 'boolean', description: 'Explicit opt-in to labelled lower-confidence estimates. Requires cues.' },
-  camera: { type: 'object', description: 'First-person view only. Height and setback in metres. Use fov 0 for adaptive framing. Tracking 1 and focus gains 1 match the demo. Split step and footwork default to 0.',
+  camera: { type: 'object', description: 'First-person view only. Height and setback in metres. Use fov 0 for adaptive framing. Tracking 1 and focus gains 1 match the demo. Split step and footwork each default to 0.25. Set either to 0 to disable it.',
     properties: { height: range(1.1, 2.3), setback: range(0, 2.5), fov: { anyOf: [{ const: 0 }, range(50, 135)] },
       tracking: range(0, trackingMax), ballFocus: range(0, 2), opponentFocus: range(0, 2), targetFocus: range(0, 2),
       splitStep: range(0, 1), footwork: range(0, 1) }, required: ['height', 'setback', 'fov', 'tracking'], additionalProperties: false },
@@ -32,7 +33,7 @@ const fields = {
   retainTiming: { type: 'boolean', description: 'Keep timing-only clips in comparisons if requested.' },
 };
 export type BrowserRequest = Edit & {
-  sha256: string; cuesSha256?: string; viewer: 'A' | 'B'; layout: typeof layouts[number];
+  sha256: string; cuesSha256?: string; venue?: RenderVenue; viewer: 'A' | 'B'; layout: typeof layouts[number];
   first: number; last?: number; videoBelow?: boolean; retainTiming: boolean; guide: boolean; camera?: EyeSettings; orbit?: Orbit;
 };
 export const needsMovie = (r: BrowserRequest) => ['comparison', 'court-comparison', 'diagram'].includes(r.layout);
@@ -47,6 +48,7 @@ export function browserRequest(input: unknown): BrowserRequest {
   const valid = (s: string) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
   if (!valid(v.sha256) || (v.cuesSha256 !== undefined && !valid(v.cuesSha256)) ||
       !['A', 'B'].includes(v.viewer) || !layouts.includes(v.layout) || !validCut(v) ||
+      (v.venue !== undefined && (diagram || !renderVenues.includes(v.venue))) ||
       (diagram && (!v.retainTiming || v.projections || v.camera !== undefined)) ||
       (v.camera !== undefined && (court || !validEye(v.camera))) ||
       (v.orbit !== undefined && (!court || !validOrbit(v.orbit))) ||
@@ -63,9 +65,9 @@ export function browserRequest(input: unknown): BrowserRequest {
 export function browserOptions(r: BrowserRequest, players: readonly string[], count: number) {
   return {
     ...defaultEdit, viewer: players[r.viewer === 'A' ? 0 : 1], layout: r.layout,
-    first: r.first, last: r.last ?? count, cut: r.cut, speed: r.speed, actor: r.actor, stroke: r.stroke,
+    ...(r.venue && { venue: r.venue }), first: r.first, last: r.last ?? count, cut: r.cut, speed: r.speed, actor: r.actor, stroke: r.stroke,
     leadMs: r.leadMs, tailMs: r.tailMs, minShots: r.minShots, projections: r.projections,
-    ...(r.videoBelow !== undefined && { videoBelow: r.videoBelow }), retainTiming: r.retainTiming, camera: { ...(r.camera ?? defaultEye) }, orbit: r.orbit,
+    ...(r.videoBelow !== undefined && { videoBelow: r.videoBelow }), retainTiming: r.retainTiming, camera: { ...defaultEye, ...r.camera }, orbit: r.orbit,
     width: 960, fps: 30, guide: r.guide, audio: false,
   };
 }

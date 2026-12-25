@@ -9,7 +9,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: #0b1217;
   color: var(--text);
   color-scheme: dark;
@@ -61,7 +60,6 @@
   min-width: 40px;
   padding: 7px 11px;
   border: 1px solid #34424a;
-  border-radius: 5px;
   background: #172127;
   color: inherit;
   font: inherit;
@@ -72,7 +70,7 @@
   cursor: default;
 }
 .serve-marking button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .serve-marking-stage {
@@ -128,7 +126,7 @@
 }
 .serve-marking-draft * {
   fill: none;
-  stroke: #f6e62d;
+  stroke: var(--accent);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
@@ -213,7 +211,6 @@
   background: #172127;
   color: inherit;
   border: 1px solid #34424a;
-  border-radius: 4px;
   font: inherit;
 }
 
@@ -338,7 +335,7 @@
 .serve-lens-control output { font-variant-numeric: tabular-nums; }
 .speed-selection .motion-selection-surface { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .serve-first-point { position: absolute; width: 10px; height: 10px; transform: translate(-50%, -50%); pointer-events: none; }
-.serve-first-point::before, .serve-first-point::after { content: ''; position: absolute; background: #f8e92e; }
+.serve-first-point::before, .serve-first-point::after { content: ''; position: absolute; background: var(--accent); }
 .serve-first-point::before { left: 0; top: 4px; width: 10px; height: 2px; }
 .serve-first-point::after { left: 4px; top: 0; width: 2px; height: 10px; }
 .serve-placement-step { position: absolute; bottom: 6px; left: 6px; right: 6px; width: fit-content; background: #080c0fbd; color: #fff; padding: 5px 8px; font-size: 11px; pointer-events: none; }

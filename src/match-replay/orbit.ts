@@ -1,5 +1,6 @@
 import type { ViewShot } from '../../collaboration/match/view.mjs';
 import { cameraLookAtCourtPoint, wrapCameraAngle } from '../domain/camera';
+import { airHallOrbitLimit } from '../domain/airHall';
 import { COURT } from '../domain/court';
 import type { CameraConfiguration } from '../engine/rendering/TennisScene';
 import { halls } from '../engine/rendering/venueSections';
@@ -44,17 +45,26 @@ export function orbitCamera(o: Orbit, aspect: number, venue: ReplayCourtId = 'ti
   const a = o.azimuth * rad, p = o.elevation * rad;
   const x = -Math.sin(a) * Math.cos(p), z = -Math.cos(a) * Math.cos(p);
   const paris = venue === 'paris';
-  const hall = !paris && halls[venue];
+  const dome = venue === 'air-hall';
+  const hall = !paris && !dome && halls[venue];
   // Keep the lens below the first lights and roof beams. At a high
   // elevation the outdoor limit would put the lens above an indoor roof.
-  const ceiling = paris ? 9.17 : hall ? Math.min(hall.lens - .35, hall.eave - .55) : 13.05;
+  const ceiling = paris ? 9.17 : dome ? 11.8 : hall ? Math.min(hall.lens - .35, hall.eave - .55) : 13.05;
   // Scale the full ray, preserving the view direction at the walls.
-  const radius = Math.min(o.radius, ((paris ? 9.23 : 10.3) - Math.sign(x) * o.x) / Math.max(1e-6, Math.abs(x)),
-    ((paris ? 18.42 : 20.4) - Math.sign(z) * o.z) / Math.max(1e-6, Math.abs(z)), (ceiling - 1.05) / Math.sin(p));
-  const position = { lateral: o.x + x * radius, behindBaseline: -COURT.halfLength - o.z - z * radius,
-    eyeHeight: 1.05 + Math.sin(p) * radius };
-  const aim = cameraLookAtCourtPoint(position, { x: o.x, y: 1.05, z: o.z });
-  return { ...position, ...aim, fov: o.fov ?? between(2 * Math.atan((paris ? .57 : .49) * aspect) / rad, 57, 123) };
+  const targetX = dome ? between(o.x, -7.18, 7.18) : o.x;
+  const limit = Math.min(o.radius, ((paris ? 9.23 : dome ? 8.45 : 10.3) - Math.sign(x) * targetX) / Math.max(1e-6, Math.abs(x)),
+    ((paris ? 18.42 : dome ? 18.55 : 20.4) - Math.sign(z) * o.z) / Math.max(1e-6, Math.abs(z)), (ceiling - 1.05) / Math.sin(p));
+  const radius = dome ? airHallOrbitLimit(o.z, z, Math.sin(p), limit) : limit;
+  const lateral = targetX + x * radius;
+  const eye = 1.05 + Math.sin(p) * radius;
+  const depth = Math.abs(o.z + z * radius);
+  // Ease a low sideline lens in front of the umpire chairs and benches.
+  // Above the seats the full overhead orbit remains available.
+  const clearance = dome ? 8.45 - 1.19 * between(3.5 - eye, 0, 1) * between(5.7 - depth, 0, 1) : 10.3;
+  const position = { lateral: between(lateral, -clearance, clearance), behindBaseline: -COURT.halfLength - o.z - z * radius,
+    eyeHeight: eye };
+  const aim = cameraLookAtCourtPoint(position, { x: targetX, y: 1.05, z: o.z });
+  return { ...position, ...aim, fov: o.fov ?? between(2 * Math.atan((paris || dome ? .57 : .49) * aspect) / rad, 57, 123) };
 }
 
 /** A receiver can stand several metres behind the baseline. Reserve space

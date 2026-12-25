@@ -36,11 +36,11 @@ export async function getEncoder(plan: ExportPlan): Promise<ReplayCodec> {
   throw new Error(t('Video encoding is unavailable. Try a lower resolution or another browser.'));
 }
 
-async function acquireCourt({ renderer, signal, plan }: RenderOptions) {
+async function acquireCourt({ renderer, signal, plan, mix }: RenderOptions) {
   const until = performance.now() + 45_000;
   while (performance.now() < until) {
     signal.throwIfAborted();
-    const status = renderer.current?.replayReadiness(!!plan.orbit);
+    const status = renderer.current?.replayReadiness(!!plan.orbit, courtId(mix.environment));
     if (status === 'error') break;
     if (status === 'ready') return renderer.current!.beginReplayCapture(plan.width, plan.panel);
     await new Promise(resolve => setTimeout(resolve, 100));

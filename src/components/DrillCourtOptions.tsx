@@ -2,12 +2,12 @@ import { t } from '../i18n/locale';
 import type { SurfaceId } from '../domain/court';
 import {
   isOutdoorVenue,
-  VENUE_LABELS,
   type EnvironmentConfiguration,
   type LightingPreset
 } from '../domain/environment';
 import {
   courtIds,
+  courtLabel,
   courtId,
   courtMaterial,
   lightingPreset,
@@ -39,7 +39,7 @@ export function DrillCourtOptions({ environment: env, surface, onCourtChange }: 
         >
           {courtIds.map((id) => (
             <option key={id} value={id}>
-              {t(id === 'paris' ? 'Paris practice hall · Hard' : VENUE_LABELS[id])}
+              {t(courtLabel(id))}
             </option>
           ))}
         </select>

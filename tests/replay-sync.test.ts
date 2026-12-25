@@ -78,7 +78,10 @@ it('keeps neutral presets exact, supports faster turns and separates split from 
   const pose = (params: Partial<typeof defaultEye>) => reconstruct(data, point, 'A', null,
     { camera: { ...defaultEye, ...params } }).frameAt(t-80, 16/9, false)!.camera;
   const base = pose({});
-  expect(pose({ ballFocus: 1, opponentFocus: 1, targetFocus: 1, splitStep: 0, footwork: 0 })).toEqual(base);
+  expect(defaultEye).toMatchObject({ splitStep: .25, footwork: .25 });
+  expect(pose({ ballFocus: 1, opponentFocus: 1, targetFocus: 1, splitStep: .25, footwork: .25 })).toEqual(base);
+  expect(reconstruct(data, point, 'A').frameAt(t-80, 16/9, false)!.camera).toEqual(base);
+  expect(pose({ splitStep: 0, footwork: 0 })).not.toEqual(base);
   for (const k of [0, .2, 2]) expect(pose({ ballFocus: k, opponentFocus: k, targetFocus: k })).toEqual(base);
   for (const p of [{ tracking: 1.25 }, { ballFocus: 2 }, { opponentFocus: 2 }, { targetFocus: 0 }]) {
     expect(validEye({ ...defaultEye, ...p })).toBe(true);

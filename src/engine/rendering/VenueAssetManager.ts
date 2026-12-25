@@ -1,3 +1,5 @@
+import type { PracticeHall } from '../../domain/environment';
+import { installAirHall } from './airHall';
 import { installParisHall } from './parisHall';
 import { venueHardCourtColors, type HardCourtColors } from '../../domain/hardCourtColors';
 import { dressSurface, setHardCourtPigment } from './playingSurface';
@@ -63,6 +65,23 @@ export function selectVenueVariant(manifest: VenueManifest, variant: VenueVarian
   return manifest.performance;
 }
 
+// Both practice interiors use the registered indoor slab, weave and net tape.
+// Keep the original hierarchy intact for variant switching and disposal.
+function preparePracticeCourt(root: THREE.Group) {
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh || object instanceof THREE.Sprite || object instanceof THREE.Line)) return;
+    if (
+      object.userData.surfaceRole ||
+      object.userData.role === 'filtered-net' ||
+      object.name === 'Net cable, headband and centre strap'
+    )
+      return;
+    object.visible = false;
+    // Old roof meshes must stay hidden when leaving the overhead editor.
+    delete object.userData.arenaPart;
+  });
+}
+
 export function validateCourtRegistration(root: THREE.Object3D): void {
   root.updateMatrixWorld(true);
   for (const [name, expected] of Object.entries(COURT_ASSET_ANCHORS)) {
@@ -123,8 +142,8 @@ export class VenueAssetManager {
   get hasAsset(): boolean { return this.asset !== null; }
 
   constructor(private readonly changed: () => void, readonly venueId: AuthoredVenueId = 'hard-open-arena',
-    private readonly paris = false) {
-    this.group.name = this.paris ? 'paris-practice' : `blender-${venueId}`;
+    private readonly hall?: PracticeHall) {
+    this.group.name = this.hall === 'paris' ? 'paris-practice' : this.hall ?? `blender-${venueId}`;
     this.group.visible = false;
   }
 
@@ -189,7 +208,7 @@ export class VenueAssetManager {
   }
 
   applySurface(surface: SurfaceId, bundle: SceneMaterialBundle, wetness: number, colors?: HardCourtColors): void {
-    const originalColors = venueHardCourtColors(this.venueId, this.paris);
+    const originalColors = venueHardCourtColors(this.venueId, this.hall);
     for (const [mesh, original] of this.surfaces) {
       const nativeSurface = surface === AUTHORED_VENUES[this.venueId].surface;
       mesh.material = nativeSurface ? original
@@ -283,7 +302,7 @@ export class VenueAssetManager {
       parsed.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
         object.receiveShadow = true;
-        if (!this.paris) dressStands(object, this.venueId, this.luminaires, variant === 'performance');
+        if (!this.hall) dressStands(object, this.venueId, this.luminaires, variant === 'performance');
         // GLTFLoader sanitises spaces to underscores. Skip both forms so
         // hundreds of thousands of seat supports stay out of each depth pass.
         object.castShadow = !(object instanceof THREE.InstancedMesh) && !/seat[ _]pedestals|net[ _]cords/i.test(object.name);
@@ -315,12 +334,14 @@ export class VenueAssetManager {
           surfaces.set(object, object.material);
           for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
             if (mat instanceof THREE.MeshStandardMaterial) dressSurface(mat, AUTHORED_VENUES[this.venueId].surface,
-              undefined, this.paris ? object.userData.surfaceRole : undefined);
+              undefined, this.hall ? { id: this.hall, role: object.userData.surfaceRole } : undefined);
           }
         }
       });
       installFilteredNet(parsed);
-      if (this.paris) installParisHall(parsed, variant === 'performance');
+      if (this.hall) preparePracticeCourt(parsed);
+      if (this.hall === 'paris') installParisHall(parsed, variant === 'performance');
+      else if (this.hall === 'air-hall') installAirHall(parsed, variant === 'performance', this.luminaires);
       else {
         dressCourtFixtures(parsed, this.venueId);
         detailArchitecture(parsed, this.venueId, variant === 'performance', this.luminaires);
@@ -348,7 +369,7 @@ export class VenueAssetManager {
       this.membranes = membranes;
       this.setRoofRefraction(this.roofRefraction);
       for (const [mesh, material] of surfaces) this.surfaces.set(mesh, material);
-      this.audienceManifest = this.paris ? undefined : catalog.audience;
+      this.audienceManifest = this.hall ? undefined : catalog.audience;
       this.setRoofVisible(this.roofVisible);
       this.group.add(parsed);
       // The arena has fixed court registration. Camera movement, fixture
@@ -358,7 +379,7 @@ export class VenueAssetManager {
         object.matrixAutoUpdate = false;
         object.matrixWorldAutoUpdate = false;
       });
-      if (!this.paris) installStandVisibility(parsed);
+      if (!this.hall) installStandVisibility(parsed);
       this.group.visible = this.active;
       this.readyState = { status: 'ready', loadedBytes, totalBytes: manifest.bytes };
       this.update(this.readyState);

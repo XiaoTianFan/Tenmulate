@@ -1,3 +1,4 @@
+import { courtId, type CourtId } from '../../domain/venueSelection';
 import { ReplayStartup } from './ReplayStartup';
 import { ReplayPartner } from './ReplayPartner';
 import type { ReplayCapture, ReplayReader } from '../../match-replay/guide';
@@ -180,7 +181,7 @@ export class TennisScene {
     if (changed) this.configureShadows();
   }
   private readonly fallbackBallMachine: THREE.Object3D | undefined;
-  private readonly authoredArenas: Readonly<Record<AuthoredVenueId | 'paris-practice', VenueAssetManager>>;
+  private readonly authoredArenas: Readonly<Record<AuthoredVenueId | 'paris-practice' | 'air-hall', VenueAssetManager>>;
   private readonly audience = new AudienceSystem();
   private surface: SurfaceId = 'hard';
   private venueReview = false;
@@ -312,12 +313,13 @@ export class TennisScene {
     const court = createCourt('hard');
     this.setCourtSurface = court.setSurface;
     this.materialBundle = court.materialBundle;
-    this.authoredArenas = Object.fromEntries([...Object.keys(AUTHORED_VENUES), 'paris-practice'].map(id => {
+    this.authoredArenas = Object.fromEntries([...Object.keys(AUTHORED_VENUES), 'paris-practice', 'air-hall'].map(id => {
+      const hall = id === 'paris-practice' ? 'paris' : id === 'air-hall' ? id : undefined;
       const manager = new VenueAssetManager(() => this.syncArenaPresentation(),
-        id === 'paris-practice' ? 'timber-hall' : id as AuthoredVenueId, id === 'paris-practice');
+        hall ? 'timber-hall' : id as AuthoredVenueId, hall);
       this.scene.add(manager.group);
       return [id, manager];
-    })) as Record<AuthoredVenueId | 'paris-practice', VenueAssetManager>;
+    })) as Record<AuthoredVenueId | 'paris-practice' | 'air-hall', VenueAssetManager>;
     this.scene.add(court.group);
     this.landingZoneControl = new LandingZoneControl(this.camera, canvas, { sharedCursor: true });
     this.scene.add(this.landingZoneControl.root);
@@ -429,9 +431,10 @@ export class TennisScene {
     this.replay = read;
   }
 
-  replayReadiness(needPartner = false): 'loading' | 'ready' | 'error' {
+  replayReadiness(needPartner = false, venue?: CourtId): 'loading' | 'ready' | 'error' {
     // A local client can configure and render before React commits the orbit reader.
     if (needPartner && !this.replay?.orbit) return 'loading';
+    if (venue && courtId(this.environmentConfiguration) !== venue) return 'loading';
     const assets = this.replayAssets();
     return assets === 'ready' && !this.replayStartup.ready ? 'loading' : assets;
   }
@@ -734,7 +737,7 @@ export class TennisScene {
     this.canvas.dataset.venueSource = ready ? 'blender' : arena?.state.status === 'error' ? 'error' : 'loading';
     this.canvas.dataset.venueVariant = arena?.renderedVariant ?? arena?.variant ?? 'quality';
     this.audience.apply(this.environmentConfiguration.venue, ready ? arena.audienceManifest : undefined,
-      this.environmentKey === 'paris-practice' ? 'empty' : this.environmentConfiguration.audience, arena?.renderedVariant ?? arena?.variant ?? 'quality');
+      this.environmentConfiguration.hardCourtStyle ? 'empty' : this.environmentConfiguration.audience, arena?.renderedVariant ?? arena?.variant ?? 'quality');
     // Never label a freshly loaded court with the previous stand's count
     // while its seat manifest is still in flight between metrics frames.
     this.canvas.dataset.audience = this.audience.state.status;
@@ -775,7 +778,8 @@ export class TennisScene {
 
   private get environmentKey() {
     const { venue, hardCourtStyle } = this.environmentConfiguration;
-    return venue === 'timber-hall' && hardCourtStyle === 'paris' ? 'paris-practice' : venue;
+    if (venue !== 'timber-hall' || !hardCourtStyle) return venue;
+    return hardCourtStyle === 'paris' ? 'paris-practice' : hardCourtStyle;
   }
 
   private get activeAuthoredArena(): VenueAssetManager | undefined {

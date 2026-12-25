@@ -1,4 +1,5 @@
 import { TennisScene, type CameraConfiguration, type QualityMode } from './engine/rendering/TennisScene';
+import { courtId, courtLabel } from './domain/venueSelection';
 import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, normalizeAudienceOccupancy, normalizeVenueId, type EnvironmentConfiguration, type LightingPreset } from './domain/environment';
 import { bindVenueGestures, reviewCamera } from './engine/rendering/venueGestures';
 import { getLocale, message, t } from './i18n/locale';
@@ -37,8 +38,9 @@ registerPwa();
 const initialQuality: QualityMode = parameters.get('quality') === 'performance' ? 'performance'
   : parameters.get('quality') === 'quality' ? 'quality' : 'auto';
 const paris = 'paris-practice';
-const initialParis = parameters.get('venue') === paris;
-const initialVenue = initialParis ? 'timber-hall' : normalizeVenueId(parameters.get('venue'));
+const hallFor = (id: string | null) => id === paris || id === 'paris' ? 'paris' : id === 'air-hall' ? id : undefined;
+const initialHall = hallFor(parameters.get('venue'));
+const initialVenue = initialHall ? 'timber-hall' : normalizeVenueId(parameters.get('venue'));
 const hasOption = (field: HTMLSelectElement, value: string) =>
   Array.from(field.options).some(option => option.value === value);
 
@@ -62,8 +64,8 @@ let environment: EnvironmentConfiguration = {
   ...DEFAULT_ENVIRONMENT, venue: initialVenue, timeOfDay: Number(clock.value),
   lighting: lightingForVenue(initialVenue, parameters.get('lighting')),
   hardCourtColors: normalizeHardCourtColors({ court: parameters.get('court'), runoff: parameters.get('runoff') }),
-  hardCourtStyle: initialParis ? 'paris' : undefined,
-  audience: initialParis ? 'empty' : normalizeAudienceOccupancy(parameters.get('audience')),
+  hardCourtStyle: initialHall,
+  audience: initialHall ? 'empty' : normalizeAudienceOccupancy(parameters.get('audience')),
 };
 const scene = new TennisScene(canvas, metrics => {
   const source = canvas.dataset.venueSource === 'blender'
@@ -97,10 +99,16 @@ const initialCamera = parameters.get('camera') ?? 'player';
 let cameraPreset = Object.hasOwn(views, initialCamera) ? initialCamera : 'player';
 function cameraView(name: string): CameraConfiguration {
   const indoor = SCENE_DEFINITIONS[environment.venue].setting === 'indoor';
+  if (environment.hardCourtStyle && name === 'overview')
+    return { eyeHeight: 24, lateral: 0, behindBaseline: -11.885, yaw: 0, pitch: -90, fov: 112 };
+  if (environment.hardCourtStyle === 'air-hall') {
+    if (name === 'sideline') return { ...views.sideline!, eyeHeight: 1.74, lateral: 7.4, behindBaseline: -9, pitch: 2, fov: 102 };
+    if (name === 'corner') return { eyeHeight: 4.35, lateral: 7.15, behindBaseline: 5.75, yaw: -25, pitch: -9, fov: 85 };
+    if (name === 'roof') return { ...views.player!, pitch: 35, fov: 109 };
+  }
   if (environment.hardCourtStyle === 'paris') {
     if (name === 'sideline') return { ...views.sideline!, eyeHeight: 3.1, lateral: 8.85, pitch: -9, fov: 115 };
     if (name === 'corner') return { eyeHeight: 4.3, lateral: 8.8, behindBaseline: 5.6, yaw: -28, pitch: -10, fov: 82 };
-    if (name === 'overview') return { eyeHeight: 24, lateral: 0, behindBaseline: -11.885, yaw: 0, pitch: -90, fov: 112 };
     if (name === 'roof') return { ...views.player!, pitch: 39, fov: 97 };
   }
   if (indoor && name === 'sideline') return { ...views.sideline!, eyeHeight: 3.8, lateral: 11.5, pitch: 6, fov: 105 };
@@ -166,20 +174,20 @@ function updateReviewIdentity() {
   menu.hidden = SCENE_DEFINITIONS[environment.venue].defaultSurface !== 'hard';
   if (menu.hidden) menu.open = false;
   else palette?.draw(environment);
-  occupancy.hidden = environment.hardCourtStyle === 'paris';
-  const name = t(occupancy.hidden ? 'Paris practice hall' : SCENE_DEFINITIONS[environment.venue].label);
+  occupancy.hidden = !!environment.hardCourtStyle;
+  const name = t(courtLabel(courtId(environment)));
   document.title = t('{0} — Tenmulate review', { 0: name });
   document.querySelector('h1')!.textContent = t('{0} / venue study', { 0: name });
   canvas.setAttribute('aria-label', t('{0} scene review', { 0: name }));
 }
-venue.value = initialParis ? paris : environment.venue;
+venue.value = initialHall === 'paris' ? paris : courtId(environment);
 updateReviewIdentity();
 venue.addEventListener('change', () => {
-  const practice = venue.value === paris;
+  const practice = hallFor(venue.value);
   const id = practice ? 'timber-hall' : normalizeVenueId(venue.value);
   status.textContent = t('Loading arena…');
   environment = { ...environment, venue: id, lighting: lightingForVenue(id),
-    hardCourtStyle: practice ? 'paris' : undefined,
+    hardCourtStyle: practice,
     audience: practice ? 'empty' : normalizeAudienceOccupancy(occupancy.value) };
   rememberReviewChoice('lighting', '');
   rememberReviewChoice('venue', venue.value);

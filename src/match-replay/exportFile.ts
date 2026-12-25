@@ -13,7 +13,7 @@ export const diskAvailable = () => typeof window !== 'undefined' && window.top =
   typeof pickerWindow().showSaveFilePicker === 'function';
 
 export function outputName(codec: ReplayCodec, demo = false) {
-  return (demo ? 'tenmulate-DEMO-paris' : 'tenmulate-replay') + (codec === 'avc' ? '.mp4' : '.webm');
+  return (demo ? 'tenmulate-DEMO' : 'tenmulate-replay') + (codec === 'avc' ? '.mp4' : '.webm');
 }
 
 // Must run inside a user click, before a lazy import can consume activation.

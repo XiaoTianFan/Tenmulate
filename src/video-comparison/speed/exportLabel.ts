@@ -32,7 +32,7 @@ export function drawSpeedLabel(
     top = rect.y + rect.height - height - 6;
   context.fillStyle = '#071015dc';
   context.fillRect(left, top, width, height);
-  context.fillStyle = '#f6e62d';
+  context.fillStyle = '#d7ef64';
   context.fillText(text, left + padding, top + height / 2, width - padding * 2);
   context.restore();
 }

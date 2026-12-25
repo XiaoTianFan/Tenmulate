@@ -137,7 +137,7 @@ export function ComparisonPane({ active, reviewActive, onServe, onEstimate, onMa
         title={t(mirrored ? 'Restore original orientation' : 'Mirror video horizontally')} disabled={cropping || !!selection || !!speedSelection} onClick={onMirror}><FlipHorizontal2 size={17}/></button>
       <button aria-label={t('Remove {name}', { name: clip.name })} onClick={onRemove}><X size={17}/></button>
     </header>
-    <div className={`comparison-video-wrap${cropping ? ' is-cropping' : ''}`} ref={wrap}>
+    <div className={`comparison-video-wrap${cropping ? ' is-cropping' : ''}`} style={cropping ? undefined : { aspectRatio: aspect }} ref={wrap}>
       <div className="comparison-picture" style={{ width: pictureWidth, height: pictureHeight }}>
         <div className="comparison-source" style={{ ...imageStyle, transform: mirrored && !cropping ? 'scaleX(-1)' : undefined,
           transformOrigin: mirrored && !cropping ? `${(crop.x + crop.width / 2) * 100}% 50%` : undefined }}>

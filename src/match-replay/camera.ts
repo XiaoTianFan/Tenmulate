@@ -11,7 +11,8 @@ export const movementKeys = ['splitStep', 'footwork'] as const;
 export const trackingMax = 1.25;
 export type EyeSettings = { height: number; setback: number; fov: number; tracking: number } &
   Partial<Record<typeof attentionKeys[number] | typeof movementKeys[number], number>>;
-export const defaultEye: EyeSettings = { height: 1.64, setback: .86, fov: 0, tracking: 1 };
+export const defaultMovement = { splitStep: .25, footwork: .25 } as const;
+export const defaultEye: EyeSettings = { height: 1.64, setback: .86, fov: 0, tracking: 1, ...defaultMovement };
 const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
 
 /** Keep both player positions inside the renderable half of the venue. */
