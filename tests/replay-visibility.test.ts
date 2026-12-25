@@ -5,6 +5,8 @@ import { sampleMatch, volleySample } from './fixtures/replay';
 import { reconstruct } from '../src/match-replay/timeline';
 import { cameraRotationRadians } from '../src/domain/camera';
 import { COURT } from '../src/domain/court';
+import { parisDemo } from '../src/match-replay/sample';
+import { defaultEye } from '../src/match-replay/camera';
 
 it.each(['timber-hall', 'clay-stadium', 'covered-grass-arena', 'hard-open-arena', 'paris'] as const)(
   'frames a return well behind the baseline throughout one run in %s', venue => {
@@ -140,4 +142,45 @@ it('can mark a measured bounce with no floor annotation and never guesses one fr
   const [x, z] = serve.bounce!.xyM!;
   expect(marker(bounce.tMs)?.point).toEqual({ x: -x, y: 0, z });
   expect(marker(bounce.tMs - 1)).toBeNull();
+});
+
+it('makes the split and strides visible in first person without moving the ball, lens or court camera', () => {
+  const { data } = parisDemo, point = data.points[0], aspect = 16 / 9;
+  const plan = (splitStep: number, footwork: number) =>
+    reconstruct(data, point, 'A', null, { camera: { ...defaultEye, splitStep, footwork } });
+  const base = plan(0, 0), both = plan(1, 1);
+  const displacement = (run: typeof base, ms: number) => {
+    const frame = run.frameAt(ms, aspect, false)!;
+    const rest = base.frameAt(ms, aspect, false)!;
+    expect(frame.ball).toEqual(rest.ball);
+    expect(frame.camera.fov).toBe(rest.camera.fov);
+    const project = (eye: typeof rest.camera) => {
+      const lens = 2 * Math.atan(Math.tan(eye.fov * Math.PI / 360) / aspect) * 180 / Math.PI;
+      const camera = new PerspectiveCamera(lens, aspect);
+      camera.position.set(eye.lateral, eye.eyeHeight, -COURT.halfLength - eye.behindBaseline);
+      const { pitch, yaw } = cameraRotationRadians(eye);
+      camera.rotation.set(pitch, yaw, 0, 'YXZ');
+      camera.updateMatrixWorld();
+      return new Vector3(0, COURT.netCenterHeight, 0).project(camera);
+    };
+    const diff = project(frame.camera).sub(project(rest.camera));
+    return { x: diff.x * 640, y: diff.y * 360 };
+  };
+  const contact = point.shots[1].tMs;
+  const run = (contact + 90 + point.shots[2].tMs) / 2;
+  const split = plan(1, 0), gait = plan(0, 1);
+  // Compare the centre of the net on a 1280 × 720 screen.
+  expect(displacement(split, contact).y).toBeLessThan(-12);
+  expect(displacement(split, contact + 120).y).toBeGreaterThan(12);
+  expect(displacement(split, run)).toEqual({ x: 0, y: 0 });
+  const stride = displacement(gait, run);
+  expect(Math.abs(stride.x)).toBeGreaterThan(6);
+  expect(Math.abs(stride.y)).toBeGreaterThan(6);
+  for (const t of [contact, run]) {
+    const full = displacement(both, t), half = displacement(plan(.5, .5), t);
+    const change = Math.hypot(full.x, full.y);
+    expect(change).toBeLessThan(25);
+    expect(Math.hypot(half.x, half.y) / change).toBeCloseTo(.5, 2);
+    expect(both.frameAt(t, aspect, false, homeOrbit)!.camera).toEqual(base.frameAt(t, aspect, false, homeOrbit)!.camera);
+  }
 });

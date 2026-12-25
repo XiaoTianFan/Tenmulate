@@ -896,9 +896,14 @@ out of YM, the follow folder and the shared analysis.
 Attention gains modify the phase-dependent gaze during preparation, contact,
 flight and recovery. Tracking above 1 shortens yaw and pitch smoothing only.
 Foot support and split cues take priority. Otherwise use opponent contact for
-a bounded split pulse and linked foot displacements for lateral and forward
-step offsets. All motion is sampled from source time so scrubbing, slow motion
-and export agree. Neutral settings retain the previous camera path.
+the split and linked foot displacements for strides. `headMotion` adds a
+short pitch pulse to the vertical split, then combines stride height with
+pitch and direction-dependent yaw. The stride ramps in and out over at most
+160 ms at each end. The combined pitch offset stays within ±1.9°. Apply
+these offsets to the first-person pose after gaze smoothing. The lens,
+free court, shot evidence and ball stay independent of the effect. Sampling
+source time keeps scrubbing, slow motion and export aligned. At zero on
+both sliders the sampler is bypassed and the original pose is retained.
 
 After the final grounded or net impact of a continuous shot sequence,
 `afterImpact` samples a damped fall, rebounds and roll until the source cut.
