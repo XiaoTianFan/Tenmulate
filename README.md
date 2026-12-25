@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v69
+`replay` · **active** · v70
 
-Session `-` · Until `-` UTC
+Session `658c6cc006de` · Until `2026-12-25 19:11:31` UTC
 
-PR 38 and 39 merged. Video Analysis serves and single line editing live. Production smoke and release checks passed. No shared format changes.
+Speed up linked Video Analysis scrubbing and playback at source quality within current memory limits. Measure timing and sync.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
