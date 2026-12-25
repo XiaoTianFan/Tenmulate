@@ -93,7 +93,9 @@ it('keeps neutral presets exact, supports faster turns and separates split from 
   expect(split(a+96,0).y).toBeGreaterThan(.03);
   expect(split(a+219,0).y).toBeLessThan(-.03);
   const walk = headMotion(hits,'A',undefined,() => true,0,1);
-  expect(walk(a,0)).toEqual({ x:0,y:0,z:0 });
+  expect(walk(a,0)).toEqual({ x:0,y:0,z:0,pitch:0,yaw:0 });
   expect(walk(a+410,0)).not.toEqual(walk(a,0));
-  expect(headMotion(hits,'A',undefined,() => false,0,1)(a+410,0).y).toBe(0);
+  expect(headMotion(hits,'A',undefined,() => false,0,1)(a+410,0)).toEqual(walk(a,0));
+  const still = hits.map(hit => ({ ...hit, viewer: hits[0].viewer }));
+  expect(headMotion(still,'A',undefined,() => true,0,1)(a+410,0)).toEqual(walk(a,0));
 });

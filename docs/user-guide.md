@@ -858,9 +858,15 @@ Try 110–125% for quicker responses without extra zoom.
 - **Attention** adjusts the relative pull of the **Ball**, **Opponent**
   and **Landing target**. Each starts at 100%. The balance shifts during
   preparation, contact and flight. A target needs a supported landing.
-- **Movement** adds a small rise and dip on the **Split step** and directional
-  sway during **Footwork**. Both start at 0%. Try 30% on each, then adjust
-  them independently. Recorded steps take priority over inferred timing.
+- **Movement** starts at 0% on both sliders. **Split step** lifts the view
+  and dips it on landing around the opponent’s strike. **Footwork** adds
+  a rhythmic rise and directional sway while your player moves between
+  positions. Recorded steps take priority over inferred timing. The camera
+  settles when the player stops.
+- To compare, open **Full points** in the demo as Player A. Play point 1
+  with one slider at 100% and the other at 0%. Watch the net at 1.7–1.9 s
+  for the split or 2–3 s for the steps. Try 30% for a lighter effect.
+  Your first-person export uses the same settings.
 - **Reset camera** restores the demo settings while keeping the cut.
 
 In **3D**, position the camera before exporting.

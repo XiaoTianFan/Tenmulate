@@ -358,7 +358,7 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
     if (!orbit && walking) {
       const shift = walking(ms, i);
       camera = { ...camera, eyeHeight: camera.eyeHeight + shift.y, lateral: camera.lateral + shift.x,
-        behindBaseline: camera.behindBaseline - shift.z };
+        behindBaseline: camera.behindBaseline - shift.z, pitch: camera.pitch + shift.pitch, yaw: camera.yaw + shift.yaw };
     }
     const base = {
       projection, beforeHit: i < 0, hasFlight: !!flight?.samples && flight.samples.length >= 2 &&
