@@ -6,7 +6,7 @@ open-source license has been selected.
 
 ## Video file reader
 
-Local video comparison and match replay export use [Mediabunny](https://mediabunny.dev/)
+Local video analysis and match replay export use [Mediabunny](https://mediabunny.dev/)
 1.62.1 by Vanilagy, licensed under MPL-2.0. Its corresponding source is available
 in the [versioned npm package](https://www.npmjs.com/package/mediabunny/v/1.62.1)
 and [upstream repository](https://github.com/Vanilagy/mediabunny).

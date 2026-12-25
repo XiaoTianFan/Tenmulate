@@ -78,6 +78,8 @@ export const newServeSetup = (): ServeSetup => ({
   showBallOverlay: true
 });
 export type SpeedSelection = {
+  /** Collect unsaved court references from one frame in one review. */
+  allLines?: boolean;
   kind: CourtLine | 'contact' | 'bounce' | 'flight' | 'streak' | 'courtFrame';
   anchor?: CourtAnchor;
   frame: number;
@@ -113,6 +115,7 @@ export type MeasurementIssue = {
 };
 export type CalibrationInput = Pick<SpeedInput, 'setup' | 'width' | 'height'>;
 export type SpeedRequest =
+  | { kind: 'detectCourt'; input: ImageData }
   | { kind: 'calibrate'; input: CalibrationInput }
   | { kind: 'estimate'; input: SpeedInput };
 export type CameraMotion = {

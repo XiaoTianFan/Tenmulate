@@ -3,6 +3,9 @@ import type { CameraControl } from './cameraFit';
 
 export const COURT = {
   halfWidth: 4.115,
+  doublesHalfWidth: 5.485,
+  doublesPost: 6.399,
+  singlesStick: 5.029,
   length: 23.77,
   net: 11.885,
   nearService: 5.485,
@@ -64,7 +67,7 @@ export function courtControls(setup: ServeSetup, mapping: CourtMapping): CourtCo
     add('nearCenter', 0, [0, COURT.nearService, 0]);
     add('nearCenter', 1, [0, COURT.net, 0]);
   }
-  const postX = setup.netSupports === 'doubles' ? 6.399 : 5.029;
+  const postX = setup.netSupports === 'doubles' ? COURT.doublesPost : COURT.singlesStick;
   for (const key of ['netA', 'netB'] as const) {
     if (!setup.lines[key]) continue;
     const x = (mapping.supports[key] === 'left' ? -1 : 1) * postX;

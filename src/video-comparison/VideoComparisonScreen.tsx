@@ -148,7 +148,7 @@ export function VideoComparisonScreen({ active, onRoute }: { active: boolean; on
   };
   return <main className="app-shell comparison-shell" hidden={!active}>
     <AppHeader route="comparison" onRoute={onRoute}/>
-    <section className={`comparison-workspace${dropping ? ' is-dropping' : ''}`} aria-label={t('Video Comparison')}
+    <section className={`comparison-workspace${dropping ? ' is-dropping' : ''}`} aria-label={t('Video Analysis')}
       onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDropping(true); } }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false); }}
       onDrop={event => { event.preventDefault(); setDropping(false); addFiles(Array.from(event.dataTransfer.files)); }}>
@@ -156,7 +156,7 @@ export function VideoComparisonScreen({ active, onRoute }: { active: boolean; on
         onChange={event => { addFiles(Array.from(event.target.files ?? [])); event.target.value = ''; }}/>
       {notice ? <div className="comparison-notice" role="alert"><span>{t(notice)}</span><button aria-label={t('Dismiss')} onClick={() => setNotice('')}><X size={16}/></button></div> : null}
       <div className="comparison-lanes-viewport" ref={row}>
-        {!clips.length ? <StartPanel mode="comparison" title={t('Video Comparison')}>
+        {!clips.length ? <StartPanel mode="comparison" title={t('Video Analysis')}>
           <button type="button" className="start-primary" onClick={() => input.current?.click()}>
             <FileVideo size={22}/><strong>{t('Choose videos')}</strong><ArrowUpRight size={20}/>
           </button>

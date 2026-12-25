@@ -15,6 +15,8 @@ import {
 } from './types';
 
 export type ServeMark = {
+  /** Explicitly reviewed new lines only. */
+  newLines?: CourtLines;
   points: Point[];
   radius: number;
   frame: number;
@@ -142,6 +144,14 @@ export function applyServeMark(
   }
   if (kind in COURT_LINES) {
     if (setup.motion?.enabled && frame !== mappingFrame(setup, anchor)) return setup;
+    if (mark.newLines) {
+      const merged = { ...mappingLines(setup, anchor) };
+      for (const key of Object.keys(COURT_LINES) as CourtLine[]) {
+        const reviewed = mark.newLines[key];
+        if (reviewed?.frame === frame && !merged[key]) merged[key] = reviewed;
+      }
+      return withLines(setup, anchor, merged);
+    }
     return withLines(setup, anchor, {
       ...mappingLines(setup, anchor),
       [kind as CourtLine]: {
