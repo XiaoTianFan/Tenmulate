@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v57
+`replay` · **active** · v58
 
-Session `-` · Until `-` UTC
+Session `25770fd8cd19` · Until `2026-12-25 11:18:38` UTC
 
-Split and footwork fix merged and live. Neutral camera unchanged. Desktop and mobile width checks, agent export and both release checks passed.
+Set replay movement defaults, unify controls, build a second indoor hall and align the practice and comparison screens.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
