@@ -31,8 +31,8 @@ Both halls and compact pages work on desktop and phone. Focused tests and skill 
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v22
+`contract` · **handoff** · v23
 
-Session `ced8676fab9e` · Until `2026-12-25 12:03:12` UTC
+Session `-` · Until `-` UTC
 
-Align the root guide with the single configuration panel and two practice halls. No shared format changes.
+Root guide merged in PR 34. Shared match format and fixtures stay unchanged. Website release continues in issue 8.
