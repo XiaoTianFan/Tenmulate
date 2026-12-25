@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **handoff** · v35
+`video` · **active** · v36
 
-Session `-` · Until `-` UTC
+Session `24eb1defb64e` · Until `2026-12-25 11:19:36` UTC
 
-v29.2 on main. Local JSON plus optional video, agent settings, live comparison and main CI verified. Shared draft.1 unchanged.
+Align agent first person movement defaults with the replay site and keep explicit zero settings available.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
