@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v60
+`replay` · **handoff** · v61
 
-Session `25770fd8cd19` · Until `2026-12-25 12:00:19` UTC
+Session `-` · Until `-` UTC
 
-Both halls and compact pages work on desktop and phone. Focused tests and skill export passed. Checking the release before handoff.
+PR 35 merged. Website and skill live. Both halls, cached upgrades, five pages and a synthetic video export verified. Shared match format unchanged.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
