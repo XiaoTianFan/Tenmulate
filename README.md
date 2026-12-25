@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v55
+`replay` · **active** · v56
 
-Session `a839ea079153` · Until `2026-12-25 08:19:18` UTC
+Session `a839ea079153` · Until `2026-12-25 08:25:37` UTC
 
-Reproduced weak movement on the live demo. Adding bounded head angles to split and stride while retaining the default camera.
+Browser checks now show a clear split and stride with exact reset. Neutral camera samples match throughout the demo. Checking file output and release.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
