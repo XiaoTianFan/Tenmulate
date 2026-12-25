@@ -1,12 +1,24 @@
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, type VideoSample } from 'mediabunny';
-import { frameSeekTime, type FrameIndex } from './timeline';
+import { avcReader, type AvcRun } from './avcSeek';
+import { frameAt, frameSeekTime, previousSync, type FrameIndex } from './timeline';
 import { mountNativeVideo, openReviewVideo, seekReviewPicture } from './nativeVideo';
 import { mediaDeadline, MediaQueue, reviewSize } from './mediaResources';
 import type { ReviewFrame } from './videoFrames';
 
 const queue = new MediaQueue();
-// Review and filmstrips share one active decode and at most two warm readers.
+const interactive = new MediaQueue(2);
+// Only idle containers are eligible for eviction. A peer can never evict
+// the other clip's live decoder during a synchronized presentation.
 const warm = new Set<PreviewFrames>();
+const thumbnails = new Set<() => void>();
+let activityUntil = 0;
+export function prioritizeReview() {
+  activityUntil = performance.now() + 320;
+  for (const abort of thumbnails) abort();
+}
+export function reviewDelay() {
+  return Math.max(0, activityUntil - performance.now());
+}
 
 export class PreviewFrames {
   private input?: Input;
@@ -17,16 +29,27 @@ export class PreviewFrames {
   private initialized = false;
   private native = false;
   private last = -1;
+  private stream?: AsyncGenerator<VideoSample, void, unknown>;
+  private next = -1;
+  private fast?: Awaited<ReturnType<typeof avcReader>>;
+  private runAvc?: AvcRun;
+  private retire?: ReturnType<typeof setTimeout>;
   private idle?: ReturnType<typeof setTimeout>;
   private controller = new AbortController();
+  private loadingThumbnail = false;
   constructor(
     private file: File,
     private index: FrameIndex,
     private nativeHost?: HTMLElement,
     private maxPixels?: number,
-    private idleMilliseconds = 1500
+    private idleMilliseconds = 1500,
+    private continuous = false,
+    private card = false
   ) {}
 
+  get supportsRuns() {
+    return this.card && !this.native && typeof VideoDecoder !== 'undefined';
+  }
   get nativeMode() {
     return this.native;
   }
@@ -37,11 +60,11 @@ export class PreviewFrames {
 
   /** A finite ascending batch shares one keyframe decode. Only owned, resized
    * snapshots may escape consume; each hardware sample is closed immediately. */
-  fill(frames: number[], consume: (sample: ReviewFrame) => void, signal: AbortSignal) {
+  fill(frames: number[], consume: (sample: ReviewFrame) => void, signal: AbortSignal, foreground = false) {
     return this.run(
       async (s) => {
         let delivered = 0;
-        for await (const sample of this.range(frames, s)) {
+        for await (const sample of this.range(frames, s, foreground)) {
           try {
             s.throwIfAborted();
             consume(sample);
@@ -52,9 +75,9 @@ export class PreviewFrames {
           if (++delivered % 4 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
         }
       },
-      1,
+      foreground ? -10 : 1,
       signal,
-      true
+      !foreground
     );
   }
 
@@ -64,21 +87,22 @@ export class PreviewFrames {
     signal?: AbortSignal,
     preemptible = false
   ): Promise<T> {
+    if (this.continuous) prioritizeReview();
     const operation = new AbortController(),
       abort = () => operation.abort();
+    this.loadingThumbnail = priority === 3 && preemptible;
+    if (this.loadingThumbnail) thumbnails.add(abort);
     const signals = [this.controller.signal, ...(signal ? [signal] : [])];
     for (const source of signals) {
       source.addEventListener('abort', abort, { once: true });
       if (source.aborted) abort();
     }
     try {
-      return await queue.run(
+      return await (this.continuous ? interactive : queue).run(
         operation.signal,
         async () => {
           clearTimeout(this.idle);
           warm.delete(this);
-          while (warm.size >= 2) warm.values().next().value!.release();
-          warm.add(this);
           const interrupt = () => this.release();
           operation.signal.addEventListener('abort', interrupt, { once: true });
           try {
@@ -88,14 +112,21 @@ export class PreviewFrames {
             throw error;
           } finally {
             operation.signal.removeEventListener('abort', interrupt);
-            if (!operation.signal.aborted)
+            if (!operation.signal.aborted && (this.initialized || this.video)) {
+              warm.add(this);
+              while (warm.size > 2) {
+                const oldest = [...warm].find(reader => !reader.continuous) ?? warm.values().next().value!;
+                oldest.release();
+              }
               this.idle = setTimeout(() => this.release(), this.idleMilliseconds);
+            }
           }
         },
         priority,
         preemptible ? abort : undefined
       );
     } finally {
+      thumbnails.delete(abort);
       for (const source of signals) source.removeEventListener('abort', abort);
     }
   }
@@ -103,12 +134,16 @@ export class PreviewFrames {
   private async prepare(signal: AbortSignal) {
     if (this.initialized) return;
     this.initialized = true;
-    this.input = new Input({ source: new BlobSource(this.file), formats: ALL_FORMATS });
+    this.input = new Input({ source: new BlobSource(this.file, { maxCacheSize: this.continuous ? 2 * 1024 * 1024 : undefined }), formats: ALL_FORMATS });
     const track = await mediaDeadline(this.input.getPrimaryVideoTrack(), signal);
     if (!track || !(await mediaDeadline(track.canDecode(), signal)))
       throw new Error('Native decoder required');
     signal.throwIfAborted();
     this.sink = new VideoSampleSink(track);
+    if (this.card && this.index.sync) {
+      this.fast = await mediaDeadline(avcReader(track), signal).catch(() => undefined);
+      signal.throwIfAborted();
+    }
   }
   private wrap(frame: number, sample: VideoSample): ReviewFrame {
     try {
@@ -127,17 +162,92 @@ export class PreviewFrames {
       throw error;
     }
   }
+  /** A short forward drag shares the decoder's reference pictures. Closing
+   * the iterator drops its internal output queue, keeping only our LRU. */
+  finishRun() {
+    clearTimeout(this.retire);
+    void this.stream?.return().catch(() => {});
+    this.runAvc?.close();
+    this.runAvc = undefined;
+    this.stream = undefined;
+    this.next = -1;
+  }
+
+  get nextFrame() {
+    return this.stream || this.runAvc ? this.next : undefined;
+  }
+
+  private async advance(frame: number, signal: AbortSignal) {
+    const gap = frame - this.next;
+    const restart = gap > 12 && this.next >= 0 && previousSync(this.index, frame, gap) > this.next + 8;
+    const reset = gap < 0 || restart || gap > Math.max(240, this.index.fps * 6);
+    if (reset) this.finishRun();
+    clearTimeout(this.retire);
+    const stamp = this.index.timestamps[frame];
+    if (this.fast && (this.runAvc || (!this.stream && previousSync(this.index, frame, 25) <= frame - 25))) {
+      try {
+        this.runAvc ??= this.fast(stamp);
+        const sample = await mediaDeadline(this.runAvc.read(stamp), signal, 5000, late => late.close());
+        if (signal.aborted) { sample.close(); signal.throwIfAborted(); }
+        this.next = frame + 1;
+        this.retire = setTimeout(() => this.finishRun(), 1150);
+        return this.wrap(frame, sample);
+      } catch {
+        signal.throwIfAborted();
+        this.finishRun();
+        this.fast = undefined;
+      }
+    }
+    if (!this.stream) {
+      this.stream = this.sink!.samples(frameSeekTime(this.index, frame));
+      this.next = frame;
+    }
+    clearTimeout(this.retire);
+    // 'samples' emits in presentation order even when packets use B-frames.
+    // Check the real timestamp instead of inferring frame numbers from FPS.
+    for (;;) {
+      const item = await mediaDeadline(this.stream.next(), signal, 10_000, result => {
+        if (!result.done) result.value.close();
+      });
+      if (item.done) throw new Error('No readable video frames.');
+      const sample = item.value;
+      const actual = frameAt(this.index, sample.timestamp + 0.000001);
+      if (signal.aborted || actual > frame || Math.abs(sample.timestamp - this.index.timestamps[actual]) > 0.00001) {
+        sample.close();
+        signal.throwIfAborted();
+        throw new Error('The decoded picture does not match the selected frame. Retry the preview.');
+      }
+      this.next = actual + 1;
+      if (actual === frame) {
+        this.retire = setTimeout(() => this.finishRun(), 1150);
+        return this.wrap(frame, sample);
+      }
+      sample.close();
+    }
+  }
+
   private fallback() {
+    this.finishRun();
     this.native = true;
     this.input?.dispose();
     this.input = undefined;
     this.sink = undefined;
+    this.fast = undefined;
   }
 
-  private async *range(frames: number[], signal: AbortSignal): AsyncGenerator<ReviewFrame> {
+  private async *range(frames: number[], signal: AbortSignal, foreground: boolean): AsyncGenerator<ReviewFrame> {
     let delivered = 0,
       samples: AsyncGenerator<VideoSample | null, void, unknown> | undefined;
     signal.throwIfAborted();
+    if (this.continuous) {
+      for (const frame of frames) {
+        // A decoder can switch to native seeking during this batch. Each
+        // older picture would then cost another seek before the actual target.
+        if (foreground && this.native && frame !== frames[frames.length - 1]) continue;
+        yield await this.read(frame, signal);
+      }
+      return;
+    }
     if (!this.native) {
       try {
         await this.prepare(signal);
@@ -167,6 +277,7 @@ export class PreviewFrames {
     if (!this.native) {
       try {
         await this.prepare(signal);
+        if (this.continuous) return await this.advance(frame, signal);
         const sample = await mediaDeadline(
           this.sink!.getSample(frameSeekTime(this.index, frame)),
           signal,
@@ -229,11 +340,13 @@ export class PreviewFrames {
   }
 
   private release() {
+    this.finishRun();
     clearTimeout(this.idle);
     warm.delete(this);
     this.input?.dispose();
     this.input = undefined;
     this.sink = undefined;
+    this.fast = undefined;
     this.initialized = false;
     this.video?.pause();
     this.video?.removeAttribute('src');
@@ -242,7 +355,11 @@ export class PreviewFrames {
     this.video = undefined;
     this.firstPictureTime = undefined;
     this.last = -1;
-    if (this.url) URL.revokeObjectURL(this.url);
+    const url = this.url;
+    // Let a cancelled media load release its pending range request before
+    // revoking the blob. Revoking during seek can produce a spurious 404.
+    if (url && (this.continuous || this.loadingThumbnail)) setTimeout(() => URL.revokeObjectURL(url), 0);
+    else if (url) URL.revokeObjectURL(url);
     this.url = undefined;
   }
   dispose() {

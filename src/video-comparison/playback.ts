@@ -1,8 +1,10 @@
-import { clamp, comparisonRange, frameForTime, type AlignedClip } from './timeline';
+import { clamp, comparisonRange, comparisonTime, frameForTime, type AlignedClip } from './timeline';
 
 export type PlaybackSource = {
   /** Request an indexed frame and predecode its successors, without displaying it. */
   prepare: (frame: number) => boolean;
+  /** Last sample already available without waiting on the decoder. */
+  availableThrough?: () => number;
   present: (frame: number) => void;
   dispose: () => void;
 };
@@ -19,6 +21,7 @@ export class ComparisonPlayback {
   private pendingTime: number | null;
   private waitingSince: number | null;
   private stopped = false;
+  private started = false;
 
   constructor(private readonly followers: PlaybackFollower[], time: number, private rate: number,
     now: number, private readonly onError: (message: string) => void) {
@@ -46,6 +49,21 @@ export class ComparisonPlayback {
     // A display refresh can straddle zero, especially at high playback rates.
     // Present every selected contact frame together, even in that case.
     if (this.time < 0 && target >= 0) target = 0;
+    // At 2x on high-FPS material the next display tick can advance beyond
+    // one clip's small queue. Use the latest common decoded instant while
+    // the reader refills. Never step past or postpone the contact barrier.
+    if (this.pendingTime === null && target !== 0 && target < this.range.end && target - this.time < .09 * this.rate) {
+      let common = target;
+      for (const { clip, source } of this.followers) {
+        const last = source.availableThrough?.();
+        if (last !== undefined && last >= 0 && last < frameForTime(clip, common))
+          common = comparisonTime(clip, last);
+      }
+      // Advancing by one frame when several are due makes starting to
+      // fall behind self-reinforcing. Ask the reader to skip to the clock
+      // if the common frame would cover less than three quarters of the step.
+      if (common - this.time >= (target - this.time) * .75) target = common;
+    }
     const frames = this.followers.map(({ clip }) => frameForTime(clip, target));
     try {
       // Request all clips before checking the barrier so decoders work concurrently.
@@ -57,9 +75,13 @@ export class ComparisonPlayback {
         return { time: this.time, buffering: true, ended: false };
       }
       if (this.pendingTime !== null) {
-        // After an underrun, resume here rather than racing to an old wall clock.
-        this.anchorTime = target;
-        this.anchorWall = now;
+        // A short miss should cost one display refresh, not slow down the
+        // entire rally. Re-anchor only at startup or after a genuine stall.
+        if (!this.started || now - this.waitingSince! > 250) {
+          this.anchorTime = target;
+          this.anchorWall = now;
+        }
+        this.started = true;
         this.pendingTime = null;
       }
       this.waitingSince = null;

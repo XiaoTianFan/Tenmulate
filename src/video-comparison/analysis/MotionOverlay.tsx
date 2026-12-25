@@ -2,8 +2,8 @@ import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'reac
 import type { ComparisonClip } from '../types';
 import type { PresentedFrames } from './presentation';
 import { drawMotion } from './draw';
-export function usePresentedFrame(presentation: PresentedFrames, id: string) {
-  return useSyncExternalStore(useCallback(listener => presentation.subscribe(id, listener), [presentation, id]), useCallback(() => presentation.get(id), [presentation, id]));
+export function usePresentedFrame(presentation: PresentedFrames, id: string, active = true) {
+  return useSyncExternalStore(useCallback(listener => active ? presentation.subscribe(id, listener) : () => {}, [presentation, id, active]), useCallback(() => active ? presentation.get(id) : -1, [presentation, id, active]));
 }
 export function MotionOverlay({ clip, presentation, width, height }: { clip: ComparisonClip; presentation: PresentedFrames; width: number; height: number }) {
   const frame = usePresentedFrame(presentation, clip.id), canvas = useRef<HTMLCanvasElement>(null);

@@ -46,7 +46,7 @@ export default defineConfig({
           // A fresh install must not fetch the demo on an ordinary visit.
           'assets/sample-*.js',
           // Optional video tools should not compete with first-page downloads.
-          'assets/{renderReplayVideo,encodeReplayAac,verifyRecording.worker,ComparisonExportModal,decodedVideo,nativeVideo,videoFrames,previewFrames,reviewSession,previewFilmstrip,indexVideo.worker,speed.worker,serve.worker,data.worker}-*'],
+          'assets/{renderReplayVideo,encodeReplayAac,verifyRecording.worker,ComparisonExportModal,decodedVideo,nativePlayback,nativeVideo,avcSeek,videoFrames,previewFrames,reviewSession,previewFilmstrip,indexVideo.worker,speed.worker,serve.worker,data.worker}-*'],
         manifestTransforms: [async (entries) => ({
           manifest: entries.filter(({ url }) => !url.startsWith('assets/opponents/')
             || !url.endsWith('.glb') || url === opponentMotion.url.slice(1)),
@@ -63,7 +63,7 @@ export default defineConfig({
           options: { cacheName: 'tenmulate-analysis-v1', cacheableResponse: { statuses: [200] },
             expiration: { maxEntries: 16, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true } },
         }, {
-          urlPattern: /\/assets\/(?:renderReplayVideo|verifyRecording\.worker|ComparisonExportModal|decodedVideo|nativeVideo|videoFrames|previewFrames|reviewSession|previewFilmstrip|indexVideo\.worker|speed\.worker|serve\.worker|data\.worker)-[a-zA-Z0-9_-]+\.(?:js|css)$/,
+          urlPattern: /\/assets\/(?:renderReplayVideo|verifyRecording\.worker|ComparisonExportModal|decodedVideo|nativePlayback|nativeVideo|avcSeek|videoFrames|previewFrames|reviewSession|previewFilmstrip|indexVideo\.worker|speed\.worker|serve\.worker|data\.worker)-[a-zA-Z0-9_-]+\.(?:js|css)$/,
           handler: 'CacheFirst',
           options: { cacheName: 'tenmulate-video-tools-v1', cacheableResponse: { statuses: [200] },
             expiration: { maxEntries: 24, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true } },

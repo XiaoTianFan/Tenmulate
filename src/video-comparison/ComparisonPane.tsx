@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Crosshair, Crop, FlipHorizontal2, GripVertical, 
 import { t } from '../i18n/locale';
 import { clamp, clipFrameRange, formatTime } from './timeline';
 import type { ComparisonClip } from './types';
+import type { LinkedScrub } from './scrub';
 import { useClipPreview } from './useClipPreview';
 import { ClipTimeline } from './ClipTimeline';
 import { CropEditor } from './CropEditor';
@@ -27,6 +28,7 @@ type Props = {
   active: boolean; reviewActive: boolean; onServe: (edit: (setup: ServeSetup) => ServeSetup, contactFrame?: number) => void;
   onEstimate: (id: string, result?: SpeedResult) => void;
   onMarkingChange: (id: string, open: boolean) => void;
+  scrub?: LinkedScrub;
   presentation: PresentedFrames; analysis: AnalysisControls; linked: boolean; onMotion: (edit: (m: ClipMotion) => ClipMotion) => void;
   clip: ComparisonClip; frame: number; position: number; count: number; held: boolean;
   onFrame: (frame: number) => void; onContact: () => void; onSpeed: (speed: number) => void;
@@ -36,10 +38,10 @@ type Props = {
   onMirror: () => void; onCrop: (crop?: CropRect) => void; onTrim: (trim?: { start: number; end: number }) => void; onPause: () => void;
 };
 
-export function ComparisonPane({ active, reviewActive, onServe, onEstimate, onMarkingChange, presentation, analysis, linked, onMotion, clip, frame, position, count, held, onFrame, onContact, onSpeed, onRemove, onResize, onMove, onDrag, onDragEnd, onCanvas, onMirror, onCrop, onTrim, onPause }: Props) {
-  const displayed = usePresentedFrame(presentation, clip.id);
+export function ComparisonPane({ scrub, active, reviewActive, onServe, onEstimate, onMarkingChange, presentation, analysis, linked, onMotion, clip, frame, position, count, held, onFrame, onContact, onSpeed, onRemove, onResize, onMove, onDrag, onDragEnd, onCanvas, onMirror, onCrop, onTrim, onPause }: Props) {
   const selectionToolbar = useRef<HTMLDivElement>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
+  const displayed = usePresentedFrame(presentation, clip.id, !!clip.serve || !!selection);
   const [speedSelection, setSpeedSelection] = useState<ServeSelection | null>(null);
   useEffect(() => { if (!active) setSpeedSelection(null); }, [active]);
   useEffect(() => {
@@ -56,7 +58,7 @@ export function ComparisonPane({ active, reviewActive, onServe, onEstimate, onMa
   const excerpt = clip.index ? clipFrameRange({ ...clip, index: clip.index }) : { start: 0, end: last };
   const [cropping, setCropping] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const picture = useClipPreview(clip.file, clip.index, frame, reviewActive && !clip.error, canvas, value => presentation.present(clip.id, value));
+  const picture = useClipPreview(clip.file, clip.index, frame, reviewActive && !clip.error, canvas, value => presentation.present(clip.id, value), clip.id, scrub);
   const sourceReady = picture.width > 0;
   const dimensions = sourceReady ? { width: picture.width, height: picture.height } : { width: 16, height: 9 };
   const maps = useServeCalibration({ setup: serve, ...dimensions }, clip.index, active && sourceReady);

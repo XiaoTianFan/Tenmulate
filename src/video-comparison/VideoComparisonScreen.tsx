@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { LinkedScrub } from './scrub';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StartPanel } from '../components/StartPanel';
 import { ArrowUpRight, Crosshair, Download, FileVideo, Link2, Pause, Play, Plus, SkipBack, SkipForward, X } from 'lucide-react';
 import { AppHeader, type AppRoute } from '../components/AppHeader';
@@ -74,6 +75,13 @@ export function VideoComparisonScreen({ active, onRoute }: { active: boolean; on
   };
   const frameFor = (clip: ComparisonClip) => linked && clip.index && clip.contact !== null
     ? frameForTime({ ...clip, index: clip.index, contact: clip.contact }, time) : clip.frame;
+  // A previously displayed pair is reusable only under the same alignment.
+  const alignment = clips.map(c => [c.id, c.contact, c.speed, c.trim?.start, c.trim?.end].join('/')).join(',');
+  const scrub = useMemo(() => new LinkedScrub(), [alignment]);
+  const reviewing = active && visible && !playing && !exporting && !markingClip;
+  useLayoutEffect(() => {
+    scrub.move(reviewing && linked ? clips.map(clip => ({ id: clip.id, frame: frameFor(clip) })) : []);
+  }, [scrub, reviewing, linked, clips, time]);
   const unlink = () => {
     pause(); setClips(current => current.map(clip => ({ ...clip, frame: frameFor(clip) }))); setLinked(false);
   };
@@ -167,7 +175,7 @@ export function VideoComparisonScreen({ active, onRoute }: { active: boolean; on
             const frame = frameFor(clip);
             const sourceTime = clip.index && clip.contact !== null ? mediaTime({ index: clip.index, contact: clip.contact, speed: clip.speed }, time) : 0;
             const held = linked && !!clip.index && (sourceTime < clip.index.timestamps[clipFrameRange({ ...clip, index: clip.index }).start]! - 1e-7 || sourceTime > clip.index.timestamps[clipFrameRange({ ...clip, index: clip.index }).end]! + 1e-7);
-            return <ComparisonPane active={active && !exporting} reviewActive={active && visible && !playing && !exporting && !markingClip} onMarkingChange={markingChanged} onEstimate={estimateChanged} onServe={(edit, contactFrame) => {
+            return <ComparisonPane active={active && !exporting} scrub={linked ? scrub : undefined} reviewActive={reviewing} onMarkingChange={markingChanged} onEstimate={estimateChanged} onServe={(edit, contactFrame) => {
               setClips(current => current.map(c => c.id === clip.id ? { ...c, serve: edit(c.serve ?? newServeSetup()), ...(contactFrame === undefined ? {} : { contact: contactFrame, frame: contactFrame }) } : c));
               if (contactFrame !== undefined) {
                 pause();

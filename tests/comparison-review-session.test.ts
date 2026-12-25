@@ -31,6 +31,49 @@ beforeEach(() => {
 afterEach(() => { sessions.splice(0).forEach(s => s.dispose()); vi.unstubAllGlobals(); vi.useRealTimers(); canvases.length = 0; });
 
 describe('bounded shared navigation pictures', () => {
+  it('preserves a staged picture until its peer is ready within the same byte limit', () => {
+    const pool = new ReviewCachePool(SCRUB_PIXELS * 4 * 2);
+    const a = pool.acquire({}), b = pool.acquire({});
+    a.reserved = 10;
+    a.put(snapshotReviewFrame(sample(10), SCRUB_PIXELS));
+    for (const frame of [3, 4, 5]) b.put(snapshotReviewFrame(sample(frame), SCRUB_PIXELS));
+    expect(a.has(10)).toBe(true);
+    expect([...b.frames.keys()]).toEqual([5]);
+    expect(pool.bytes).toBe(pool.limit);
+    a.reserved = -1;
+    b.put(snapshotReviewFrame(sample(6), SCRUB_PIXELS));
+    expect(a.has(10)).toBe(false);
+    a.release(); b.release();
+    expect(pool.bytes).toBe(0);
+  });
+
+  it('prefers the two last stops over lookahead but releases them under pressure', () => {
+    const pool = new ReviewCachePool(SCRUB_PIXELS * 4 * 3), cache = pool.acquire({});
+    const put = (frame: number) => cache.put(snapshotReviewFrame(sample(frame), SCRUB_PIXELS));
+    for (const frame of [10, 20, 30]) { put(frame); cache.remember(frame); }
+    put(40); put(50);
+    expect([...cache.frames.keys()]).toEqual([20, 30, 50]);
+    cache.reserved = 50;
+    put(60);
+    expect([...cache.frames.keys()]).toEqual([30, 50, 60]);
+    expect(pool.bytes).toBe(pool.limit);
+    cache.release();
+    expect(pool.bytes).toBe(0);
+  });
+
+  it('reuses the already displayed playback picture when pausing without a seek or a copy', async () => {
+    const { session, source, pool, present } = setup();
+    session.resume(42, 1920, 1080);
+    session.steer(42);
+    expect(session.hasPicture(42)).toBe(true);
+    session.show(42);
+    await tick(500);
+    expect(source.get).not.toHaveBeenCalled();
+    expect(source.fill).not.toHaveBeenCalled();
+    expect(present).not.toHaveBeenCalled();
+    expect(pool.bytes).toBe(0);
+  });
+
   it('caps application-owned pixels across clips and reclaims evicted and released canvases', () => {
     const pool = new ReviewCachePool(SCRUB_PIXELS * 4 * 3), a = pool.acquire({}), b = pool.acquire({});
     for (let f = 0; f < 10; f++) (f % 2 ? a : b).put(snapshotReviewFrame(sample(f, 3840, 2160), SCRUB_PIXELS));

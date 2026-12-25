@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { loadVideoTools } from './loadVideoTools';
+import type { LinkedScrub } from './scrub';
 import type { ReviewSession } from './reviewSession';
 import type { ReviewImage } from './reviewCache';
 import type { FrameIndex } from './timeline';
 
 type Options = {
   pixels: number;
+  link?: LinkedScrub;
+  id?: string;
   retainDetail?: boolean;
   singleFrame?: boolean;
   revision?: number;
@@ -32,19 +35,48 @@ export function useReviewPreview(
   });
   const [attempt, retry] = useState(0);
   const session = useRef<ReviewSession | undefined>(undefined);
+  const leave = useRef<(() => void) | undefined>(undefined);
   const latest = useRef({ frame, active, options });
   useLayoutEffect(() => {
     latest.current = { frame, active, options };
   });
+  const sync = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    session.current?.request(frame, true);
-  }, [frame, options.revision]);
+    sync.current();
+    if (active && !options.link) session.current?.request(frame, true);
+  }, [active, options.link, frame, options.revision]);
   useEffect(() => {
     if (!index) return;
     const controller = new AbortController();
     let reader: ReviewSession | undefined;
     setPicture((previous) => ({ ...previous, busy: true, error: '' }));
-    const activate = () => reader?.setActive(latest.current.active && !document.hidden);
+    let joined: LinkedScrub | undefined;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const busy = (value: boolean) => {
+      if (!controller.signal.aborted) setPicture(p => p.busy === value ? p : { ...p, busy: value });
+    };
+    const activate = () => {
+      if (!reader) return;
+      const { active, options } = latest.current;
+      const enabled = active && !document.hidden;
+      const group = enabled ? options.link : undefined;
+      if (joined !== group) {
+        leave.current?.();
+        leave.current = undefined;
+        joined = group;
+        reader.unstage();
+      }
+      reader.setActive(enabled);
+      if (group && !leave.current) {
+        const output = canvas.current;
+        if (attempt === 0 && output?.dataset.quality === 'detail' && output.width && output.height &&
+            !output.getContext('2d')?.isContextLost?.()) {
+          reader.resume(Number(output.dataset.frame), Number(output.dataset.sourceWidth), Number(output.dataset.sourceHeight));
+        }
+        leave.current = group.join(options.id!, reader);
+      }
+    };
+    sync.current = activate;
     document.addEventListener('visibilitychange', activate);
     void loadVideoTools(() => import('./reviewSession'), controller.signal)
       .then((module) => {
@@ -56,8 +88,13 @@ export function useReviewPreview(
           retainDetail: options.retainDetail,
           singleFrame: options.singleFrame,
           host: canvas.current?.parentElement ?? undefined,
-          pending: (busy) => {
-            if (!controller.signal.aborted) setPicture((p) => (p.busy === busy ? p : { ...p, busy }));
+          pending: (value) => {
+            if (!value) {
+              clearTimeout(pending);
+              pending = undefined;
+              busy(false);
+            } else if (!options.id) busy(true);
+            else pending ??= setTimeout(() => busy(true), 180);
           },
           error: (error) => {
             if (controller.signal.aborted) return;
@@ -84,25 +121,31 @@ export function useReviewPreview(
             output.dataset.sourceWidth = String(image.width);
             output.dataset.sourceHeight = String(image.height);
             output.dataset.quality = detail ? 'detail' : 'preview';
-            setPicture({
-              frame: image.frame,
-              width: image.width,
-              height: image.height,
-              busy: false,
-              error: '',
-              recovering: false
+            clearTimeout(pending);
+            pending = undefined;
+            // Cards already receive frame changes through the shared timeline
+            // and the overlay presentation store. Keep React state for size
+            // changes, busy/error transitions and annotation readiness only.
+            setPicture(p => {
+              if (options.id && !p.busy && !p.error && p.width === image.width && p.height === image.height)
+                return p;
+              return { frame: image.frame, width: image.width, height: image.height, busy: false,
+                error: '', recovering: false };
             });
             latest.current.options.onPresented?.(image.frame);
           }
         });
         session.current = reader;
         activate();
-        reader.request(latest.current.frame);
+        if (!joined) reader.request(latest.current.frame);
       })
       .catch((error) => {
         if (!controller.signal.aborted) setPicture((p) => ({ ...p, busy: false, error: error.message }));
       });
     return () => {
+      leave.current?.(); leave.current = undefined;
+      sync.current = () => {};
+      clearTimeout(pending);
       controller.abort();
       document.removeEventListener('visibilitychange', activate);
       reader?.dispose();
@@ -110,12 +153,10 @@ export function useReviewPreview(
     };
   }, [file, index, canvas, options.pixels, options.retainDetail, options.singleFrame, attempt]);
   useEffect(() => {
-    session.current?.setActive(active && !document.hidden);
-  }, [active]);
-  useEffect(() => {
     const output = canvas.current;
     const lost = (event: Event) => {
       event.preventDefault();
+      if (output) delete output.dataset.quality;
       session.current?.setActive(false);
       latest.current.options.onPresented?.(-1);
       setPicture((p) => ({

@@ -18,23 +18,31 @@ export class FrameBuffer implements PlaybackSource {
   private error: unknown;
 
   constructor(private readonly iterator: AsyncIterator<BufferedFrame>, first: number, private readonly release: () => void,
-    private readonly maxBytes = 32 * 1024 * 1024) {
+    private readonly maxBytes = 32 * 1024 * 1024, private readonly maxOvershoot = Infinity) {
     this.requested = first;
     this.fill();
+  }
+
+  get requestedFrame() {
+    return this.requested;
+  }
+
+  availableThrough(): number {
+    return this.frames.at(-1)?.frame ?? -1;
   }
 
   prepare(frame: number): boolean {
     if (this.error) throw this.error;
     this.requested = frame;
+    if (frame === this.presented) return true;
     while (this.frames.length && this.frames[0]!.frame < frame) this.dropFirst();
     this.fill();
     if (this.frames[0]?.frame === frame) {
-      // Build a short runway at startup and after an underrun, rather than
-      // repeatedly starting as soon as a single frame finishes decoding.
-      this.primed ||= this.frames.length >= 4 || this.bytes >= this.maxBytes || this.done;
+      // Prime once. Waiting for four frames again on every small miss
+      // destroys the requested playback rate on high-FPS material.
+      this.primed ||= this.frames.length >= 2 || this.bytes > this.maxBytes / 2 || this.done;
       return this.primed;
     }
-    this.primed = false;
     if (this.done || (this.frames[0] && this.frames[0].frame > frame)) {
       throw new Error('Cannot read this video. Try an MP4, MOV or WebM file.');
     }
@@ -47,12 +55,26 @@ export class FrameBuffer implements PlaybackSource {
     if (sample?.frame !== frame) throw new Error('Cannot read this video. Try an MP4, MOV or WebM file.');
     sample.draw();
     this.presented = frame;
+    // Large pictures should leave the queue as soon as they are on the
+    // visible canvas. The canvas itself can hold the same frame for later
+    // refreshes, including slow motion and trimmed edges.
+    if (sample.bytes > this.maxBytes / 2 && sample.bytes > this.maxOvershoot) {
+      this.dropFirst();
+      this.fill();
+    }
   }
 
   private dropFirst(): void {
     const sample = this.frames.shift()!;
     this.bytes -= sample.bytes;
     sample.close();
+  }
+
+  private hasSpace() {
+    if (!this.frames.length) return true;
+    if (this.frames.length >= MAX_FRAMES || this.bytes >= this.maxBytes) return false;
+    const size = this.frames[0].bytes;
+    return size <= this.maxOvershoot || this.bytes + size <= this.maxBytes;
   }
 
   private fill(): void {
@@ -62,7 +84,7 @@ export class FrameBuffer implements PlaybackSource {
       try {
         // At most one sample can exceed the byte budget. Keep at least one frame
         // so a single very large source sample cannot deadlock the queue.
-        while (!this.stopped && this.frames.length < MAX_FRAMES && (!this.frames.length || this.bytes < this.maxBytes)) {
+        while (!this.stopped && this.hasSpace()) {
           const item = await this.iterator.next();
           if (item.done) { this.done = true; break; }
           if (this.stopped || item.value.frame < this.requested) item.value.close();

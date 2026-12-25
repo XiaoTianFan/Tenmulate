@@ -1137,41 +1137,48 @@ back into that clock. Global playback speed scales comparison time and multiplie
 each clip's speed in the source-time mapping. Rate changes re-anchor the clock
 without resetting the contact alignment or current position.
 
-The shared frame reader prefers Mediabunny VideoSampleSink through WebCodecs. Monotonic
-sample requests use the same indexed frame interiors as manual navigation and
-decode packets sequentially, without repeated native video seeks. Each clip keeps
-a lookahead queue of at most twelve samples, with a byte budget of
-`min(16, 48 / clipCount)` MiB plus one sample. Review pictures are capped to
-1280×720 pixels of area (aspect preserved, maximum edge 1920); large hardware
-frames are copied into bounded canvases and closed before entering lookahead.
-Browser-internal decoder buffers are additional to this application budget.
-Analysis/source coordinates and final export resolution remain unchanged. Consumed
-samples and canvases are released immediately. Startup and underrun recovery prime a short runway of decoded frames.
-Capability/sample waits have cancellable ten-second deadlines that also close late
-frames. If the capability probe or decoding fails, the reader continues from the first
-undelivered request using an isolated, paused HTMLVideoElement. It lets the initial
-picture settle before the first seek so a delayed playback pause cannot substitute
-an opening frame for the contact frame. A metadata-only preload can request the
-first picture without starting playback. The reader seeks indexed sample
-interiors, snapshots them into owned canvases, and feeds the same bounded
-queue and presentation barrier. This covers files exposed by the native decoder
-but not WebCodecs; it is slower than sequential hardware decoding. Aborting wakes
-pending media waits, closes iterators, releases snapshots and revokes local URLs.
+Continuous playback uses one presentation clock for all clips. A refresh
+selects the source frames for one instant and draws them together. The first
+refresh across zero always presents the marked contact frames, subject to trim.
+Shorter excerpts hold their edge pictures. A brief underrun holds the visible
+group while the wall clock keeps running. The scheduler can omit intermediate
+refreshes to catch up, or choose a nearby decoded instant when it covers at
+least three quarters of the step. A stall longer than 250 ms restarts the clock
+at the pending instant. The footer announces sustained waits after 300 ms.
+Manual stepping, marking and export always use indexed samples.
 
-One animation callback selects frames for a single comparison time, verifies all
-are decoded, then draws every clip to its canvas before publishing that time to
-the cursors. It explicitly presents time zero when crossing contact, so even a
-refresh that straddles zero shows all marked contact frames together. Shorter
-clips hold their edge frames. If any decoder falls behind, all displayed pictures
-and the shared clock wait together, then resume without a catch-up jump. Decode
-work continues during the wait; the scheduler does not restart decoders. This
-preserves alignment under load but cannot guarantee the requested wall-clock rate
-when the device cannot decode fast enough. Browser display refresh can skip
-intermediate source frames at high effective speeds.
+The default path streams WebCodecs pictures through Mediabunny. Each clip primes
+once and retains at most twelve samples with a target budget of
+`min(16, 48 / clipCount)` MiB plus at most one review-size picture in flight.
+The queue charges the decoded allocation and a minimum of 1.5 bytes per source
+pixel. The display draws selected decoder surfaces directly. Obsolete frames
+close without conversion. A picture larger than the clip budget becomes a
+bounded canvas and the decoder surface closes immediately. A very large queued
+frame can leave as soon as the display owns its pixels. Display area is unchanged
+at up to 1280×720 pixels, preserving aspect and a maximum edge of 1920 pixels.
+Browser-internal decoding, visible canvases and compressed input buffers use
+additional memory. Analysis coordinates and export resolution are independent.
+
+For a deep seek in supported length-prefixed AVC, `avcSeek.ts` can omit
+pre-roll packets made entirely of disposable non-reference slices. It preserves
+keyframes, reference pictures, parameter sets and the requested original frame.
+A keyframe bitset collected during indexing costs one bit per indexed frame.
+Timestamp, format or decoder anomalies return to the standard reader. This
+optimization applies only to cards and playback. No proxy video is produced.
+
+When a codec needs the platform player, switch the group at the last presented
+instant. Where `VideoFrame(video)` is available, continuous muted elements
+supply timestamped pictures. Each card keeps up to two surfaces within its
+share of the budget. The group publishes only a common presentation interval.
+Small speed corrections allow the decoders to converge. Missed contact or
+an extended lack of matching frames triggers an indexed alignment. If playback
+is refused or timestamped capture is unavailable, isolated paused elements
+seek the indexed sample interiors. This path can be slower. Aborts release
+decoders, pending samples and temporary local URLs.
 
 Paused card review and full-screen marking share `useReviewPreview` / `ReviewSession`.
-A source-indexed LRU stores owned navigation canvases (640×360 pixels of area,
-aspect preserved), with a **48 MiB aggregate budget across all clips** and at most
+A source-indexed LRU stores navigation canvases (640×360 pixels of area,
+aspect preserved) and selected detail frames, with a **48 MiB aggregate budget across all clips** and at most
 48 cached frames per clip. A card retains its cache lease while playback or a
 modal suspends its reader, so opening/closing the dialog can reuse those frames.
 The final owner releases the cache on clip removal. Lost canvas contexts invalidate
@@ -1182,10 +1189,20 @@ The first paused picture registers any presentation-clock offset from frame reor
 A contradictory timestamp triggers a clean foreground retry. Missing callbacks on
 paused players use a bounded wait. Drawing publishes the source frame for annotations.
 
-Cache hits paint synchronously, even while a different foreground seek is pending.
-Uncached drag requests coalesce, and late results can populate the cache but cannot
-overwrite a newer picture. After 180 ms without movement, a cached navigation
-picture refines to the usual review resolution. Marking prioritizes the selected
+`LinkedScrub` tracks one decode in progress and one replaceable destination
+for a card or aligned group. During a drag it can show completed positions along
+the gesture. On a large sweep, the scheduler can prefer a recently requested
+group near a keyframe over a costlier seek, using up to 115 ms of cursor history.
+A direction change can reuse a previous set of frame numbers if
+all its pictures remain available. Up to 48 such positions contain indices only.
+When the cursor stops for 65 ms, intermediate requests lose publication rights.
+The exact destination takes priority. A resting position can use the original
+decode at review resolution immediately, or refine a navigation hit after 180 ms.
+A ready frame awaiting its peers is protected from speculative eviction. The last
+two stops have eviction preference and still count against the same limit.
+Pausing can reuse the visible playback canvas with no additional copy.
+
+Marking prioritizes the selected
 picture over neighboring frames. Locked streak and court-line dialogs skip
 neighbor prefetch altogether. If one native seek already takes 180 ms or
 longer, the card and marker stop speculative seeks for that file while
@@ -1195,17 +1212,16 @@ for lens changes. On close, the pool can keep the last two marking pictures
 across all clips for immediate reuse by subsequent markings. These count toward
 the same 48 MiB limit and leave at least a third for navigation. Removing a clip
 releases its snapshots. Navigation never waits for refinement.
-The nearby runway covers up to 0.8 nominal source seconds / 48 frames, favors the
-scrub direction, and shrinks with active clip count to share the memory budget.
-Prefetch continues during sustained scrubbing, refills in batches, and evicts
-outside the planned runway before upcoming frames. It never decodes a whole clip
-in advance. Source coordinates and sample indices, including VFR timing, are
-unchanged; marking precision also accounts for the displayed snapshot resolution.
+Nearby prefetch favors the scrub direction, shrinking with active clip count.
+A forward gesture reuses an open decoder for nearby targets. Reverse stepping
+fills small ascending batches so neighboring pictures can share a keyframe seek.
+Card speculation yields to active motion and avoids restarting the stream just
+to fill a distant gap. No whole-clip cache is built. Measurement uses the original
+source coordinates and sample indices, including variable-rate timing.
 
-Random-access review, export-preview, prefetch and thumbnail readers share one
-priority queue. Interactive misses preempt speculative work; each finite ascending
-prefetch batch uses one `samplesAtTimestamps` iterator so packets are not decoded
-again for every adjacent frame. Samples close immediately after snapshotting, and
+Two concurrent interactive reads allow both sides of a comparison to progress.
+Other random-access work uses a separate serial priority queue. Interactive
+requests interrupt background thumbnails. Samples close after snapshotting and
 batch work yields between small groups of frames. Native fallback resumes at the
 first undelivered frame. A canceled operation releases its decoder and closes late
 results. Failed optional prefetch cannot replace a usable picture with an error.
