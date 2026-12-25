@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v53
+`replay` · **active** · v54
 
-Session `-` · Until `-` UTC
+Session `a839ea079153` · Until `2026-12-25 08:15:14` UTC
 
-Merged #32 and verified public replay, agent settings, approved edit sync and main CI. Same draft.1. No service changes.
+Diagnose faint first-person split-step and footwork controls. Preserve neutral camera, compare projected and displayed motion.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
