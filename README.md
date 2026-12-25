@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v61
+`replay` · **active** · v62
 
-Session `-` · Until `-` UTC
+Session `ab0fe3b3f1a2` · Until `2026-12-25 16:31:40` UTC
 
-PR 35 merged. Website and skill live. Both halls, cached upgrades, five pages and a synthetic video export verified. Shared match format unchanged.
+Update Video Analysis with local court line recognition and editable mapping in the serve tool.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
