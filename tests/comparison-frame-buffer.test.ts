@@ -42,6 +42,28 @@ describe('sequential frame lookahead', () => {
     samples.forEach(s => expect(s.close).toHaveBeenCalledOnce());
   });
 
+  it('releases a large decoded picture upon presentation, reusing the visible canvas at slow rates', async () => {
+    const mib = 1024 * 1024, frames = [0, 1, 2].map(n => sample(n, 12 * mib));
+    async function* decode() { yield* frames; }
+    const buffer = new FrameBuffer(decode(), 0, vi.fn(), 16 * mib, 4 * mib);
+    await flush();
+    expect(buffer.availableThrough()).toBe(0);
+    expect(buffer.prepare(0)).toBe(true);
+    buffer.present(0);
+    expect(frames[0]!.close).toHaveBeenCalledOnce();
+    await flush();
+    expect(buffer.availableThrough()).toBe(1);
+    expect(buffer.prepare(0)).toBe(true);
+    buffer.present(0);
+    expect(frames[0]!.draw).toHaveBeenCalledOnce();
+    expect(buffer.prepare(1)).toBe(true);
+    buffer.present(1);
+    await flush();
+    buffer.dispose();
+    frames.forEach(f => expect(f.close).toHaveBeenCalledOnce());
+    expect(frames[2]!.draw).not.toHaveBeenCalled();
+  });
+
   it('bounds retained frame bytes for high-resolution footage', async () => {
     const { buffer, samples } = stream(20, 20 * 1024 * 1024);
     await flush();

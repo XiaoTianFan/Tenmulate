@@ -30,8 +30,9 @@ schedule. Completed features belong in the user guide and architecture.
   Timing precision of the original review limits the contact alignment.
 - **Video analysis:** nine high-resolution/high-frame-rate videos require
   target-device decoder and memory testing. Shared decoded-frame playback preserves
-  contact alignment but can buffer under load; native compatibility decoding can
-  be slower. Real-device codec/profile coverage, export encoder support and large
+  contact alignment and can skip intermediate refreshes or buffer on slower
+  devices. Check sustained rates and rapid direction changes on real phones,
+  especially with long keyframe intervals and indexed native fallback. Real-device codec/profile coverage, export encoder support and large
   image-sheet memory use need broader validation. Browser codec support, untagged color profiles, canvas HDR
   rendering and phone slow-motion/edit metadata vary; encoded presentation timing
   is used, not an inferred capture frame rate. Comparison sessions are visit-only.

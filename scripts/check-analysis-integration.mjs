@@ -3,7 +3,7 @@ import { resolve, dirname, basename } from 'node:path';
 import { parse } from '@babel/parser';
 
 const root = resolve('dist'), assets = resolve(root, 'assets');
-const optional = /^(?:analysis\/|(?:renderReplayVideo|encodeReplayAac|verifyRecording\.worker|analyze|analysis\.worker|pose\.worker|poseRuntime|speed\.worker|serve\.worker|data\.worker|decodedVideo|nativeVideo|videoFrames|indexVideo\.worker|previewFrames|reviewSession|previewFilmstrip)-)/;
+const optional = /^(?:analysis\/|(?:renderReplayVideo|encodeReplayAac|verifyRecording\.worker|analyze|analysis\.worker|pose\.worker|poseRuntime|speed\.worker|serve\.worker|data\.worker|decodedVideo|nativePlayback|nativeVideo|avcSeek|videoFrames|indexVideo\.worker|previewFrames|reviewSession|previewFilmstrip)-)/;
 const entries = readdirSync(assets);
 const workers = ['analysis', 'pose', 'speed', 'serve', 'data'].map(kind => {
   const found = entries.filter(name => name.startsWith(`${kind}.worker-`) && name.endsWith('.js'));

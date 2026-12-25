@@ -6,7 +6,7 @@ import type { ReviewFrame } from './videoFrames';
 export const SCRUB_PIXELS = 640 * 360;
 export const SCRUB_CACHE_BYTES = 48 * 1024 * 1024;
 export const SCRUB_CACHE_FRAMES = 48;
-export type ReviewImage = { frame: number; canvas: HTMLCanvasElement; width: number; height: number };
+export type ReviewImage = { detail?: boolean; frame: number; canvas: HTMLCanvasElement; width: number; height: number };
 export function closeReviewImage(image: ReviewImage) {
   image.canvas.width = image.canvas.height = 0;
 }
@@ -63,7 +63,7 @@ export class ReviewCachePool {
     const old = this.details.find((e) => e.owner === owner && e.image.frame === image.frame);
     if (old) this.releaseDetail(old);
     if (this.details.length === 2) this.releaseDetail(this.details[0]!);
-    while (this.bytes + bytes > this.limit) this.remove(this.entries.keys().next().value!);
+    while (this.bytes + bytes > this.limit) if (!this.evict()) return closeReviewImage(image);
     this.details.push({ owner, image, bytes });
     this.bytes += bytes;
   }
@@ -87,13 +87,34 @@ export class ReviewCachePool {
       this.entries.set(image, entry);
     }
   }
+  private evict() {
+    // A ready picture can briefly be waiting for the other cards. Evict
+    // speculative pictures first so a busy card cannot starve its peer.
+    let resting: ReviewImage | undefined;
+    for (const [image, { owner }] of this.entries) {
+      if (owner.reserved === image.frame) continue;
+      if (owner.resting.includes(image.frame)) {
+        resting ??= image;
+        continue;
+      }
+      this.remove(image);
+      return true;
+    }
+    if (resting) this.remove(resting);
+    return !!resting;
+  }
   add(owner: ReviewCache, image: ReviewImage) {
     const bytes = image.canvas.width * image.canvas.height * 4;
     if (bytes > this.navigationBudget) {
       closeReviewImage(image);
       return false;
     }
-    while (this.bytes + bytes > this.limit) this.remove(this.entries.keys().next().value!);
+    while (this.bytes + bytes > this.limit) {
+      if (!this.evict()) {
+        closeReviewImage(image);
+        return false;
+      }
+    }
     this.entries.set(image, { owner, image, bytes });
     this.bytes += bytes;
     return true;
@@ -115,6 +136,15 @@ export class ReviewCachePool {
 }
 export class ReviewCache {
   readonly frames = new Map<number, ReviewImage>();
+  reserved = -1;
+  // A short drag often retraces its starting position. Give the two most
+  // recent stops preference over speculative frames without pinning memory.
+  readonly resting: number[] = [];
+  remember(frame: number) {
+    if (!this.frames.has(frame) || this.resting.at(-1) === frame) return;
+    this.resting.push(frame);
+    if (this.resting.length > 2) this.resting.shift();
+  }
   references = 0;
   active = 0;
   // Shared by the card and its annotations only for this file's lifetime.
@@ -145,7 +175,10 @@ export class ReviewCache {
   put(image: ReviewImage) {
     const old = this.frames.get(image.frame);
     if (old) this.pool.remove(old);
-    while (this.frames.size >= SCRUB_CACHE_FRAMES) this.pool.remove(this.frames.values().next().value!);
+    while (this.frames.size >= SCRUB_CACHE_FRAMES) {
+      const candidates = [...this.frames.values()].filter(f => f.frame !== this.reserved);
+      this.pool.remove(candidates.find(f => !this.resting.includes(f.frame)) ?? candidates[0]);
+    }
     if (this.pool.add(this, image)) this.frames.set(image.frame, image);
   }
   retain(window: number[]) {

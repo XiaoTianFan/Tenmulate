@@ -1,4 +1,4 @@
-import { PreviewFrames } from './previewFrames';
+import { PreviewFrames, reviewDelay } from './previewFrames';
 import type { FrameIndex } from './timeline';
 import type { ReviewFrame } from './videoFrames';
 import { drawCropped, normalizeCrop, type CropRect } from './crop';
@@ -27,6 +27,12 @@ export async function previewFilmstrip(
       signal.throwIfAborted();
       let sample: ReviewFrame | undefined;
       while (!sample) {
+        signal.throwIfAborted();
+        const delay = reviewDelay();
+        if (delay) {
+          await new Promise(resolve => setTimeout(resolve, delay));
+          continue;
+        }
         try { sample = await source.get(Math.round(first + (i / 11) * (last - first)), 3, signal, true); }
         catch (error) {
           signal.throwIfAborted();

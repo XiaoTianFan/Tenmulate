@@ -57,6 +57,36 @@ describe('contact-synchronized frame presentation', () => {
     expect(sources.map(source => source.displayed)).toEqual([30, 240]);
   });
 
+  it('catches up on the shared wall clock after brief misses, but restarts from a genuine stall', () => {
+    const a = new Frames(), b = new Frames();
+    const engine = new ComparisonPlayback([{ clip: clip(60), source: a }, { clip: clip(30), source: b }], 0, 2, 0, vi.fn());
+    engine.tick(100); // start after priming
+    b.available = 0;
+    expect(engine.tick(121).buffering).toBe(true);
+    b.available = Infinity;
+    expect(engine.tick(140).time).toBeCloseTo(.042);
+    expect(engine.tick(160).time).toBeCloseTo(.12);
+    expect([a.displayed, b.displayed]).toEqual([7, 3]);
+    a.available = 7;
+    expect(engine.tick(180).buffering).toBe(true);
+    a.available = Infinity;
+    expect(engine.tick(1100).time).toBeCloseTo(.16);
+    expect(engine.tick(1120).time).toBeCloseTo(.20);
+    engine.dispose();
+  });
+
+  it('uses a close decoded timestamp, but never crawls through a single-frame queue at 2×', () => {
+    const a = Object.assign(new Frames(), { availableThrough: () => 4 });
+    const b = new Frames();
+    const engine = new ComparisonPlayback([{ clip: clip(60), source: a }, { clip: clip(30), source: b }], 0, 2, 0, vi.fn());
+    engine.tick(0);
+    expect(engine.tick(42).time).toBeCloseTo(4 / 60);
+    expect([a.displayed, b.displayed]).toEqual([4, 2]);
+    expect(engine.tick(68).time).toBeCloseTo(.136);
+    expect([a.displayed, b.displayed]).toEqual([8, 4]);
+    engine.dispose();
+  });
+
   it('never lets a ready clip pass contact while another contact frame is unavailable', () => {
     const a = new Frames(), b = new Frames();
     const engine = new ComparisonPlayback([{ clip: clip(30, 1, 30), source: a }, { clip: clip(60, 0.5, 120), source: b }], -0.2, 1, 0, vi.fn());

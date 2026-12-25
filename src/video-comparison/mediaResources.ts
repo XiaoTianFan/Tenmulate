@@ -25,11 +25,11 @@ export function mediaDeadline<T>(pending: Promise<T>, signal: AbortSignal, milli
 }
 
 type Job = { priority: number; preempt?: () => void; run: () => Promise<void> };
-/** One random-access decode at a time. Review goes before optional thumbnails. */
+/** Serialize by default. Interactive readers may share two decoder slots. */
 export class MediaQueue {
   private jobs: Job[] = [];
-  private busy = false;
-  private current?: Job;
+  private running = new Set<Job>();
+  constructor(private readonly limit = 1) {}
   run<T>(signal: AbortSignal, work: () => Promise<T>, priority = 0, preempt?: () => void): Promise<T> {
     return new Promise((resolve, reject) => {
       const abort = () => { this.jobs = this.jobs.filter(value => value !== job); reject(new DOMException('Aborted', 'AbortError')); };
@@ -40,15 +40,19 @@ export class MediaQueue {
       if (signal.aborted) { abort(); return; }
       signal.addEventListener('abort', abort, { once: true });
       this.jobs.push(job); this.jobs.sort((a, b) => a.priority - b.priority);
-      if (this.current && priority < this.current.priority) this.current.preempt?.();
+      if (this.running.size >= this.limit) {
+        const victim = [...this.running].filter(r => r.priority > priority && r.preempt)
+          .sort((a, b) => b.priority - a.priority)[0];
+        if (victim) { victim.preempt?.(); victim.preempt = undefined; }
+      }
       this.pump();
     });
   }
   private pump() {
-    if (this.busy) return;
-    const job = this.jobs.shift();
-    if (!job) return;
-    this.busy = true; this.current = job;
-    void job.run().finally(() => { this.busy = false; this.current = undefined; this.pump(); });
+    while (this.running.size < this.limit && this.jobs.length) {
+      const job = this.jobs.shift()!;
+      this.running.add(job);
+      void job.run().finally(() => { this.running.delete(job); this.pump(); });
+    }
   }
 }

@@ -43,6 +43,28 @@ beforeEach(() => { mock.tracks = []; mock.inputs = []; mock.calls = []; mock.nat
 afterEach(() => vi.unstubAllGlobals());
 
 describe('decoded pictures connected to the shared scheduler', () => {
+  it('draws only the selected 1080p picture, with no canvas copies for late or queued samples', async () => {
+    const t = Object.assign(track(Array.from({ length: 30 }, (_, i) => i / 60)), { width: 1920, height: 1080 });
+    mock.tracks.push(t);
+    const createElement = vi.fn();
+    vi.stubGlobal('document', { createElement });
+    const c = canvas(), source = decodeVideo(new File([], 'rally.mp4'), t.index, 0, c.element, undefined, 29, undefined, 2);
+    await flush();
+    expect(source.prepare(12)).toBe(false);
+    await flush(); await flush();
+    expect(source.prepare(12)).toBe(true);
+    expect(c.context.picture).toBe(-1);
+    source.present(12);
+    expect(c.context.picture).toBe(12);
+    expect(c.element.width).toBe(1280);
+    expect(createElement).not.toHaveBeenCalled();
+    source.dispose(); await flush();
+    t.samples.forEach((s, i) => {
+      expect(s.draw).toHaveBeenCalledTimes(i === 12 ? 1 : 0);
+      expect(s.close).toHaveBeenCalledOnce();
+    });
+  });
+
   it('releases 4K hardware frames before buffering bounded review snapshots', async () => {
     const t = Object.assign(track(Array.from({ length: 30 }, (_, i) => i / 60)), { width: 3840, height: 2160 }); mock.tracks.push(t);
     const snapshots: any[] = [];

@@ -4,6 +4,8 @@ export type FrameIndex = Readonly<{
   end: number;
   fps: number;
   variable: boolean;
+  /** Optional bitset of random access pictures. Used only to plan reads. */
+  sync?: Uint8Array;
 }>;
 
 export type AlignedClip = Readonly<{ index: FrameIndex; contact: number; speed: number; trim?: { start: number; end: number } }>;
@@ -23,6 +25,17 @@ export function createFrameIndex(packets: readonly { timestamp: number; duration
   return { timestamps, end: last.timestamp + (last.duration > 0 ? last.duration : typical),
     fps: deltas.length ? deltas.length / (last.timestamp - timestamps[0]!) : 1 / typical,
     variable: deltas.some(delta => Math.abs(delta - typical) > Math.max(0.002, typical * 0.05)) };
+}
+
+// One bit per frame, bounded by the same clip length limit as timestamps.
+// A missing/ambiguous packet flag may cost a seek but cannot change a frame.
+export function previousSync(index: FrameIndex, frame: number, limit: number) {
+  const start = Math.max(0, frame - limit);
+  if (index.sync) {
+    for (let f = frame; f > start; f--)
+      if (index.sync[f >> 3] & (1 << (f & 7))) return f;
+  }
+  return start;
 }
 
 /** The visible frame at a media timestamp, including variable-rate intervals. */
