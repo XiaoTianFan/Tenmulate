@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v58
+`replay` · **active** · v59
 
-Session `25770fd8cd19` · Until `2026-12-25 11:18:38` UTC
+Session `25770fd8cd19` · Until `2026-12-25 11:47:28` UTC
 
-Set replay movement defaults, unify controls, build a second indoor hall and align the practice and comparison screens.
+Both halls render on the shared hard court. Verifying phone layouts and a per visit venue override for manual and agent playback and capture.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
