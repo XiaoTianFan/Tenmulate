@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v66
+`replay` · **active** · v67
 
-Session `43f0f5a93a57` · Until `2026-12-25 18:19:28` UTC
+Session `43f0f5a93a57` · Until `2026-12-25 18:37:29` UTC
 
-Local serve detection and two step review working. Line choice now outside drawing. Verifying timing and manual edits. No shared schema changes.
+Serve detector and single line dialog ready. Touch edits and cancel verified. Local release checks running. No contract changes.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
