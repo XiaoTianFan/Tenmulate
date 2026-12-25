@@ -23,13 +23,13 @@ clear space to move and swing safely.
   grid videos or contact sheets with selected clips and time ranges.
 - **[Match Replay](https://tenmulate.xiaotianfanx.com/match-replay)** starts
   with **Upload JSON** and **Open demo**. Choose the demo to explore nine
-  points from Paris Masters practice. You can also open a match from YM.
+  practice points. Open **Configuration** for camera, cuts, venue and sound.
   Review either end or orbit the 3D court, adjust pace and cuts, then export
   a replay on its own or below a verified recording or linked editor cut.
   A [local agent](docs/technical-architecture.md#local-replay-agent) can
   load a match from the empty page and hand it back or render a video.
 
-Six venues plus the Paris practice hall, spatial sound and ball highlighting
+Six arenas and two practice halls, spatial sound and ball highlighting
 support the rehearsal. The interface and built-in content support English and
 Simplified Chinese; your own content stays in the language you wrote it.
 
