@@ -31,8 +31,8 @@ Detector and review controls working locally. Synthetic geometry and legacy rout
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **active** · v25
+`contract` · **handoff** · v26
 
-Session `4842f512d3e3` · Until `2026-12-25 16:55:29` UTC
+Session `-` · Until `-` UTC
 
-README update prepared, scoped to Video Analysis. Existing interchange format unchanged.
+README in #36 merged, no shared format changes. See #8 for the site rollout.
