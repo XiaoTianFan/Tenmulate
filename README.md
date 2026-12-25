@@ -31,8 +31,8 @@ Update Video Analysis with local court line recognition and editable mapping in 
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
-`contract` · **handoff** · v23
+`contract` · **active** · v24
 
-Session `-` · Until `-` UTC
+Session `4842f512d3e3` · Until `2026-12-25 16:31:42` UTC
 
-Root guide merged in PR 34. Shared match format and fixtures stay unchanged. Website release continues in issue 8.
+Keep the root guide aligned with the Video Analysis name and court mapping workflow. Format unchanged.
