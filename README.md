@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v63
+`replay` · **handoff** · v64
 
-Session `ab0fe3b3f1a2` · Until `2026-12-25 16:55:26` UTC
+Session `-` · Until `-` UTC
 
-Detector and review controls working locally. Synthetic geometry and legacy routes passed, mouse and touch verified. Checking calibration and partial views.
+Video Analysis and on-device court suggestions shipped in #37. Both URLs and synthetic court review verified. Shared format unchanged.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
