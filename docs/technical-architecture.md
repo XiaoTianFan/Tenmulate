@@ -1309,7 +1309,30 @@ cancellable instances. Completion, changed evidence, cancellation, page deactiva
 and clip removal release the worker. Calibration and estimation retain the input
 signature and frame-index identity.
 
-Opening an unmarked court reference or **Detect court lines** starts a debounced
+**Detect contact and bounce** uses the indexed clip decoder with a cancellable
+scan worker. The search covers up to three physical seconds around the playhead
+inside the excerpt. The controller transfers at most 361 pictures in order, one
+at a time at up to 1280 px on the long edge. Only five consecutive images and
+bounded spot lists are needed. A saved calibration takes precedence. A provisional
+local court fit can guide the detector and populate the card preview. No automatic
+court observations are committed by the serve dialog.
+
+Two-sided temporal contrast, yellow chroma and backlit silhouettes produce
+candidates. Timestamp gaps and scene changes split sequences. A regular duplicate
+cadence can adjust exposure times without renumbering the source. The search
+associates the toss, a projected flight and a distinct rebound, then estimates
+both change times by a joint fit with shared impact centres. It checks support
+in each third of the flight, launch height, depth, rebound and separation from
+an uninterrupted incoming arc. Weak evidence leaves the manual flow available.
+The user reviews contact then bounce. One final write replaces the ball set,
+removes the old streak and updates the card contact. Cancel changes neither.
+Each reviewed event retains the closest source index and an optional
+`offsetSeconds` relative to its PTS. A manual replacement drops that offset.
+Fixed cameras use fitted offsets before correcting for recording slowdown.
+Two-reference mappings use picture timestamps. The original frame uncertainty
+is still included. JSON distinguishes frame times from fitted trajectory times.
+
+**Detect court lines** on the card starts a debounced
 scan of the already painted, oriented, lens-corrected preview. It transfers one
 RGBA copy capped at 1280 pixels on the long edge. No video file or model weights
 are sent over the network. Local paired-edge contrast and density weighting
@@ -1321,12 +1344,12 @@ A half needs evidence of the T or centre tick. Net tape, strap and doubles
 post checks require local contrast at the projected locations. Singles sticks
 remain manual. Calibration still checks the reviewed measurements independently.
 
-The scan key includes frame, lens, image and crop dimensions and retry number.
-Pointer or keyboard input takes priority over pending results. Visible pairs
-are converted back to original source points with a resolution-dependent
-uncertainty floor. The display mirror is applied only when drawing. An explicit
-batch save fills empty keys on the selected anchor and frame. A single-line
-save replaces only that line. Clearing and cancel operate on drafts.
+The card keeps its preview tied to frame, trim, mapping, lens and crop.
+The read-only overview and line list stay outside the dialog. Visible pairs
+return to original source points with a resolution-dependent uncertainty
+floor. Display mirroring applies only when drawing. Batch save fills empty
+keys on the selected anchor and frame. A single-line dialog receives only
+its selected pair. Clear and Cancel operate on the local draft.
 
 Annotations use original oriented source coordinates, independent of crop/mirror.
 Each baseline/service-line or net segment retains its source frame, annotation
@@ -1429,18 +1452,26 @@ nominal picture time as the frame centre bounds contact advance to
 [τ − Δ/2, Δ/2]. Without further observations the estimate is the midpoint τ/2.
 Additional flight marks can adjust phase in this window via a robust bounded fit.
 Reproject and refit until stable or four passes. Raw PTS remain unchanged. A
-model time t maps to source PTS(contact) + (t − advance) × slowdown. Actual
+model time t maps to source PTS(contact) + hitOffset + (t − advance) × slowdown. Actual
 shutter phase and exposure duration are unknown, so the sensitivity envelope
 still includes the original frame uncertainty.
 
-In the vertical plane between these endpoints, RK4 integrates gravity and quadratic
+With at least four consistent intermediate marks spanning both halves of
+the flight, a robust horizontal residual fit can support a circular ground
+arc. The signed midpoint displacement uses the direction perpendicular to
+the contact-to-bounce chord, bounded to 5% of its length and at most 0.9 m.
+The solver uses arc length, the actual net crossing and the initial tangent.
+JSON retains horizontal chord distance for compatibility and exposes the
+tangent and bend when used. A straight-line trial remains in the sensitivity
+envelope. Sparse or contradictory marks cannot add a lateral parameter.
+
+In the vertical plane along the ground path, RK4 integrates gravity and quadratic
 drag. A damped Newton solve recovers launch velocities that reach the bounce at its
 measured time. Default drag is 0.020 /m. Without intermediate marks the central
 zero-lift calculation is unchanged. With marks, bounded deterministic search fits a
 signed effective Magnus coefficient (±0.04 /m) against original-pixel projections.
 The acceleration is `u′ = -D*v*u - L*v*w`, `w′ = -g-D*v*w+L*v*u`, with
-`v = hypot(u,w)`; negative L gives downward topspin curvature. The ground projection
-stays on the endpoint line. Capped normalized residual loss establishes consensus;
+`v = hypot(u,w)`; negative L gives downward topspin curvature. Capped normalized residual loss establishes consensus.
 at least 60% of marks must agree within three marking-uncertainty units (5 px floor).
 Every excluded mark and residual is exposed, including in JSON. Flat evidence within
 one uncertainty unit preserves L=0. A profile of accepted observations supplies an
@@ -1499,7 +1530,7 @@ handles; review never drives linked playback. Background analysis and comparison
 playback pause during marking. Closing releases the decoder, restores document
 scrolling and returns focus; late tool loads cannot reopen the dialog.
 Two releases establish a line. Subsequent presses choose the nearest endpoint in
-display pixels, using the active line to break ties. Dragging locks that endpoint
+display pixels on the selected line only. Dragging locks that endpoint
 until release. Clearing re-enables the two-release gesture. Keyboard users can
 select either end with 1 or 2. Ball contact, bounce and flight marks
 commit the exact release position, including tiny adjustments; dragging moves a

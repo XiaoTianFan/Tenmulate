@@ -6,7 +6,7 @@ import type { CourtLines } from './types';
 
 type Scan = { key: string; lines: CourtLines; failed?: boolean };
 
-/** Debounce scrubbing, then scan the already rendered frame in an independently
+/** Scan the preview after its detail frame is ready in an independently
  * cancellable instance of the serve worker. No second decoder or video upload. */
 export function useCourtScan(
   canvas: RefObject<HTMLCanvasElement | null>,
@@ -15,10 +15,9 @@ export function useCourtScan(
   lens: number,
   crop: CropRect,
   width: number,
-  height: number,
-  attempt: number
+  height: number
 ) {
-  const key = [frame, lens, width, height, crop.x, crop.y, crop.width, crop.height, attempt].join('/');
+  const key = [frame, lens, width, height, crop.x, crop.y, crop.width, crop.height].join('/');
   const [state, setState] = useState<Scan>();
   useEffect(() => {
     if (!enabled || !width || !height) return;

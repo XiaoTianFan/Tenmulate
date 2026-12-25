@@ -36,6 +36,7 @@ export const selectionName = (kind: Selection['kind']) =>
             : 'Flight correction ball position';
 export function SpeedSelection({
   selection,
+  ballAim,
   crop,
   mirrored,
   width,
@@ -52,6 +53,7 @@ export function SpeedSelection({
   onStart
 }: {
   selection: Selection;
+  ballAim?: Point;
   crop: CropRect;
   mirrored: boolean;
   width: number;
@@ -231,8 +233,9 @@ export function SpeedSelection({
             }
             if (event.key === 'Enter') {
               event.preventDefault();
+              if (!keyboardAim && (current || ballAim)) return;
               onStart();
-              if (!current || keyboardAim) commit(first ?? aim, first ? aim : undefined);
+              commit(first ?? aim, first ? aim : undefined);
               setKeyboardAim(false);
             }
             if (event.key.startsWith('Arrow')) {
@@ -242,7 +245,7 @@ export function SpeedSelection({
               if (current) setMoving({ kind: active, index: keyboardEnd });
               const step = event.shiftKey ? 10 : 1;
               setAim((a) => {
-                const source = raw(current && !keyboardAim ? current[keyboardEnd] : a);
+                const source = raw(keyboardAim ? a : (current?.[keyboardEnd] ?? ballAim ?? a));
                 source.x = Math.max(
                   0,
                   Math.min(
@@ -276,8 +279,6 @@ export function SpeedSelection({
             event.currentTarget.setPointerCapture(event.pointerId);
             pointer.current = event.pointerId;
             down.current = point(event);
-            // A deliberate clear puts this line in draw mode even if a nearby
-            // proposed line shares the same intersection.
             const rect = event.currentTarget.getBoundingClientRect();
             const pick = current && closestEnd(lines, active, down.current, rect.width, rect.height);
             setMoving(pick);
@@ -317,7 +318,7 @@ export function SpeedSelection({
           </i>
           {line && ready ? (
             <svg className="serve-court-drafts" aria-label={t('Court lines')}>
-              {(Object.keys(lines) as CourtLine[]).map((kind) => {
+              {(current ? [active] : []).map((kind) => {
                 const pair = [...lines[kind]!] as Line;
                 if (moving?.kind === kind) pair[moving.index] = aim;
                 const [a, b] = pair;

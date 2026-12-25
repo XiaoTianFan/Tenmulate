@@ -3,9 +3,13 @@ import { resolve, dirname, basename } from 'node:path';
 import { parse } from '@babel/parser';
 
 const root = resolve('dist'), assets = resolve(root, 'assets');
-const optional = /^(?:analysis\/|(?:renderReplayVideo|encodeReplayAac|verifyRecording\.worker|analyze|analysis\.worker|pose\.worker|poseRuntime|speed\.worker|data\.worker|decodedVideo|nativeVideo|videoFrames|indexVideo\.worker|previewFrames|reviewSession|previewFilmstrip)-)/;
-const workers = readdirSync(assets).filter(name => /^(?:analysis|pose|speed|data)\.worker-.*\.js$/.test(name));
-if (workers.length !== 4) throw new Error('Expected separate point, pose, serve-speed and data-export workers.');
+const optional = /^(?:analysis\/|(?:renderReplayVideo|encodeReplayAac|verifyRecording\.worker|analyze|analysis\.worker|pose\.worker|poseRuntime|speed\.worker|serve\.worker|data\.worker|decodedVideo|nativeVideo|videoFrames|indexVideo\.worker|previewFrames|reviewSession|previewFilmstrip)-)/;
+const entries = readdirSync(assets);
+const workers = ['analysis', 'pose', 'speed', 'serve', 'data'].map(kind => {
+  const found = entries.filter(name => name.startsWith(`${kind}.worker-`) && name.endsWith('.js'));
+  if (found.length !== 1) throw new Error(`Expected one dedicated ${kind} worker.`);
+  return found[0];
+});
 
 // A dependency that imports a worker entry can re-run its global message handler
 // in WebKit. Check the emitted module graph, where shared bundler helpers live.

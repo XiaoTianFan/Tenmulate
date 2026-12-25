@@ -28,8 +28,29 @@ export function reviewableCourtLines(
   return lines;
 }
 
-/** Choose at press time in CSS pixels. A drag across the midpoint must not
- * switch the end being edited. Ties prefer the currently selected line. */
+/** Net support labels are interchangeable. Keep the physical post
+ * opposite an already marked support, even if A and B were reversed. */
+export function missingCourtLines(found: CourtLines, saved: CourtLines, doubles: boolean) {
+  const lines: CourtLines = {};
+  for (const key of COURT_KEYS) {
+    if (saved[key]) continue;
+    let mark = found[key];
+    if (key === 'netA' || key === 'netB') {
+      if (!doubles) continue;
+      const other = saved[key === 'netA' ? 'netB' : 'netA'];
+      if (other) {
+        const x = other.points[1].x;
+        const distance = (k: 'netA' | 'netB') => Math.abs((found[k]?.points[1].x ?? x) - x);
+        const opposite = distance('netA') > distance('netB') ? 'netA' : 'netB';
+        mark = distance(opposite) > 0.12 ? found[opposite] : undefined;
+      }
+    }
+    if (mark) lines[key] = mark;
+  }
+  return lines;
+}
+
+/** Lock to the chosen line at press time, even at a shared intersection. */
 export function closestEnd(
   lines: Partial<Record<CourtLine, Line>>,
   active: CourtLine,
@@ -37,14 +58,9 @@ export function closestEnd(
   width: number,
   height: number
 ) {
-  let best: { kind: CourtLine; index: number; distance: number } | undefined;
-  for (const kind of [active, ...COURT_KEYS]) {
-    const ends = lines[kind];
-    if (!ends) continue;
-    for (const [index, q] of ends.entries()) {
-      const distance = Math.hypot((p.x - q.x) * width, (p.y - q.y) * height);
-      if (!best || distance < best.distance) best = { kind, index, distance };
-    }
-  }
-  return best;
+  const ends = lines[active];
+  if (!ends) return;
+  const distance = (q: Point) => Math.hypot((p.x - q.x) * width, (p.y - q.y) * height);
+  const index = distance(ends[0]) <= distance(ends[1]) ? 0 : 1;
+  return { kind: active, index, distance: distance(ends[index]) };
 }

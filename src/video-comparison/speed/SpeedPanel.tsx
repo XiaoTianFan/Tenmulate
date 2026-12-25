@@ -1,3 +1,4 @@
+import { ServeReview } from './ServeReview';
 import { ScanLine } from 'lucide-react';
 import { cameraPoint } from './lens';
 import { useId, useState } from 'react';
@@ -8,6 +9,7 @@ import {
   COURT_KEYS,
   type ServeSetup,
   type CourtAnchor,
+  type CourtLines,
   type SpeedSelection,
   type MeasurementIssue
 } from './types';
@@ -19,7 +21,9 @@ import { CourtMappingControls } from './CourtMappingControls';
 import { atDepth } from './projective';
 import { contactCourtDepth } from './geometry';
 import { DataExportButton } from '../dataExport/DataExportButton';
-import { markingBounds, withLines } from './marking';
+import { CourtScanPreview } from './CourtScanPreview';
+import { missingCourtLines } from './courtDrafts';
+import { applyServeMark, markingBounds, withLines } from './marking';
 import { courtCoverage, courtRequirement } from './courtCoverage';
 import './speed.css';
 
@@ -44,8 +48,12 @@ export function SpeedPanel({
   controls,
   onEdit,
   onSelect,
+  detecting,
+  onDetected,
   onPause
 }: {
+  detecting?: number;
+  onDetected: (setup?: ServeSetup) => void;
   maps: ServeCalibration;
   active: boolean;
   sourceReady: boolean;
@@ -67,6 +75,20 @@ export function SpeedPanel({
   const moving = !!setup.motion?.enabled;
   const anchor = moving ? selected : 'first';
   const group = forAnchor(setup, anchor);
+  const [scan, setScan] = useState<{ frame: number; id: number; key: string; scanned?: boolean }>();
+  const [found, setFound] = useState<CourtLines>({});
+  const scanKey = JSON.stringify([
+    clip.id,
+    anchor,
+    moving,
+    moving && mappingFrame(setup, anchor),
+    range,
+    clip.crop,
+    setup.lens,
+    setup.netSupports
+  ]);
+  const pending = scan?.key === scanKey ? scan : undefined;
+  const suggestions = missingCourtLines(pending ? found : {}, group.lines, setup.netSupports === 'doubles');
   const calibration = maps[anchor];
   const coverage = courtCoverage(group),
     requirement = courtRequirement(group);
@@ -123,7 +145,8 @@ export function SpeedPanel({
             : court
               ? group.lines[kind as keyof typeof COURT_LINES]?.frame
               : frame;
-    onSelect({ kind, anchor, frame: target ?? frame });
+    const suggestion = kind in COURT_LINES ? suggestions[kind as keyof CourtLines] : undefined;
+    onSelect({ kind, anchor, frame: target ?? suggestion?.frame ?? frame, suggestion });
   };
   const unmarked = COURT_KEYS.find((key) => !group.lines[key]);
   const canEstimate =
@@ -134,6 +157,27 @@ export function SpeedPanel({
     !!setup.bounce;
   return (
     <section className="motion-panel speed-panel">
+      {detecting !== undefined && active && (
+        <ServeReview
+          clip={clip}
+          setup={setup}
+          frame={detecting}
+          onClose={() => onDetected()}
+          onManual={() => onSelect({ kind: 'contact', frame: detecting })}
+          onSave={(next, court) => {
+            setScan(undefined);
+            if (
+              court &&
+              !moving &&
+              Object.keys(missingCourtLines(court.lines, next.lines, next.netSupports === 'doubles')).length
+            ) {
+              setFound(court.lines);
+              setScan({ frame: court.frame, key: scanKey, id: (scan?.id ?? 0) + 1, scanned: true });
+            }
+            onDetected(next);
+          }}
+        />
+      )}
       <div className="motion-section-heading">
         <button
           type="button"
@@ -142,7 +186,10 @@ export function SpeedPanel({
           aria-expanded={open}
           aria-controls={id}
           disabled={!clip.index || !!clip.error}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            setScan(undefined);
+            setOpen(!open);
+          }}
         >
           {t('Serve speed')}
           <span>{open ? '−' : '+'}</span>
@@ -165,15 +212,27 @@ export function SpeedPanel({
       {open ? (
         <div id={id} className="motion-panel-body">
           <>
-            <p className="motion-help">
-              {t('Estimate launch speed from court geometry and the time from contact to first bounce.')}
-            </p>
             <fieldset>
               <legend>{t('1. Mark the ball')}</legend>
+              <button
+                type="button"
+                className="speed-detect-serve"
+                aria-haspopup="dialog"
+                disabled={
+                  !active ||
+                  !sourceReady ||
+                  !clip.index ||
+                  !!clip.error ||
+                  busy ||
+                  !(setup.slowdown >= 1 && setup.slowdown <= 16)
+                }
+                onClick={() => onSelect({ kind: 'contact', frame, detectServe: true })}
+              >
+                <ScanLine size={17} />
+                {t('Detect contact and bounce')}
+              </button>
               <p className="motion-help">
-                {t(
-                  'Open a ball marker to review the clip full screen and choose its frame. Mark the ball centre, not its shadow. Use the first ground impact after contact, with no earlier bounce or net touch.'
-                )}
+                {t('Pause near the toss. Review both frames and ball centres before saving.')}
               </p>
               <div className="speed-court-actions">
                 <button type="button" aria-haspopup="dialog" onClick={() => select('contact')}>
@@ -192,6 +251,17 @@ export function SpeedPanel({
                   {setup.bounce ? ` · ${setup.bounce.frame + 1} ✓` : ''}
                 </button>
               </div>
+              {!moving &&
+                setup.contact?.frame === clip.contact &&
+                ((!setup.streak && setup.contact?.offsetSeconds !== undefined) ||
+                  setup.bounce?.offsetSeconds !== undefined) && (
+                  <p className="motion-help">
+                    {t('Fitted timing · adjusting a ball mark restores frame timing for that mark.')}
+                  </p>
+                )}
+              {setup.contact && setup.contact.frame !== clip.contact ? (
+                <p role="status">{t('Contact changed. Mark the ball again on the new contact frame.')}</p>
+              ) : null}
               <div className="speed-streak">
                 <button
                   type="button"
@@ -202,7 +272,7 @@ export function SpeedPanel({
                   {t('Mark streak end · optional')}
                   {setup.streak && setup.streak.frame === clip.contact ? ' ✓' : ''}
                 </button>
-                {setup.streak ? (
+                {setup.streak && (
                   <button
                     type="button"
                     aria-label={t('Remove streak end')}
@@ -210,26 +280,8 @@ export function SpeedPanel({
                   >
                     ×
                   </button>
-                ) : null}
-              </div>
-              <p className="motion-help">
-                {t(
-                  'If the ball streaks away from the racket, mark its last visible centre in the contact frame. The frame interval limits the time estimate. Leave blank if unsure.'
                 )}
-              </p>
-              {clip.contact === null ? (
-                <p className="motion-help">{t('Mark contact first; saving also sets the contact frame.')}</p>
-              ) : null}
-              {setup.contact && setup.contact.frame !== clip.contact ? (
-                <p role="status">{t('Contact changed. Mark the ball again on the new contact frame.')}</p>
-              ) : null}
-              {setup.bounce ? (
-                <button type="button" aria-haspopup="dialog" onClick={() => select('bounce')}>
-                  {t('Review bounce: frame {frame}', {
-                    frame: setup.bounce.frame + 1
-                  })}
-                </button>
-              ) : null}
+              </div>
               <button
                 type="button"
                 aria-haspopup="dialog"
@@ -238,11 +290,22 @@ export function SpeedPanel({
               >
                 {t('Add flight correction at this frame')}
               </button>
-              <p className="motion-help">
-                {t(
-                  'Intermediate ball points fit the flight curvature while preserving contact, bounce and court marks. Add clear points across the flight; obvious outliers are reported.'
-                )}
-              </p>
+              <details>
+                <summary>{t('Ball marking tips')}</summary>
+                <p className="motion-help">
+                  {t('Use the first ground impact after contact. Exclude net touches and shadows.')}
+                </p>
+                <p className="motion-help">
+                  {t(
+                    'If the ball streaks away from the racket, mark its last visible centre in the contact frame. The frame interval limits the time estimate. Leave blank if unsure.'
+                  )}
+                </p>
+                <p className="motion-help">
+                  {t(
+                    'Intermediate ball points fit the flight curvature while preserving contact, bounce and court marks. Add clear points across the flight; obvious outliers are reported.'
+                  )}
+                </p>
+              </details>
               <div className="speed-checks">
                 {setup.flight.map((mark) => (
                   <span key={mark.frame}>
@@ -276,33 +339,62 @@ export function SpeedPanel({
                 clip={clip}
                 maps={maps}
                 anchor={anchor}
-                onSwitch={setSelected}
+                onSwitch={(value) => {
+                  setScan(undefined);
+                  setSelected(value);
+                }}
                 onEdit={onEdit}
                 chooseFrame={() => select('courtFrame')}
               />
               <button
                 className="speed-detect-court"
                 type="button"
-                aria-haspopup="dialog"
-                disabled={!unmarked || !markingBounds(clip, setup, unmarked, anchor)}
-                onClick={() =>
-                  unmarked &&
-                  onSelect({
-                    kind: unmarked,
-                    allLines: true,
-                    anchor,
-                    frame: moving ? (mappingFrame(setup, anchor) ?? frame) : frame
-                  })
+                disabled={
+                  !active || !sourceReady || !unmarked || !markingBounds(clip, setup, unmarked, anchor)
                 }
+                onClick={() => {
+                  onPause();
+                  setFound({});
+                  setScan({
+                    id: (scan?.id ?? 0) + 1,
+                    key: scanKey,
+                    frame: moving ? (mappingFrame(setup, anchor) ?? frame) : frame
+                  });
+                }}
               >
                 <ScanLine size={17} />
                 {t('Detect court lines')}
               </button>
-              <p className="motion-help">
-                {t(
-                  'Reduced minimum: the complete near centre service line, the far baseline, one other baseline or service line, and the net-centre vertical. Baselines and service lines may use half or full width. Extra lines and side supports improve calibration.'
-                )}
-              </p>
+              {pending && active && clip.index && (
+                <CourtScanPreview
+                  key={pending.id}
+                  clip={clip}
+                  setup={setup}
+                  frame={pending.frame}
+                  lines={suggestions}
+                  scanned={pending.scanned}
+                  onFound={setFound}
+                  onClose={() => setScan(undefined)}
+                  onAccept={() => {
+                    if (!unmarked || !markingBounds(clip, setup, unmarked, anchor)) return;
+                    onEdit((previous) =>
+                      applyServeMark(
+                        previous,
+                        unmarked,
+                        {
+                          frame: pending.frame,
+                          points: [],
+                          radius: 0,
+                          pixelFloor: 1,
+                          newLines: suggestions
+                        },
+                        anchor
+                      )
+                    );
+                    setScan(undefined);
+                  }}
+                />
+              )}
               <label>
                 {t('Net supports')}
                 <select
@@ -318,11 +410,6 @@ export function SpeedPanel({
                   <option value="singles">{t('Singles sticks · 10.058 m apart')}</option>
                 </select>
               </label>
-              <p className="motion-help">
-                {t(
-                  'Mark the centre strap (0.914 m) and at least one side support (1.07 m), from top to ground. A second side support improves the fit. Follow the visible post or strap; either side can be A or B.'
-                )}
-              </p>
               <div className="speed-court-marks">
                 {COURT_KEYS.map((kind) => {
                   const mark = group.lines[kind],
@@ -351,7 +438,13 @@ export function SpeedPanel({
                         onClick={() => select(kind)}
                         aria-label={t(COURT_LINES[kind])}
                       >
-                        {mark ? '✓ ' : ''}
+                        {mark ? (
+                          '✓ '
+                        ) : suggestions[kind] ? (
+                          <span className="speed-detected">{t('Detected')} </span>
+                        ) : (
+                          ''
+                        )}
                         {t(COURT_LINES[kind])}
                       </button>
                       {mark ? (
@@ -383,17 +476,34 @@ export function SpeedPanel({
                           aria-label={t('Remove {mark}', {
                             mark: t(COURT_LINES[kind])
                           })}
-                          onClick={() =>
+                          onClick={() => {
+                            setScan(undefined);
                             onEdit((previous) => {
                               const lines = { ...forAnchor(previous, anchor).lines };
                               delete lines[kind];
                               return withLines(previous, anchor, lines);
-                            })
-                          }
+                            });
+                          }}
                         >
                           ×
                         </button>
                       ) : null}
+                      {suggestions[kind] && (
+                        <button
+                          className="speed-remove-mark"
+                          type="button"
+                          aria-label={t('Dismiss {mark}', { mark: t(COURT_LINES[kind]) })}
+                          onClick={() =>
+                            setFound((prev) =>
+                              Object.fromEntries(
+                                Object.entries(prev).filter(([, line]) => line !== suggestions[kind])
+                              )
+                            )
+                          }
+                        >
+                          ×
+                        </button>
+                      )}
                       {mark?.span === 'half' ? (
                         <small className="speed-span-status">
                           {t(
@@ -409,8 +519,27 @@ export function SpeedPanel({
                   );
                 })}
               </div>
+              <details>
+                <summary>{t('Court mapping tips')}</summary>
+                <p className="motion-help">
+                  {t(
+                    'Reduced minimum: the complete near centre service line, the far baseline, one other baseline or service line, and the net-centre vertical. Baselines and service lines may use half or full width. Extra lines and side supports improve calibration.'
+                  )}
+                </p>
+                <p className="motion-help">
+                  {t(
+                    'Mark the centre strap (0.914 m) and at least one side support (1.07 m), from top to ground. A second side support improves the fit. Follow the visible post or strap; either side can be A or B.'
+                  )}
+                </p>
+              </details>
               {Object.keys(group.lines).length ? (
-                <button type="button" onClick={() => onEdit((s) => withLines(s, anchor, {}))}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScan(undefined);
+                    onEdit((s) => withLines(s, anchor, {}));
+                  }}
+                >
                   {t('Reset court marks')}
                 </button>
               ) : null}
@@ -527,7 +656,7 @@ export function SpeedPanel({
                   {number('liftError', 'Lift sensitivity ± (1/m)', 0, 0.02, 0.001)}
                   <p className="motion-help">
                     {t(
-                      'The model uses gravity and quadratic drag. Intermediate points fit effective upward or downward lift in the contact-to-bounce vertical plane; without them it uses zero lift. It assumes no sidespin or wind. The range varies timing, marks, contact depth, drag and lift; it is a sensitivity envelope, not a statistical confidence interval.'
+                      'The model uses gravity and drag. Intermediate marks can fit vertical lift. Four or more consistent marks can also support sideways bend. The range shows sensitivity to timing, marks, depth, drag and lift.'
                     )}
                   </p>
                 </div>
@@ -598,6 +727,18 @@ export function SpeedPanel({
                   })}
                 </span>
                 <dl>
+                  {result.fittedTiming && (
+                    <>
+                      <dt>{t('Event timing')}</dt>
+                      <dd>{t('Fitted between frames')}</dd>
+                    </>
+                  )}
+                  {result.flightFit?.lateralBendMeters !== undefined && (
+                    <>
+                      <dt>{t('Sideways bend at midpoint')}</dt>
+                      <dd>≈ {Math.round(Math.abs(result.flightFit.lateralBendMeters) * 100)} cm</dd>
+                    </>
+                  )}
                   <dt>{t('Horizontal mean speed')}</dt>
                   <dd>{result.horizontalMeanKph.toFixed(1)} km/h</dd>
                   <dt>{t('Physical flight time')}</dt>

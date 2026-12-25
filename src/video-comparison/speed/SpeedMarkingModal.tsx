@@ -1,30 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  ScanLine,
-  Eraser,
-  Crosshair,
-  RotateCcw,
-  SkipBack,
-  SkipForward,
-  X,
-  ZoomIn,
-  ZoomOut
-} from 'lucide-react';
+import { Eraser, Crosshair, RotateCcw, SkipBack, SkipForward, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { t } from '../../i18n/locale';
 import { ClipTimeline } from '../ClipTimeline';
 import { normalizeCrop } from '../crop';
 import { clamp, formatTime } from '../timeline';
 import type { ComparisonClip } from '../types';
 import { SpeedSelection, isCourtSelection, selectionName } from './SpeedSelection';
-import {
-  COURT_LINES,
-  isNetLine,
-  supportsHalf,
-  type CourtLine,
-  type ServeSetup,
-  type SpeedSelection as Selection
-} from './types';
+import { isNetLine, supportsHalf, type ServeSetup, type SpeedSelection as Selection } from './types';
 import { markingBounds, markingToSurface, streakDetailCrop, type ServeMark } from './marking';
 import { mappingLines, proposedReferenceIssue } from './cameraMotion';
 import { useCourtDrafts } from './useCourtDrafts';
@@ -40,17 +23,20 @@ export function SpeedMarkingModal({
   clip,
   setup,
   selection,
+  review,
   onSave,
   onClose
 }: {
   clip: ComparisonClip;
   setup: ServeSetup;
   selection: Selection;
+  review?: { onBack?: (mark?: ServeMark) => void; options?: React.ReactNode };
   onSave: (mark: ServeMark) => void;
   onClose: () => void;
 }) {
   const anchor = selection.anchor ?? 'first';
   const bounds = markingBounds(clip, setup, selection.kind, anchor)!;
+  if (review && selection.kind === 'contact') bounds.end = Math.min(bounds.end, setup.bounce!.frame - 1);
   const locked = bounds.start === bounds.end,
     frameOnly = selection.kind === 'courtFrame';
   const lines = mappingLines(setup, anchor);
@@ -60,8 +46,22 @@ export function SpeedMarkingModal({
   const [detail, setDetail] = useState(streak);
   const [waiting, setWaiting] = useState(false);
   const [unfinished, setUnfinished] = useState(false);
-  const [draft, setDraft] = useState<ServeMark | null>(null),
+  // A saved or suggested ball is editable on its own indexed frame.
+  // Returning after a step restores it. Explicit Redraw starts empty.
+  const prior =
+    selection.kind === 'flight'
+      ? setup.flight.find((p) => p.frame === selection.frame)
+      : selection.kind === 'contact' || selection.kind === 'bounce' || selection.kind === 'streak'
+        ? setup[selection.kind]
+        : undefined;
+  const [edited, setDraft] = useState<ServeMark | null>(),
     [revision, setRevision] = useState(0);
+  const draft =
+    edited !== undefined
+      ? edited
+      : prior?.frame === frame && prior.frame === selection.frame
+        ? { frame, points: [prior], pixelFloor: 1, radius: prior.radius, offsetSeconds: prior.offsetSeconds }
+        : null;
   const dialog = useRef<HTMLDialogElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
     stage = useRef<HTMLDivElement>(null);
@@ -76,17 +76,17 @@ export function SpeedMarkingModal({
     const timer = window.setTimeout(() => setWaiting(true), 250);
     return () => window.clearTimeout(timer);
   }, [picture.ready, frame]);
-  const displayCrop = normalizeCrop(clip.crop);
+  const focus = streak ? setup.contact : prior?.frame === selection.frame ? prior : undefined;
+  const normal = normalizeCrop(clip.crop);
+  const point =
+    focus && picture.width
+      ? markingToSurface(focus, normal, !!clip.mirrored, lens, picture.width, picture.height)
+      : null;
+  const displayCrop =
+    point && (point.x < 0 || point.y < 0 || point.x > 1 || point.y > 1) ? normalizeCrop() : normal;
   const crop =
-    detail && setup.contact
-      ? streakDetailCrop(
-          displayCrop,
-          setup.contact,
-          lens,
-          picture.width,
-          picture.height,
-          size.width / size.height
-        )
+    detail && focus
+      ? streakDetailCrop(displayCrop, focus, lens, picture.width, picture.height, size.width / size.height)
       : displayCrop;
   const sourceAspect =
     ((picture.width && picture.height ? picture.width / picture.height : 16 / 9) * crop.width) / crop.height;
@@ -94,19 +94,8 @@ export function SpeedMarkingModal({
     height = width / sourceAspect;
   const line = isCourtSelection(selection.kind),
     mirrored = !!clip.mirrored;
-  const court = useCourtDrafts(
-    selection,
-    lines,
-    frame,
-    lens,
-    picture,
-    canvas,
-    crop,
-    mirrored,
-    setup.netSupports === 'doubles'
-  );
+  const court = useCourtDrafts(selection, lines, frame, lens, picture, crop, mirrored);
   const { active, span } = court;
-  const selected = line ? { ...selection, kind: active } : selection;
   // The modal's navigation bounds are not an edit to the user's excerpt.
   const reviewClip = {
     ...clip,
@@ -120,7 +109,7 @@ export function SpeedMarkingModal({
   const canSave =
     picture.ready &&
     !frameIssue &&
-    (frameOnly || (line ? court.count > 0 && !court.scanning && !unfinished : draft?.frame === frame));
+    (frameOnly || (line ? !!court.mark && !unfinished : draft?.frame === frame));
   const discarded = frameOnly && Object.values(lines).some((mark) => mark?.frame !== frame);
   useLayoutEffect(() => {
     const element = dialog.current!,
@@ -144,8 +133,9 @@ export function SpeedMarkingModal({
   const seek = (value: number) => {
     const next = clamp(Math.round(value), bounds.start, bounds.end);
     if (next !== frame) {
-      setDraft(null);
+      setDraft(undefined);
       court.reset();
+      restartGesture();
       setFrame(next);
     }
   };
@@ -169,7 +159,7 @@ export function SpeedMarkingModal({
     : selection.kind === 'streak'
       ? 'The ring marks contact. Mark the last visible ball centre along the outgoing streak, just inside its tip.'
       : line
-        ? court.marks[active]
+        ? court.mark
           ? 'Tap to move the nearest endpoint or drag it. Hold to magnify.'
           : isNetLine(active)
             ? 'Set the net top first, then the ground directly beneath it. Hold and move to refine either point.'
@@ -178,7 +168,7 @@ export function SpeedMarkingModal({
               : span === 'half'
                 ? 'Set the centre mark first, then either singles sideline. The other court references identify the half automatically.'
                 : 'Set one singles endpoint, then the other. Hold to magnify.'
-        : 'Hold to magnify and move the crosshair onto the ball centre.';
+        : 'Tap or drag to the ball centre. Hold to magnify.';
   return createPortal(
     <dialog
       ref={dialog}
@@ -215,7 +205,8 @@ export function SpeedMarkingModal({
             {setup.motion?.enabled && (frameOnly || line)
               ? t(anchor === 'first' ? 'First mapping' : 'Second mapping') + ' · '
               : ''}
-            {t(court.all ? 'Detect court lines' : selectionName(selection.kind))}
+            {review ? (selection.kind === 'contact' ? '1/2 · ' : '2/2 · ') : ''}
+            {t(selectionName(selection.kind))}
           </h2>
           <p title={clip.name}>{clip.name}</p>
         </div>
@@ -268,7 +259,12 @@ export function SpeedMarkingModal({
             {!frameOnly ? (
               <SpeedSelection
                 key={revision}
-                selection={selected}
+                selection={selection}
+                ballAim={
+                  draft && picture.ready
+                    ? markingToSurface(draft.points[0], crop, mirrored, lens, picture.width, picture.height)
+                    : undefined
+                }
                 lines={court.surface}
                 suggestions={court.suggestions}
                 onLine={court.edit}
@@ -281,7 +277,7 @@ export function SpeedMarkingModal({
                 ready={picture.ready}
                 canvas={canvas}
                 lens={lens}
-                onStart={line ? court.begin : () => setDraft(null)}
+                onStart={() => setDraft(null)}
                 onSelect={(points, radius, selectedFrame, pixelFloor) =>
                   setDraft({ points, radius, frame: selectedFrame, pixelFloor })
                 }
@@ -338,25 +334,6 @@ export function SpeedMarkingModal({
       <div className="serve-marking-review">
         {line ? (
           <div className="serve-court-tools">
-            {court.all ? (
-              <label>
-                <select
-                  aria-label={t('Selected court line')}
-                  value={active}
-                  onChange={(event) => {
-                    court.select(event.target.value as CourtLine);
-                    restartGesture();
-                  }}
-                >
-                  {court.choices.map((key) => (
-                    <option key={key} value={key}>
-                      {court.marks[key]?.span === 'half' ? '½ ' : court.marks[key] ? '✓ ' : ''}
-                      {t(COURT_LINES[key])}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
             {supportsHalf(active) ? (
               <label className="serve-marking-span">
                 <span>{t('Line span')}</span>
@@ -364,7 +341,7 @@ export function SpeedMarkingModal({
                   aria-label={t('Line span')}
                   value={span}
                   onChange={(event) => {
-                    court.clear(false, event.target.value as 'full' | 'half');
+                    court.clear(event.target.value as 'full' | 'half');
                     restartGesture();
                   }}
                 >
@@ -372,32 +349,6 @@ export function SpeedMarkingModal({
                   <option value="half">{t('Half width')}</option>
                 </select>
               </label>
-            ) : null}
-            {court.canScan ? (
-              <button
-                type="button"
-                disabled={court.scanning || !picture.ready}
-                onClick={() => {
-                  court.retry();
-                  restartGesture();
-                }}
-              >
-                <ScanLine size={16} />
-                {t('Detect again')}
-              </button>
-            ) : null}
-            {court.all ? (
-              <button
-                type="button"
-                disabled={!court.marks[active] && !unfinished}
-                onClick={() => {
-                  court.clear(false);
-                  restartGesture();
-                }}
-              >
-                <Eraser size={16} />
-                {t('Clear line')}
-              </button>
             ) : null}
           </div>
         ) : null}
@@ -427,17 +378,43 @@ export function SpeedMarkingModal({
               >
                 <SkipForward size={18} />
               </button>
-              <button
-                type="button"
-                disabled={
-                  !frameOnly &&
-                  (clip.contact === null || clip.contact < bounds.start || clip.contact > bounds.end)
-                }
-                onClick={() => seek(frameOnly && anchor === 'second' ? setup.bounce!.frame : clip.contact!)}
-              >
-                <Crosshair size={16} />
-                {t(frameOnly && anchor === 'second' ? 'Bounce frame' : 'Contact frame')}
-              </button>
+              {focus ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setDetail((v) => !v)}
+                    aria-label={t(detail ? 'Full view' : 'Zoom ball')}
+                    title={t(detail ? 'Full view' : 'Zoom ball')}
+                  >
+                    {detail ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selection.frame < bounds.start || selection.frame > bounds.end}
+                    onClick={() => {
+                      reset();
+                      setDraft(undefined);
+                      seek(selection.frame);
+                    }}
+                    aria-label={t('Restore original mark')}
+                    title={t('Restore original mark')}
+                  >
+                    <Crosshair size={16} />
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={
+                    !frameOnly &&
+                    (clip.contact === null || clip.contact < bounds.start || clip.contact > bounds.end)
+                  }
+                  onClick={() => seek(frameOnly && anchor === 'second' ? setup.bounce!.frame : clip.contact!)}
+                >
+                  <Crosshair size={16} />
+                  {t(frameOnly && anchor === 'second' ? 'Bounce frame' : 'Contact frame')}
+                </button>
+              )}
             </div>
           )}
           <output>
@@ -458,20 +435,22 @@ export function SpeedMarkingModal({
           {picture.width > 0 && !picture.ready && (waiting || picture.error)
             ? t(picture.error || 'Seeking frame…')
             : line && picture.ready
-              ? court.scanning
-                ? t('Detecting court lines…')
-                : unfinished
-                  ? t('Set the second endpoint or clear the line.')
-                  : court.failed
-                    ? t('Detection unavailable. Draw manually or try again.')
-                    : court.noMatch
-                      ? t('No clear match. Draw the line or choose another frame.')
-                      : court.suggestions.length
-                        ? t('Review dashed lines before saving.')
-                        : court.count
-                          ? t('Check endpoints before saving.')
-                          : t('Draw manually')
-              : ''}
+              ? unfinished
+                ? t('Set the second endpoint or clear the line.')
+                : court.suggestions.length
+                  ? t('Check the dashed line before saving.')
+                  : court.mark
+                    ? t('Check endpoints before saving.')
+                    : t('Draw manually')
+              : review && picture.ready
+                ? t(
+                    draft?.offsetSeconds !== undefined
+                      ? 'Suggested · check the frame and ball centre.'
+                      : draft
+                        ? 'Adjusted'
+                        : 'Tap the ball centre on this frame.'
+                  )
+                : ''}
           {picture.error ? (
             <button type="button" onClick={picture.retry}>
               {t('Try again')}
@@ -494,14 +473,10 @@ export function SpeedMarkingModal({
                 )}
               </small>
             ) : null
+          ) : review ? (
+            review.options
           ) : line ? (
-            <small>
-              {t(
-                court.all
-                  ? 'Only new lines are added. Saved marks stay unchanged.'
-                  : 'Clear canvas to start over. Cancel keeps saved marks.'
-              )}
-            </small>
+            <small>{t('Clear canvas to start over. Cancel keeps saved marks.')}</small>
           ) : (
             <small>
               {t('Release to set, or hold still for 5 seconds. Lift before placing another point.')}{' '}
@@ -516,18 +491,26 @@ export function SpeedMarkingModal({
           )}
         </div>
         <div className="serve-marking-actions">
+          {review?.onBack && (
+            <button
+              type="button"
+              onClick={() => review.onBack?.(canSave && draft ? { ...draft, lens } : undefined)}
+            >
+              {t('Back')}
+            </button>
+          )}
           {line ? (
             <button
               type="button"
               onClick={() => {
-                court.clear(true);
+                court.clear();
                 restartGesture();
               }}
             >
               <Eraser size={16} />
               {t('Clear canvas')}
             </button>
-          ) : !frameOnly ? (
+          ) : !frameOnly && !review ? (
             <button type="button" onClick={reset} aria-label={t('Redraw measurement')}>
               <RotateCcw size={16} />
               {t('Redraw')}
@@ -543,20 +526,21 @@ export function SpeedMarkingModal({
             onClick={() => {
               if (!canSave) return;
               const empty = { frame, points: [], radius: 0, pixelFloor: 1 };
-              if (court.all) onSave({ ...empty, lens, newLines: court.marks });
-              else if (line) onSave({ ...court.marks[active]!, radius: 0, lens });
+              if (line) onSave({ ...court.mark!, radius: 0, lens });
               else onSave({ ...(frameOnly ? empty : draft!), lens });
             }}
           >
-            {court.all
-              ? t('Save lines ({count})', { count: court.count })
-              : t(
-                  frameOnly
-                    ? discarded
-                      ? 'Change frame and clear lines'
-                      : 'Use this frame'
-                    : 'Save measurement'
-                )}
+            {t(
+              review
+                ? selection.kind === 'contact'
+                  ? 'Review bounce'
+                  : 'Save serve'
+                : frameOnly
+                  ? discarded
+                    ? 'Change frame and clear lines'
+                    : 'Use this frame'
+                  : 'Save measurement'
+            )}
           </button>
         </div>
       </footer>
