@@ -17,8 +17,10 @@ clear space to move and swing safely.
   movement, with configurable repetitions and rest.
 - **Editor:** open or create a drill from the library, arrange reusable shots,
   and preview the sequence before practicing.
-- **Video Comparison:** review up to nine local videos side by side, mark contact
-  frames and synchronize playback or frame stepping with independent clip speeds.
+- **[Video Analysis](https://tenmulate.xiaotianfanx.com/video-analysis)** lets
+  you compare up to nine local videos, synchronize contact frames and step
+  through each clip at its own speed. For serve speed, review court lines
+  detected in the current frame, adjust endpoints or draw them manually.
   Zoom into frames, trim excerpts and crop each clip. Preview and export arranged
   grid videos or contact sheets with selected clips and time ranges.
 - **[Match Replay](https://tenmulate.xiaotianfanx.com/match-replay)** starts
