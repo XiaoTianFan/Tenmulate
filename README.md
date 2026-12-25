@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v64
+`replay` · **active** · v65
 
-Session `-` · Until `-` UTC
+Session `43f0f5a93a57` · Until `2026-12-25 17:24:36` UTC
 
-Video Analysis and on-device court suggestions shipped in #37. Both URLs and synthetic court review verified. Shared format unchanged.
+Suggest serve contact, first bounce and ball positions in Video Analysis. Check timing and launch speeds separately. Shared format unchanged.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
