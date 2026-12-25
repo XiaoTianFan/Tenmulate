@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v37
+`video` · **active** · v38
 
-Session `24eb1defb64e` · Until `2026-12-25 11:36:47` UTC
+Session `24eb1defb64e` · Until `2026-12-25 12:01:40` UTC
 
-Validated the quarter strength defaults for both camera effects including explicit zero overrides and compatibility with the legacy renderer.
+Version 29.3 passed package validation and both CI runs. The new render client produced a verified local MP4 in the second hall.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
