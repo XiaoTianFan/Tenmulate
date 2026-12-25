@@ -1323,7 +1323,11 @@ cadence can adjust exposure times without renumbering the source. The search
 associates the toss, a projected flight and a distinct rebound, then estimates
 both change times by a joint fit with shared impact centres. It checks support
 in each third of the flight, launch height, depth, rebound and separation from
-an uninterrupted incoming arc. Weak evidence leaves the manual flow available.
+an uninterrupted incoming arc. At 36 effective frames per second or below,
+a brief rebound needs at least two clear observations after impact. A faint
+incoming flight from the far end can also qualify when at least eight marks
+cover three quarters of its frames, span all thirds, and have a clear toss
+and sustained rebound on either side. Weak evidence leaves the manual flow available.
 The user reviews contact then bounce. One final write replaces the ball set,
 removes the old streak and updates the card contact. Cancel changes neither.
 Each reviewed event retains the closest source index and an optional

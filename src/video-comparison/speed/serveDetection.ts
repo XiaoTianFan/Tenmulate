@@ -336,7 +336,28 @@ function eligible(match: Match, rows: Observation[], view: View) {
     thirds[Math.floor(((h.t - start) * 3) / (end - start))]++;
     if (h.point.yellow > 0.37 || h.point.strength >= 300) bright++;
   }
-  return thirds.every((n) => n > 0) && matches.length >= 6 && bright >= Math.max(2, matches.length * 0.14);
+  if (!thirds.every((n) => n > 0) || matches.length < 6) return false;
+  const visible = bright >= Math.max(2, matches.length * 0.14);
+  // At broadcast rates a single frame can span most of a metre. A sparse
+  // cluster of weak spots off the actual flight is an unreliable rebound.
+  const interval = (rows.at(-1)!.time - rows[0].time) / (rows.length - 1);
+  if (interval < 1 / 36) return visible;
+  const post = rebound.points.filter((p) => p.t > end);
+  const strongPost = post.filter((p) => confidence(p.point) >= 0.8).length;
+  if (post.length < 5 && strongPost < 2) return false;
+  if (visible) return true;
+
+  // A fast incoming ball can lose chroma against the court. Require a
+  // densely sampled flight flanked by a clear toss and a sustained rebound.
+  const pre = toss.points.filter((p) => p.t < start && confidence(p.point) >= 0.8);
+  const observations = rows.filter((r) => r.time > start && r.time < end).length;
+  return (
+    toss.end === 'far' &&
+    pre.length >= 5 &&
+    strongPost >= 4 &&
+    matches.length >= Math.max(8, observations * 0.75) &&
+    thirds.every((n) => n >= 2)
+  );
 }
 
 export function detectServe(

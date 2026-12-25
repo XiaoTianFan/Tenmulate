@@ -164,6 +164,28 @@ describe('baseline serve finder', () => {
     });
     expect(Math.abs(speed.launchKph - model.kph)).toBeLessThan(7);
   });
+  it('accepts a muted incoming flight only with a sustained bright rebound', () => {
+    const { rows, view } = observationFixture(true, 30);
+    for (const r of rows) {
+      if (r.time >= 1 && r.time < 1.48) Object.assign(r.spots[0], { strength: 195, yellow: 0.15 });
+    }
+    const a = detectServe(rows, view, 1, view.width);
+    expect(a?.contact.frame).toBe(30);
+    expect(Math.abs(a!.bounce.frame - 44)).toBeLessThanOrEqual(1);
+    for (const r of rows) {
+      if (r.time > 1.48 && r.time < 1.75) Object.assign(r.spots[0], { strength: 95, yellow: 0.05 });
+    }
+    expect(detectServe(rows, view, 1, view.width)).toBeUndefined();
+  });
+  it('rejects a short trail of faint spots after an otherwise clear flight', () => {
+    const { rows, view } = observationFixture(false, 30);
+    for (const r of rows) {
+      if (r.time <= 1.48) continue;
+      if (r.frame > 47) r.spots = [];
+      else Object.assign(r.spots[0], { strength: 150, yellow: 0.1 });
+    }
+    expect(detectServe(rows, view, 1, view.width)).toBeUndefined();
+  });
   it('declines an absent toss, a missing rebound, an uncalibrated view and a cut across the flight', () => {
     const { rows, view } = observationFixture(false, 60);
     expect(detectServe(rows.slice(60), view, 1, 800)).toBeUndefined();
