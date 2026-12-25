@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v36
+`video` · **active** · v37
 
-Session `24eb1defb64e` · Until `2026-12-25 11:19:36` UTC
+Session `24eb1defb64e` · Until `2026-12-25 11:36:47` UTC
 
-Align agent first person movement defaults with the replay site and keep explicit zero settings available.
+Validated the quarter strength defaults for both camera effects including explicit zero overrides and compatibility with the legacy renderer.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
