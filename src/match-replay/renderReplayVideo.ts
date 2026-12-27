@@ -108,7 +108,7 @@ export async function renderReplayVideo(options: RenderOptions) {
       if (!timeline || previous !== point) {
         timeline = reconstruct(data, data.points[point], selection.viewer, null, {
           camera: selection.camera, row: options.cues?.points[point], hands: options.cues?.hands,
-          projections: selection.edit?.projections,
+          projections: selection.edit?.projections, continuity: selection.edit?.continuity,
         });
         previous = point;
       }

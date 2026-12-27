@@ -13,13 +13,15 @@ const layouts = ['pov', 'court', 'comparison', 'court-comparison', 'diagram'] as
 const range = (minimum: number, maximum: number) => ({ type: 'number', minimum, maximum });
 const handle = { type: 'integer', minimum: 0, maximum: 10000 };
 const fields = {
-  sha256: { ...hash, description: 'Expected SHA-256 of the exact analysis JSON bytes.' },
-  cuesSha256: { ...hash, description: 'Digest of the local cues file, required for editor cuts.' },
+  fileKind: { ...choices(['match', 'analysis']), description: 'Choose match for one match.json, analysis for older separate files.' },
+  sha256: { ...hash, description: 'SHA-256 of the entire match.json for match, or of the legacy analysis bytes.' },
+  cuesSha256: { ...hash, description: 'Only for a separate legacy cues file. A match.json already has cues.' },
   viewer: { ...choices(['A', 'B']), description: 'A is the first listed player. B is the second.' },
   venue: choices(renderVenues), layout: choices(layouts), cut: choices(cuts), first: index, last: index,
   speed: range(.25, 2), leadMs: handle, tailMs: handle, minShots: { ...index, maximum: 512 },
   actor: choices(actors), stroke: choices(strokes),
   guide: { type: 'boolean', description: 'Show the flight path or available camera marks.' },
+  continuity: { type: 'boolean', description: 'Fill supported gaps for display only. On by default. Inspect repairs in the plan.' },
   projections: { type: 'boolean', description: 'Explicit opt-in to labelled lower-confidence estimates. Requires cues.' },
   camera: { type: 'object', description: 'First-person view only. Height and setback in metres. Use fov 0 for adaptive framing. Tracking 1 and focus gains 1 match the demo. Split step and footwork each default to 0.25. Set either to 0 to disable it.',
     properties: { height: range(1.1, 2.3), setback: range(0, 2.5), fov: { anyOf: [{ const: 0 }, range(50, 135)] },
@@ -33,7 +35,7 @@ const fields = {
   retainTiming: { type: 'boolean', description: 'Keep timing-only clips in comparisons if requested.' },
 };
 export type BrowserRequest = Edit & {
-  sha256: string; cuesSha256?: string; venue?: RenderVenue; viewer: 'A' | 'B'; layout: typeof layouts[number];
+  fileKind?: 'match' | 'analysis'; sha256: string; cuesSha256?: string; venue?: RenderVenue; viewer: 'A' | 'B'; layout: typeof layouts[number];
   first: number; last?: number; videoBelow?: boolean; retainTiming: boolean; guide: boolean; camera?: EyeSettings; orbit?: Orbit;
 };
 export const needsMovie = (r: BrowserRequest) => ['comparison', 'court-comparison', 'diagram'].includes(r.layout);
@@ -46,14 +48,16 @@ export function browserRequest(input: unknown): BrowserRequest {
   const v = { ...defaultEdit, first: 1, retainTiming: diagram, guide: true, ...supplied } as BrowserRequest;
   const court = v.layout === 'court' || v.layout === 'court-comparison';
   const valid = (s: string) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
-  if (!valid(v.sha256) || (v.cuesSha256 !== undefined && !valid(v.cuesSha256)) ||
+  if ((v.fileKind !== undefined && !['match', 'analysis'].includes(v.fileKind)) ||
+      (v.fileKind === 'match' && v.cuesSha256 !== undefined) || !valid(v.sha256) || (v.cuesSha256 !== undefined && !valid(v.cuesSha256)) ||
       !['A', 'B'].includes(v.viewer) || !layouts.includes(v.layout) || !validCut(v) ||
       (v.venue !== undefined && (diagram || !renderVenues.includes(v.venue))) ||
       (diagram && (!v.retainTiming || v.projections || v.camera !== undefined)) ||
       (v.camera !== undefined && (court || !validEye(v.camera))) ||
       (v.orbit !== undefined && (!court || !validOrbit(v.orbit))) ||
+      (v.continuity !== undefined && typeof v.continuity !== 'boolean') ||
       (v.projections !== undefined && typeof v.projections !== 'boolean') ||
-      ((v.cut === 'editor' || v.projections) && !v.cuesSha256) || typeof v.guide !== 'boolean' ||
+      ((v.cut === 'editor' || v.projections) && v.fileKind !== 'match' && !v.cuesSha256) || typeof v.guide !== 'boolean' ||
       (['full', 'editor'].includes(v.cut) && ('leadMs' in supplied || 'tailMs' in supplied)) ||
       !Number.isSafeInteger(v.first) || v.first < 1 ||
       (v.last !== undefined && (!Number.isSafeInteger(v.last) || v.last < v.first)) ||
@@ -66,7 +70,7 @@ export function browserOptions(r: BrowserRequest, players: readonly string[], co
   return {
     ...defaultEdit, viewer: players[r.viewer === 'A' ? 0 : 1], layout: r.layout,
     ...(r.venue && { venue: r.venue }), first: r.first, last: r.last ?? count, cut: r.cut, speed: r.speed, actor: r.actor, stroke: r.stroke,
-    leadMs: r.leadMs, tailMs: r.tailMs, minShots: r.minShots, projections: r.projections,
+    leadMs: r.leadMs, tailMs: r.tailMs, minShots: r.minShots, projections: r.projections, continuity: r.continuity,
     ...(r.videoBelow !== undefined && { videoBelow: r.videoBelow }), retainTiming: r.retainTiming, camera: { ...defaultEye, ...r.camera }, orbit: r.orbit,
     width: 960, fps: 30, guide: r.guide, audio: false,
   };
@@ -94,7 +98,7 @@ export function registerReplayTools(root: Document, state: () => string, prepare
     };
     register({
       name: 'tenmulate_replay_status',
-      description: 'Check whether Match Replay can accept a local match. Never use status as proof of delivery.',
+      description: 'Check if the page is empty. With file access, use window.tenmulateReplay.load({match: File}) directly. See /llms.txt. Status does not prove delivery.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true },
       async execute(input = {}, client) {
@@ -104,12 +108,14 @@ export function registerReplayTools(root: Document, state: () => string, prepare
           throw new TypeError('No parameters expected');
         }
         return { state: requested ? 'pending' : state(), canPrepare: available(), delivery: 'unverified',
-          fileApi: 'window.tenmulateReplay', version: 1 };
+          fileApi: 'window.tenmulateReplay', version: 1, guide: '/llms.txt',
+          matchFile: 'match.json', schema: 'tenmulate-match/v1',
+          direct: 'load({match: File}), defaults, inspect, configure, open or render' };
       },
     });
     register({
       name: 'tenmulate_prepare_replay',
-      description: 'Stage the local file picker for a specific reviewed match on an empty page. Supply digests and settings only. ' +
+      description: 'Without local File access, stage the picker for match.json (fileKind match) or legacy files on an empty page. ' +
         'Select local files and open the match to continue. Use the file API for automatic verified rendering.',
       inputSchema: { type: 'object', properties: fields, required: ['sha256', 'viewer', 'layout'], additionalProperties: false },
       annotations: { readOnlyHint: false },
@@ -120,7 +126,7 @@ export function registerReplayTools(root: Document, state: () => string, prepare
         const request = browserRequest(input);
         requested = true;
         try { prepare(request); } catch (error) { requested = false; throw error; }
-        const files = ['analysis'];
+        const files: string[] = [request.fileKind ?? 'analysis'];
         if (request.cuesSha256) files.push('cues');
         if (needsMovie(request)) files.push(request.cut === 'editor' ? 'edit' : 'original');
         return { state: 'awaiting-local-files', files, opened: false, rendered: false };

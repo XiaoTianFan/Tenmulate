@@ -22,7 +22,7 @@ export async function linkVideo(file: File, bundle: MatchPackage, cues: LocalCue
     }
   }
   throw new Error(edit ? t('Choose the original recording or the exact MP4 for this edit.') :
-    t('Choose the original video. For an edit, include the replay JSON or its matching cues.'));
+    t('Choose the original video or a match.json linked to this edit.'));
 }
 
 export async function localPair(bundle: MatchPackage, embedded: LocalCues | undefined,

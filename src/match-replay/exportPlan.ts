@@ -1,5 +1,6 @@
 import type { Match } from '../../collaboration/match/decode.mjs';
 import type { EyeSettings } from './camera';
+import type { PathGap, RepairRow } from './continuity';
 import { coverageTotals, defaultEdit, pointRanges, type CoverageIssue, type Edit } from './cuts';
 import type { ReviewCues } from './reviewCues';
 import type { Orbit } from './orbit';
@@ -31,13 +32,15 @@ export function exportPlan(data: Match, selection: ExportSelection, cues?: Revie
   const pointNumbers: number[] = [];
   const coverage = coverageTotals();
   const review: CoverageIssue[] = [];
+  const repairs: RepairRow[] = [];
+  const gaps: PathGap[] = [];
   const grid = editor?.frameClock;
   let count = 0, durationMs = 0, editedFrames = 0;
   for (let i = first; i <= last; i++) {
     const point = data.points[i];
     if (!point) continue;
     const ranges = pointRanges(point, viewer, edit, cues?.points[i], coverage, !!selection.orbit,
-      stacked && selection.retainTiming, { point: i + 1, issues: review });
+      stacked && selection.retainTiming, { point: i + 1, issues: review, repairs, gaps });
     if (ranges.length) pointNumbers.push(i + 1);
     const approved = grid ? new Map(cues?.points[i].editor?.map(c => [c.inMs, c] as const)) : undefined;
     for (const { startMs, endMs, editStartMs, timing } of ranges) {
@@ -82,7 +85,7 @@ export function exportPlan(data: Match, selection: ExportSelection, cues?: Revie
     const mediaMs = (segment.editStartMs ?? segment.startMs) + (sourceMs - segment.startMs);
     return { point: segment.point, sourceMs, mediaMs, timeMs: segment.contacts.get(tick) ?? sourceMs, tick, segment };
   };
-  return { segments, count, seconds, width, height, panel, fps, bitrate, bytes, at, pointNumbers, speed, coverage, review, editor, orbit: selection.orbit,
+  return { segments, count, seconds, width, height, panel, fps, bitrate, bytes, at, pointNumbers, speed, coverage, review, repairs, gaps, editor, orbit: selection.orbit,
     skipped: Math.max(0, last - first + 1 - pointNumbers.length) };
 }
 export type ExportPlan = ReturnType<typeof exportPlan>;

@@ -3,7 +3,7 @@ import { memo, useLayoutEffect, useRef } from 'react';
 import type { Match } from '../../collaboration/match/decode.mjs';
 import { t, useLocale } from '../i18n/locale';
 import type { ReplaySource } from './ImportDialog';
-import { letter, pointName, pointSummary, shotName } from './labels';
+import { letter, pathLabel, pointName, pointSummary, shotName, type DisplayPath } from './labels';
 import { replayTitle } from './MatchDetails';
 import { timestamp } from './useReplayClock';
 
@@ -28,7 +28,7 @@ export const ReplayNavigation = memo(function ReplayNavigation({ data, source, c
   return <aside className="replay-rail" aria-label={t('Match replay')}>
     <h1>{t('Match replay')}</h1>
     <div className="replay-actions">
-      <button className="replay-import-open" aria-label={t('Open JSON')} title={t('Open a local analysis file')} onClick={() => open('import')}>
+      <button className="replay-import-open" aria-label={t('Open JSON')} title={t('Open a local match file')} onClick={() => open('import')}>
         <Upload size={18}/><span>{t('Open JSON')}</span>
       </button>
       <button className="replay-export-open" aria-label={t('Export video')} title={t('Export video')} onClick={() => open('export')}>
@@ -65,7 +65,8 @@ export const ReplayNavigation = memo(function ReplayNavigation({ data, source, c
   </aside>;
 });
 
-export const ShotStrip = memo(function ShotStrip({ data, current, index, select }: {
+export const ShotStrip = memo(function ShotStrip({ data, current, index, select, paths }: {
+  paths: readonly DisplayPath[];
   data: Match; current: number; index: number; select: (index: number) => void;
 }) {
   useLocale();
@@ -82,12 +83,18 @@ export const ShotStrip = memo(function ShotStrip({ data, current, index, select 
   const point = data.points[current];
   if (!point.shots.length) return null;
   return <div className="replay-shots" role="group" aria-label={t('Shot contacts')} ref={row}>
-    {point.shots.map((shot, i) => <button key={shot.shotId} aria-current={i === index ? 'true' : undefined}
-      title={t('Source contact') + ' · ' + timestamp(shot.tMs)} onClick={() => select(i)}>
-      <span>{String(i + 1).padStart(2, '0')}</span>
-      <span><strong>{letter(data, shot.playerId)} · {shotName(shot)}</strong>
-        <small>{timestamp(shot.tMs - point.startMs!)}{!shot.track ? ' · ' + t('Timing only') : shot.confidence === 'low' ? ' · ' + t('Low confidence') : ''}</small>
-      </span>
-    </button>)}
+    {point.shots.map((shot, i) => {
+      const path = paths[i];
+      const low = shot.confidence === 'low' ? t('Low confidence') : '';
+      const note = path === 'timing' ? t('Timing only') : path ? t('Estimated') : low;
+      const title = [t('Source contact'), timestamp(shot.tMs), pathLabel(path), low].filter(Boolean).join(' · ');
+      return <button key={shot.shotId} aria-current={i === index ? 'true' : undefined}
+        title={title} onClick={() => select(i)}>
+        <span>{String(i + 1).padStart(2, '0')}</span>
+        <span><strong>{letter(data, shot.playerId)} · {shotName(shot)}</strong>
+          <small>{timestamp(shot.tMs - point.startMs!)}{note && ' · ' + note}</small>
+        </span>
+      </button>;
+    })}
   </div>;
 });

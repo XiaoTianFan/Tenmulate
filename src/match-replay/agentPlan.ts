@@ -72,7 +72,7 @@ export function validCut({ cut, speed, leadMs, tailMs, minShots, actor, stroke }
  * await and never read settings back from the interactive controls. */
 export function inspectRender(bundle: MatchPackage, input: unknown, cues?: LocalCues, paris = false) {
   const options = structuredClone(input) as Options;
-  if (!onlyKeys(options, 'viewer layout venue width fps first last guide audio cut speed leadMs tailMs minShots actor stroke camera projections orbit retainTiming videoBelow')
+  if (!onlyKeys(options, 'viewer layout venue width fps first last guide audio cut speed leadMs tailMs minShots actor stroke camera projections continuity orbit retainTiming videoBelow')
     || !onlyKeys(options.camera, eyeKeys)) throw new TypeError('Unknown replay option');
   const { layout, viewer, width, fps, first, last, guide, audio, cut, speed, leadMs, tailMs, minShots, actor, stroke, camera } = options;
   const diagram = layout === 'diagram';
@@ -86,6 +86,7 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
       (!stacked && !court && layout !== 'pov') || !bundle.data.players.includes(viewer) || !REPLAY_WIDTHS.includes(width) ||
       ![30, 60].includes(fps) || !whole(first, 1, bundle.data.points.length) || !whole(last, first, bundle.data.points.length) ||
       typeof guide !== 'boolean' || typeof audio !== 'boolean' || (audio && (!stacked || speed !== 1)) ||
+      (options.continuity !== undefined && typeof options.continuity !== 'boolean') ||
       (options.projections !== undefined && (typeof options.projections !== 'boolean' || (options.projections && !cues))) ||
       (diagram && (options.projections || options.retainTiming === false)) ||
       (cut === 'editor' && !cues?.data.editor) ||
@@ -100,7 +101,7 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
     viewer, stacked, videoBelow: options.videoBelow, width, fps, first: first - 1, last: last - 1, guide, audio, effects: false, camera: { ...defaultMovement, ...camera },
     retainTiming: diagram || options.retainTiming,
     orbit: court ? orbit ?? (compactHall ? parisHomeOrbit : homeOrbit) : undefined,
-    edit: { cut, speed, leadMs, tailMs, minShots, actor, stroke, projections: options.projections, diagram },
+    edit: { cut, speed, leadMs, tailMs, minShots, actor, stroke, projections: options.projections, continuity: options.continuity, diagram },
   };
   const view = replayView(bundle.data, cues);
   const plan = exportPlan(view.data, selection, view.cues?.data);
@@ -109,7 +110,7 @@ export function inspectRender(bundle: MatchPackage, input: unknown, cues?: Local
     firstFrame: s.firstFrame, frames: s.count, ...(s.editStartMs === undefined ? {} : { editStartMs: s.editStartMs }),
     ...(s.editFrames ? { editFrames: s.editFrames } : {}),
     ...(s.timing ? { timing: true } : {}) }));
-  return { selection, plan, view, summary: { options, width, height, fps, frames, seconds, pointNumbers, skipped, coverage, clips, review: plan.review,
+  return { selection, plan, view, summary: { options, width, height, fps, frames, seconds, pointNumbers, skipped, coverage, clips, review: plan.review, repairs: plan.repairs, gaps: plan.gaps,
     contactIndex: contactIndex(view, plan, first - 1, last - 1, cues),
     editorSha256: plan.editor?.sha256 ?? null, orbit: selection.orbit ?? null } };
 }

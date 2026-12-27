@@ -820,12 +820,12 @@ In the demo, try **Point 2**, shot three, for the forehand volley. Exporting
 the demo requires a separate confirmation and the movie carries a demo label.
 **Close match** returns to the two choices. Failed imports leave the sample closed.
 
-On supported browsers a local agent can prepare an import here. Check
-the player, cut, point range and short file fingerprints. Choose the
-requested analysis, any matching cues and the correct original or edited
-video for a comparison. **Open match** starts an interactive review. For a
-finished video, ask the agent to render and verify the MP4 or use **Export
-video**. A prepared dialog alone has created no file.
+Ask your agent for **one match.json** from the reviewed singles project.
+Choose **Use an agent** to copy a request or open the instructions. The
+[tennis video skill](https://github.com/XiaoTianFan/tennis-point-edit-review)
+can load your own match directly, open the view you requested or deliver a
+verified MP4. An agent that can only prepare a file dialog will need a
+local file selection to finish the import.
 
 Choose **Play all** to start at the first playable point in your selection. On a narrow screen, open
 **Match details** with the information icon to find **Play all**. Turn
@@ -835,15 +835,21 @@ Choose **Play all** to start at the first playable point in your selection. On a
 
 ### Open a reviewed analysis
 
-Choose **Upload JSON**, or drag a local JSON onto Match Replay. Select
-**Open match**. A replay JSON contains the analysis and timing together.
-A plain [analysis JSON](../collaboration/match/README.md) also works. No
-account, link, verification code or movie is required. For older exports,
-open **Separate timing file** and add **Replay cues** from the same revision.
+Choose **Upload JSON** or drop `match.json` on Match Replay. Wait for
+**Match verified** and check the point and contact counts, revision and
+short file ID. Choose **Open match**. You can reuse the same file with
+your local agent for analysis and player history. The site checks the
+file structure and the links between its parts. Review the shots against
+your video to check what happened on court.
+
+No account, link, verification code or movie is required. A technical
+report, editor project or video receipt lacks the replay inputs. For an
+older replay JSON choose it directly. With a plain [analysis JSON](../collaboration/match/README.md)
+you can also add matching **Replay cues** under **Separate timing file**.
 
 For a synchronized comparison, select **Match video (optional)** before
 opening the match. Use the original recording or the exact approved edit
-paired with its replay JSON. A different edit or transcode has a different
+paired with that match. You can drop the JSON and video together or in either order. A different edit or transcode has a different
 identity. Tenmulate verifies the local file and uses the approved cuts for
 an edit. Press **Play** or **Play all** to watch the two views together.
 
@@ -917,6 +923,15 @@ Try 110–125% for quicker responses without extra zoom.
 In **3D**, position the camera before exporting.
 Switching views preserves the source time even if the clip starts earlier or later.
 Choose **Reset camera and cuts** to restore the default settings.
+
+**Fill ball path gaps with labelled estimates** starts on. It uses the
+recorded flight, bounce and adjacent contacts where possible, then supported
+stances or charted regions for less certain paths. Preview and export use
+the same choice. Turn it off to compare with the supplied tracks. In the
+export plan, expand **Estimated paths** or **Unresolved ball paths** to
+locate a shot and its original time range. Unknown positions can still leave
+a gap. Playback never turns a display estimate into a measured shot, a point
+result or a training statistic.
 
 Where available, **Include less certain estimates from replay cues** lets you
 inspect a second reconstruction of sparse club footage. These estimates can
@@ -1078,7 +1093,7 @@ The original file, analysis and match result remain unchanged.
 
 ### Ask a local agent to render
 
-Leave the empty page open in the browser you authorized for the agent, or let
+See the [agent instructions](../public/llms.txt). Leave the empty page open in the browser you authorized for the agent, or let
 it use a separate browser. Tell it which match and player to use and whether
 you want first person alone or a comparison. For example, “Make a 0.75× reel
 of B's returns with the original above it. Deliver the MP4.” The agent can

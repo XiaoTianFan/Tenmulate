@@ -46,9 +46,10 @@ export function AgentImport({ request: r, accept, close }: {
     if (!ready || !analysis || task.current) return;
     const job = task.current = new AbortController();
     setError(''); setReading(true);
-    let failure = t('Check the analysis and replay cues against the requested files.');
+    let failure = r.fileKind === 'match' ? t('Check that this is the requested match.json from match-export.')
+      : t('Check the analysis and replay cues against the requested files.');
     try {
-      const { host, analysisName } = await readAgentSource({
+      const { host, analysisName } = await readAgentSource(r.fileKind === 'match' ? { match: analysis, sha256: r.sha256 } : {
         analysis, sha256: r.sha256, cues, cuesSha256: r.cuesSha256,
       }, job.signal);
       job.signal.throwIfAborted();
@@ -86,7 +87,7 @@ export function AgentImport({ request: r, accept, close }: {
           {r.orbit.fov && ' · ' + t('Field of view') + ' ' + r.orbit.fov + '°'}</small>}
         {r.camera && <small>{t('Eye height')} {r.camera.height + ' m'} · {t('Field of view')} {r.camera.fov ? r.camera.fov + '°' : t('Auto')}</small>}
       </p>
-      <Pick label={t('Choose analysis file')} digest={r.sha256} disabled={reading} change={setAnalysis}/>
+      <Pick label={r.fileKind === 'match' ? t('Choose match.json') : t('Choose analysis file')} digest={r.sha256} disabled={reading} change={setAnalysis}/>
       {r.cuesSha256 && <Pick label={t('Replay cues')} digest={r.cuesSha256} disabled={reading} change={setCues}/>}
       {stacked && <Pick label={editor ? t('Choose editor MP4') : t('Choose original video')} movie disabled={reading} change={setRecording}/>}
       {error && <strong role="alert">{error}</strong>}

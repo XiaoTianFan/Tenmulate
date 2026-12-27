@@ -9,7 +9,7 @@ import { registerReplayTools, type BrowserRequest } from './browserTools';
 import { AgentImport } from './AgentImport';
 import { demoSource } from './demoSource';
 import type { PointFolder } from './follow';
-import { ImportDialog, type ReplaySource } from './ImportDialog';
+import { AgentHelp, ImportDialog, matchDrop, type MatchDrop, type ReplaySource } from './ImportDialog';
 import { createReplayAgent, type AgentView, type Occupied } from './replayAgent';
 import type { LocalCues } from './reviewCues';
 import type { Link } from './videoLink';
@@ -25,7 +25,7 @@ export type VisitControls = {
   accept: (bundle: MatchPackage, source: ReplaySource, folder?: PointFolder, cues?: LocalCues,
     initial?: InitialReplay, analysisName?: string, video?: Link) => void;
   append: (bundle: MatchPackage) => void; stop: () => void;
-  clear: (upload?: boolean, dropped?: File) => void;
+  clear: (upload?: boolean, dropped?: MatchDrop) => void;
 };
 
 export function ReplayEntry({ active, onRoute, children }: {
@@ -34,7 +34,7 @@ export function ReplayEntry({ active, onRoute, children }: {
   const [visit, setVisit] = useState<Visit | null>(null);
   const [transfer, setTransfer] = useState<'pending' | 'failed' | null>(() => location.hash === transferFragment ? 'pending' : null);
   const [demo, setDemo] = useState<'loading' | 'failed' | null>(null);
-  const [upload, setUpload] = useState<{ file?: File; request?: BrowserRequest }>();
+  const [upload, setUpload] = useState<MatchDrop & { request?: BrowserRequest }>();
   const [agent, setAgent] = useState<AgentView | 'loading' | 'failed' | null>(null);
   const controller = useRef<ReturnType<typeof createReplayAgent> | null>(null);
   const serial = useRef(0);
@@ -50,8 +50,8 @@ export function ReplayEntry({ active, onRoute, children }: {
       analysisName: kind === 'demo' ? undefined : analysisName?.split(/[\\/]/).pop()?.replace(/[\u202a-\u202e\u2066-\u2069]/g, ''),
       folder: kind !== 'editor' || bundle.data.coverage === 'whole-match' ? undefined : folder });
   }, []);
-  const clear: VisitControls['clear'] = useCallback((manual, file) => {
-    setDemo(null); setTransfer(null); setVisit(null); setUpload(manual ? { file } : undefined);
+  const clear: VisitControls['clear'] = useCallback((manual, dropped) => {
+    setDemo(null); setTransfer(null); setVisit(null); setUpload(manual ? dropped ?? {} : undefined);
   }, []);
   const occupied: Occupied = transfer === 'pending' ? 'transfer' : upload ? 'manual' :
     visit?.source === 'demo' || demo === 'loading' ? 'demo' : visit ? 'manual' : null;
@@ -119,7 +119,9 @@ export function ReplayEntry({ active, onRoute, children }: {
     if (event.dataTransfer.types.includes('Files')) event.preventDefault();
   }} onDrop={event => {
     event.preventDefault();
-    if (!busy && !upload && (!agent || agent === 'failed') && event.dataTransfer.files.length === 1) clear(true, event.dataTransfer.files[0]);
+    if (busy || upload || (agent && agent !== 'failed')) return;
+    const pair = matchDrop(event.dataTransfer.files);
+    if (event.dataTransfer.files.length) setUpload(pair);
   }}>
     <AppHeader route="replay" onRoute={onRoute}/>
     {agent && typeof agent === 'object' ? <AgentReview view={agent}
@@ -142,9 +144,14 @@ export function ReplayEntry({ active, onRoute, children }: {
         <button type="button" aria-label={t('Open demo')} onClick={() => { setTransfer(null); setDemo('loading'); }}>
           <Play size={20}/><strong>{t('Open demo')}</strong>
         </button>
-        <small>{t('Drop a match analysis here. Files stay on this device.')}</small>
+        <small>{t('Drop match.json and optionally its video. Files stay on this device.')}</small>
+        <details className="replay-agent-guide">
+          <summary>{t('Use an agent')}</summary>
+          <div>{t('Ask your agent to create match.json with match-export and open your first-person replay here.')}</div>
+          <AgentHelp/>
+        </details>
       </StartPanel>}
     {upload?.request ? <AgentImport request={upload.request} close={() => clear()} accept={accept}/> :
-      upload && <ImportDialog close={() => clear()} dropped={upload.file} accept={accept}/>}
+      upload && <ImportDialog close={() => clear()} dropped={upload.file} video={upload.movie} invalidDrop={upload.invalid} accept={accept}/>}
   </main>;
 }

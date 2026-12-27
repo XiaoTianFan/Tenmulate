@@ -101,6 +101,8 @@ describe('browser tools on the empty match page', () => {
     const prepare = run('prepare_replay'), status = run('replay_status');
     expect(await status({})).toEqual({
       state: 'empty', canPrepare: true, delivery: 'unverified', fileApi: 'window.tenmulateReplay', version: 1,
+      guide: '/llms.txt', matchFile: 'match.json', schema: 'tenmulate-match/v1',
+      direct: 'load({match: File}), defaults, inspect, configure, open or render',
     });
     await expect(status({ extra: true })).rejects.toThrow();
     await expect(prepare(request, { signal: AbortSignal.abort() })).rejects.toThrow();

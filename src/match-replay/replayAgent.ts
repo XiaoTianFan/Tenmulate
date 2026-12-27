@@ -2,6 +2,8 @@ import type { MatchPackage } from '../../collaboration/match/decode.mjs';
 import { DEFAULT_AUDIO_LEVELS } from '../engine/audio/AudioCueEngine';
 import { loadVideoTools } from '../video-comparison/loadVideoTools';
 import { importMatch } from './import';
+import { defaultEye } from './camera';
+import { defaultEdit } from './cuts';
 import { demoSource } from './demoSource';
 import { inspectRender, onlyKeys, prepareRender, type InitialReplay, type Prepared } from './agentPlan';
 import type { ReplayRenderer } from './guide';
@@ -12,7 +14,8 @@ import type { RenderProgress } from './renderReplayVideo';
 import { hashFile, verifyRecording } from './verifyRecording';
 
 type Provenance = { session: string; sha256: string };
-type Request = { analysis: File; sha256: string; cues?: File | null; cuesSha256?: string | null };
+type Request = { analysis: File; sha256: string; cues?: File | null; cuesSha256?: string | null }
+  | { match: File; sha256?: string };
 type Host = {
   bundle: MatchPackage; cues?: LocalCues;
   renderer: { current: ReplayRenderer | null };
@@ -23,21 +26,30 @@ export type Occupied = 'manual' | 'demo' | 'transfer' | null;
 const digest = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
 export async function readAgentSource(request: Request, signal: AbortSignal) {
-  if (!onlyKeys(request, 'analysis sha256 cues cuesSha256')) throw new TypeError('Use local files only');
-  const { analysis, sha256, cues, cuesSha256 } = request;
-  if (!(analysis instanceof File) || !digest(sha256) || (cues != null ?
+  if (!request || typeof request !== 'object') throw new TypeError('Use a local match File');
+  const packed = 'match' in request;
+  if (!onlyKeys(request, packed ? 'match sha256' : 'analysis sha256 cues cuesSha256')) throw new TypeError('Use local files only');
+  const analysis = packed ? request.match : request.analysis;
+  const { sha256 } = request;
+  const cues = packed ? null : request.cues, cuesSha256 = packed ? null : request.cuesSha256;
+  if (!(analysis instanceof File) || ((!packed || sha256 !== undefined) && !digest(sha256)) || (cues != null ?
     !(cues instanceof File) || !digest(cuesSha256) : cuesSha256 != null)) throw new TypeError('File and SHA-256 required');
-  const result = await importMatch({ file: analysis, source: { kind: 'ratings', digest: sha256 } }, signal);
+  const result = await importMatch({ file: analysis, source: packed
+    ? { kind: 'local', digest: sha256 } : { kind: 'ratings', digest: sha256! } }, signal);
   signal.throwIfAborted();
-  if ('error' in result) throw new Error('Analysis rejected: ' + result.error);
+  if ('error' in result) throw new Error('Analysis rejected: ' + result.error +
+    (packed ? '. Use match.json from coach.py match-export. See /llms.txt' : ''));
   const bundle = result.match;
   if (demoSource(bundle.data)) throw new Error('Use Open demo for the built-in example');
-  const extra = cues ? await readCues(cues, bundle, signal, cuesSha256!) : undefined;
+  const extra = cues ? await readCues(cues, bundle, signal, cuesSha256!) : result.cues;
   signal.throwIfAborted();
   const { data } = bundle;
   const court = defaultCourt(data.surface === 'clay' || data.surface === 'grass' ? data.surface : 'hard', false);
   const host: Host = { bundle, cues: extra, renderer: { current: null }, environment: readCourt(court) };
-  const receipt = { session: crypto.randomUUID(), source: 'agent', sha256: bundle.sha256, analysisId: data.analysisId,
+  const receipt = { ...(packed && { matchSha256: result.fileDigest ?? bundle.sha256,
+    coachingRevision: extra?.coachingRevision ?? null, contactCount: data.points.reduce((n, p, i) =>
+      n + p.shots.length + (extra?.data.points[i].opening ? 1 : 0), 0),
+    editorSha256: extra?.data.editor?.sha256 ?? null }), session: crypto.randomUUID(), source: 'agent', sha256: bundle.sha256, analysisId: data.analysisId,
     revision: data.revision, pointCount: data.points.length, recordingSha256: data.recording.sha256, cuesSha256: extra?.digest ?? null };
   return { host, receipt, analysisName: analysis.name };
 }
@@ -80,6 +92,22 @@ export function createReplayAgent(occupied: Occupied,
   };
   const api = Object.freeze({
     version: 1 as const,
+    describe: () => ({
+      matchFile: 'match.json', schema: 'tenmulate-match/v1', guide: '/llms.txt',
+      load: 'load({match: File, sha256?: fileDigest})', options: 'defaults(receipt, "A" | "B", "pov" | "comparison" | "court" | "court-comparison")',
+      create: 'tennis-point-edit-review · coach.py match-export · use receipt.file',
+      skill: 'https://github.com/XiaoTianFan/tennis-point-edit-review/tree/main/skills/tennis-point-edit-review',
+      actions: ['inspect', 'configure', 'open', 'render', 'cancel', 'release'],
+      video: 'Optional File. Use cut editor for a bound MP4. No URLs or paths.',
+    }),
+    defaults(auth: Provenance, player: 'A' | 'B', layout: 'pov' | 'court' | 'comparison' | 'court-comparison' = 'pov') {
+      const { host } = requireSession(auth);
+      if ((player !== 'A' && player !== 'B') || !['pov', 'court', 'comparison', 'court-comparison'].includes(layout))
+        throw new TypeError('Choose player A or B and a supported view');
+      const { players, points } = host.bundle.data;
+      return { ...defaultEdit, viewer: players[player === 'A' ? 0 : 1], layout, first: 1, last: points.length,
+        camera: { ...defaultEye }, guide: true, width: 960, fps: 30, audio: false };
+    },
     status: () => ({ state: state(), progress: progress && { ...progress } }),
     async load(request: Request) {
       if (state() !== 'empty') throw new Error('Use an empty replay page');

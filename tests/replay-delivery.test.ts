@@ -102,7 +102,7 @@ describe('one edit for inspection, POV and comparison', () => {
   it('keeps only the requested returns on the original clock when flights are absent', () => {
     const sparse = { ...point, shots: point.shots.map((s, i) => i === 1 ? { ...s, track: null } : s) };
     const bundle = { ...sampleMatch, data: { ...data, points: [sparse] } };
-    const opt = { ...options, viewer: 'B', last: 1, cut: 'highlights', stroke: 'return', actor: 'viewer',
+    const opt = { ...options, continuity: false, viewer: 'B', last: 1, cut: 'highlights', stroke: 'return', actor: 'viewer',
       layout: 'comparison', speed: .75, leadMs: 9000, tailMs: 9000 };
     expect(() => prepareRender(bundle, opt)).toThrow(/No selected/);
     const { summary } = prepareRender(bundle, { ...opt, retainTiming: true });
@@ -137,7 +137,7 @@ describe('one edit for inspection, POV and comparison', () => {
     expect(visibleMarks(row, at, 1900)?.marks).toHaveLength(2);
     expect(visibleMarks(row, timingEvidence(sparse, 401, 2910), 2910)).toBeUndefined();
     expect(visibleMarks(row, timingEvidence(sparse, 1600, 1710), 1710)).toBeUndefined();
-    const opt = { ...options, viewer: 'B', last: 1, cut: 'highlights', stroke: 'return', actor: 'viewer' };
+    const opt = { ...options, continuity: false, viewer: 'B', last: 1, cut: 'highlights', stroke: 'return', actor: 'viewer' };
     const local = { data: valid, digest: '0'.repeat(64) };
     expect(inspectRender(bundle, opt, local).summary.frames).toBe(0);
     const { plan, selection: chosen } = prepareRender(bundle, { ...opt, layout: 'comparison', retainTiming: true }, local);
@@ -200,7 +200,7 @@ describe('one edit for inspection, POV and comparison', () => {
     expect(at(2460)).toHaveLength(2);
     expect(at(2460, 1750)).toHaveLength(0);
     expect(at(2910)).toHaveLength(0);
-    const request = { ...options, viewer: 'B', last: 1, cut: 'highlights', stroke: 'return', actor: 'viewer' };
+    const request = { ...options, continuity: false, viewer: 'B', last: 1, cut: 'highlights', stroke: 'return', actor: 'viewer' };
     const local = { data: checked, digest: 'a'.repeat(64) };
     expect(inspectRender(bundle, request, local).summary.frames).toBe(0);
     const { plan, selection: chosen } = prepareRender(bundle,
@@ -361,14 +361,15 @@ describe('one edit for inspection, POV and comparison', () => {
 
   it('does not join across missing shots or a splice, even with overlapping handles', () => {
     const source = { ...point, shots: point.shots.map((s, i) => i === 1 ? { ...s, track: null } : s) };
-    const ranges = pointRanges(source, 'A', { ...defaultEdit, leadMs: 10000, tailMs: 10000 });
+    expect(pointRanges(source, 'A', { ...defaultEdit, leadMs: 10000, tailMs: 10000 })).toHaveLength(1);
+    const ranges = pointRanges(source, 'A', { ...defaultEdit, continuity: false, leadMs: 10000, tailMs: 10000 });
     expect(ranges).toHaveLength(2);
     expect(ranges[0].endMs).toBe(1470);
     expect(ranges[1].startMs).toBeGreaterThan(2440);
     const extra = cues();
     extra.points[0].cuts = [[0, 1000], [1280, 4800]];
     extra.points[0].shots[1].linked = false;
-    const edit = { ...defaultEdit, cut: 'full' as const };
+    const edit = { ...defaultEdit, continuity: false, cut: 'full' as const };
     const plan = exportPlan(data, { ...selection, edit }, extra);
     expect(plan.segments[0].endMs).toBe(1000);
     expect(plan.segments[1].startMs).toBe(1280);
@@ -466,7 +467,10 @@ describe('measured and drawing layers', () => {
     };
     const before = JSON.stringify([bundle, r]);
     const local = { data: validateCues(r, bundle), digest: '0'.repeat(64) };
-    const reel = { ...options, last: 1, cut: 'highlights', stroke: 'serve', layout: 'comparison' };
+    const reel = { ...options, continuity: false, last: 1, cut: 'highlights', stroke: 'serve', layout: 'comparison' };
+    const filled = inspectRender(bundle, { ...reel, continuity: true }, local);
+    expect(filled.summary.coverage).toMatchObject({ selectedRecovered: 1, unnumberedServes: 1 });
+    expect(filled.summary.repairs[0]).toMatchObject({ shot: 1, tMs: 400, recovered: true });
     const skipped = inspectRender(bundle, reel, local);
     expect(skipped.summary.frames).toBe(0);
     expect(skipped.summary.review[0]).toMatchObject({ reason: 'noFlight', retained: false });
@@ -572,20 +576,20 @@ describe('measured and drawing layers', () => {
       samples, observations: 14, heldPx: .2, rmsPx: .1, depthShiftM: .65, landingShiftM: .2,
     } };
     const row = validateCues(extra, bundle).points[0];
-    const conservative = reconstruct(bundle.data, source, 'A', null, { row });
-    const preview = reconstruct(bundle.data, source, 'A', null, { row, projections: true });
+    const conservative = reconstruct(bundle.data, source, 'A', null, { row, continuity: false });
+    const preview = reconstruct(bundle.data, source, 'A', null, { row, continuity: false, projections: true });
     expect(conservative.viewAt(700).ball).toBeNull();
     expect(preview.frameAt(700, 1.7, false)?.projection).toBe(true);
     expect(preview.frameAt(700, 1.7, false)?.hasFlight).toBe(true);
     const mixed = { ...source, shots: source.shots.map((s, i) => i === 1 ? { ...s, track: null } : s) };
-    const second = reconstruct(bundle.data, mixed, 'A', null, { row, projections: true });
+    const second = reconstruct(bundle.data, mixed, 'A', null, { row, continuity: false, projections: true });
     expect(second.frameAt(1500, 1.7, false)?.hasFlight).toBe(false);
     expect(preview.viewAt(700).ball).toBeTruthy();
     expect(preview.viewAt(1200).ball).toBeNull();
     expect(preview.hits[0].samples).toBeNull();
     expect(source.shots[0].track).toBeNull();
-    expect(exportPlan(bundle.data, selection, extra).coverage.selected).toBe(2);
-    expect(exportPlan(bundle.data, { ...selection, edit: { ...defaultEdit, projections: true } }, extra)
+    expect(exportPlan(bundle.data, { ...selection, edit: { ...defaultEdit, continuity: false } }, extra).coverage.selected).toBe(2);
+    expect(exportPlan(bundle.data, { ...selection, edit: { ...defaultEdit, continuity: false, projections: true } }, extra)
       .coverage.selectedProjections).toBe(1);
     samples[3] = [491, 1, 1, 30];
     expect(() => validateCues(extra, bundle)).toThrow();

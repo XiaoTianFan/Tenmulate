@@ -4,7 +4,7 @@ import type { MatchPackage } from '../../collaboration/match/decode.mjs';
 import { AppHeader, type AppRoute } from '../components/AppHeader';
 import { t } from '../i18n/locale';
 import { hitterChoices, simulate, type Alternative, type Choice } from './alternative';
-import { ImportDialog } from './ImportDialog';
+import { ImportDialog, matchDrop, type MatchDrop } from './ImportDialog';
 import { FollowReview } from './FollowReview';
 import { MatchDetails } from './MatchDetails';
 import { choiceNames, cutCount, playerName, pointCount, pointName, pointSummary } from './labels';
@@ -21,6 +21,7 @@ import { ReplayNavigation, ShotStrip } from './ReplayNavigation';
 import { ReplayEntry, type Visit, type VisitControls } from './ReplayEntry';
 import { defaults, EditControls, type Tuning } from './EditControls';
 import { pointRanges } from './cuts';
+import { repairLabel } from './labels';
 import { hasProjections } from './projection';
 import { TimingReview } from './TimingReview';
 import { replayView, type LocalCues } from './reviewCues';
@@ -49,7 +50,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   useLayoutEffect(() => {
     if (dialog === 'import' || dialog === 'export') return retainReplay();
   }, [dialog]);
-  const [dropped, setDropped] = useState<File>();
+  const [dropped, setDropped] = useState<MatchDrop>();
   const [waiting, setWaiting] = useState(false);
   const [viewer, setViewer] = useState(preset?.viewer ?? data.players[0]);
   const demo = source === 'demo';
@@ -120,8 +121,8 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
   const offset = branch?.anchor.tMs ?? slice?.startMs ?? point.startMs ?? 0;
   const length = branch?.durationMs ?? (slice ? slice.endMs - slice.startMs : gap ? gapNoticeMs : playableLength(point));
   const timeline = useMemo(() => reconstruct(data, point, viewer, branch, {
-    row: cues?.data.points[current], hands: cues?.data.hands, camera: tuning.camera, projections: tuning.edit.projections,
-  }), [data, point, current, viewer, branch, cues, tuning.camera, tuning.edit.projections]);
+    row: cues?.data.points[current], hands: cues?.data.hands, camera: tuning.camera, projections: tuning.edit.projections, continuity: tuning.edit.continuity,
+  }), [data, point, current, viewer, branch, cues, tuning.camera, tuning.edit.projections, tuning.edit.continuity]);
   const hasView = !gap && !tuning.edit.diagram && !slice?.timing && !!point.nearId && timeline.hasTrack && (timeline.hasEye || orbit);
   const hasNext = current + 1 < data.points.length;
   const loading = hasView && rig === 'loading';
@@ -294,6 +295,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
       ? t('Player position is unavailable at this time. You can still review shot timing.') : null;
   const status = branch ? t('Simulated') + ' · ' + t(choiceNames[branch.choice])
     : gap ? t('Gap') : explanation || diagram ? t('Timing only')
+    : state.repair ? repairLabel(state.repair.kind)
     : state.projection ? t('Lower-confidence reconstruction')
     : state.postImpact ? t('Simulated finish')
     : state.estimatedPlayers ? t('Estimated positions')
@@ -309,14 +311,15 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
     onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
     onDrop={e => {
       e.preventDefault();
-      if (!dialog && e.dataTransfer.files.length === 1) {
-        if (demo) { clear(true, e.dataTransfer.files[0]); return; }
+      if (!dialog && e.dataTransfer.files.length) {
+        const dropped = matchDrop(e.dataTransfer.files);
+        if (demo) { clear(true, dropped); return; }
         open('import');
-        setDropped(e.dataTransfer.files[0]);
+        setDropped(dropped);
       }
     }}>
     <AppHeader route="replay" onRoute={onRoute}/>
-    <ReplayNavigation data={data} sha256={bundle.sha256} canPlay={firstIncluded >= 0} source={source} current={current} auto={auto} setAuto={changeAuto} select={choosePoint} playAll={playAll} open={open} clear={clearMatch}/>
+    <ReplayNavigation data={data} sha256={cues?.matchDigest ?? bundle.sha256} canPlay={firstIncluded >= 0} source={source} current={current} auto={auto} setAuto={changeAuto} select={choosePoint} playAll={playAll} open={open} clear={clearMatch}/>
     <section className="replay-player" aria-label={t('First-person replay')}>
       <div className={'replay-stage' + (stacked ? ' replay-stack video-' + placement : '')}>
         {stacked && <SyncedVideo video={video} ms={gap ? null : offset + Math.min(elapsed, Math.max(0, length - .01))}
@@ -368,7 +371,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
           } }} branch={!!branch} guide={guide} toggleGuide={toggleGuide}
           expanded={expanded} expand={() => setExpanded(!expanded)}
           prev={current === 0 ? null : () => choosePoint(current - 1)} next={hasNext ? () => choosePoint(current + 1) : null}/>
-        <ShotStrip data={data} current={current} index={state.i} select={chooseShot}/>
+        <ShotStrip data={data} paths={tuning.edit.diagram ? [] : timeline.paths} current={current} index={state.i} select={chooseShot}/>
         {!gap && !tuning.edit.diagram && timeline.hasTrack && point.nearId !== null && <div className="replay-options">
           {showOptions ? <>
             <strong>{t('Try another shot')}</strong>
@@ -388,7 +391,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
         </div>}
       </div>
     </section>
-    {dialog === 'import' && <ImportDialog close={close} dropped={dropped}
+    {dialog === 'import' && <ImportDialog close={close} dropped={dropped?.file} video={dropped?.movie} invalidDrop={dropped?.invalid}
       current={source === 'editor' && data.coverage === 'excerpt' ? bundle : undefined}
       append={next => { close(); extend(next); }} accept={accept}/>}
     {(dialog === 'settings' || dialog === 'venue') && <ReplaySettings value={environment} change={changeVenue}
@@ -411,12 +414,12 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
           pointCount(ranges.filter(parts => parts.length).length) + ' · ' +
           cutCount(ranges.reduce((sum, parts) => sum + parts.length, 0))}</strong>
     </ReplaySettings>}
-    {dialog === 'export' && <ReplayExportDialog data={data} source={source} sha256={bundle.sha256} cues={cues}
+    {dialog === 'export' && <ReplayExportDialog data={data} source={source} sha256={cues?.matchDigest ?? bundle.sha256} cues={cues}
       analysisName={analysisName} needCourt={needCourt} preset={preset} video={video}
       presetRecording={linkedForCut} placement={placement}
       span={span} orbit={orbit ? dialogOrbit : undefined} changeOrbit={changeOrbit} changeCamera={changeCamera}
       tuning={tuning} tune={tune} environment={environment} initialGuide={guide} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
-    {dialog === 'details' && <MatchDetails cues={cues} venue={venue} setVenue={() => open('venue')} data={data} sha256={bundle.sha256} source={source} index={current} selected={index} branch={branch}
+    {dialog === 'details' && <MatchDetails cues={cues} path={diagram ? 'timing' : timeline.paths[index]} venue={venue} setVenue={() => open('venue')} data={data} sha256={bundle.sha256} source={source} index={current} selected={index} branch={branch}
       close={close} playAll={playAll} reset={clearMatch}/>}
   </main>;
 }

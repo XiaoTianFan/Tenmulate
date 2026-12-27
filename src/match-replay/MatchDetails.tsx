@@ -5,7 +5,7 @@ import { Modal } from '../components/Modal';
 import { t } from '../i18n/locale';
 import type { Alternative } from './alternative';
 import type { ReplaySource } from './ImportDialog';
-import { choiceNames, playerName, pointName, serveSpeed, shotName } from './labels';
+import { choiceNames, pathLabel, type DisplayPath, playerName, pointName, serveSpeed, shotName } from './labels';
 import { timestamp } from './useReplayClock';
 import type { LocalCues } from './reviewCues';
 
@@ -25,8 +25,8 @@ const results: Record<Shot['result'], string> = {
 };
 const confidence: Record<Shot['confidence'], string> = { low: 'Low', medium: 'Medium', high: 'High' };
 
-export function MatchDetails({ data, sha256, source, index, selected, branch, close, playAll, reset, venue, setVenue, cues }: {
-  cues?: LocalCues;
+export function MatchDetails({ data, path, sha256, source, index, selected, branch, close, playAll, reset, venue, setVenue, cues }: {
+  cues?: LocalCues; path?: DisplayPath;
   venue?: ReplayCourtId; setVenue?: () => void;
   data: Match; sha256: string; source: ReplaySource; index: number; selected: number; branch: Alternative | null;
   close: () => void; playAll: () => void; reset: () => void;
@@ -73,7 +73,8 @@ export function MatchDetails({ data, sha256, source, index, selected, branch, cl
             : t('{time} ± {error} ms', { time: timestamp(shot.tMs), error: shot.timingErrorMs })}</dd></div>
           <div><dt>{t('Original result')}</dt><dd>{t(results[shot.result])}</dd></div>
           <div><dt>{t('Confidence')}</dt><dd>{t(confidence[shot.confidence])}</dd></div>
-          <div><dt>{t('Ball samples')}</dt><dd>{shot.track ?
+          {path && <div><dt>{t('Replay path')}</dt><dd>{pathLabel(path)}</dd></div>}
+          <div><dt>{t('Source ball samples')}</dt><dd>{shot.track ?
             t(shot.track.basis === 'measured' ? 'Measured' : 'Estimated') + ' · ' + shot.track.samples.length : t('Unavailable')}</dd></div>
           {shot.bounce && <div><dt>{t('Source bounce')}</dt><dd>{timestamp(shot.bounce.tMs)}</dd></div>}
           {cue?.launch && <div><dt>{t(cue.launch.range ? 'Estimated launch speed' : 'Serve speed')}</dt>
@@ -92,14 +93,16 @@ export function MatchDetails({ data, sha256, source, index, selected, branch, cl
           {branch && <div><dt>{t('Simulation')}</dt><dd>{t(choiceNames[branch.choice])} · {branch.paceKmh} {t('km/h')}</dd></div>}
         </dl>
       </>}
-      <p>{t('Camera movement and motion after the last impact are simulated. Gaps in the recorded flight stay blank.')}</p>
+      <p>{t('Camera motion and the final runout are simulated. Estimated paths are labelled. Unsupported gaps stay blank.')}</p>
       {point.shots.some(s => !s.feetM || !s.opponentM) &&
-        <p>{t('When positions are missing, players use nearby contacts or a neutral baseline stance. This does not supply a missing first-person view.')}</p>}
+        <p>{t('First person needs a supported position. A neutral player model alone cannot provide it.')}</p>}
       {!demo && <>
         <h3>{t('File identity')}</h3>
         <dl>
           <div><dt>{t('Analysis ID')}</dt><dd>{data.analysisId}</dd></div>
           {data.matchRef && <div><dt>{t('Match reference')}</dt><dd>{data.matchRef}</dd></div>}
+          {cues?.matchDigest && <div><dt>{t('Match file SHA-256')}</dt><dd>{cues.matchDigest}</dd></div>}
+          {cues?.coachingRevision && <div><dt>{t('Coaching revision')}</dt><dd>{cues.coachingRevision}</dd></div>}
           <div><dt>{t('Analysis SHA-256')}</dt><dd>{sha256}</dd></div>
           {cues && <div><dt>{t('Replay cues')}</dt><dd>{cues.digest}</dd></div>}
           {data.previousSha256 && <div><dt>{t('Previous SHA-256')}</dt><dd>{data.previousSha256}</dd></div>}

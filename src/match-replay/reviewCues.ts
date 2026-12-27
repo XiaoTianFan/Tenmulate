@@ -1,9 +1,14 @@
 import type { Match, MatchPackage, Point, Shot } from '../../collaboration/match/decode.mjs';
+import type { ChartCells } from './matchFile';
 import { validateProjection, type Projection } from './projection';
 
 type Hand = 'right' | 'left' | 'unknown';
 type Direction = 'left' | 'right' | 'forward' | 'backward' | null;
 export type ReviewShot = {
+  // Worker-only hints from the matched chart. Standalone cues cannot supply these.
+  regions?: ChartCells;
+  miss?: 'net' | 'long' | 'wide';
+  side?: 'deuce' | 'ad';
   projection?: Projection;
   imageMarks?: { width: number; height: number; marks: [number, number, number][] };
   heightBands?: {
@@ -23,14 +28,14 @@ export type ReviewShot = {
 export type FrameClock = { fps: [number, number]; frames: number };
 export type EditorClip = { point: number; fromMs: number; toMs: number; inMs: number; outMs: number;
   inFrame?: number; outFrame?: number };
-export type ReviewPoint = { pointId: string; cuts: [number, number][]; shots: ReviewShot[]; editor?: EditorClip[];
+export type ReviewPoint = { hands?: Record<string, Hand>; pointId: string; cuts: [number, number][]; shots: ReviewShot[]; editor?: EditorClip[];
   opening?: { shot: Shot; cue: ReviewShot; timingOnly?: true } };
 export type ReviewCues = {
   schema: 'tenmulate-replay-cues/v1'; sha256: string; analysisId: string; revision: number;
   hands: Record<string, Hand>; points: ReviewPoint[];
   editor?: Match['recording'] & { clips: EditorClip[]; frameClock?: FrameClock };
 };
-export type LocalCues = { data: ReviewCues; digest: string };
+export type LocalCues = { data: ReviewCues; digest: string; matchDigest?: string; coachingRevision?: number };
 
 function check(value: unknown): asserts value {
   if (!value) throw new Error('Invalid or mismatched replay cues');
@@ -62,8 +67,11 @@ function includeOpening(row: ReviewPoint, point: Point) {
 /** A serve without an attempt number belongs only to the presentation.
  * Never pass the expanded points to the revision reader, score or simulation anchor. */
 export function replayView(data: Match, cues?: LocalCues) {
-  if (!cues || (!cues.data.editor && !cues.data.points.some(row => row.opening))) return { data, cues };
-  const rows = cues.data.points.map((row, i) => includeOpening(row, data.points[i]));
+  if (!cues) return { data, cues };
+  const rows = cues.data.points.map((row, i) => {
+    const item = includeOpening(row, data.points[i]);
+    return { ...item, row: { ...item.row, hands: cues.data.hands } };
+  });
   if (cues.data.editor) {
     const byPoint = rows.map((): EditorClip[] => []);
     for (const clip of cues.data.editor.clips) byPoint[clip.point - 1].push(clip);

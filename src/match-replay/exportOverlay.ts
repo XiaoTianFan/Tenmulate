@@ -2,7 +2,7 @@ import type { Match } from '../../collaboration/match/decode.mjs';
 import { COURT } from '../domain/court';
 import { t } from '../i18n/locale';
 import type { ExportPlan, ExportSelection } from './exportPlan';
-import { letter, playerName, pointName, shotName } from './labels';
+import { repairLabel, letter, playerName, pointName, shotName } from './labels';
 import { shotIndex, type ReplayFrame } from './timeline';
 import { drawTiming } from './timingPanel';
 import type { ReviewCues } from './reviewCues';
@@ -89,7 +89,7 @@ export function drawOverlay(ctx: Pen, data: Match, plan: ExportPlan, selection: 
   const view = selection.orbit ? t('3D court · {player} end', { player: playerName(data, viewer) })
     : t('{player} · First person', { player: playerName(data, viewer) });
   label(ctx, (selection.demo ? t('Demo') + ' · ' : '') + view, 18, yellow);
-  label(ctx, frame?.projection ? t('Lower-confidence reconstruction') : frame?.postImpact ? t('Simulated finish') : frame?.estimatedPlayers
+  label(ctx, frame?.repair ? repairLabel(frame.repair.kind) : frame?.projection ? t('Lower-confidence reconstruction') : frame?.postImpact ? t('Simulated finish') : frame?.estimatedPlayers
     ? t('Reconstruction · Estimated positions') : t('Reconstruction'), 484, undefined, true);
   if (shot && frame?.ball && !frame.beforeHit)
     label(ctx, letter(data, shot.playerId) + '  ·  ' + shotName(shot), 484, shot.playerId === viewer ? yellow : '#73f1d0');
