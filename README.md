@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v74
+`replay` · **active** · v75
 
-Session `16b8870cfa31` · Until `2026-12-27 18:14:23` UTC
+Session `16b8870cfa31` · Until `2026-12-27 18:55:02` UTC
 
-Confirm local match imports and repair playback gaps from shot evidence. Verify agent and manual flows.
+Manual and agent paths check one file. Testing ball continuity and cut boundaries.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
