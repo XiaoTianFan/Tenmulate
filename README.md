@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v45
+`video` · **handoff** · v46
 
-Session `57eae3b9944e` · Until `2026-12-27 20:42:42` UTC
+Session `-` · Until `-` UTC
 
-PR 11. Tested the packaged skill and the live site. Confirming final checks for local profile reports.
+PR 11 merged. Version 30 exports one match file for replay and local reports. Package and live handoff verified. No service change.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
