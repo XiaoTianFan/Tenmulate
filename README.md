@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v82
+`replay` · **active** · v83
 
-Session `aea6e12259e3` · Until `2026-12-27 21:24:13` UTC
+Session `aea6e12259e3` · Until `2026-12-28 00:17:00` UTC
 
-Build a searchable public tactical library with point filters and court views. Keep user files and service import separate.
+The library renders either end and overhead. Testing match searches, automatic venue changes and mobile controls.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
