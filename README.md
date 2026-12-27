@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v78
+`replay` · **active** · v79
 
-Session `16b8870cfa31` · Until `2026-12-27 20:22:48` UTC
+Session `16b8870cfa31` · Until `2026-12-27 20:42:33` UTC
 
-Verified both layouts and missing paths in a three point MP4. Finishing release checks.
+Merged PR 41. Confirmed production serves the reviewed build. Verified direct handoffs and checking browser export.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
