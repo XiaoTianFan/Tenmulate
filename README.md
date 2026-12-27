@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v76
+`replay` · **active** · v77
 
-Session `16b8870cfa31` · Until `2026-12-27 19:28:24` UTC
+Session `16b8870cfa31` · Until `2026-12-27 19:56:13` UTC
 
-Testing estimates and bilingual manual upload. Agent rendered a synthetic clip with editor cut.
+Both views pass missing-track tests. Checking file selection and MP4 export in Chromium.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
