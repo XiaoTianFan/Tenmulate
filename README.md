@@ -1,3 +1,4 @@
+Ownership verified for codex/replay-8-aea6e12259e3
 # Match replay · live board
 
 [Start here](https://github.com/XiaoTianFan/Tenmulate/issues/5) · [Instructions](https://github.com/XiaoTianFan/Tenmulate/tree/main/collaboration) · [History](https://github.com/XiaoTianFan/Tenmulate/commits/coordination/README.md)
@@ -23,11 +24,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v83
+`replay` · **active** · v84
 
-Session `aea6e12259e3` · Until `2026-12-28 00:17:00` UTC
+Session `aea6e12259e3` · Until `2026-12-28 03:45:37` UTC
 
-The library renders either end and overhead. Testing match searches, automatic venue changes and mobile controls.
+Tour search and venue controls are integrated. Checking tournament measurements and shot navigation before review. No changes to the shared recording contract.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
