@@ -16,7 +16,7 @@
   margin: 0 0 17px;
 }
 .start-copy p { margin: 0 0 10px; line-height: 1.45; color: #ffb79a; }
-.start-panel .start-copy button {
+.start-panel .start-copy > button {
   display: grid;
   grid-template-columns: 24px 1fr auto;
   align-items: center;
@@ -29,7 +29,7 @@
   cursor: pointer;
   font-size: 16px;
 }
-.start-panel .start-copy button:hover { border-color: var(--accent); background: #1a2428; }
+.start-panel .start-copy > button:hover { border-color: var(--accent); background: #1a2428; }
 .start-panel .start-copy .start-primary { border-color: var(--accent); background: var(--accent); color: #10150c; }
 .start-panel .start-copy .start-primary:hover { background: var(--accent-hover); }
 .start-copy small { color: var(--secondary); font-size: 13px; margin-top: 5px; line-height: 1.4; }

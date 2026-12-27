@@ -1,4 +1,4 @@
-import { FileUp, FolderOpen, Film, ListVideo } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, FileUp, FolderOpen, Film, ListVideo } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MatchPackage } from '../../collaboration/match/decode.mjs';
 import { Modal } from '../components/Modal';
@@ -50,8 +50,13 @@ export function AgentHelp() {
         await navigator.clipboard.writeText(instruction);
         setAction('copied');
       } catch { setAction('select'); }
-    }}>{action === 'copied' ? t('Prompt copied') : t('Copy agent prompt')}</button>
-    <a href="/llms.txt" target="_blank" rel="noopener noreferrer">{t('Agent instructions')} ↗</a>
+    }}>
+      {action === 'copied' ? <Check size={15} aria-hidden/> : <Copy size={15} aria-hidden/>}
+      {action === 'copied' ? t('Prompt copied') : t('Copy agent prompt')}
+    </button>
+    <a href="/llms.txt" target="_blank" rel="noopener noreferrer">
+      {t('Agent instructions')}<ArrowUpRight size={15} aria-hidden/>
+    </a>
     {action === 'select' && <textarea aria-label={t('Agent prompt')} value={instruction} readOnly autoFocus
       onFocus={e => e.currentTarget.select()} rows={4}/>}
   </div>;
