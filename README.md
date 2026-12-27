@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v81
+`replay` · **active** · v82
 
-Session `-` · Until `-` UTC
+Session `aea6e12259e3` · Until `2026-12-27 21:24:13` UTC
 
-PR 41 and PR 42 merged and live. Verified manual and agent import, both video orders, labelled estimates and synthetic movie export. No shared format change.
+Build a searchable public tactical library with point filters and court views. Keep user files and service import separate.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
