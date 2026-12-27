@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v84
+`replay` · **active** · v85
 
-Session `aea6e12259e3` · Until `2026-12-28 03:45:37` UTC
+Session `aea6e12259e3` · Until `2026-12-28 05:43:24` UTC
 
-Tour search and venue controls are integrated. Checking tournament measurements and shot navigation before review. No changes to the shared recording contract.
+Shot filters and blind prediction tested on compact and desktop views. Verifying source coverage and annotation quality before release. Shared recording format unchanged.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
