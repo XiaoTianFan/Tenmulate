@@ -76,7 +76,8 @@ export function linked(point: Point, i: number, row?: ReviewPoint) {
   if (!previous || !current || previous.playerId === current.playerId || row?.shots[i]?.linked === false ||
       row?.shots[i - 1]?.secondBounceMs || current.stroke === 'serve') return false;
   const result = previous.result;
-  if (result === 'in' && (point.coverage === 'complete' || row?.shots[i]?.linked)) return true;
+  if ((result === 'in' && point.coverage === 'complete') ||
+      (row?.shots[i]?.linked && (result === 'in' || result === 'unknown'))) return true;
   return (result === 'in' || result === 'unknown') && (previous.track?.samples.at(-1)?.[0] ?? -Infinity) >= current.tMs - 100;
 }
 

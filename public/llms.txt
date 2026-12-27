@@ -1,0 +1,93 @@
+# Tenmulate · First-person tennis replay
+
+Open https://tenmulate.xiaotianfanx.com/match-replay in a fresh top-level tab.
+Use the user's reviewed match. The demo is a separate opt-in example.
+The page and its replay agent process native local File objects on this device.
+No media URL, public upload, clipboard JSON, API key or sign-in is needed.
+
+## Produce or locate one match.json
+
+Use the tennis-point-edit-review skill from https://github.com/XiaoTianFan/tennis-point-edit-review/tree/main/skills/tennis-point-edit-review
+Read SKILL.md and references/match-exchange.md for setup, evidence and corrections.
+For an existing reviewed singles project, run from the installed skill directory.
+Replace WORK with your private workspace. Use Node 24.2+ with npm. If you need
+a local checker, install it once. A trusted collaboration/match directory works too.
+
+    kit=$(python scripts/match_kit.py WORK/runtime/reader) || exit 1
+    export TENNIS_MATCH_KIT="$kit"
+    python scripts/coach.py WORK/edit match-export
+
+By default this uses the reviewed excerpt. For a custom range or a complete
+inventory, review a match-draft selection and pass --selection to match-export.
+Check source order and range. Use the receipt's file as MATCH below
+(tenmulate-match/v1), review.windows, pointCount, contactCount, analysisId and revision.
+contactCount includes reviewed serves whose attempt number is still unknown.
+It contains the original analysis, replay timing and selected coaching facts.
+For a synced editor cut add --edited-video WORK/out/review.mp4 during export.
+Do not rename a technical report, a project, selection, sidecar or movie receipt.
+With raw footage only, chart and review the actual contacts first. Missing observations
+must stay unknown. Never invent a score, contact or clock to increase coverage.
+
+## Act directly when authorized
+
+One path is the skill's local browser client. With the same environment and actual file:
+
+    python scripts/replay_render.py --match MATCH --viewer A --layout pov --plan-only
+    python scripts/replay_render.py WORK/pov.mp4 --match MATCH --viewer A --layout pov --require-continuous
+
+Review plan.review, plan.repairs, plan.gaps and skipped points before delivery.
+--require-continuous stops before a movie or open with unsupported gaps in
+retained play. Check the requested scope separately. To use the project directly
+replace --match MATCH with --project WORK/edit. Report matchFile from that job.
+Use --viewer B for the second player. For an interactive handoff replace --plan-only
+with --open --attach http://127.0.0.1:9222 only for an authorized local browser with
+the empty match page open. For two panels use --layout comparison --recording VIDEO.
+Add --cut editor when VIDEO is the bound edit. Otherwise use the exact original.
+Keep the media file separate. Omit it entirely for replay only.
+
+In a File-capable browser client, wait for window.tenmulateReplay.version === 1.
+Use real local File handles for matchFile and the optional videoFile. No paths or
+base64. Inspect the session in the same tab. Bind to the export digest when known.
+
+    const api = window.tenmulateReplay
+    api.describe()
+    if (api.status().state !== 'empty') throw new Error('Use a fresh replay tab')
+    const receipt = await api.load({match: matchFile})
+    // Optional load check: pass sha256 equal to the export receipt's whole-file sha256.
+    // Check receipt.matchSha256, analysisId, revision, pointCount and contactCount.
+    const opts = api.defaults(receipt, 'A', 'pov')
+    // For a linked edit choose 'comparison' above and set opts.cut = 'editor'.
+    const preview = api.inspect(receipt, opts)
+    // Check preview.coverage, repairs, gaps, review, skipped, clips and contactIndex.
+    const plan = api.configure(receipt, opts)
+    const opened = await api.open(receipt)  // or api.open(receipt, videoFile)
+
+Choose either open for interaction OR render for a movie. Opening consumes the
+session. To deliver a movie replace the last line with the following:
+
+    const result = await api.render(receipt)  // or api.render(receipt, videoFile)
+    // Copy result.file out, check result.receipt.movieSha256, frames, bytes and decode.
+    await api.release(receipt)  // only AFTER the file has been saved and verified
+
+On interruption call api.cancel(receipt), then await api.release(receipt).
+Never expose session tokens. receipt.sha256 is the nested analysis digest.
+receipt.editorSha256 describes the available edit. plan.editorSha256 is only
+populated when that clock was selected. An open page or plan proves no delivery.
+
+## Settings and uncertainty
+
+Layouts are pov, court, comparison, court-comparison. For a timing diagram use
+comparison settings with layout set to diagram and retainTiming set to true.
+Cuts are compact, full, highlights and editor. Points are one-based. videoBelow
+swaps a comparison. Highlight filters use actor and stroke. Only verified
+comparison media at speed 1 supports original audio. Source clocks remain fixed.
+Show estimated paths as estimates. continuity defaults on for supported gaps.
+Inspect again with continuity false before configure to compare original tracks.
+projections is a separate opt-in for less certain camera fits. No drawing updates
+training statistics. Recheck unsupported shots against source audio and video.
+
+For JSON-only browser tools, tenmulate_replay_status reports availability.
+tenmulate_prepare_replay with fileKind "match", sha256 (full file), viewer "A"
+or "B" and layout "pov" stages the local picker. An authorized local picker still has to select the files.
+Manual fallback: Upload JSON, choose match.json, verify the check and optional
+original or linked edit, then Open match. A personal match never needs the demo.

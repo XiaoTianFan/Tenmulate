@@ -1,14 +1,15 @@
 import type { Point, Shot } from '../../collaboration/match/decode.mjs';
 import type { ReviewPoint } from './reviewCues';
 import { validFeet } from './camera';
-import { breaksBefore, breakTime, drawing, linked } from './projection';
+import { breaksBefore, breakTime, linked } from './projection';
+import { assisted, hasFlight, pathGaps, type PathGap, type RepairRow } from './continuity';
 
 export const cuts = ['full', 'compact', 'highlights', 'editor'] as const;
 export const actors = ['both', 'viewer', 'opponent'] as const;
 export const strokes = ['all', 'serve', 'return', 'forehand', 'backhand', 'volley', 'overhead'] as const;
 export type Edit = {
   cut: typeof cuts[number]; speed: number; leadMs: number; tailMs: number; minShots: number;
-  actor: typeof actors[number]; stroke: typeof strokes[number]; projections?: boolean; diagram?: boolean;
+  actor: typeof actors[number]; stroke: typeof strokes[number]; projections?: boolean; continuity?: boolean; diagram?: boolean;
 };
 export const defaultEdit: Edit = {
   cut: 'compact', speed: 1, leadMs: 850, tailMs: 650, minShots: 1, actor: 'both', stroke: 'all',
@@ -20,7 +21,7 @@ export type CoverageIssue = {
   point: number; shot: number | null; tMs: number | null; retained: boolean;
   reason: 'gap' | 'tooShort' | 'reset' | 'outsideCut' | 'filter' | 'noFlight' | 'unknownEnd' | 'noView' | 'diagram';
 };
-type Review = { point: number; issues: CoverageIssue[] };
+type Review = { point: number; issues: CoverageIssue[]; repairs?: RepairRow[]; gaps?: PathGap[] };
 function hasEye(shot: Shot, sign: number, viewer: string) {
   const feet = shot.playerId === viewer ? shot.feetM : shot.opponentM;
   return !!feet && validFeet([-sign * feet[0], 0, sign * feet[1]], true);
@@ -40,8 +41,8 @@ function matches(point: Point, i: number, viewer: string, edit: Edit, cues?: Rev
 }
 
 export function coverageTotals() {
-  return { contacts: 0, tracks: 0, projected: 0, missingTrack: 0, missingView: 0, playable: 0,
-    selected: 0, selectedProjections: 0, estimatedEyes: 0, renderedTimingOnly: 0, unnumberedServes: 0, courtOnly: 0,
+  return { contacts: 0, tracks: 0, projected: 0, recovered: 0, missingTrack: 0, missingView: 0, playable: 0,
+    selected: 0, selectedProjections: 0, selectedRecovered: 0, selectedRepairs: 0, estimatedEyes: 0, renderedTimingOnly: 0, unnumberedServes: 0, courtOnly: 0,
     timingClips: 0 };
 }
 
@@ -57,7 +58,8 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
   // A continuous diagram is a presentation choice. Keep the evidence
   // counts intact even when a usable flight is deliberately left out.
   if (edit.diagram) retainTiming = true;
-  const point = drawing(source, cues, !edit.diagram && edit.projections);
+  const { point, repairs } = assisted(source, cues, !edit.diagram && edit.projections,
+    !edit.diagram && edit.continuity !== false);
   const { startMs, endMs, shots } = point;
   const gap = point.coverage === 'gap' || startMs === null || endMs === null || endMs <= startMs;
   if (gap || !shots.length) {
@@ -70,12 +72,15 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
   const missing = shots.map((shot, i): CoverageIssue['reason'] | null => {
     totals.contacts++;
     if (shot.stroke === 'serve' && shot.attempt === null) totals.unnumberedServes++;
-    const track = shot.track?.samples;
-    if (!track || track.length < 2 || track[1][0] - track[0][0] > 400) {
+    const repair = repairs[i];
+    if (repair && review?.repairs)
+      review.repairs.push({ point: review.point, shot: i + 1, tMs: shot.tMs, ...repair });
+    if (!hasFlight(shot)) {
       totals.missingTrack++;
       return 'noFlight';
     }
-    if (source.shots[i].track) totals.tracks++;
+    if (repair?.recovered) totals.recovered++;
+    else if (hasFlight(source.shots[i])) totals.tracks++;
     else totals.projected++;
     // The same adjacent, linked footprint rule as timeline.posePositions.
     if (!point.nearId || (!orbit && !eyes[i] && !(eyes[i - 1] && linked(point, i, cues)) &&
@@ -117,7 +122,9 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
       const diagram = !!reason;
       if (!diagram) {
         totals.selected++;
-        if (!source.shots[i].track) totals.selectedProjections++;
+        if (repairs[i]) totals.selectedRepairs++;
+        if (repairs[i]?.recovered) totals.selectedRecovered++;
+        else if (!hasFlight(source.shots[i])) totals.selectedProjections++;
         if (!direct[i]) {
           if (orbit) totals.courtOnly++;
           else totals.estimatedEyes++;
@@ -171,5 +178,7 @@ export function pointRanges(source: Point, viewer: string, edit: Edit, cues?: Re
     const reason = omitted?.[i];
     if (reason && review) review.issues.push({ point: review.point, shot: i + 1, tMs: shot.tMs, reason, retained });
   }
+  if (review?.gaps && !edit.diagram)
+    pathGaps(point, cues, edit.projections, intervals, review.point, review.gaps);
   return intervals;
 }

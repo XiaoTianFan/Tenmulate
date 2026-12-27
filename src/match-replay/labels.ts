@@ -1,5 +1,6 @@
 import type { Match, Shot } from '../../collaboration/match/decode.mjs';
 import { t } from '../i18n/locale';
+import type { Repair } from './continuity';
 import type { Choice } from './alternative';
 import type { ReviewShot } from './reviewCues';
 
@@ -9,6 +10,11 @@ export function serveSpeed(launch: NonNullable<ReviewShot['launch']>) {
     : String(Math.round(launch.kph));
   return value + ' ' + t('km/h');
 }
+
+export const repairLabel = (kind: Repair['kind']) => ({
+  span: t('Estimated · track gap'), reply: t('Estimated · reply'), stance: t('Estimated · position'),
+  image: t('Estimated · image lane'), zone: t('Estimated · court zone'), net: t('Estimated · net'), finish: t('Estimated · long miss'),
+})[kind];
 
 const strokes: Record<Shot['stroke'], string> = {
   forehand: 'Forehand', backhand: 'Backhand', serve: 'Serve', overhead: 'Overhead', tweener: 'Tweener', unknown: 'Unknown shot',
@@ -37,4 +43,11 @@ export function pointSummary(match: Match, index: number) {
   const shots = count === 1 ? t('1 shot') : t('{n} shots', { n: count });
   const result = point.coverage === 'partial' ? t('Partial') : point.winnerId ? t('{id} won', { id: letter(match, point.winnerId) }) : '';
   return result ? shots + ' · ' + result : shots;
+}
+
+/** Describe the actual two views with the same grammar in either order. */
+export function stackLabel(edit: boolean, court: boolean, diagram: boolean, videoBelow?: boolean) {
+  const video = edit ? t('Edited video') : t('Original video');
+  const replay = diagram ? t('Diagram') : court ? t('3D court') : t('First person');
+  return t('{top} above · {bottom} below', { top: videoBelow ? replay : video, bottom: videoBelow ? video : replay });
 }

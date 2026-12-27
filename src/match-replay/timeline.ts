@@ -6,7 +6,8 @@ import type { ReplayCourtId } from './replayEnvironment';
 import { defaultMovement, validFeet, type EyeSettings } from './camera';
 import type { ReviewCues, ReviewPoint } from './reviewCues';
 import { headMotion, reviewedMovement } from './movement';
-import { breaksBefore, breakTime, drawing, linked } from './projection';
+import { breaksBefore, breakTime, linked } from './projection';
+import { assisted, type Repair } from './continuity';
 import { eyePath, planGaze } from './gaze';
 import { COURT, type SurfaceId } from '../domain/court';
 import type { Vec3 } from '../domain/vector';
@@ -21,6 +22,7 @@ import { ballAt, flightPath, knotPosition, lastAt, originalFlight, vec, type Fli
 export type ReplayFrame = {
   timeSeconds: number;
   projection?: boolean;
+  repair?: Repair;
   postImpact?: boolean;
   /** Coverage belongs to this flight, even when another shot in the
    * same sequence uses an estimated pose or arc. */
@@ -97,7 +99,7 @@ function racketHand(data: Match, actor: string, hands?: ReviewCues['hands']) {
 // A common export marks each hitter's feet but omits the receiver. Use
 // adjacent contacts only within the same rally. Keep the original view
 // unchanged for the evidence panel and alternative-shot eligibility.
-export type ViewSettings = { camera?: EyeSettings; hands?: ReviewCues['hands']; row?: ReviewPoint; projections?: boolean };
+export type ViewSettings = { camera?: EyeSettings; hands?: ReviewCues['hands']; row?: ReviewPoint; projections?: boolean; continuity?: boolean };
 function posePositions(data: Match, point: Point, hits: readonly ViewShot[], viewer: string, options: ViewSettings) {
   // Place hitters before interpolating receivers. With a ball-only track,
   // this also gives each avatar a preparation position at the other hit.
@@ -401,11 +403,26 @@ function reconstructRun(data: Match, point: Point, viewer: string, branch: Alter
 export function reconstruct(data: Match, source: Point, viewer: string, branch: Alternative | null = null, options: ViewSettings = {}) {
   const { row } = options;
   const projections = !branch && options.projections;
-  const point = drawing(source, row, projections);
+  const { point, repairs } = assisted(source, row, projections, !branch && options.continuity !== false);
+  const repairAt = (i: number, ms: number) => {
+    const mark = repairs[i];
+    if (!mark || ms < mark.fromMs || ms > mark.toMs) return;
+    const knots = source.shots[i].track?.samples;
+    if (knots) {
+      const ix = lastAt(knots, ms, k => k[0]);
+      if (ix >= 0 && (knots[ix][0] === ms ||
+          (knots[ix+1] && knots[ix+1][0] - knots[ix][0] <= 400))) return;
+    }
+    return mark;
+  };
   const hits = pointView(data, source, viewer) ?? [];
   const display = point === source ? hits : pointView(data, point, viewer) ?? [];
   const hasTrack = display.some(hit => hit.samples?.length);
   const hasEye = display.some(hit => validFeet(hit.viewer, true));
+  const inferred = (i: number) => {
+    const hit = source.shots[Math.max(0,i)];
+    return point !== source && hit && (!hit.feetM || !hit.opponentM);
+  };
   const starts = [0], times = [point.startMs ?? 0];
   for (let i = 1; !branch && i < point.shots.length; i++) {
     if (breaksBefore(point, i, row)) { starts.push(i); times.push(breakTime(point, i, row)); }
@@ -430,12 +447,25 @@ export function reconstruct(data: Match, source: Point, viewer: string, branch: 
   function viewAt(ms: number) {
     const { start, run } = find(ms);
     const view = run.viewAt(ms);
-    return { ...view, i: view.i + start };
+    const i = view.i + start;
+    const repair = view.i >= 0 && view.ball ? repairAt(i, ms) : undefined;
+    const original = source.shots[i]?.track;
+    const measured = view.i >= 0 && view.ball && original?.basis === 'measured' &&
+      repairs[i] && original.samples[lastAt(original.samples, ms, k => k[0])]?.[0] === ms;
+    return { ...view, i, repair, estimatedPlayers: view.estimatedPlayers || !!inferred(i), evidence: measured ? 'sample' as const : view.evidence };
   }
   function frameAt(ms: number, aspect: number, guide: boolean, orbit?: Orbit, venue?: ReplayCourtId) {
     const { start, run } = find(ms);
     const frame = run.frameAt(ms, aspect, guide, orbit, venue);
-    if (!start || !frame) return frame;
+    if (!frame) return frame;
+    if (point !== source) {
+      const i = shotIndex(point, ms);
+      if (frame.ball && !frame.postImpact && repairs.length) frame.repair = repairAt(i,ms);
+      if (inferred(i)) frame.estimatedPlayers = true;
+      if (i >= 0 && frame.mark && !hits[i]?.bounce?.floor && repairs[i] &&
+          !hits[i]?.samples?.some(k => k[0] === hits[i].bounce?.tMs)) frame.mark = null;
+    }
+    if (!start) return frame;
     const offset = (m?: MotionSample | null) => m?.event ? { ...m, event: { ...m.event, index: m.event.index + start } } : m;
     return { ...frame, motion: offset(frame.motion) ?? null, nearMotion: offset(frame.nearMotion),
       impact: offset(frame.impact) ?? undefined, nearImpact: offset(frame.nearImpact) ?? undefined };

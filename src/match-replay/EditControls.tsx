@@ -67,6 +67,10 @@ export function EditControls({ value, change, expanded = false, estimates, edito
       <input type="checkbox" checked={!!value.retainTiming} onChange={e => change({ ...value, retainTiming: e.target.checked })}/>
       {t('Keep timing-only clips with a diagram')}
     </label>}
+    {!edit.diagram && <label className="check-row">
+      <input type="checkbox" checked={edit.continuity !== false} onChange={e => set({ continuity: e.target.checked })}/>
+      {t('Fill ball path gaps with labelled estimates')}
+    </label>}
     {estimates && !edit.diagram && <label className="check-row">
       <input type="checkbox" checked={!!edit.projections} onChange={e => set({ projections: e.target.checked })}/>
       {t('Include less certain estimates from replay cues')}

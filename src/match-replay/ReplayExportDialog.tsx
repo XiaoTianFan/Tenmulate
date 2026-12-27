@@ -10,7 +10,7 @@ import { loadVideoTools } from '../video-comparison/loadVideoTools';
 import { chooseReplayFile, diskAvailable, outputName, type ReplayCodec } from './exportFile';
 import { exportPlan, fitRange, REPLAY_WIDTHS, type ExportSelection } from './exportPlan';
 import type { ReplayRenderer } from './guide';
-import { cutCount, playerName, pointCount, pointName } from './labels';
+import { cutCount, playerName, pointCount, pointName, stackLabel } from './labels';
 import type { RenderProgress } from './renderReplayVideo';
 import { timestamp } from './useReplayClock';
 import { EditControls, type Tuning } from './EditControls';
@@ -226,11 +226,9 @@ export function ReplayExportDialog({ unavailable, environment, initialGuide, dat
             if (!both && diagram) changeCamera(!!orbit);
             patch({ stacked: both });
           }}>
-            <span className="replay-layout" aria-hidden="true">{both && <i/>}<i/></span>
-            {!both ? (orbit ? t('3D only') : t('First person only')) : stacked && settings.videoBelow ?
-              (plan.editor ? t('Replay above edit') : t('Replay above original')) : diagram || diagramsOnly ?
-              (plan.editor ? t('Edit above diagram') : t('Original above diagram')) : plan.editor ?
-              (orbit ? t('Edit above 3D') : t('Edit above POV')) : (orbit ? t('Original above 3D') : t('Original above POV'))}
+            <span className="replay-layout" data-reverse={both && settings.videoBelow} aria-hidden="true">{both && <i/>}<i/></span>
+            {!both ? (orbit ? t('3D only') : t('First person only')) :
+              stackLabel(!!plan.editor, !!orbit, diagram || diagramsOnly, settings.videoBelow)}
           </button>)}
         </div>
         {stacked && <>

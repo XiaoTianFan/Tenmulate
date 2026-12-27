@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/locale';
-import { playerName } from './labels';
+import { playerName, stackLabel } from './labels';
 import { ReplayCourt } from './ReplayCourt';
 import type { AgentView } from './replayAgent';
 import { reconstruct, type ReplayFrame } from './timeline';
@@ -20,20 +20,17 @@ export function AgentReview({ view, discard, takeOver }: { view: AgentView; disc
   const point = data.points[index], viewer = prepared?.selection.viewer ?? data.players[0];
   const timeline = useMemo(() => reconstruct(data, point, viewer, null, {
     row: cues?.data.points[index], hands: cues?.data.hands, camera: prepared?.selection.camera,
-    projections: prepared?.selection.edit?.projections,
+    projections: prepared?.selection.edit?.projections, continuity: prepared?.selection.edit?.continuity,
   }), [data, viewer, point, index, cues, prepared]);
   const clock = useRef(0), listener = useRef<ReplayFrame['camera'] | null>(null);
   return <section className="replay-agent" aria-label={t('Local agent')}>
     <div className="replay-agent-info">
       <strong>{t('Local agent')} · {t('Revision {n}', { n: data.revision })}</strong>
-      <span>{data.analysisId} · {bundle.sha256.slice(0, 12)}</span>
+      <span>{data.analysisId} · {(cues?.matchDigest ?? bundle.sha256).slice(0, 12)}</span>
       <span>{playerName(data, viewer)} · {t('{n} points', { n: prepared?.plan.pointNumbers.length ?? data.points.length })}</span>
       {prepared && <>
-        <span>{prepared.selection.videoBelow ? (prepared.plan.editor ? t('Replay above edit') : t('Replay above original')) :
-          !prepared.plan.coverage.selected ? (prepared.plan.editor ? t('Edit above diagram') : t('Original above diagram')) :
-          !prepared.selection.stacked ? (orbit ? t('3D only') : t('First person only')) :
-          prepared.plan.editor ? (orbit ? t('Edit above 3D') : t('Edit above POV')) :
-          (orbit ? t('Original above 3D') : t('Original above POV'))}</span>
+        <span>{!prepared.selection.stacked ? (orbit ? t('3D only') : t('First person only')) :
+          stackLabel(!!prepared.plan.editor, !!orbit, !prepared.plan.coverage.selected, prepared.selection.videoBelow)}</span>
         {prepared.plan.coverage.selected > 0 && <span>{t(courtLabel(courtId(environment)))}</span>}
         {prepared.plan.editor && <span>{t('Editor cut')} · {prepared.plan.editor.sha256.slice(0, 10)}</span>}
         <span>{prepared.plan.width} × {prepared.plan.height} · {timestamp(prepared.plan.seconds * 1000, 1)}</span>
@@ -42,7 +39,7 @@ export function AgentReview({ view, discard, takeOver }: { view: AgentView; disc
       <strong role={view.failed ? 'alert' : 'status'}>{view.failed ? t('Agent request failed. No video was delivered.') :
         ready ? t('Movie ready for download') :
         progress?.phase === 'saving' || progress?.phase === 'verifying' ? t('Checking video…') :
-        progress ? t('Rendering video…') : prepared ? t('Ready to render') : t('Analysis verified')}</strong>
+        progress ? t('Rendering video…') : prepared ? t('Ready to render') : cues?.coachingRevision ? t('Match verified') : t('Analysis verified')}</strong>
       {progress && <progress aria-label={t('Export progress')} max={1} value={progress.fraction}/>}
       {!!prepared?.plan.coverage.selected && (rig === 'error' || rig === 'unsupported') &&
         <strong role="alert">{t('3D renderer unavailable')}</strong>}
@@ -53,7 +50,7 @@ export function AgentReview({ view, discard, takeOver }: { view: AgentView; disc
       {first?.timing ? <TimingReview data={data} index={index} viewer={viewer} start={first.startMs}
         row={cues?.data.points[index]} guide={prepared?.selection.guide ?? true}
         end={first.endMs} ms={point.shots.find(s => s.tMs >= first.startMs && s.tMs < first.endMs)?.tMs ?? first.startMs}/> :
-        !prepared ? <div className="replay-missing"><strong>{t('Analysis verified')}</strong></div> :
+        !prepared ? <div className="replay-missing"><strong>{cues?.coachingRevision ? t('Match verified') : t('Analysis verified')}</strong></div> :
         <ReplayCourt environment={environment} listener={listener} timeline={timeline} clock={clock} orbit={orbit}
         offset={first?.startMs ?? point.shots[0]?.tMs ?? 0} guide={prepared?.selection.guide ?? true}
         renderer={renderer} onRigState={setRig}/>}

@@ -92,14 +92,16 @@ export function MatchDetails({ data, sha256, source, index, selected, branch, cl
           {branch && <div><dt>{t('Simulation')}</dt><dd>{t(choiceNames[branch.choice])} · {branch.paceKmh} {t('km/h')}</dd></div>}
         </dl>
       </>}
-      <p>{t('Camera movement and motion after the last impact are simulated. Gaps in the recorded flight stay blank.')}</p>
+      <p>{t('Camera motion and the final runout are simulated. Estimated paths are labelled. Unsupported gaps stay blank.')}</p>
       {point.shots.some(s => !s.feetM || !s.opponentM) &&
-        <p>{t('When positions are missing, players use nearby contacts or a neutral baseline stance. This does not supply a missing first-person view.')}</p>}
+        <p>{t('First person needs a supported position. A neutral player model alone cannot provide it.')}</p>}
       {!demo && <>
         <h3>{t('File identity')}</h3>
         <dl>
           <div><dt>{t('Analysis ID')}</dt><dd>{data.analysisId}</dd></div>
           {data.matchRef && <div><dt>{t('Match reference')}</dt><dd>{data.matchRef}</dd></div>}
+          {cues?.matchDigest && <div><dt>{t('Match file SHA-256')}</dt><dd>{cues.matchDigest}</dd></div>}
+          {cues?.coachingRevision && <div><dt>{t('Coaching revision')}</dt><dd>{cues.coachingRevision}</dd></div>}
           <div><dt>{t('Analysis SHA-256')}</dt><dd>{sha256}</dd></div>
           {cues && <div><dt>{t('Replay cues')}</dt><dd>{cues.digest}</dd></div>}
           {data.previousSha256 && <div><dt>{t('Previous SHA-256')}</dt><dd>{data.previousSha256}</dd></div>}

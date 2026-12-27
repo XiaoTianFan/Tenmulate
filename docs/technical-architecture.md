@@ -557,14 +557,24 @@ result can replace the active visit. The tab holds one immutable package and no
 persistent import history. The match service owns authorization, revision
 lineage and recording verification. Files do not trigger URL fetches or writes.
 
-The manual picker and drag-and-drop use one local reader. It accepts plain
-draft.1 analysis up to 32 MiB or a local `tenmulate-local-replay/v1` JSON up
-to 48 MiB with the schema first. Its other three fields are `analysis` and
-`cues` (the exact UTF-8 documents as strings), and `cuesSha256` (lowercase
-hex). The regular decoder and the 8 MiB cues reader still check the inner
-documents, including the analysis hash, ID and revision. An embedded file
-cannot be overridden with a second sidecar. This local convenience format
-never replaces the canonical transfer, follow or agent analysis bytes.
+Manual selection, drag-and-drop and `load({match})` share the local
+reader. The `tenmulate-match/v1` packet (at most 64 MiB) contains exactly
+`schema`, `analysis`, `cues`, `cuesSha256`, `coaching` and `coachingSha256`.
+The three documents are exact UTF-8 JSON strings. Digests cover their
+decoded UTF-8 bytes. The analysis (32 MiB) goes through the normal decoder.
+Replay cues (8 MiB) bind to its analysis digest, ID, revision and source clock.
+The `courtside-match/v1` coaching document (12 MiB) binds to both documents
+and their ordered points and contacts, including a local unnumbered opening.
+The worker validates fields and keeps only the replay inputs, revision
+and digests. It never installs a user profile or saves a local history.
+
+The picker confirms the verified identity and counts before opening. The
+short file fingerprint follows the whole packet through the visit. The
+details panel distinguishes this from the underlying analysis digest.
+The same reader accepts plain draft.1 analysis and a legacy
+`tenmulate-local-replay/v1` file (48 MiB, same first four fields). A
+second sidecar cannot override embedded cues. Transfer and folder follow
+still use plain analysis bytes.
 
 An optional browser File is verified against either the approved editor
 metadata or the recording. `SyncedVideo` follows the replay clock with a
@@ -620,9 +630,28 @@ An unmarked receiver can use adjacent positions within the same exchange.
 A known far-side ball contact can anchor a model at an estimated arm's reach.
 With a known end and only ball samples, both models can still use contact
 anchors in orbit mode. Unlocated players wait in a neutral baseline stance.
-These visual estimates are labeled. They cannot supply a missing camera,
-substitute for observed feet when simulating a shot or create new ball samples.
+A neutral stance alone cannot supply a camera or ground a shot simulation.
 A shot can initiate recovery before the prior follow-through ends.
+
+With `continuity` enabled (the default), `assisted` makes a display copy
+of the selected point after applying any explicitly enabled projections.
+It preserves supplied knots. It checks sparse spans, the recorded bounce,
+and the time and position of the next linked opposite contact. A reviewed
+support, stance or nearby position may anchor a missing endpoint. Only
+after closer evidence runs out does it use bounded shot regions in
+hitter coordinates or a constrained image lane. A known net or long
+finish can support a terminal estimate. The display rejects conflicting
+or implausible spans and respects point ends, live cuts, repeated serves
+and second bounces. It does not insert a hit or promote a score, speed
+or location into the source record. Turn off continuity to compare with
+the unfilled tracks. The independent `projections` opt-in is unchanged.
+
+The same path sampler feeds preview, cuts and movie frames. The plan
+lists `repairs` and `gaps` by one-based point and shot, source contact
+`tMs` and source interval `fromMs` to `toMs`. Each repair identifies the
+least precise input in `kind`. `recovered` marks flights that originally
+lacked a usable path. Count estimates separately from supporting evidence.
+Review omissions and diagram-only clips as well as residual gaps.
 
 First person animates the opponent alone. The viewer's service toss comes
 from the timeline when a tracked ball is unavailable. Entering 3D creates
@@ -716,6 +745,10 @@ Manual, demo and pending YM sessions cannot be replaced through this API.
 
 #### Browser discovery
 
+[Agent instructions](../public/llms.txt) and `api.describe()` advertise
+the reviewed file producer and available actions. **Copy agent prompt**
+copies a fixed, localized request only. It includes no local data.
+
 When the browser provides [WebMCP](https://developer.chrome.com/docs/ai/webmcp/imperative-api)
 on `document.modelContext`, the same top-level route registers two optional
 tools. Closing or leaving the route aborts their registrations.
@@ -725,10 +758,12 @@ tools. Closing or leaving the route aborts their registrations.
 | `tenmulate_replay_status` | Read the current state and `canPrepare`. Delivery always remains `unverified`. No file data or session keys are returned. |
 | `tenmulate_prepare_replay` | On an empty page only, reserve a local file dialog. Return the required file roles with `opened: false` and `rendered: false`. |
 
-For example, supply the exact analysis digest in `sha256`, `viewer: 'B'`
+For example, supply `fileKind: 'match'` and the full match file digest in
+`sha256`, `viewer: 'B'`
 (the second player in file order), `layout: 'comparison'`, `cut: 'highlights'`,
-`actor: 'viewer'`, `stroke: 'return'` and `speed: 0.75`. Supply `cuesSha256`
-when using a companion. The first and last point are one-based and inclusive.
+`actor: 'viewer'`, `stroke: 'return'` and `speed: 0.75`. When using an older standalone analysis,
+omit `fileKind`, use the analysis digest and supply `cuesSha256` only for
+a companion file. The first and last point are one-based and inclusive.
 Optional `leadMs` and `tailMs` apply only to compact and highlight cuts.
 The native tool accepts `minShots`, `guide`, an explicit `projections` opt-in
 with a cues digest, and either `camera` for first person or `orbit` for court
@@ -754,17 +789,13 @@ command that also checks video decode and publishes a portable MP4.
 ```js
 const api = window.tenmulateReplay
 if (api?.version !== 1 || api.status().state !== 'empty') throw Error('Use an empty replay page')
-const loaded = await api.load({ analysis, sha256, cues, cuesSha256 })
+const loaded = await api.load({ match, sha256 })
 const key = { session: loaded.session, sha256: loaded.sha256 }
 try {
-  if (loaded.sha256 !== sha256 || loaded.source !== 'agent') throw Error('Source mismatch')
-  const plan = api.configure(key, {
-    viewer: 'A', layout: 'comparison', first: 1, last: loaded.pointCount,
-    width: 960, fps: 30, speed: 1, guide: true, audio: false,
-    cut: 'compact', actor: 'both', stroke: 'all', minShots: 1,
-    leadMs: 850, tailMs: 650, projections: false,
-    camera: { height: 1.64, setback: 0.86, fov: 0, tracking: 1 }
-  })
+  if (loaded.matchSha256 !== sha256 || loaded.source !== 'agent') throw Error('Source mismatch')
+  const options = api.defaults(key, 'A', 'comparison')
+  await checkPlan(api.inspect(key, options))
+  const plan = api.configure(key, options)
   await checkPlan(plan)
   const { file, receipt } = await api.render(key, original)
   await saveAndVerify(file, receipt)
@@ -773,7 +804,12 @@ try {
 }
 ```
 
-Omit both cues fields if unused. `load` checks the digest in a worker and
+For a local `match` File the expected whole-file digest is optional.
+If the producer supplied one, compare it with `matchSha256`. The receipt
+also gives `contactCount`, `coachingRevision` and `editorSha256` when
+available. An older request can still use `load({analysis, sha256, cues,
+cuesSha256})` with both cues fields omitted if unused. In both cases,
+`loaded.sha256` is the analysis digest. `load` checks files in a worker and
 returns the session, analysis ID, revision, point count, document digest,
 recording digest and optional cues digest. Use the returned session and
 digest together for every job operation. `status()` exposes state and progress.
