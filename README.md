@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v40
+`video` · **active** · v41
 
-Session `57eae3b9944e` · Until `2026-12-27 18:14:20` UTC
+Session `57eae3b9944e` · Until `2026-12-27 18:55:00` UTC
 
-Unify the local match file for review and first person replay. Check continuity before delivery.
+Local reports reuse one match. Verifying coverage and automated delivery.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
