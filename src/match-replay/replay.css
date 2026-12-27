@@ -639,8 +639,12 @@
 
 .replay-agent-guide { font-size: 13px; line-height: 1.45; color: var(--secondary); }
 .replay-agent-guide summary { cursor: pointer; color: var(--blue); width: fit-content; padding: 4px 0; }
-.replay-help { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
-.replay-help button, .replay-help a { display: inline-block; padding: 8px 0; background: transparent; color: var(--accent); border: 0; cursor: pointer; }
+.replay-help { display: flex; align-items: center; flex-wrap: wrap; gap: 0 16px; font-size: 13px; }
+.replay-help button, .replay-help a {
+  display: inline-flex; align-items: center; gap: 5px; padding: 8px 0; min-height: 40px;
+  background: transparent; color: var(--accent); border: 0; font: inherit; cursor: pointer;
+}
+.replay-help button:hover { text-decoration: underline; }
 .replay-help a { color: var(--blue); }
 .replay-help textarea { width: 100%; background: #0a131a; color: var(--text); border: 1px solid var(--blue); border-radius: 0; }
 .replay-match-check { padding: 9px 12px; background: #15232e; border-left: 3px solid var(--accent); display: grid;
