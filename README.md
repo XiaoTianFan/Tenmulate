@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **handoff** · v73
+`replay` · **active** · v74
 
-Session `-` · Until `-` UTC
+Session `16b8870cfa31` · Until `2026-12-27 18:14:23` UTC
 
-Smooth linked playback and scrubbing are live. Release checks and browser verification passed. No format changes. Physical phone checks remain useful.
+Confirm local match imports and repair playback gaps from shot evidence. Verify agent and manual flows.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
