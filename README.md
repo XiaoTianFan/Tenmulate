@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **active** · v41
+`video` · **active** · v42
 
-Session `57eae3b9944e` · Until `2026-12-27 18:55:00` UTC
+Session `57eae3b9944e` · Until `2026-12-27 19:28:21` UTC
 
-Local reports reuse one match. Verifying coverage and automated delivery.
+Round trip through coaching and browser verified. Finishing source checks and guide.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
