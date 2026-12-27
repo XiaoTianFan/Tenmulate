@@ -7,11 +7,11 @@ Use the board tool on main. Keep this branch separate from application code. Pub
 
 ## [Video analysis · #6](https://github.com/XiaoTianFan/Tenmulate/issues/6)
 
-`video` · **handoff** · v39
+`video` · **active** · v40
 
-Session `-` · Until `-` UTC
+Session `57eae3b9944e` · Until `2026-12-27 18:14:20` UTC
 
-Version 29.3 merged in PR 10. Checks passed on main. Verified the live MP4 in Practice Hall 2 and both quarter strength movement defaults. No data changes.
+Unify the local match file for review and first person replay. Check continuity before delivery.
 
 ## [Match records · #7](https://github.com/XiaoTianFan/Tenmulate/issues/7)
 
