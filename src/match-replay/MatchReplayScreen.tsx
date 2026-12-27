@@ -371,7 +371,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
           } }} branch={!!branch} guide={guide} toggleGuide={toggleGuide}
           expanded={expanded} expand={() => setExpanded(!expanded)}
           prev={current === 0 ? null : () => choosePoint(current - 1)} next={hasNext ? () => choosePoint(current + 1) : null}/>
-        <ShotStrip data={data} current={current} index={state.i} select={chooseShot}/>
+        <ShotStrip data={data} paths={tuning.edit.diagram ? [] : timeline.paths} current={current} index={state.i} select={chooseShot}/>
         {!gap && !tuning.edit.diagram && timeline.hasTrack && point.nearId !== null && <div className="replay-options">
           {showOptions ? <>
             <strong>{t('Try another shot')}</strong>
@@ -419,7 +419,7 @@ function Player({ active, onRoute, bundle, source, accept, append, folder, stop,
       presetRecording={linkedForCut} placement={placement}
       span={span} orbit={orbit ? dialogOrbit : undefined} changeOrbit={changeOrbit} changeCamera={changeCamera}
       tuning={tuning} tune={tune} environment={environment} initialGuide={guide} unavailable={rig === 'unsupported'} current={current} viewer={viewer} renderer={renderer} close={close}/>}
-    {dialog === 'details' && <MatchDetails cues={cues} venue={venue} setVenue={() => open('venue')} data={data} sha256={bundle.sha256} source={source} index={current} selected={index} branch={branch}
+    {dialog === 'details' && <MatchDetails cues={cues} path={diagram ? 'timing' : timeline.paths[index]} venue={venue} setVenue={() => open('venue')} data={data} sha256={bundle.sha256} source={source} index={current} selected={index} branch={branch}
       close={close} playAll={playAll} reset={clearMatch}/>}
   </main>;
 }

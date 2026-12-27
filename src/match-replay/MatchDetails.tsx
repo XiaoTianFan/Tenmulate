@@ -5,7 +5,7 @@ import { Modal } from '../components/Modal';
 import { t } from '../i18n/locale';
 import type { Alternative } from './alternative';
 import type { ReplaySource } from './ImportDialog';
-import { choiceNames, playerName, pointName, serveSpeed, shotName } from './labels';
+import { choiceNames, pathLabel, type DisplayPath, playerName, pointName, serveSpeed, shotName } from './labels';
 import { timestamp } from './useReplayClock';
 import type { LocalCues } from './reviewCues';
 
@@ -25,8 +25,8 @@ const results: Record<Shot['result'], string> = {
 };
 const confidence: Record<Shot['confidence'], string> = { low: 'Low', medium: 'Medium', high: 'High' };
 
-export function MatchDetails({ data, sha256, source, index, selected, branch, close, playAll, reset, venue, setVenue, cues }: {
-  cues?: LocalCues;
+export function MatchDetails({ data, path, sha256, source, index, selected, branch, close, playAll, reset, venue, setVenue, cues }: {
+  cues?: LocalCues; path?: DisplayPath;
   venue?: ReplayCourtId; setVenue?: () => void;
   data: Match; sha256: string; source: ReplaySource; index: number; selected: number; branch: Alternative | null;
   close: () => void; playAll: () => void; reset: () => void;
@@ -73,7 +73,8 @@ export function MatchDetails({ data, sha256, source, index, selected, branch, cl
             : t('{time} ± {error} ms', { time: timestamp(shot.tMs), error: shot.timingErrorMs })}</dd></div>
           <div><dt>{t('Original result')}</dt><dd>{t(results[shot.result])}</dd></div>
           <div><dt>{t('Confidence')}</dt><dd>{t(confidence[shot.confidence])}</dd></div>
-          <div><dt>{t('Ball samples')}</dt><dd>{shot.track ?
+          {path && <div><dt>{t('Replay path')}</dt><dd>{pathLabel(path)}</dd></div>}
+          <div><dt>{t('Source ball samples')}</dt><dd>{shot.track ?
             t(shot.track.basis === 'measured' ? 'Measured' : 'Estimated') + ' · ' + shot.track.samples.length : t('Unavailable')}</dd></div>
           {shot.bounce && <div><dt>{t('Source bounce')}</dt><dd>{timestamp(shot.bounce.tMs)}</dd></div>}
           {cue?.launch && <div><dt>{t(cue.launch.range ? 'Estimated launch speed' : 'Serve speed')}</dt>

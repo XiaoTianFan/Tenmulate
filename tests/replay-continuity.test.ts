@@ -43,6 +43,8 @@ describe('ball continuity on the recording clock', () => {
       expect(plan.gaps).toEqual([]);
       const t = reconstruct(data,middle,viewer,null,{ row: r });
       expect(t.hits[1].samples).toBeNull();
+      expect(t.paths[1]).toBe('stance');
+      expect(reconstruct(data,middle,viewer,null,{ row: r, continuity:false }).paths[1]).toBe('timing');
       expect(t.viewAt(reply.tMs).i).toBe(1);
       expect(t.frameAt(1670,16/9,false)?.repair?.recovered).toBe(true);
       for (let j = 0; j < plan.count; j++) {

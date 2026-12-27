@@ -16,6 +16,10 @@ export const repairLabel = (kind: Repair['kind']) => ({
   image: t('Estimated · image lane'), zone: t('Estimated · court zone'), net: t('Estimated · net'), finish: t('Estimated · long miss'),
 })[kind];
 
+export type DisplayPath = Repair['kind'] | 'projection' | 'timing' | undefined;
+export const pathLabel = (path: DisplayPath) => !path ? '' : path === 'timing' ? t('Timing only') :
+  path === 'projection' ? t('Lower-confidence reconstruction') : repairLabel(path);
+
 const strokes: Record<Shot['stroke'], string> = {
   forehand: 'Forehand', backhand: 'Backhand', serve: 'Serve', overhead: 'Overhead', tweener: 'Tweener', unknown: 'Unknown shot',
 };

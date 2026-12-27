@@ -7,7 +7,7 @@ import { defaultMovement, validFeet, type EyeSettings } from './camera';
 import type { ReviewCues, ReviewPoint } from './reviewCues';
 import { headMotion, reviewedMovement } from './movement';
 import { breaksBefore, breakTime, linked } from './projection';
-import { assisted, type Repair } from './continuity';
+import { assisted, hasFlight, type Repair } from './continuity';
 import { eyePath, planGaze } from './gaze';
 import { COURT, type SurfaceId } from '../domain/court';
 import type { Vec3 } from '../domain/vector';
@@ -470,5 +470,9 @@ export function reconstruct(data: Match, source: Point, viewer: string, branch: 
     return { ...frame, motion: offset(frame.motion) ?? null, nearMotion: offset(frame.nearMotion),
       impact: offset(frame.impact) ?? undefined, nearImpact: offset(frame.nearImpact) ?? undefined };
   }
-  return { hits, hasTrack, hasEye, surface: courtSurface(data.surface), viewAt, frameAt };
+  // The contact strip must describe the active drawing. Keep the
+  // original samples separate for details and alternative shots.
+  const paths = point.shots.map((shot,i) => !hasFlight(shot) ? 'timing' as const :
+    repairs[i]?.kind ?? (!hasFlight(source.shots[i]) ? 'projection' as const : undefined));
+  return { hits, paths, hasTrack, hasEye, surface: courtSurface(data.surface), viewAt, frameAt };
 }
