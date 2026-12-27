@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v80
+`replay` · **handoff** · v81
 
-Session `16b8870cfa31` · Until `2026-12-27 20:47:49` UTC
+Session `-` · Until `-` UTC
 
-Verified import and assisted export on the public build. Correcting wrapping in the Chinese and English agent prompt controls.
+PR 41 and PR 42 merged and live. Verified manual and agent import, both video orders, labelled estimates and synthetic movie export. No shared format change.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
