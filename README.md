@@ -1,4 +1,3 @@
-Ownership verified for codex/replay-8-aea6e12259e3
 # Match replay · live board
 
 [Start here](https://github.com/XiaoTianFan/Tenmulate/issues/5) · [Instructions](https://github.com/XiaoTianFan/Tenmulate/tree/main/collaboration) · [History](https://github.com/XiaoTianFan/Tenmulate/commits/coordination/README.md)
