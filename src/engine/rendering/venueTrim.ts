@@ -56,18 +56,20 @@ export class VenueTrim {
     this.beam([x, y, z - d / 2], [x, y, z + d / 2], w, h, colour, true);
   }
 
-  install(root: THREE.Group, roof = false): void {
+  install(root: THREE.Group, roof = false, illuminated?: string): void {
     if (!this.indices.length) return;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.xyz, 3));
     geometry.setAttribute('color', new THREE.Uint8BufferAttribute(this.rgb, 3, true));
     geometry.setIndex(this.indices);
-    geometry.computeVertexNormals();
-    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .57, metalness: .16 });
+    if (!illuminated) geometry.computeVertexNormals();
+    const material = illuminated
+      ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .57, metalness: .16 });
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = roof ? 'Canopy hardware' : 'Stand hardware';
+    mesh.name = illuminated ?? (roof ? 'Canopy hardware' : 'Stand hardware');
     if (roof) mesh.userData.arenaPart = 'roof';
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = !illuminated;
     root.add(mesh);
   }
 }

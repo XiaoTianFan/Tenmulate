@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { VenueId } from '../../domain/environment';
+import type { ArenaStyle, VenueId } from '../../domain/environment';
 import { VenueTrim, type Point } from './venueTrim';
 
 const label = /^Section_(\d\d)$/;
@@ -9,26 +9,31 @@ const cuts = [4, 172, 244, 316, 388, 508];
 const rowHeight = 112;
 
 export function bindCourtDisplay(group: THREE.Object3D) {
-  const panel = group.getObjectByName('Hanging court displays') ?? group.getObjectByName('Fixed court signs');
-  return panel && screens.get(panel);
+  const hanging = group.getObjectByName('Hanging court displays');
+  const fixed = group.getObjectByName('Fixed court signs');
+  const upper = hanging && screens.get(hanging);
+  const lower = fixed && screens.get(fixed);
+  if (!upper || !lower) return upper ?? lower;
+  return (speed: number | undefined) => { upper(speed); lower(speed); };
 }
 
 // The app is a rehearsal tool with no match score. Illuminate the existing
 // displays with a court graphic instead of permanent HOME/AWAY zeroes.
 // One small atlas also replaces the 32 individually extruded section signs.
-function displayAtlas(venue: VenueId) {
+function displayAtlas(venue: VenueId, style?: ArenaStyle) {
   if (typeof document === 'undefined') return;
   const hard = venue === 'hard-open-arena';
   const clay = venue === 'clay-sunset-arena';
   const canvas = document.createElement('canvas');
   canvas.width = 512;
-  const glyphs = hard ? 416 : 224;
+  const glyphs = style ? 528 : hard ? 416 : 224;
   canvas.height = glyphs + rowHeight;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const base = hard ? '#062e69' : clay ? '#102b27' : '#11241f';
-  const bright = hard ? '#0783ca' : clay ? '#235a50' : '#213f32';
-  const line = hard ? '#79e4ff' : clay ? '#eca779' : '#e9cf93';
+  const finals = style === 'indoor-finals', desert = style === 'desert-arena';
+  const base = finals ? '#071333' : desert ? '#122a29' : hard ? '#062e69' : clay ? '#102b27' : '#11241f';
+  const bright = finals ? '#123fc1' : desert ? '#27534c' : hard ? '#0783ca' : clay ? '#235a50' : '#213f32';
+  const line = finals ? '#73cfff' : desert ? '#efcb97' : hard ? '#79e4ff' : clay ? '#eca779' : '#e9cf93';
   const wash = ctx.createLinearGradient(0, 224, 512, 0);
   wash.addColorStop(0, bright);
   wash.addColorStop(.65, base);
@@ -57,14 +62,32 @@ function displayAtlas(venue: VenueId) {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f4f9f7';
-  ctx.fillText('TENMULATE', 329, 112, 277);
+  ctx.fillText(finals ? 'INDOOR FINALS' : desert ? 'DESERT ARENA' : 'TENMULATE', 329, 112, 277);
+  if (style) {
+    // Panoramic line artwork for the low LED boards. The court itself
+    // stays free of text and the end screens retain their own UV strips.
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 416, 512, 112);
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      for (let x = 0; x <= 512; x += finals ? 8 : 32) {
+        const y = 476 + i * 6 + (finals ? 28 * Math.sin(x / 95 + i * .32) :
+          11 * Math.cos(x / 39 - i * .3) - 29 * Math.abs(Math.sin(x / 74 + i * .23)));
+        if (!x) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = i === 0 ? line : bright;
+      ctx.lineWidth = i === 0 ? 3 : 5;
+      ctx.stroke();
+    }
+  }
   if (hard) {
-    ctx.fillStyle = '#113960';
+    ctx.fillStyle = style ? base : '#113960';
     ctx.fillRect(0, 224, 512, 192);
     ctx.font = 'bold 27px Arial, sans-serif';
     for (let i = 0; i < 32; i++) {
       const x = i % 8 * 64, y = 224 + Math.floor(i / 8) * 48;
-      ctx.fillStyle = '#3cadd2';
+      ctx.fillStyle = style ? line : '#3cadd2';
       ctx.fillRect(x + 8, y + 4, 48, 3);
       ctx.fillStyle = '#e5edfb';
       ctx.fillText(String(i + 1).padStart(2, '0'), x + 32, y + 26);
@@ -94,6 +117,16 @@ class Panels {
   private uv: number[] = [];
   private indices: number[] = [];
   private displays: number[] = [];
+
+  artwork(centre: Point, right: Point, width: number, height: number, pixels: number) {
+    const start = this.positions.length / 3;
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      const d = (i - .5) * width;
+      this.positions.push(centre[0] + d * right[0], centre[1] + (j - .5) * height, centre[2] + d * right[2]);
+      this.uv.push((4 + 504 * i) / 512, 1 - (524 - 104 * j) / pixels);
+    }
+    this.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+  }
 
   add(centre: Point, right: Point, w: number, h: number, index: number, atlasHeight: number) {
     const x = index % 8 * 64 + 4;
@@ -153,8 +186,8 @@ class Panels {
   }
 }
 
-export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTrim, roof: VenueTrim) {
-  const map = displayAtlas(venue);
+export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTrim, roof: VenueTrim, style?: ArenaStyle) {
+  const map = displayAtlas(venue, style);
   if (!map) return;
   const hard = venue === 'hard-open-arena';
   const grass = venue === 'grass-center-court';
@@ -184,6 +217,29 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
     }
   });
   for (const k of [-1, 1]) {
+    if (style) {
+      // Inset bands follow the straight padded walls. Keep the central
+      // four metres quiet, and leave side access openings clear.
+      for (const side of [-1, 1]) {
+        fixed.artwork([side * 4.18, 1.19, k * 23.11], [-k, 0, 0], 3.93, .8, pixels);
+        fixed.artwork([k * 14.11, 1.36, side * 5.97], [0, 0, k], 5.54, 1.16, pixels);
+      }
+      fixed.artwork([k * 14.11, 1.36, 0], [0, 0, k], 5.54, 1.16, pixels);
+      // Each baseline has a low speed board clear of the run-off, out of
+      // the central sight line. Both boards share the speed glyph atlas.
+      const corner = (t: number, h: number, d = 0): Point =>
+        [k * (9.83 - .875 * t - .484 * d), h, k * (21.6 + .484 * t - .875 * d)];
+      trim.beam(corner(-1.31, .76), corner(1.31, .76), .33, 1.19, 0x172430, true);
+      for (const s of [-1, 1]) trim.beam(corner(s, 0), corner(s, .21), .38, .096, 0x243544, true);
+      fixed.add(corner(0, .76, .174), [-.875 * k, 0, .484 * k], 2.49, 1.06, -1, pixels);
+      if (style === 'desert-arena') {
+        // The desert court has no suspended roof. Mount both boards on
+        // the gallery parapets over the end sections.
+        roof.block(0, 27.79, 57.36 * k, 8.4, 3.72, .58, 0x253333);
+        hanging.add([0, 27.79, k * 57.05], [-k, 0, 0], 8, 3.41, -1, pixels);
+        continue;
+      }
+    }
     if (grass) {
       // The flat end display cut through the rounded first row. Turn the
       // housing into the corner and land both feet on the perimeter walk.

@@ -62,11 +62,19 @@ export const practiceHalls = ['paris', 'air-hall'] as const;
 export type PracticeHall = typeof practiceHalls[number];
 export const isPracticeHall = (id: unknown): id is PracticeHall => practiceHalls.some(hall => id === hall);
 
+/** Arena styles share the registered hard-court bowl and its seat map.
+ * The environment venue determines sky, weather, lighting and acoustics. */
+export const arenaStyles = ['indoor-finals', 'desert-arena'] as const;
+export type ArenaStyle = typeof arenaStyles[number];
+export const isArenaStyle = (id: unknown): id is ArenaStyle => arenaStyles.some(style => id === style);
+export const arenaVenue = (style: ArenaStyle): VenueId => style === 'indoor-finals' ? 'timber-hall' : 'hard-open-arena';
+
 export type EnvironmentConfiguration = Readonly<{
   audience: AudienceOccupancy;
   venue: VenueId;
   /** A fabric practice enclosure using the registered indoor hard court. */
   hardCourtStyle?: PracticeHall;
+  arenaStyle?: ArenaStyle;
   /** Optional appearance only. Ignored while the active surface is clay or grass. */
   hardCourtColors?: HardCourtColors;
   lighting: LightingPreset;
@@ -117,10 +125,13 @@ export const normalizeEnvironmentConfiguration = (value: unknown): EnvironmentCo
   const colors = normalizeHardCourtColors(candidate.hardCourtColors);
   const hall = candidate.venue === 'timber-hall' && isPracticeHall(candidate.hardCourtStyle)
     ? candidate.hardCourtStyle : undefined;
+  const arena = !hall && isArenaStyle(candidate.arenaStyle) && candidate.venue === arenaVenue(candidate.arenaStyle)
+    ? candidate.arenaStyle : undefined;
   return {
     ...(colors ? { hardCourtColors: colors } : {}),
     audience: hall ? 'empty' : normalizeAudienceOccupancy(candidate.audience),
     ...(hall ? { hardCourtStyle: hall } : {}),
+    ...(arena ? { arenaStyle: arena } : {}),
     venue: normalizeVenueId(candidate.venue),
     lighting: candidate.lighting === 'day' || candidate.lighting === 'golden-hour' || candidate.lighting === 'night'
       || candidate.lighting === 'indoor-neutral' || candidate.lighting === 'indoor-warm' || candidate.lighting === 'indoor-bright'

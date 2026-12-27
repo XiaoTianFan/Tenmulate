@@ -1,4 +1,4 @@
-import type { PracticeHall } from './environment.ts';
+import type { ArenaStyle, PracticeHall } from './environment.ts';
 
 /** Display-referred sRGB. The renderer converts these to scene-linear reflectance. */
 export type HardCourtColors = Readonly<{ court: string; runoff: string }>;
@@ -17,7 +17,9 @@ export function normalizeHardCourtColors(value: unknown): HardCourtColors | unde
 
 /** Nominal albedo of the existing slabs. Leaving a channel at its venue
  * default bypasses tinting entirely, even when the other one is custom. */
-export function venueHardCourtColors(venue: string, hall?: PracticeHall): HardCourtColors {
+export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?: ArenaStyle): HardCourtColors {
+  if (arena === 'indoor-finals') return { court: '#354969', runoff: '#156ac2' };
+  if (arena === 'desert-arena') return { court: '#4d4a7b', runoff: '#647a64' };
   if (hall === 'air-hall') return { court: '#183756', runoff: '#215181' };
   if (hall === 'paris') return { court: '#488873', runoff: '#52525a' };
   if (venue === 'hard-open-arena') return { court: '#23668d', runoff: '#4c775b' };

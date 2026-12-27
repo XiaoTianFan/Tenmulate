@@ -97,11 +97,14 @@ function endTrusses(roof: VenueTrim, add: (a: Point, b: Point) => void) {
   }
 }
 
+export type LampPanel = (a: Point, b: Point, w?: number, h?: number) => void;
+
 export function installLuminaires(
   root: THREE.Group, roof: VenueTrim, venue: VenueId, fixtures: FixtureUniforms,
+  customRig?: (add: LampPanel) => void,
 ) {
-  const boxes = lensBounds(root);
-  if (!boxes.length) return;
+  const boxes = customRig ? [] : lensBounds(root);
+  if (!customRig && !boxes.length) return;
   const hard = venue === 'hard-open-arena';
   const grass = venue === 'grass-center-court';
   const outdoor = hard || grass || venue === 'clay-sunset-arena';
@@ -122,8 +125,9 @@ export function installLuminaires(
     quad(0, 0);
     glow((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, h);
   };
-  if (hard) galleryBanks(roof, panel);
-  if (hard) for (const side of [-1, 1]) {
+  if (customRig) customRig(panel);
+  else if (hard) galleryBanks(roof, panel);
+  if (hard && !customRig) for (const side of [-1, 1]) {
     roof.block(side * 21.5, 27.17, 0, .26, .24, 51.22, steel);
   }
   for (const bounds of boxes) {
@@ -141,7 +145,7 @@ export function installLuminaires(
     glow(x, y, z, outdoor ? 4 : 2.5, outdoor ? 2.15 : 1.34);
   }
 
-  if (hard && root.getObjectByName('Deep_paired_transverse_runway_trusses')) {
+  if (!customRig && hard && root.getObjectByName('Deep_paired_transverse_runway_trusses')) {
     endTrusses(roof, (a, b) => panel(a, b, 5.1, 1.7));
   }
 

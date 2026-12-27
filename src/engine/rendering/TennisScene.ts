@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { capturePixelRatio } from '../capture/CourtCapture';
 import { cameraRotationRadians } from '../../domain/camera';
 import { COURT, type SurfaceId } from '../../domain/court';
-import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, isOutdoorVenue, type EnvironmentConfiguration } from '../../domain/environment';
+import { arenaStyles, DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, isArenaStyle, isOutdoorVenue, type ArenaStyle, type EnvironmentConfiguration } from '../../domain/environment';
 import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
 import { aimDirectionToCourtPoint, sampleTrajectoryAt } from '../trajectory/physics';
 import { samplePathSegment, trajectoryGeometry, trajectoryPath, type PathSample } from './trajectoryPath';
@@ -181,7 +181,7 @@ export class TennisScene {
     if (changed) this.configureShadows();
   }
   private readonly fallbackBallMachine: THREE.Object3D | undefined;
-  private readonly authoredArenas: Readonly<Record<AuthoredVenueId | 'paris-practice' | 'air-hall', VenueAssetManager>>;
+  private readonly authoredArenas: Readonly<Record<AuthoredVenueId | 'paris-practice' | 'air-hall' | ArenaStyle, VenueAssetManager>>;
   private readonly audience = new AudienceSystem();
   private surface: SurfaceId = 'hard';
   private venueReview = false;
@@ -313,13 +313,14 @@ export class TennisScene {
     const court = createCourt('hard');
     this.setCourtSurface = court.setSurface;
     this.materialBundle = court.materialBundle;
-    this.authoredArenas = Object.fromEntries([...Object.keys(AUTHORED_VENUES), 'paris-practice', 'air-hall'].map(id => {
+    this.authoredArenas = Object.fromEntries([...Object.keys(AUTHORED_VENUES), 'paris-practice', 'air-hall', ...arenaStyles].map(id => {
       const hall = id === 'paris-practice' ? 'paris' : id === 'air-hall' ? id : undefined;
+      const arena = isArenaStyle(id) ? id : undefined;
       const manager = new VenueAssetManager(() => this.syncArenaPresentation(),
-        hall ? 'timber-hall' : id as AuthoredVenueId, hall);
+        hall ? 'timber-hall' : arena ? 'hard-open-arena' : id as AuthoredVenueId, hall, arena);
       this.scene.add(manager.group);
       return [id, manager];
-    })) as Record<AuthoredVenueId | 'paris-practice' | 'air-hall', VenueAssetManager>;
+    })) as typeof this.authoredArenas;
     this.scene.add(court.group);
     this.landingZoneControl = new LandingZoneControl(this.camera, canvas, { sharedCursor: true });
     this.scene.add(this.landingZoneControl.root);
@@ -736,7 +737,9 @@ export class TennisScene {
     this.canvas.dataset.authoredVenue = ready ? this.environmentKey : '';
     this.canvas.dataset.venueSource = ready ? 'blender' : arena?.state.status === 'error' ? 'error' : 'loading';
     this.canvas.dataset.venueVariant = arena?.renderedVariant ?? arena?.variant ?? 'quality';
-    this.audience.apply(this.environmentConfiguration.venue, ready ? arena.audienceManifest : undefined,
+    // Seat coordinates follow the physical bowl, including in its indoor configuration.
+    this.audience.setBlueWash(this.environmentConfiguration.arenaStyle === 'indoor-finals');
+    this.audience.apply(arena?.venueId ?? this.environmentConfiguration.venue, ready ? arena.audienceManifest : undefined,
       this.environmentConfiguration.hardCourtStyle ? 'empty' : this.environmentConfiguration.audience, arena?.renderedVariant ?? arena?.variant ?? 'quality');
     // Never label a freshly loaded court with the previous stand's count
     // while its seat manifest is still in flight between metrics frames.
@@ -745,7 +748,7 @@ export class TennisScene {
     // Fabric casts one continuous shade, with a bounded diffuse-light allowance.
     // Reset on every asset/venue/cutaway transition; hard and fallback stay intact.
     const { venue, timeOfDay, lightDirection } = this.environmentConfiguration;
-    this.courtDisplay = ready && isOutdoorVenue(venue) ? bindCourtDisplay(arena.group) : undefined;
+    this.courtDisplay = ready && isOutdoorVenue(arena.venueId) ? bindCourtDisplay(arena.group) : undefined;
     this.pennantTime = ready && venue === 'clay-sunset-arena'
       ? bindPennants(arena.group, this.environmentConfiguration) : undefined;
     const layout = [this.environmentKey, timeOfDay, lightDirection, ready, arena?.renderedVariant, this.reviewRoofVisible, this.courtOverview].join('/');
@@ -777,7 +780,8 @@ export class TennisScene {
   }
 
   private get environmentKey() {
-    const { venue, hardCourtStyle } = this.environmentConfiguration;
+    const { venue, hardCourtStyle, arenaStyle } = this.environmentConfiguration;
+    if (arenaStyle) return arenaStyle;
     if (venue !== 'timber-hall' || !hardCourtStyle) return venue;
     return hardCourtStyle === 'paris' ? 'paris-practice' : hardCourtStyle;
   }
@@ -1223,10 +1227,16 @@ export class TennisScene {
     }
     this.profiler?.mark('balls');
     if (this.courtDisplay) {
-      const speed = this.session ? lastLaunchSpeed(this.session, this.elapsed, practiceRepetition)
-        : this.trajectory && this.previewEvent && this.elapsed >= this.previewEvent.contactTime
-          ? this.trajectory.resolved.launchSpeedKmh : undefined;
-      this.courtDisplay(this.shotPreviewPending || this.motionPreview ? undefined : speed);
+      if (this.replay || snapshot) {
+        // A seek, unmeasured shot or transition must clear the previous
+        // reading even if a practice trajectory remains in the scene.
+        this.courtDisplay(replayFrame?.radarKph);
+      } else {
+        const speed = this.session ? lastLaunchSpeed(this.session, this.elapsed, practiceRepetition)
+          : this.trajectory && this.previewEvent && this.elapsed >= this.previewEvent.contactTime
+            ? this.trajectory.resolved.launchSpeedKmh : undefined;
+        this.courtDisplay(this.shotPreviewPending || this.motionPreview ? undefined : speed);
+      }
     }
     if (this.sessionCameraEnabled && !this.courtOverview && cameraTimeline && (this.sessionClock || cameraTimeline.practice)) {
       const camera = sampleCameraTimeline(cameraTimeline, this.elapsed, opponentRoot, this.camera.aspect,

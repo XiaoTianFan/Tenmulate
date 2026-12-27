@@ -32,6 +32,7 @@ export class AudienceSystem {
   private time = { value: 0 };
   private motion = { value: 1 };
   private daylight = { value: 0 };
+  private readonly wash = new THREE.Color();
   private reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   private variant: VenueVariant = 'quality';
 
@@ -39,6 +40,11 @@ export class AudienceSystem {
 
   setDaylight(amount: number): void {
     this.daylight.value = amount;
+  }
+
+  setBlueWash(enabled: boolean): void {
+    this.wash.setHex(enabled ? 0x284ac0 : 0xffffff);
+    this.material?.color.copy(this.wash);
   }
 
   releaseTextureUploads(): void {
@@ -106,7 +112,7 @@ export class AudienceSystem {
       // The artwork already includes skin and fabric shading. Diffuse lighting
       // keeps the venue shadow pass without adding specular glints on flat cards.
       const material = new THREE.MeshLambertMaterial({
-        map: this.textures[0], side: THREE.DoubleSide, alphaToCoverage: true,
+        map: this.textures[0], color: this.wash, side: THREE.DoubleSide, alphaToCoverage: true,
       });
       material.forceSinglePass = true;
       material.onBeforeCompile = shader => {

@@ -21,6 +21,8 @@ import { ballAt, flightPath, knotPosition, lastAt, originalFlight, vec, type Fli
 
 export type ReplayFrame = {
   timeSeconds: number;
+  /** Confirmed radar reading for this frame only. Never derived from the reconstructed flight. */
+  radarKph?: number;
   projection?: boolean;
   repair?: Repair;
   postImpact?: boolean;

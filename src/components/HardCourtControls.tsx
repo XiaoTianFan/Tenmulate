@@ -70,7 +70,7 @@ function ColorField({
 }
 
 export function HardCourtControls({ environment: env, onChange, compact }: Props) {
-  const defaults = venueHardCourtColors(env.venue, env.hardCourtStyle);
+  const defaults = venueHardCourtColors(env.venue, env.hardCourtStyle, env.arenaStyle);
   const colors = env.hardCourtColors ?? defaults;
   const preset = HARD_COURT_PALETTES.find((pair) => sameColors(pair, colors));
   const name = !env.hardCourtColors ? 'Venue default' : (preset?.name ?? 'Custom');

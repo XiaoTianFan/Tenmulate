@@ -1,4 +1,4 @@
-import type { VenueId } from '../../domain/environment';
+import type { ArenaStyle, VenueId } from '../../domain/environment';
 import type { CourtOcclusion } from './courtOcclusion';
 import type { FixtureBatch, Point } from './fixtureBatch';
 
@@ -16,7 +16,9 @@ const hall = { style: 'hall', side: 1, oldSeat: 9.33, seat: 10.67, oldTower: 8.3
 
 type Layout = typeof hard;
 
-export function courtsideLayout(venue: VenueId): Layout {
+export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout {
+  if (arenaStyle === 'indoor-finals') return { ...hard, paint: 0x1b224b, trim: 0x6083bf, cushion: 0x344569 };
+  if (arenaStyle === 'desert-arena') return { ...hard, paint: 0x214135, trim: 0x627b63, cushion: 0x294838 };
   switch (venue) {
     case 'hard-open-arena': return hard;
     case 'clay-sunset-arena': return clay;

@@ -139,6 +139,12 @@ export class DynamicSkySystem {
       this.scene.fog = new THREE.Fog(warm ? 0x8f826d : 0x788995, 15, definition.fogFar * 2.35);
       this.hemisphere.color.setHex(0xe4edfa);
       this.hemisphere.groundColor.setHex(warm ? 0x826f57 : 0x717578);
+      if (configuration.arenaStyle === 'indoor-finals') {
+        this.scene.background = new THREE.Color(0x050920);
+        this.scene.fog = new THREE.Fog(0x0a1340, 28, 115);
+        this.hemisphere.color.setHex(0x93baff);
+        this.hemisphere.groundColor.setHex(0x52669c);
+      }
       return;
     }
 

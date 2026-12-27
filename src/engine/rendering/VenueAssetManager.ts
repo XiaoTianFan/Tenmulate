@@ -1,4 +1,4 @@
-import type { PracticeHall } from '../../domain/environment';
+import type { ArenaStyle, PracticeHall } from '../../domain/environment';
 import { installAirHall } from './airHall';
 import { installParisHall } from './parisHall';
 import { venueHardCourtColors, type HardCourtColors } from '../../domain/hardCourtColors';
@@ -142,8 +142,8 @@ export class VenueAssetManager {
   get hasAsset(): boolean { return this.asset !== null; }
 
   constructor(private readonly changed: () => void, readonly venueId: AuthoredVenueId = 'hard-open-arena',
-    private readonly hall?: PracticeHall) {
-    this.group.name = this.hall === 'paris' ? 'paris-practice' : this.hall ?? `blender-${venueId}`;
+    private readonly hall?: PracticeHall, private readonly arenaStyle?: ArenaStyle) {
+    this.group.name = this.hall === 'paris' ? 'paris-practice' : this.hall ?? this.arenaStyle ?? `blender-${venueId}`;
     this.group.visible = false;
   }
 
@@ -209,6 +209,7 @@ export class VenueAssetManager {
 
   applySurface(surface: SurfaceId, bundle: SceneMaterialBundle, wetness: number, colors?: HardCourtColors): void {
     const originalColors = venueHardCourtColors(this.venueId, this.hall);
+    const palette = colors ?? (this.arenaStyle ? venueHardCourtColors(this.venueId, undefined, this.arenaStyle) : undefined);
     for (const [mesh, original] of this.surfaces) {
       const nativeSurface = surface === AUTHORED_VENUES[this.venueId].surface;
       mesh.material = nativeSurface ? original
@@ -217,7 +218,7 @@ export class VenueAssetManager {
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         if (!(material instanceof THREE.MeshStandardMaterial)) continue;
         if (nativeSurface) material.roughness = THREE.MathUtils.lerp(surface === 'clay' ? .98 : .9, surface === 'clay' ? .72 : .4, wetness);
-        if (surface === 'hard') setHardCourtPigment(material, originalColors[role], colors?.[role]);
+        if (surface === 'hard') setHardCourtPigment(material, originalColors[role], palette?.[role]);
       }
     }
   }
@@ -343,8 +344,8 @@ export class VenueAssetManager {
       if (this.hall === 'paris') installParisHall(parsed, variant === 'performance');
       else if (this.hall === 'air-hall') installAirHall(parsed, variant === 'performance', this.luminaires);
       else {
-        dressCourtFixtures(parsed, this.venueId);
-        detailArchitecture(parsed, this.venueId, variant === 'performance', this.luminaires);
+        dressCourtFixtures(parsed, this.venueId, this.arenaStyle);
+        detailArchitecture(parsed, this.venueId, variant === 'performance', this.luminaires, this.arenaStyle);
       }
       const fixtures: THREE.Object3D[] = [];
       parsed.traverse(object => { if (object.userData.role === 'venue-light') fixtures.push(object); });

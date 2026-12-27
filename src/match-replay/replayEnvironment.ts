@@ -1,6 +1,6 @@
 import type { SurfaceId } from '../domain/court';
 import {
-  isOutdoorVenue, normalizeEnvironmentConfiguration, SCENE_DEFINITIONS, VENUE_IDS, type EnvironmentConfiguration,
+  arenaStyles, isOutdoorVenue, normalizeEnvironmentConfiguration, SCENE_DEFINITIONS, VENUE_IDS, type EnvironmentConfiguration,
 } from '../domain/environment';
 import { switchCourt, timePreset, type CourtId as ReplayCourtId } from '../domain/venueSelection';
 export {
@@ -8,7 +8,7 @@ export {
 } from '../domain/venueSelection';
 
 // Stable, human-readable agent choices. Old saved court IDs remain local.
-export const renderVenues = ['practice-hall-1', 'practice-hall-2', ...VENUE_IDS] as const;
+export const renderVenues = ['practice-hall-1', 'practice-hall-2', ...arenaStyles, ...VENUE_IDS] as const;
 export type RenderVenue = typeof renderVenues[number];
 export function renderVenueId(requested: RenderVenue): ReplayCourtId {
   return requested === 'practice-hall-1' ? 'paris' : requested === 'practice-hall-2' ? 'air-hall' : requested;
