@@ -1,12 +1,54 @@
 import * as THREE from 'three';
-import type { ArenaStyle, VenueId } from '../../domain/environment';
+import { isClayArenaStyle, type ArenaStyle, type VenueId } from '../../domain/environment';
 import { VenueTrim, type Point } from './venueTrim';
+import { suspendedBoards } from './venueSections';
+import { cornerBoard, usesLowerDeck } from './upperDeck';
 
 const label = /^Section_(\d\d)$/;
 const oldScores = /^(Scoreboard_(score|title|identity)|Neutral_score_(title|values))_/;
 const screens = new WeakMap<THREE.Object3D, (speed: number | undefined) => void>();
 const cuts = [4, 172, 244, 316, 388, 508];
 const rowHeight = 112;
+const circuitSigns = {
+  'indoor-finals': ['INDOOR FINALS', '#071333', '#123fc1', '#73cfff'],
+  'london-indoor': ['LONDON ARENA', '#114575', '#1c7ec4', '#a5e6ff'],
+  'basel-indoor': ['BASEL HALL', '#101144', '#2c3375', '#bfbde3'],
+  'paris-indoor': ['PARIS ARENA', '#0c1b1a', '#205345', '#ceac65'],
+  'desert-arena': ['DESERT ARENA', '#122a29', '#27534c', '#efcb97'],
+  'petal-stadium': ['PETAL STADIUM', '#17482c', '#3c8156', '#e6cc91'],
+  'river-arena': ['RIVER ARENA', '#152c50', '#27609b', '#adddff'],
+  'island-arena': ['ISLAND ARENA', '#133a2b', '#3b7355', '#e0bee4'],
+  'canopy-arena': ['CANOPY STADIUM', '#103f77', '#0d8ba2', '#ffad85'],
+  'oasis-arena': ['OASIS ARENA', '#0d3461', '#206495', '#ebcca0'],
+  'maple-arena': ['MAPLE ARENA', '#102039', '#2d5377', '#f4cb82'],
+  'park-arena': ['PARK ARENA', '#1a2443', '#284a80', '#ef8766'],
+  'diamond-stadium': ['DIAMOND STADIUM', '#132d73', '#1b6eb6', '#a3d6fe'],
+  'dune-arena': ['DUNE ARENA', '#0e2d65', '#155bc4', '#62dbc1'],
+  'roman-clay': ['ROMAN FORUM', '#262837', '#565f76', '#e5dbc3'],
+  'coastal-clay': ['COASTAL TERRACE', '#0d3526', '#237250', '#fbdfa2'],
+  'metal-clay': ['STEEL COURT', '#069ca8', '#174860', '#122c3e'],
+} as const;
+
+// Each ribbon sits in the same 512 x 112 atlas slot, above the speed glyphs.
+const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
+  'roman-clay': (x, i) => 502 - i * 9 - 49 * Math.sqrt(Math.max(0, 1 - ((x % 64 - 32) / 32) ** 2)),
+  'coastal-clay': (x, i) => 473 + i * 8 - 25 * Math.sin(x / 50 + i * .19),
+  'indoor-finals': (x, i) => 476 + i * 6 + 28 * Math.sin(x / 95 + i * .32),
+  'london-indoor': (x, i) => 497 - i * 7 - 36 * (1 - ((x % 128 - 64) / 64) ** 2),
+  'petal-stadium': (x, i) => 487 + i * 6 - 53 * Math.abs(Math.sin(x * Math.PI / 128 + i * .17)),
+  'river-arena': (x, i) => 477 + i * 7 - 21 * Math.sin(x / 54 - i * .19) - 11 * Math.cos(x / 24),
+  'metal-clay': (x, i) => 442 + i * 6 + .68 * Math.abs((x + i * 8) % 128 - 64),
+  'desert-arena': (x, i) => 476 + i * 6 + 11 * Math.cos(x / 39 - i * .3) - 29 * Math.abs(Math.sin(x / 74 + i * .23)),
+  'basel-indoor': (x, i) => 472 + i * 7 - 36 * Math.cos((x + i * 4) * Math.PI / 256) ** 4,
+  'paris-indoor': (x, i) => 494 - i * 7 - 42 * Math.max(0, 1 - Math.abs(x % 128 - 64) / 48) ** 2,
+  'island-arena': (x, i) => 456 + i * 8 - 16 * Math.cos(x / 41 + i * .3) + 9 * Math.sin(x / 19),
+  'canopy-arena': (x, i) => 443 + i * 8 + .35 * Math.abs((x + i * 16) % 256 - 128),
+  'oasis-arena': (x, i) => 498 - i * 6 - 47 * (1 - Math.abs(Math.sin(x * Math.PI / 128 + i * .11))),
+  'maple-arena': (x, i) => 466 + i * 8 - 24 * Math.cos(x / 28) * Math.cos(x / 79 + i * .44),
+  'park-arena': (x, i) => 489 - i * 8 + 12 * Math.cos(x / 40 + i * .15) - 22 * Math.max(0, 1 - Math.abs(x % 128 - 64) / 21),
+  'diamond-stadium': (x, i) => 475 + (i - 2) * 17 * (1 - Math.abs(x % 128 - 64) / 32),
+  'dune-arena': (x, i) => 449 + i * 6 + 41 * Math.sin(x / 63 + i * .38) ** 2,
+};
 
 export function bindCourtDisplay(group: THREE.Object3D) {
   const hanging = group.getObjectByName('Hanging court displays');
@@ -30,10 +72,9 @@ function displayAtlas(venue: VenueId, style?: ArenaStyle) {
   canvas.height = glyphs + rowHeight;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const finals = style === 'indoor-finals', desert = style === 'desert-arena';
-  const base = finals ? '#071333' : desert ? '#122a29' : hard ? '#062e69' : clay ? '#102b27' : '#11241f';
-  const bright = finals ? '#123fc1' : desert ? '#27534c' : hard ? '#0783ca' : clay ? '#235a50' : '#213f32';
-  const line = finals ? '#73cfff' : desert ? '#efcb97' : hard ? '#79e4ff' : clay ? '#eca779' : '#e9cf93';
+  const [title, base, bright, line] = style ? circuitSigns[style] :
+    ['TENMULATE', hard ? '#062e69' : clay ? '#102b27' : '#11241f',
+      hard ? '#0783ca' : clay ? '#235a50' : '#213f32', hard ? '#79e4ff' : clay ? '#eca779' : '#e9cf93'];
   const wash = ctx.createLinearGradient(0, 224, 512, 0);
   wash.addColorStop(0, bright);
   wash.addColorStop(.65, base);
@@ -62,17 +103,17 @@ function displayAtlas(venue: VenueId, style?: ArenaStyle) {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f4f9f7';
-  ctx.fillText(finals ? 'INDOOR FINALS' : desert ? 'DESERT ARENA' : 'TENMULATE', 329, 112, 277);
+  ctx.fillText(title, 329, 112, 277);
   if (style) {
     // Panoramic line artwork for the low LED boards. The court itself
     // stays free of text and the end screens retain their own UV strips.
     ctx.fillStyle = base;
     ctx.fillRect(0, 416, 512, 112);
-    for (let i = 0; i < 5; i++) {
+    const roman = style === 'roman-clay';
+    for (let i = 0; i < (roman ? 3 : 5); i++) {
       ctx.beginPath();
-      for (let x = 0; x <= 512; x += finals ? 8 : 32) {
-        const y = 476 + i * 6 + (finals ? 28 * Math.sin(x / 95 + i * .32) :
-          11 * Math.cos(x / 39 - i * .3) - 29 * Math.abs(Math.sin(x / 74 + i * .23)));
+      for (let x = 0; x <= 512; x += style === 'desert-arena' ? 32 : roman ? 4 : 8) {
+        const y = ribbon[style](x, i);
         if (!x) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -203,7 +244,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       object.scale.multiplyScalar(hard ? .52 : .74);
     }
     const match = label.exec(object.name);
-    if (match) {
+    if (match && !usesLowerDeck(style)) {
       const bounds = new THREE.Box3().setFromObject(object);
       const p = bounds.getCenter(new THREE.Vector3());
       const v = bounds.getSize(new THREE.Vector3());
@@ -217,6 +258,32 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
     }
   });
   for (const k of [-1, 1]) {
+    if (isClayArenaStyle(style)) {
+      const coast = style === 'coastal-clay';
+      const frame = coast ? 0x1a3b32 : 0x343846;
+      for (const sign of [-1, 1]) {
+        fixed.artwork([sign * 5.58, 1.12, k * 23.05], [-k, 0, 0], 4.71, .96, pixels);
+        for (const z of [4.58, 10.13]) fixed.artwork([k * 12.05, 1.18, sign * z], [0, 0, k], 4.56, 1.01, pixels);
+      }
+      // A pair of floor-standing speed boards aligned with the chamfered
+      // corners. Keep the court data readable from the opposite baseline.
+      const d = k * Math.SQRT1_2;
+      const at = (t: number, h: number, inset = 0): Point =>
+        [10.19 * k - d * (t + inset), h, 21.19 * k + d * (t - inset)];
+      trim.beam(at(-1.34, .78), at(1.34, .78), .30, 1.22, frame, true);
+      for (const s of [-1, 1]) trim.beam(at(s, 0), at(s, .18), .32, .11, frame);
+      fixed.add(at(0, .78, .164), [-d, 0, d], 2.51, 1.06, -1, pixels);
+      // Each press box carries the same live readout, above the last row.
+      const h = coast ? 14.18 : 25.15, z = coast ? 41.19 : 55.05, w = coast ? 5.36 : 8.61;
+      const height = w * .426;
+      roof.block(0, h, k * z, w + .46, height + .38, .56, frame);
+      for (const s of [-1, 1]) {
+        if (coast) roof.block(s * w * .33, h - height / 2 - .36, k * (z + .22), .19, 1.08, .28, frame);
+        else roof.block(s * w * .33, 25.55, k * (z + .76), .21, 1.52, 1.18, frame);
+      }
+      hanging.add([0, h, k * (z - .292)], [-k, 0, 0], w, height, -1, pixels);
+      continue;
+    }
     if (style) {
       // Inset bands follow the straight padded walls. Keep the central
       // four metres quiet, and leave side access openings clear.
@@ -232,10 +299,44 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       trim.beam(corner(-1.31, .76), corner(1.31, .76), .33, 1.19, 0x172430, true);
       for (const s of [-1, 1]) trim.beam(corner(s, 0), corner(s, .21), .38, .096, 0x243544, true);
       fixed.add(corner(0, .76, .174), [-.875 * k, 0, .484 * k], 2.49, 1.06, -1, pixels);
-      if (style === 'desert-arena') {
-        // The desert court has no suspended roof. Mount both boards on
-        // the gallery parapets over the end sections.
-        roof.block(0, 27.79, 57.36 * k, 8.4, 3.72, .58, 0x253333);
+      if (style === 'canopy-arena') {
+        // The four diagonal video walls hang just outside the skylight.
+        for (const s of [-1, 1]) {
+          const at = (u: number, y: number, inset = 0): Point =>
+            [s * (34.6 - .6 * inset) - k * .8 * u, y, k * (40.5 - .8 * inset) + s * .6 * u];
+          roof.beam(at(-6.44, 29.5), at(6.44, 29.5), .77, 5.74, 0x142633, true);
+          for (const edge of [-4.4, 4.4]) roof.beam(at(edge, 32.3), at(edge, 35.7), .34, .32, 0x394858);
+          hanging.add(at(0, 29.5, .41), [-k * .8, 0, s * .6], 12.31, 5.27, -1, pixels);
+        }
+        continue;
+      }
+      if (style === 'oasis-arena') {
+        // Single seating tier, with a fixed screen at the rear of the walk.
+        trim.block(0, 15.16, k * 42.58, 7.72, 3.58, .54, 0x17324b);
+        fixed.add([0, 15.16, k * 42.28], [-k, 0, 0], 7.28, 3.12, -1, pixels);
+        continue;
+      }
+      if (usesLowerDeck(style)) {
+        const { at, width, y } = cornerBoard(style, k);
+        const height = width * .426, edge = width / 2 + .22;
+        const base = at(0, y), tip = at(1, y);
+        // The video wall is attached to a permanent press cabin. It stays
+        // in the replay cutaway when the mast and luminaires are hidden.
+        trim.beam(at(-edge, y), at(edge, y), .54, height + .38, 0x1b2737, true);
+        fixed.add(at(0, y, -.29), [tip[0] - base[0], 0, tip[2] - base[2]], width, height, -1, pixels);
+        continue;
+      }
+      if (style === 'diamond-stadium') {
+        // Twin displays on the catwalk below the open roof at either end.
+        const z = k * 35.81;
+        roof.block(0, 26.42, z, 10.14, 4.55, .61, 0x242e3a);
+        for (const u of [-3.43, 3.43]) roof.block(u, 29.81, z, .19, 2.79, .28, 0x59616d);
+        hanging.add([0, 26.42, z - k * .32], [-k, 0, 0], 9.68, 4.14, -1, pixels);
+        continue;
+      }
+      if (!suspendedBoards(style)) {
+        // Mount the boards on the gallery parapets, clear of the end rows.
+        roof.block(0, 27.79, 57.36 * k, 8.4, 3.72, .58, style === 'river-arena' ? 0x1a324e : 0x253333);
         hanging.add([0, 27.79, k * 57.05], [-k, 0, 0], 8, 3.41, -1, pixels);
         continue;
       }
@@ -259,7 +360,8 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
     const span = hard ? 2.65 : 2.1;
     for (const side of [-1, 1]) {
       const x = side * span;
-      roof.beam([x, top, z], [x, hard ? 27.29 : 26.95, z], .096, .096, 0x4d5356);
+      const topAnchor = style === 'basel-indoor' ? 23.34 : hard ? 27.29 : 26.95;
+      roof.beam([x, top, z], [x, topAnchor, z], .096, .096, 0x4d5356);
       roof.block(x, top + .08, z, .36, .23, .32, 0x3d4749);
     }
     (hard ? hanging : fixed).add([0, h, k * (hard ? 37.935 : 48.025)], [-k, 0, 0],

@@ -1,12 +1,20 @@
 import * as THREE from 'three';
-import type { ArenaStyle } from '../../domain/environment';
+import type { ArenaStyle, ClayArenaStyle } from '../../domain/environment';
 import { radialPoint, ring } from './bowlDetails';
-import type { LampPanel } from './venueLuminaires';
-import { bowls } from './venueSections';
+import type { FixtureUniforms, LampPanel } from './venueLuminaires';
+import { bowls, suspendedBoards } from './venueSections';
 import { VenueTrim, type Point } from './venueTrim';
+import { bankCentre, tourLighting } from './tourArenas';
+import { riverBank, riverTrim } from './riverArena';
+import { baselBank, parisBank, indoorGallery } from './indoorGalleries';
+import { islandBank, canopyBank, tropicalGallery } from './tropicalStadiums';
+import { oasisBank, oasisGallery } from './oasisArena';
+import { mapleBank, parkBank, summerGallery } from './summerStadiums';
+import { diamondBank, diamondGallery, tintDiamondSeats } from './diamondStadium';
+import { duneBank, duneGallery } from './duneArena';
 
-// All seats, access lanes, the playing slab and the net retain their original
-// registration. Only the envelope above the parapets and the finishes change.
+// Keep the lower bowl, access lanes, playing slab and net on their
+// original registration. Custom upper stands use the lower promenade.
 const bowl = bowls['hard-open-arena']!;
 const signs = [-1, 1];
 const graphite = 0x26354a;
@@ -14,6 +22,81 @@ const steel = 0x67798e;
 const teal = 0x244435;
 const stone = 0xc6b7a0;
 const rim = bowl.tiers[1].start + bowl.tiers[1].rows * bowl.depth;
+type HardArena = Exclude<ArenaStyle, ClayArenaStyle>;
+const courtBanks: Record<HardArena, (sx: number, sz: number) => Point> = {
+  'indoor-finals': (sx, sz) => [16.47 * sx, 21.58, 15.5 * sz],
+  'london-indoor': (sx, sz) => bankCentre('london-indoor', sx, sz),
+  'desert-arena': (sx, sz) => [30.49 * sx, 32.415, 49.75 * sz],
+  'petal-stadium': (sx, sz) => bankCentre('petal-stadium', sx, sz),
+  'river-arena': riverBank,
+  'basel-indoor': baselBank,
+  'paris-indoor': parisBank,
+  'island-arena': islandBank,
+  'canopy-arena': canopyBank,
+  'oasis-arena': oasisBank,
+  'maple-arena': mapleBank,
+  'park-arena': parkBank,
+  'diamond-stadium': diamondBank,
+  'dune-arena': duneBank,
+};
+const finishesByArena = {
+  'indoor-finals': {
+    seats: [0x081d48, 0x112d67, 0x162960, 0x123171], wall: 0x101531, step: 0x304788,
+    glow: 0x08173e, terrace: 0x152652, steel: 0x425782, intensity: 2320,
+  },
+  'london-indoor': {
+    seats: [0x071328, 0x0a1930, 0x0d1a2b, 0x0f213a], wall: 0x113966, step: 0x121e36,
+    glow: 0x051127, terrace: 0x10172c, steel: 0x425782, intensity: 3900,
+  },
+  'basel-indoor': {
+    seats: [0x151622, 0x231e2a, 0x282631, 0x181e32], wall: 0x191958, step: 0x28242d,
+    glow: 0x101123, terrace: 0x171821, steel: 0x444453, intensity: 1870,
+  },
+  'paris-indoor': {
+    seats: [0x232630, 0x262d32, 0x353943, 0x14252a], wall: 0x101c1d, step: 0x383537,
+    glow: 0x0d1a16, terrace: 0x20242e, steel: 0x394a53, intensity: 3460,
+  },
+  'petal-stadium': {
+    seats: [0x475374, 0x2d3f62, 0x465771, 0x263853], wall: 0x225936, step: 0x8c2436,
+    glow: 0x171512, terrace: 0x4d5966, steel: 0x8f9891, intensity: 6750,
+  },
+  'desert-arena': {
+    seats: [0x19372e, 0x154239, 0x1e4736, 0x214338], wall: 0x1f3b32, step: stone,
+    glow: 0x171512, terrace: 0x776e5d, steel: 0x8f9891, intensity: 14500,
+  },
+  'river-arena': {
+    seats: [0x125ca5, 0x1563b9, 0x14669a, 0x1e5dab], wall: 0x1c3b63, step: 0xc2c3bd,
+    glow: 0x151a1e, terrace: 0x71808b, steel: 0x869aa5, intensity: 15600,
+  },
+  'island-arena': {
+    seats: [0x1c563c, 0x18563a, 0x33664f, 0x255f51], wall: 0x254238, step: 0xc7bda1,
+    glow: 0x141613, terrace: 0x909083, steel: 0xc1c8bd, intensity: 15200,
+  },
+  'canopy-arena': {
+    seats: [0x08818c, 0x097981, 0x119097, 0x127889], wall: 0x0b4581, step: 0xaeacac,
+    glow: 0x061b24, terrace: 0x6d7781, steel: 0xa2b4c6, intensity: 9200,
+  },
+  'oasis-arena': {
+    seats: [0x177052, 0x2c6648, 0x236752, 0x1b584a], wall: 0x173a70, step: 0xc5beb1,
+    glow: 0x1c1511, terrace: 0x8c8b81, steel: 0x9ca69a, intensity: 7350,
+  },
+  'maple-arena': {
+    seats: [0x20325b, 0x17284b, 0x1d3450, 0x455673], wall: 0x132947, step: 0xb5b9b8,
+    glow: 0x181b21, terrace: 0x87909c, steel: 0x9da8af, intensity: 13100,
+  },
+  'park-arena': {
+    seats: [0x5b6975, 0x43536b, 0x69778a, 0x809099], wall: 0x17274c, step: 0xb5aa9e,
+    glow: 0x1b1c26, terrace: 0x786961, steel: 0xa25435, intensity: 10900,
+  },
+  'diamond-stadium': {
+    seats: [0x9b2a2c, 0x922429, 0x862832, 0x287da4], wall: 0x123c89, step: 0xc8cccb,
+    glow: 0x142536, terrace: 0xa7a8a7, steel: 0xb4bbba, intensity: 5350,
+  },
+  'dune-arena': {
+    seats: [0x943742, 0xaa3946, 0x803740, 0x672d39], wall: 0x183d88, step: 0xe9e5d5,
+    glow: 0x121b28, terrace: 0xb6ac98, steel: 0xccc9bc, intensity: 8130,
+  },
+};
 
 function band(trim: VenueTrim, depth: number, y: number, w: number, h: number, color: number) {
   ring(bowl, 'hard-open-arena', depth, ([x1, z1], [x2, z2]) => {
@@ -21,12 +104,13 @@ function band(trim: VenueTrim, depth: number, y: number, w: number, h: number, c
   });
 }
 
-function finishes(root: THREE.Group, indoor: boolean) {
-  const seats = indoor ? [0x081d48, 0x112d67, 0x162960, 0x123171] : [0x19372e, 0x154239, 0x1e4736, 0x214338];
+function finishes(root: THREE.Group, style: HardArena) {
+  const paint = finishesByArena[style];
+  const suspended = suspendedBoards(style);
   root.traverse(mesh => {
     if (!(mesh instanceof THREE.Mesh)) return;
     const name = mesh.name;
-    if (mesh.userData.arenaPart === 'roof' && !(indoor && name.startsWith('Scoreboard_'))) {
+    if (mesh.userData.arenaPart === 'roof' && !(suspended && name.startsWith('Scoreboard_'))) {
       // Retain CPU ownership for disposal. Cutaway toggles must not reveal
       // the retired roof or let it cast shadows onto the open stadium.
       mesh.visible = false;
@@ -41,16 +125,20 @@ function finishes(root: THREE.Group, indoor: boolean) {
       mesh.layers.disableAll();
     }
     const shade = /Moulded polypropylene .* (\d)$/.exec(surface.name);
-    if (shade) surface.color.setHex(seats[Number(shade[1]) - 1]);
+    if (shade) {
+      const color = paint.seats[Number(shade[1]) - 1];
+      if (style === 'diamond-stadium' && mesh instanceof THREE.InstancedMesh) tintDiamondSeats(mesh, color);
+      else surface.color.setHex(color);
+    }
     if (mesh.userData.arenaPart === 'perimeterWall' || mesh.userData.arenaPart === 'lowBoards') {
-      surface.color.setHex(indoor ? 0x101531 : 0x1f3b32);
+      surface.color.setHex(paint.wall);
     } else if (/^Tier_\d_aisle_steps/.test(name)) {
-      surface.color.setHex(indoor ? 0x304788 : stone);
-      surface.emissive.setHex(indoor ? 0x08173e : 0x171512);
+      surface.color.setHex(paint.step);
+      surface.emissive.setHex(paint.glow);
     } else if (/^Tier_\d_(precast_terraces|riser_faces)/.test(name)) {
-      surface.color.setHex(indoor ? 0x152652 : 0x776e5d);
+      surface.color.setHex(paint.terrace);
     } else if (surface.name === 'Galvanised roof steel') {
-      surface.color.setHex(indoor ? 0x425782 : 0x8f9891);
+      surface.color.setHex(paint.steel);
     }
   });
 }
@@ -91,9 +179,9 @@ function finalsLighting(root: THREE.Group, trim: VenueTrim, compact: boolean) {
   light.install(root, false, 'Blue LED ribbons and aisle lights');
 }
 
-export function dressArena(root: THREE.Group, trim: VenueTrim, style: ArenaStyle, compact: boolean) {
-  const indoor = style === 'indoor-finals';
-  finishes(root, indoor);
+export function dressArena(root: THREE.Group, trim: VenueTrim, style: HardArena, compact: boolean,
+  fixtures: FixtureUniforms) {
+  finishes(root, style);
   // The two GLB fixture nodes are side references for its retractable
   // roof. Use four anchors coincident with the new rig's actual banks.
   root.traverse(node => {
@@ -103,12 +191,27 @@ export function dressArena(root: THREE.Group, trim: VenueTrim, style: ArenaStyle
     const key = new THREE.Object3D();
     key.name = 'Court light bank';
     key.userData.role = 'venue-light';
-    key.userData.intensity = indoor ? 2320 : 14500;
-    if (indoor) key.position.set(16.47 * sx, 21.58, 15.5 * sz);
-    else key.position.set(30.49 * sx, 32.415, 49.75 * sz);
+    key.userData.intensity = finishesByArena[style].intensity;
+    key.position.fromArray(courtBanks[style](sx, sz));
     root.add(key);
   }
-  if (indoor) finalsLighting(root, trim, compact);
+  if (style === 'london-indoor' || style === 'petal-stadium') tourLighting(root, trim, style, compact, band);
+  else if (style === 'basel-indoor' || style === 'paris-indoor') indoorGallery(root, trim, style, compact, band);
+  else if (style === 'island-arena' || style === 'canopy-arena') tropicalGallery(trim, style, compact, band);
+  else if (style === 'oasis-arena') oasisGallery(trim, compact, band);
+  else if (style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena') {
+    // All non-court lamps share one small opaque batch. Fade from
+    // reflected daylight to lit windows with the same clock as the rig.
+    const lamps = new VenueTrim();
+    if (style === 'dune-arena') duneGallery(trim, lamps, compact, band);
+    else summerGallery(trim, lamps, style, compact, band);
+    const windows = lamps.install(root, false, 'Gallery and skyline lamps')!;
+    windows.onBeforeRender = () => {
+      windows.material.color.setScalar(.20 + .80 * Math.min(1, fixtures.fixtureLevel.value));
+    };
+  } else if (style === 'diamond-stadium') diamondGallery(root, trim, compact, band);
+  else if (style === 'river-arena') riverTrim(trim, compact, band);
+  else if (style === 'indoor-finals') finalsLighting(root, trim, compact);
   else {
     // Continuous shaded club gallery between the two banks of seats.
     const mid = bowl.tiers[1].start;
@@ -153,12 +256,6 @@ export function finalsRoof(roof: VenueTrim, compact: boolean, panel: LampPanel) 
     }
   }
   for (const side of signs) {
-    // End screens have two hangers reaching 27.29 m above the slab.
-    roof.block(0, 27.39, side * 38.3, 8.45, .29, .34, graphite);
-    for (const x of [-3.3, 3.3]) {
-      roof.block(x, 29.22, side * 38.3, .19, 3.56, .22, steel);
-    }
-    // Downstage lighting gantries suspended on the two outside truss lines.
     const x = 17 * side;
     for (const dx of [-.45, .45]) {
       for (let i = -3; i <= 3; i++) roof.block(x + dx, 25.35, 11.2 * i, .082, 6.24, .085, steel);
@@ -168,11 +265,13 @@ export function finalsRoof(roof: VenueTrim, compact: boolean, panel: LampPanel) 
         roof.beam([x + dx, low ? 21.94 : 22.95, n * 2.41], [x + dx, low ? 22.95 : 21.94, (n + 1) * 2.41], .11, .1, steel);
       }
     }
-    for (let i = -4; i <= 4; i++) {
-      const z = i * 7.75;
-      roof.block(x, 21.58, z, 1.03, .69, 4.36, graphite);
-      for (const dz of [-1.93, 1.93]) roof.block(x, 21.92, z + dz, 1.14, .18, .11, steel);
-      panel([x - side * .53, 21.34, z - 2.07 * side], [x - side * .53, 21.82, z + 2.07 * side], 4.9, 2);
+    // A crosshead carries the two scoreboard suspension rods at each
+    // end. Tie the crosshead into the nearest transverse roof truss.
+    roof.block(0, 27.4, side * 38.3, 7.37, .34, .59, graphite);
+    for (const k of signs) {
+      const x = 2.65 * k;
+      roof.block(x, 29.21, side * 38.3, .16, 3.75, .16, steel);
+      roof.beam([x, 27.4, side * 38.3], [k * 4, 28.46, side * 34.18], .18, .18, steel);
     }
     const z = side * 34;
     roof.block(0, 22.14, z, 35, .66, 1.2, graphite);
@@ -180,6 +279,12 @@ export function finalsRoof(roof: VenueTrim, compact: boolean, panel: LampPanel) 
       const x = i * 6.2;
       roof.block(x, 25.41, z, .083, 6.33, .084, steel);
       panel([x + side * 2.08, 21.92, z - side * .61], [x - side * 2.08, 22.36, z - side * .61]);
+    }
+    for (let i = -4; i <= 4; i++) {
+      const z = i * 7.75;
+      roof.block(x, 21.58, z, 1.03, .69, 4.36, graphite);
+      for (const dz of [-1.93, 1.93]) roof.block(x, 21.92, z + dz, 1.14, .18, .11, steel);
+      panel([x - side * .53, 21.34, z - 2.07 * side], [x - side * .53, 21.82, z + 2.07 * side], 4.9, 2);
     }
   }
 }

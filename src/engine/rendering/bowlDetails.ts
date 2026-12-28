@@ -387,7 +387,7 @@ export function detailBowl(trim: VenueTrim, b: Bowl, venue: VenueId, performance
   });
   access(trim, b, venue);
   if (hard) {
-    mezzanine(trim, b);
+    if (b.tiers.length > 1) mezzanine(trim, b);
     // Close the daylight gap between the rear tread (11.39 m) and the
     // continuous concourse (11.80 m), including the rounded corners.
     ring(b, venue, lower.rows * b.depth, (a, c) => {
@@ -400,7 +400,7 @@ export function detailBowl(trim: VenueTrim, b: Bowl, venue: VenueId, performance
       pavilion(trim);
       gardenDecks(trim, b);
       gardenRoof(roof, b, performance);
-    } else clayGallery(trim, b);
+    } else if (b.tiers.length > 1) clayGallery(trim, b);
   }
   // The compact GLBs omit the round-tube rail meshes. Four-sided
   // continuous sections recover their silhouette at a fraction of the cost.

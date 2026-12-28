@@ -1,0 +1,263 @@
+import * as THREE from 'three';
+import type { ArenaStyle } from '../../domain/environment';
+import { ring } from './bowlDetails';
+import type { SeatPlacement } from './seatedSpectators';
+import { retainLowerSeats } from './seatSectors';
+import { bowls } from './venueSections';
+import { VenueTrim, type Point } from './venueTrim';
+
+const bowl = bowls['hard-open-arena']!;
+const signs = [-1, 1];
+const steel = 0x838c96;
+const white = 0xd3d5d5;
+const upperWorks = /^(Tier_2_|Concourse_edge_|Concrete_entry_|Curved_external_|External_facade_|Hospitality_window_|Mid-tier_|Recessed_dark_|Upper_hospitality_)/;
+
+export type StandStyle = 'maple-arena' | 'park-arena' | 'dune-arena';
+export type UpperDeck = Readonly<{ style: StandStyle; seats: readonly SeatPlacement[] }>;
+export type Band = (trim: VenueTrim, depth: number, y: number, w: number, h: number, color: number) => void;
+
+export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | 'oasis-arena' {
+  return style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena';
+}
+
+/** Strip the shared high bowl before compact seat supports or quality
+ * sectors are prepared. Retain the entire lower promenade and slab. */
+export function lowerDeck(root: THREE.Group) {
+  root.traverse(mesh => {
+    if (!(mesh instanceof THREE.Mesh)) return;
+    if (mesh instanceof THREE.InstancedMesh && /Moulded polypropylene/.test(mesh.material.name)) {
+      retainLowerSeats(mesh, bowl.tiers[1].base);
+    } else if (upperWorks.test(mesh.name)) {
+      mesh.visible = false;
+      delete mesh.userData.arenaPart;
+    }
+  });
+  return { ...bowl, tiers: bowl.tiers.slice(0, 1) };
+}
+
+export type StandFrame = {
+  at: (t: number, y: number, d?: number) => Point;
+  yaw: number;
+  span: number;
+  bays: number;
+  count: number;
+  side: boolean;
+  end: boolean;
+};
+
+/** Horizontal coordinate read from the court, height and outward setback.
+ * The same local axes locate the displays, their mounts and lens arrays. */
+export function cornerFrame(sx: number, sz: number, x: number, z: number, normalX = Math.SQRT1_2) {
+  const nx = sx * normalX, nz = sz * Math.sqrt(1 - normalX * normalX);
+  return (u: number, h: number, d = 0): Point =>
+    [sx * x - nz * u + nx * d, h, sz * z + nx * u + nz * d];
+}
+
+export function cornerBoard(style: StandStyle, s: number) {
+  if (style === 'maple-arena') {
+    return { at: cornerFrame(s, s, 17.74, 50.77, .38), width: 6.25, y: 22.92 };
+  }
+  if (style === 'park-arena') {
+    return { at: cornerFrame(s, s, 24.09, 39.25), width: 8.33, y: 20.11 };
+  }
+  return { at: cornerFrame(s, s, 22.68, 31.68), width: 7.84, y: 15.02 };
+}
+
+function standFrame(x: number, z: number, nx: number, nz: number,
+  span: number, bays: number, count: number): StandFrame {
+  return {
+    at: (t, y, d = 0) => [x + nz * t + nx * d, y, z - nx * t + nz * d],
+    yaw: Math.atan2(-nx, -nz), span, bays, count, side: !nz, end: !nx,
+  };
+}
+
+// Octagonal outer wall, with the same side and end tangents as the
+// spectator stands. Galleries and stairs fill the intervening corners.
+export function galleryFrames(style: StandStyle) {
+  const x = style === 'maple-arena' ? 36 : 35;
+  const z = x + 9;
+  const cut = style === 'maple-arena' ? 20.4 : style === 'park-arena' ? 15.5 : 21;
+  const frames: StandFrame[] = [];
+  for (const s of signs) {
+    frames.push(standFrame(x * s, 0, s, 0, 2 * (z - cut), 0, 0));
+    frames.push(standFrame(0, z * s, 0, s, 2 * (x - cut), 0, 0));
+    for (const k of signs) frames.push(standFrame((x - cut / 2) * s, (z - cut / 2) * k,
+      s * Math.SQRT1_2, k * Math.SQRT1_2, cut * Math.SQRT2, 0, 0));
+  }
+  return frames;
+}
+
+/** Extend the rounded promenade out to a rectangular deck with clipped
+ * corners. Project the outer edge along each radius so no seams open up
+ * between curved seating and the straight upper stands. */
+function promenade(trim: VenueTrim, style: StandStyle) {
+  const x = style === 'maple-arena' ? 41 : 40;
+  const z = x + 9, cut = style === 'maple-arena' ? 22 : style === 'park-arena' ? 17 : 22.6;
+  const project = (u: number, v: number, y: number): Point => {
+    const scale = Math.max(Math.abs(u) / x, Math.abs(v) / z, (Math.abs(u) + Math.abs(v)) / (x + z - cut));
+    return [u / scale, y, v / scale];
+  };
+  ring(bowl, 'hard-open-arena', 16.4, ([a, b], [c, d]) => {
+    const u = project(a, b, 11.84), v = project(c, d, 11.84);
+    trim.sheet([a, 11.84, b], u, v, [c, 11.84, d], 0xaba8a0, steel);
+    trim.sheet(u, v, project(c, d, 11.44), project(a, b, 11.44), 0xa9b0b1, 0xa9b0b1);
+  });
+  for (const { at, span } of galleryFrames(style)) {
+    const w = span / 2 + 1.32;
+    trim.beam(at(-w, 5.69, 3.01), at(w, 5.69, 3.01), .34, 11.75, 0x344957, true);
+    for (const y of [.78, 6.33, 11.42]) trim.beam(at(-w, y, 3.15), at(w, y, 3.15), .51, .4, white);
+    for (let i = 0; i < 7; i++) {
+      const t = w * (2 * i / 7 - 1);
+      trim.beam(at(t, -.2, 3.29), at(t, 11.56, 3.29), .38, .39, white);
+    }
+  }
+}
+
+export function stands(style: StandStyle): StandFrame[] {
+  const frames: StandFrame[] = [];
+  for (const s of signs) {
+    if (style === 'maple-arena') {
+      frames.push(standFrame(36 * s, 0, s, 0, 46, 4, 18), standFrame(0, 45 * s, 0, s, 28, 2, 22));
+      for (const k of signs) frames.push(standFrame(25.8 * s, 34.8 * k, s * Math.SQRT1_2, k * Math.SQRT1_2, 23, 2, 18));
+    } else if (style === 'park-arena') {
+      frames.push(standFrame(35 * s, 0, s, 0, 57, 5, 18), standFrame(0, 44 * s, 0, s, 39, 4, 15));
+    } else {
+      frames.push(standFrame(35 * s, 0, s, 0, 33, 3, 16), standFrame(0, 44 * s, 0, s, 26, 2, 20));
+    }
+  }
+  return frames;
+}
+
+// A single definition drives tread geometry, the seat transforms and
+// spectator positions. Do not index the new stands into the old seat map.
+export const standsProfile = {
+  'maple-arena': { rows: 18, base: 17.78, rise: .52, tread: .81, inset: 2.1, fascia: 0x20304b, deck: 0x9cabb8 },
+  'park-arena': { rows: 16, base: 16.91, rise: .49, tread: .84, inset: 1.7, fascia: 0x202744, deck: 0xbfb8ae },
+  'dune-arena': { rows: 11, base: 15.34, rise: .58, tread: .82, inset: .62, fascia: 0x172f74, deck: 0xe0d7c4 },
+};
+
+function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact: boolean, seats: SeatPlacement[]) {
+  const { rows, base, rise, tread, inset, fascia, deck } = standsProfile[style];
+  const { at, span, count, bays, yaw } = frame;
+  const bay = span / bays, w = span / 2;
+  const edge = style === 'park-arena' ? 0xad532f : steel;
+  const rear = inset + rows * tread;
+  const last = base + (rows - 1) * rise;
+  const maple = style === 'maple-arena';
+  const place = (h: number, d: number) => {
+    for (let section = 0; section < bays; section++) {
+      const centre = -w + bay * (section + .5);
+      for (let j = 0; j < count; j++) {
+        const t = centre + (bay - 1.49) * ((j + .5) / count - .5);
+        const [x, , z] = at(t, h, d);
+        seats.push([x, h, z, yaw]);
+      }
+    }
+  };
+  if (style !== 'dune-arena') {
+    // Two rows sit inside the shaded suite balcony in front of the glazing.
+    for (let i = 0; i < 2; i++) {
+      const y = 14.02 + i * .21, d = -.84 + i * .89;
+      batch.beam(at(-w, y - .13, d), at(w, y - .13, d), .91, .26, deck, true);
+      batch.beam(at(-w, y + .2, d), at(w, y + .2, d), .21, .44, steel);
+      place(y, d);
+    }
+  }
+  for (let i = 0; i < rows; i++) {
+    const h = base + rise * i, d = inset + i * tread;
+    const a = at(-w, h, d), b = at(w, h, d);
+    batch.sheet(a, b, at(w, h, d + tread), at(-w, h, d + tread), deck, deck);
+    batch.sheet(a, b, at(w, h - rise, d), at(-w, h - rise, d), steel, steel);
+    // Rails support all shells, including the lightweight seat cards.
+    for (let n = 0; n < bays; n++) {
+      const t = -w + n * bay;
+      batch.beam(at(t + .7, h + .215, d + .43), at(t + bay - .7, h + .215, d + .43), .17, .45, fascia);
+    }
+    place(h, d + .43);
+    for (let n = 0; n <= bays; n++) {
+      const t = -w + n * bay;
+      const depth = d + tread * .74;
+      batch.beam(at(t - .61, h + rise * .25, depth), at(t + .61, h + rise * .25, depth),
+        tread * .52, rise * .5, white);
+    }
+  }
+  for (let n = 0; n <= bays; n++) {
+    const t = -w + n * bay;
+    const rail = n === 0 || n === bays;
+    const v = rail ? t : t + .54;
+    batch.beam(at(v, base + .79, inset), at(v, last + 1.19, rear), .082, .089, edge, true);
+    for (let i = 0; i < rows; i += compact ? 6 : 4) {
+      const y = base + i * rise, d = inset + i * tread;
+      batch.beam(at(v, y, d), at(v, y + .89, d), .068, .071, edge);
+    }
+    batch.beam(at(v, last, rear), at(v, last + 1.16, rear), .13, .14, steel);
+    batch.beam(at(t, base - .51, inset), at(t, last - .28, rear), .31, .48, steel);
+    batch.beam(at(t, -.23, rear), at(t, last - .34, rear), .36, .39, steel);
+    batch.beam(at(t, 11.58, 2.94), at(t, 11.58, rear), .49, .55, steel);
+    batch.beam(at(t, 6.29, 2.94), at(t, 11.56, rear), .25, .23, steel);
+    batch.beam(at(t, 11.85, rear), at(t, base - .52, inset + 3.67), .22, .21, steel);
+  }
+  // Exposed diagonal soffits between the front and rear supports.
+  batch.sheet(at(-w, base - .58, inset), at(w, base - .58, inset),
+    at(w, last - .34, rear), at(-w, last - .34, rear), steel, 0x707b80);
+  for (const k of signs) {
+    const x = k * w;
+    batch.sheet(at(x, base - .69, inset), at(x, last - .55, rear),
+      at(x, last + .23, rear), at(x, base + .25, inset), fascia, fascia);
+  }
+  batch.beam(at(-w, last + .52, rear), at(w, last + .52, rear), .18, 1.34, fascia, true);
+  batch.beam(at(-w, last + 1.24, rear), at(w, last + 1.24, rear), .23, .12, white, true);
+  if (maple) {
+    // Rear wind screens are broken up by exposed scaffold gaps.
+    for (let n = 0; n < bays; n++) {
+      const t = -w + n * bay;
+      batch.beam(at(t + .48, last + 1.61, rear), at(t + bay - .48, last + 1.61, rear), .16, .83, n % 2 ? 0x96362d : fascia);
+    }
+  }
+}
+
+/** Fill the vacated instance slots, preserving the art and material of
+ * each original mould. Quality and compact seats use different pan axes. */
+export function fitDeckSeats(root: THREE.Group, seats: readonly SeatPlacement[], compact: boolean) {
+  const shells: THREE.InstancedMesh[] = [];
+  root.traverse(n => {
+    if (n instanceof THREE.InstancedMesh && n.instanceMatrix.count > n.count
+      && /Moulded polypropylene/.test(n.material.name)) shells.push(n);
+  });
+  if (!shells.length) return;
+  const scale = new THREE.Vector3(), matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3();
+  const offset = compact ? .015 : .032;
+  const axis = new THREE.Vector3(0, 1, 0);
+  // Read the exported scale even for a shell used only in the upper tier.
+  const frames = shells.map(mesh => {
+    mesh.getMatrixAt(0, matrix);
+    matrix.premultiply(mesh.matrixWorld).decompose(pos, q, scale);
+    return { mesh, size: scale.clone(), inverse: mesh.matrixWorld.clone().invert() };
+  });
+  for (let i = 0; i < seats.length; i++) {
+    const { mesh, size, inverse } = frames[i % frames.length];
+    if (mesh.count >= mesh.instanceMatrix.count) throw new Error('Upper stand exceeds shell capacity');
+    const [x, y, z, yaw] = seats[i];
+    pos.set(x - offset * Math.sin(yaw), y + (compact ? .655 : .645), z - offset * Math.cos(yaw));
+    matrix.compose(pos, q.setFromAxisAngle(axis, yaw), size).premultiply(inverse);
+    mesh.setMatrixAt(mesh.count++, matrix);
+  }
+  for (const mesh of shells) {
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.boundingSphere = mesh.boundingBox = null;
+  }
+}
+
+export function buildUpperDeck(root: THREE.Group, style: StandStyle, compact: boolean): UpperDeck {
+  const hardware = new VenueTrim();
+  const seats: SeatPlacement[] = [];
+  promenade(hardware, style);
+  for (const side of stands(style)) terrace(hardware, side, style, compact, seats);
+  const tiers = hardware.install(root);
+  if (tiers) {
+    tiers.name = 'Upper stand terraces';
+    tiers.castShadow = true;
+  }
+  fitDeckSeats(root, seats, compact);
+  return { style, seats };
+}

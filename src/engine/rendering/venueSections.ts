@@ -1,4 +1,8 @@
-import type { VenueId } from '../../domain/environment';
+import { isIndoorArenaStyle, type ArenaStyle, type VenueId } from '../../domain/environment';
+
+export function suspendedBoards(style: ArenaStyle) {
+  return isIndoorArenaStyle(style) || style === 'petal-stadium';
+}
 
 // Section dimensions in metres. Match the registered Blender masters, in
 // gameplay axes (X across court, Y above the slab, Z along the court).
@@ -15,9 +19,25 @@ export interface Bowl {
 
 // Width, depth, centre Z, clear height (m). Stay inside the authored inner
 // roof lips and the rounded grass corners. The clay membrane covers one end.
-export const roofOpenings: Partial<Record<VenueId, [number, number, number, number]>> = {
+export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number, number, number]>> = {
   'hard-open-arena': [32.5, 36.5, 0, 26.8],
   'clay-sunset-arena': [61.5, 29, 16.3, 27],
+  // The open-air circuit courts share the same slabs as the authored
+  // venues, but their galleries and overhangs have different footprints.
+  'roman-clay': [42, 60, 0, 26],
+  'coastal-clay': [38, 56, 0, 22],
+  'desert-arena': [42, 62, 0, 26],
+  'river-arena': [42, 62, 0, 26],
+  'island-arena': [42, 62, 0, 26],
+  'canopy-arena': [48, 68, 0, 34],
+  'oasis-arena': [38, 56, 0, 19],
+  'maple-arena': [42, 62, 0, 26],
+  'park-arena': [42, 62, 0, 24],
+  'diamond-stadium': [44, 52, 0, 29],
+  'dune-arena': [38, 56, 0, 21],
+  // Inset the four corners inside the swept edges of the oval aperture.
+  'petal-stadium': [24, 32, 0, 31],
+  'metal-clay': [44, 66, 0, 26],
   'grass-center-court': [57.6, 64.4, 0, 19.8],
 };
 

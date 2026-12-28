@@ -2,9 +2,16 @@ import * as THREE from 'three';
 import { readRoomMap } from './roomMap';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { windVelocityFromEnvironment, type EnvironmentConfiguration, type SceneDefinition } from '../../domain/environment';
+import { isIndoorArenaStyle, windVelocityFromEnvironment, type EnvironmentConfiguration, type IndoorArenaStyle, type SceneDefinition } from '../../domain/environment';
 import { resolveVenueLighting } from './venueLighting';
 import { configureSky, createCloudField, installClouds } from './skyClouds';
+
+const indoorWash = {
+  'indoor-finals': { fog: 0x0a1340, distance: 115, upper: 0x93baff, lower: 0x52669c },
+  'london-indoor': { fog: 0x050a19, distance: 99, upper: 0x859bc5, lower: 0x444764 },
+  'basel-indoor': { fog: 0x0a0a11, distance: 92, upper: 0x9297a6, lower: 0x555461 },
+  'paris-indoor': { fog: 0x090b14, distance: 103, upper: 0xa5b6c0, lower: 0x454454 },
+} satisfies Record<IndoorArenaStyle, { fog: number; distance: number; upper: number; lower: number }>;
 
 export class DynamicSkySystem {
   readonly sky = new Sky();
@@ -139,11 +146,12 @@ export class DynamicSkySystem {
       this.scene.fog = new THREE.Fog(warm ? 0x8f826d : 0x788995, 15, definition.fogFar * 2.35);
       this.hemisphere.color.setHex(0xe4edfa);
       this.hemisphere.groundColor.setHex(warm ? 0x826f57 : 0x717578);
-      if (configuration.arenaStyle === 'indoor-finals') {
+      if (isIndoorArenaStyle(configuration.arenaStyle)) {
+        const wash = indoorWash[configuration.arenaStyle];
         this.scene.background = new THREE.Color(0x050920);
-        this.scene.fog = new THREE.Fog(0x0a1340, 28, 115);
-        this.hemisphere.color.setHex(0x93baff);
-        this.hemisphere.groundColor.setHex(0x52669c);
+        this.scene.fog = new THREE.Fog(wash.fog, 28, wash.distance);
+        this.hemisphere.color.setHex(wash.upper);
+        this.hemisphere.groundColor.setHex(wash.lower);
       }
       return;
     }

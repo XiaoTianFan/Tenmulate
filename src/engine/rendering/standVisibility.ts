@@ -65,7 +65,8 @@ export function installStandVisibility(root: THREE.Group) {
       || Array.isArray(mesh.material) || mesh.material.transparent || mesh.userData.surfaceRole) return;
     const geometry: THREE.BufferGeometry = mesh.geometry;
     if (mesh instanceof THREE.InstancedMesh) {
-      if (mesh.count < 1000 || mesh.morphTexture || mesh.instanceColor || !geometry.hasAttribute('seatProfile')) return;
+      if (mesh.count < 1000 || mesh.morphTexture || (mesh.instanceColor && !mesh.userData.seatColourByDeck)
+        || !geometry.hasAttribute('seatProfile')) return;
       const banks = orderCompactSeats(mesh), count = mesh.count;
       mesh.onBeforeRender = (_renderer, _scene, camera) => {
         project(camera);

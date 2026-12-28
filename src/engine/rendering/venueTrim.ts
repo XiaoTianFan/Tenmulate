@@ -25,6 +25,26 @@ export class VenueTrim {
     this.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
   }
 
+  private tint(colour: number) {
+    this.colour.setHex(colour).multiplyScalar(255);
+    this.colour.r = Math.round(this.colour.r);
+    this.colour.g = Math.round(this.colour.g);
+    this.colour.b = Math.round(this.colour.b);
+  }
+
+  /** Double-skinned roof cladding, wound from outside. Two flat normals
+   * let the lining and the weather face share the existing hardware draw. */
+  sheet(a: Point, b: Point, c: Point, d: Point, outer: number, lining: number): void {
+    this.corners[0].fromArray(a);
+    this.corners[1].fromArray(b);
+    this.corners[2].fromArray(c);
+    this.corners[3].fromArray(d);
+    this.tint(outer);
+    this.face(0, 1, 2, 3);
+    this.tint(lining);
+    this.face(0, 3, 2, 1);
+  }
+
   beam(a: Point, b: Point, width: number, height: number, colour: number, cap = false): void {
     const n = this.along.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     if (n.lengthSq() < 1e-8) return;
@@ -33,10 +53,7 @@ export class VenueTrim {
     const v = this.up.crossVectors(n, u).normalize();
     u.multiplyScalar(width * .5);
     v.multiplyScalar(height * .5);
-    this.colour.setHex(colour).multiplyScalar(255);
-    this.colour.r = Math.round(this.colour.r);
-    this.colour.g = Math.round(this.colour.g);
-    this.colour.b = Math.round(this.colour.b);
+    this.tint(colour);
     for (let i = 0; i < 8; i++) {
       this.corners[i].fromArray(i < 4 ? a : b)
         .addScaledVector(u, i % 4 === 1 || i % 4 === 2 ? 1 : -1)
@@ -56,7 +73,7 @@ export class VenueTrim {
     this.beam([x, y, z - d / 2], [x, y, z + d / 2], w, h, colour, true);
   }
 
-  install(root: THREE.Group, roof = false, illuminated?: string): void {
+  install(root: THREE.Group, roof = false, illuminated?: string) {
     if (!this.indices.length) return;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.xyz, 3));
@@ -71,5 +88,6 @@ export class VenueTrim {
     if (roof) mesh.userData.arenaPart = 'roof';
     mesh.receiveShadow = !illuminated;
     root.add(mesh);
+    return mesh;
   }
 }

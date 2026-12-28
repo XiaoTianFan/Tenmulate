@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
+import { arenaModel, arenaStyles, isArenaStyle } from '../src/domain/environment';
 import { bindCourtDisplay, installDisplays } from '../src/engine/rendering/venueDisplays';
-import { arenaStyles, isArenaStyle } from '../src/domain/environment';
 import { disposeVenue } from '../src/engine/rendering/VenueAssetManager';
 import { VenueTrim } from '../src/engine/rendering/venueTrim';
 import { lastLaunchSpeed, lastStarted } from '../src/engine/session/sessionFlights';
@@ -35,36 +35,42 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
     sign.name = 'Section_01';
     sign.position.z = 40;
     root.add(sign);
-    installDisplays(root, isArenaStyle(venue) ? 'hard-open-arena' : venue, new VenueTrim(), new VenueTrim(), isArenaStyle(venue) ? venue : undefined);
+    const style = isArenaStyle(venue) ? venue : undefined;
+    installDisplays(root, isArenaStyle(venue) ? arenaModel(venue) : venue, new VenueTrim(), new VenueTrim(), style);
     const set = bindCourtDisplay(root)!;
     const hanging = root.getObjectByName('Hanging court displays');
     const fixed = root.getObjectByName('Fixed court signs') as THREE.Mesh;
+    if (style === 'canopy-arena') {
+      // One face in each corner, all reading the same live speed atlas.
+      expect((hanging as THREE.Mesh).geometry.index!.count).toBe(4 * 5 * 6);
+    }
+    if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena') {
+      expect(hanging).toBeUndefined();
+      expect(fixed.geometry.getAttribute('position').count).toBe(4 * 5 * 4 + 10 * 4);
+    }
     const mesh = (hanging ?? fixed) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
     const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;
     const map = mesh.material.map!;
     const idle = Array.from(uv.array), version = map.version;
     const sections = () => Array.from(fixed.geometry.getAttribute('uv').array.slice(0, 8));
     const signs = sections();
-    const lowUV = fixed.geometry.getAttribute('uv') as THREE.BufferAttribute;
-    const idleLow = Array.from(lowUV.array);
+    const fixedUV = fixed.geometry.getAttribute('uv') as THREE.BufferAttribute;
+    const fixedIdle = Array.from(fixedUV.array);
     set(157.86);
+    if (style) expect(Array.from(fixedUV.array)).not.toEqual(fixedIdle);
     const update = uv.version;
     expect(update).toBeGreaterThan(0);
     expect(Array.from(uv.array)).not.toEqual(idle);
     expect(Array.from(uv.array).every(u => u >= 0 && u <= 1)).toBe(true);
     expect(uv.array.slice(-32)).toEqual(uv.array.slice(-72, -40));
-    if (isArenaStyle(venue)) {
-      expect(Array.from(lowUV.array)).not.toEqual(idleLow);
-      expect(lowUV.array.slice(-32)).toEqual(uv.array.slice(-32));
-    }
     set(158.1);
     expect(uv.version).toBe(update);
     set(84);
     expect(uv.version).toBe(update + 1);
     expect(sections()).toEqual(signs);
     set(undefined);
+    expect(Array.from(fixedUV.array)).toEqual(fixedIdle);
     expect(Array.from(uv.array)).toEqual(idle);
-    expect(Array.from(lowUV.array)).toEqual(idleLow);
     expect(map.version).toBe(version);
     disposeVenue(root);
   },

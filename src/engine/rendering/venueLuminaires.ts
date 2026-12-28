@@ -127,7 +127,7 @@ export function installLuminaires(
   };
   if (customRig) customRig(panel);
   else if (hard) galleryBanks(roof, panel);
-  if (hard && !customRig) for (const side of [-1, 1]) {
+  if (!customRig && hard) for (const side of [-1, 1]) {
     roof.block(side * 21.5, 27.17, 0, .26, .24, 51.22, steel);
   }
   for (const bounds of boxes) {

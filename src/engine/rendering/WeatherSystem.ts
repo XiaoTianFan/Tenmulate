@@ -75,7 +75,7 @@ export class WeatherSystem {
   }
 
   apply(configuration: EnvironmentConfiguration): void {
-    const opening = roofOpenings[configuration.venue];
+    const opening = (configuration.arenaStyle && roofOpenings[configuration.arenaStyle]) ?? roofOpenings[configuration.venue];
     const active = opening && configuration.weather === 'rain' && configuration.weatherIntensity > 0;
     this.rain.visible = !!active;
     this.rain.geometry.setDrawRange(0, active ? 2 * Math.floor(DROP_COUNT * configuration.weatherIntensity) : 0);

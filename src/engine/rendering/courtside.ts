@@ -18,7 +18,22 @@ type Layout = typeof hard;
 
 export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout {
   if (arenaStyle === 'indoor-finals') return { ...hard, paint: 0x1b224b, trim: 0x6083bf, cushion: 0x344569 };
+  if (arenaStyle === 'london-indoor') return { ...hard, paint: 0xc4ccdd, trim: 0x74b6d9, cushion: 0x072f55 };
+  if (arenaStyle === 'basel-indoor') return { ...hard, paint: 0xf5f5ef, trim: 0xb2c0cb, cushion: 0x182958 };
+  if (arenaStyle === 'paris-indoor') return { ...hard, paint: 0x172026, trim: 0x6d8582, cushion: 0x162b29 };
   if (arenaStyle === 'desert-arena') return { ...hard, paint: 0x214135, trim: 0x627b63, cushion: 0x294838 };
+  if (arenaStyle === 'petal-stadium') return { ...hard, paint: 0x205135, trim: 0xf4f2e1, cushion: 0x1c4034 };
+  if (arenaStyle === 'river-arena') return { ...hard, paint: 0xf1f0e9, trim: 0x183867, cushion: 0x224a86 };
+  if (arenaStyle === 'island-arena') return { ...hard, paint: 0x284638, trim: 0xe4dac9, cushion: 0x4d326a };
+  if (arenaStyle === 'canopy-arena') return { ...hard, paint: 0xeff8f5, trim: 0x138998, cushion: 0x0c4575 };
+  if (arenaStyle === 'oasis-arena') return { ...hard, paint: 0x193e67, trim: 0xf0e5ca, cushion: 0x264e77 };
+  if (arenaStyle === 'maple-arena') return { ...hard, paint: 0x202e4b, trim: 0xacb9c4, cushion: 0x172c50 };
+  if (arenaStyle === 'park-arena') return { ...hard, paint: 0x152951, trim: 0xb66537, cushion: 0x243b5f };
+  if (arenaStyle === 'diamond-stadium') return { ...hard, paint: 0xe1e5eb, trim: 0x214ca0, cushion: 0x833140 };
+  if (arenaStyle === 'dune-arena') return { ...hard, paint: 0xf1f3eb, trim: 0x3173ab, cushion: 0x19549a };
+  if (arenaStyle === 'roman-clay') return { ...clay, paint: 0x424857, trim: 0xd8dbd3, cushion: 0x252d3c };
+  if (arenaStyle === 'coastal-clay') return { ...clay, paint: 0x155639, trim: 0xb6bdab, cushion: 0x22593e };
+  if (arenaStyle === 'metal-clay') return { ...clay, paint: 0x28323b, trim: 0xe8e9df, cushion: 0x2479a2 };
   switch (venue) {
     case 'hard-open-arena': return hard;
     case 'clay-sunset-arena': return clay;

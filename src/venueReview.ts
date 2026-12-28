@@ -1,6 +1,6 @@
 import { TennisScene, type CameraConfiguration, type QualityMode } from './engine/rendering/TennisScene';
 import { courtId, courtLabel, switchCourt } from './domain/venueSelection';
-import { arenaStyles, isArenaStyle, isPracticeHall, SCENE_DEFINITIONS, normalizeAudienceOccupancy, normalizeVenueId, type EnvironmentConfiguration, type LightingPreset } from './domain/environment';
+import { arenaStyles, isArenaStyle, isIndoorArenaStyle, isPracticeHall, SCENE_DEFINITIONS, normalizeAudienceOccupancy, normalizeVenueId, type EnvironmentConfiguration, type LightingPreset } from './domain/environment';
 import { bindVenueGestures, reviewCamera } from './engine/rendering/venueGestures';
 import { getLocale, message, t } from './i18n/locale';
 import { normalizeHardCourtColors, type HardCourtColors } from './domain/hardCourtColors';
@@ -39,8 +39,8 @@ const initialQuality: QualityMode = parameters.get('quality') === 'performance' 
   : parameters.get('quality') === 'quality' ? 'quality' : 'auto';
 const paris = 'paris-practice';
 for (const id of arenaStyles) venue.add(new Option(t(courtLabel(id)), id));
-const reviewCourt = (id: string | null) => switchCourt(id === paris ? 'paris'
-  : isPracticeHall(id) || isArenaStyle(id) ? id : normalizeVenueId(id));
+const reviewCourt = (id: string | null) => switchCourt(
+  id === paris ? 'paris' : isArenaStyle(id) || isPracticeHall(id) ? id : normalizeVenueId(id));
 const initial = reviewCourt(parameters.get('venue'));
 const hasOption = (field: HTMLSelectElement, value: string) =>
   Array.from(field.options).some(option => option.value === value);
@@ -98,8 +98,32 @@ const views: Record<string, CameraConfiguration> = {
 const initialCamera = parameters.get('camera') ?? 'player';
 let cameraPreset = Object.hasOwn(views, initialCamera) ? initialCamera : 'player';
 function cameraView(name: string): CameraConfiguration {
-  if (environment.arenaStyle === 'indoor-finals' && name === 'roof')
+  const style = environment.arenaStyle;
+  if (style === 'canopy-arena' && name === 'roof') {
+    // Frame the tops of the four masts and the entire perimeter truss.
+    return { eyeHeight: 163, behindBaseline: 92, lateral: 67, yaw: -33, pitch: -49, fov: 91 };
+  }
+  if (style === 'oasis-arena') {
+    if (name === 'roof') return { eyeHeight: 72, behindBaseline: 49, lateral: 49, yaw: -39, pitch: -42, fov: 90 };
+    if (name === 'overview') return { eyeHeight: 60, behindBaseline: 46, lateral: 42, yaw: -36, pitch: -38, fov: 88 };
+  }
+  if (style === 'dune-arena') {
+    if (name === 'roof') return { eyeHeight: 83, behindBaseline: 55, lateral: 48, yaw: -36, pitch: -41, fov: 92 };
+    if (name === 'overview') return { eyeHeight: 73, behindBaseline: 52, lateral: 49, yaw: -37, pitch: -38, fov: 93 };
+  }
+  if (isIndoorArenaStyle(environment.arenaStyle) && name === 'roof')
     return { ...views.player!, pitch: 41, fov: 104 };
+  if (environment.arenaStyle === 'petal-stadium' && name === 'roof')
+    return { eyeHeight: 170, behindBaseline: 30, lateral: 24, yaw: -30, pitch: -71, fov: 89 };
+  if (style === 'diamond-stadium' && name === 'roof')
+    return { eyeHeight: 149, behindBaseline: 63, lateral: 46, yaw: -32, pitch: -57, fov: 93 };
+  if (style === 'metal-clay' || style === 'river-arena' || style === 'island-arena' || style === 'canopy-arena'
+    || style === 'maple-arena' || style === 'park-arena' || style === 'diamond-stadium') {
+    if (name === 'overview') return { eyeHeight: 87, behindBaseline: 74, lateral: 68, yaw: -40, pitch: -41, fov: 93 };
+    if (name === 'roof') return environment.arenaStyle === 'metal-clay'
+      ? { eyeHeight: 148, behindBaseline: 65, lateral: 51, yaw: -38, pitch: -58, fov: 91 }
+      : { eyeHeight: 98, behindBaseline: 70, lateral: 68, yaw: -40, pitch: -43, fov: 94 };
+  }
   const indoor = SCENE_DEFINITIONS[environment.venue].setting === 'indoor';
   if (environment.hardCourtStyle && name === 'overview')
     return { eyeHeight: 24, lateral: 0, behindBaseline: -11.885, yaw: 0, pitch: -90, fov: 112 };
