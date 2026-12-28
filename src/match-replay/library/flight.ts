@@ -1,0 +1,249 @@
+import { cameraLookAtCourtPoint } from '../../domain/camera';
+import { COURT } from '../../domain/court';
+import type { CourtId } from '../../domain/venueSelection';
+import { orbitCamera, type Orbit } from '../orbit';
+import type { ReplayFrame } from '../timeline';
+import { strokes, type Point, type Stroke } from './chart';
+import type { Match } from './catalog';
+import { annotation, elapsed, netProfile, observed, fromFilm } from './measure';
+
+export function suggestedCourt(m: Match): CourtId {
+  const year = Number(m.key.slice(0,4));
+  if (m.event === 'Tour Finals' || m.event === 'Masters Cup') {
+    if (year >= 2021) return 'indoor-finals';
+    if (year >= 2009) return 'london-indoor';
+    if (year >= 2005) return 'petal-stadium';
+  }
+  if (m.event.startsWith('Indian Wells')) return 'desert-arena';
+  if (m.event === 'Monte Carlo Masters') return 'coastal-clay';
+  if (m.event === 'Rome Masters') return 'roman-clay';
+  if (m.event === 'Madrid Masters' && m.surface === 'Clay' && year !== 2012) return 'metal-clay';
+  if (m.event === 'Miami Masters') return year < 2019 ? 'island-arena' : 'canopy-arena';
+  if (m.event === 'Basel') return 'basel-indoor';
+  if ((m.event === 'Paris Masters' || m.event === 'Paris') && year < 2025) return 'paris-indoor';
+  if (m.event === 'Canada Masters') {
+    // The two host cities swapped their alternating years after 2020.
+    const toronto = year < 2020 ? year % 2 === 0 : year % 2 === 1;
+    return toronto ? 'maple-arena' : 'park-arena';
+  }
+  if (m.event === 'Beijing' && year >= 2011) return 'diamond-stadium';
+  if (m.event === 'Doha') return 'dune-arena';
+  if (m.event === 'Dubai') return 'oasis-arena';
+  if (m.event === 'Shanghai Masters') return 'petal-stadium';
+  if (m.event === 'Cincinnati Masters' && year !== 2020) return 'river-arena';
+  if (m.event === 'Wimbledon') return 'grass-center-court';
+  if (m.event === 'Roland Garros') return 'clay-sunset-arena';
+  if (m.event === 'Australian Open') return 'hard-open-arena';
+  if (m.surface === 'Grass') return 'grass-center-court';
+  if (m.surface === 'Clay') return 'clay-sunset-arena';
+  if (m.surface === 'Indoor hard' || m.surface === 'Carpet' ||
+    ['Basel','Rotterdam','Paris Masters','Paris','Vienna','London','Stockholm','Metz','Marseille'].includes(m.event)) return 'london-indoor';
+  return 'hard-open-arena';
+}
+
+type V = { x: number; y: number; z: number };
+const floor = COURT.ballRadius, base = COURT.halfLength;
+const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+const lerp = (x: number, y: number, t: number) => x + (y - x) * t;
+const ease = (t: number) => t * t * (3 - 2 * t);
+const mix = (a: V, b: V, t: number, hump = 0) => ({
+  x: lerp(a.x,b.x,t), y: lerp(a.y,b.y,t) + hump * 4 * t * (1 - t), z: lerp(a.z,b.z,t),
+});
+const gap = (a: V, b: V) => Math.hypot(b.x - a.x,b.z - a.z);
+const lob = (s?: Stroke) => !!s && 'lm'.includes(s.kind);
+const drop = (s?: Stroke) => !!s && 'uy'.includes(s.kind);
+const overhead = (s: Stroke) => 'op'.includes(s.kind);
+const volley = (s?: Stroke) => s?.net && !'hi'.includes(s.kind);
+const height = (s?: Stroke) => !s ? 1 : overhead(s) ? 2.55 : 'hi'.includes(s.kind) ? .31 : s.net ? 1.24 : 1.04;
+const distanceToLanding = (s: Stroke) => s.i === 0 ? 5.78 : drop(s) ? 2.6 : s.depth === '7' ? 4.7 : s.depth === '8' ? 7.7 : s.depth === '9' ? 10.84 : lob(s) ? 10.7 : 9.3;
+const cross = (a: V,b: V) => clamp(a.z / (a.z - b.z || 1));
+const tape = netProfile;
+const side = (sign: number, s: Stroke, deuce: boolean) => {
+  // Near end looks along +Z. Screen-right is -X. MCP 1 targets the
+  // right-hander's forehand corner at the receiving end, including lefties.
+  if (!s.i) return sign * (deuce ? 1 : -1) * (s.target === '4' ? 3.62 : s.target === '6' ? .48 : 1.95);
+  return sign * (s.target === '1' ? 3.04 : s.target === '3' ? -3.04 : 0);
+};
+export type Segment = {
+  stroke: Stroke; start: number; duration: number; hit: V; dest: V; contact: V;
+  path: Float32Array; bounce: number | null; evaluate: (time: number) => V;
+};
+
+/** Connect the available spatial or timing observations first. Use chart
+ * zones for missing values. Interpolation never feeds back into search. */
+export function sequence(p: Point, near: number) {
+  const list = strokes(p);
+  const segments: Segment[] = [];
+  const deuce = p.side === 'deuce', serving = near === p.server;
+  const mirror = serving ? 1 : -1;
+  const recorded = (i:number) => {
+    const h=p.row[10]?.[i];
+    if(h)return {x:mirror*h[0]/10,z:mirror*h[1]/10,y:h[2]/20};
+    const a=annotation(p,i)?.contact;
+    if(a)return {x:a.x*mirror,z:a.z*mirror,y:height(list[i])};
+    // A stance can constrain an otherwise unknown lane. Only use it as
+    // a weak prior, and never turn it into a measurement or search tag.
+    const prev=list[i-1];
+    const stance=annotation(p,i)?.stance ?? fromFilm(p,i)?.stance;
+    if(stance && prev && (!prev.target || prev.target==='0') && list[i]) {
+      const d=(i%2?1:-1)*mirror;
+      const dist=stance.z==null ? list[i].net?3.8:12.95 : clamp(Math.abs(stance.z)-.56,1.1,17.2);
+      return { x:mirror*stance.x,z:d*dist,y:height(list[i]) };
+    }
+    return undefined;
+  };
+  let hit = recorded(0) ?? { x: (serving === deuce ? -1 : 1) * .88, y: 2.71, z: (serving ? -1 : 1) * (base - .2) };
+  let start = 0;
+  for (const s of list) {
+    const next = list[s.i + 1], sign = s.actor === near ? 1 : -1;
+    const anchor=observed(p,s.i), timing=elapsed(p,s.i), manual=annotation(p,s.i);
+    const point=anchor?.landing ?? fromFilm(p,s.i)?.bounce ?? manual?.bounce, opponent=recorded(s.i+1);
+    const crossing=anchor?.crossing;
+    const net = !next && !point && (s.miss === 'n' || (crossing && crossing.margin < -.06 && p.end!=='winner'));
+    const long = !next && /[dx]/.test(s.miss);
+    const wide = !next && /[wx]/.test(s.miss);
+    const blocked = !net && !point && timing?.toBounce==null &&
+      (volley(next) || (opponent && Math.abs(opponent.z)<6.1 && !drop(s) && !next?.kind.match(/^[hi]$/)));
+    let x = side(sign,s,deuce);
+    const tracked = p.row[8];
+    if (!s.i && tracked?.[0]) {
+      // Preserve explicit directions on disagreements. Refine the model within a known lane.
+      const width = { W:3.76, BW:2.82, B:2.02, BC:1.24, C:.34 }[tracked[0]];
+      const agrees = !s.target || (s.target==='4' && width>2.5) ||
+        (s.target==='6' && width<1.5) || (s.target==='5' && width>=1 && width<=3);
+      if (agrees) x = sign * (deuce ? width : -width);
+    }
+    if (s.i && !s.target && opponent && !point && !net) {
+      const wanted=distanceToLanding(s);
+      x=clamp(lerp(hit.x,opponent.x,clamp((sign*wanted-hit.z)/(opponent.z-hit.z||1))),-3.85,3.85);
+    }
+    if (wide) x = !s.i && s.target === '6' ? -.27 * Math.sign(x) : Math.sign(x || sign) * 4.59;
+    const zone = !s.i && tracked?.[1] ? tracked[1] === 'CTL' ? 6.2 : 5.48
+      : s.i === 1 && !s.depth && tracked?.[2] ? tracked[2] === 'D' ? 10.65 : 7.18 : distanceToLanding(s);
+    const predicted = opponent ? Math.min(zone,Math.max(.55, Math.abs(opponent.z)-1.25)) : zone;
+    const z = point ? mirror*point.z : sign * (long ? (!s.i ? 6.98 : base + .85) : predicted);
+    if (point) x=point.x*mirror;
+    const landing = { x, y: floor, z };
+    const meetZ = sign * (lob(s) ? 7.95 : 3.44);
+    const dest = net ? {
+      x:crossing ? crossing.x*mirror : mix(hit,landing,cross(hit,landing)).x,
+      y:crossing?.height ?? .66, z: -.05 * sign,
+    } : blocked ? opponent ?? { ...mix(hit,landing,clamp((meetZ-hit.z)/(z-hit.z))),y:height(next),z:meetZ } : landing;
+    const distance = gap(hit,dest);
+    const kph = !s.i && p.row[5];
+    const pace = !s.i ? kph ? clamp(kph,75,250) / 3.6 * .83 : p.row[3] === 2 ? 31 : 39
+      : lob(s) ? 12.9 : drop(s) ? 13.6 : overhead(s) ? 34 : 'rs'.includes(s.kind) ? 19 : 23.9;
+    const nominal = clamp(distance / pace, .18, 2.36);
+    const flight = crossing && crossing.height>3.1 ? Math.max(nominal,Math.sqrt(8*Math.max(0,crossing.height-.65)/9.81)) : nominal;
+    const chase = blocked ? 0 : net ? .47 : !next ? .62 : opponent ?
+      clamp(gap(landing,opponent)/(pace*.62),.08,1.3) :
+      clamp((drop(s) ? 2.5 : Math.max(1.75,base+1.4-Math.abs(z)))/(pace*.62),.15,.53);
+    const delta=timing?.toReply ?? (manual?.toReplyMs ? manual.toReplyMs/1000 : undefined);
+    const air = blocked && delta ? delta : !net && timing?.toBounce ? timing.toBounce :
+      delta ? delta * flight / (flight+chase) : flight;
+    const reach = delta ? Math.max(0,delta-air) : chase;
+    const t = cross(hit,dest), linear = mix(hit,dest,t);
+    const minLift = (tape(linear.x) + (s.i ? .32 : .13) - linear.y) / Math.max(.05,4*t*(1-t));
+    const anchored = crossing && !net && t>0 && t<1;
+    const norm=4*t*(1-t);
+    const lift = anchored ? (crossing.height-linear.y)/norm : net ? .19 :
+      Math.max(t>.03 && t<.97 ? minLift : 0, lob(s) && !timing?.toBounce ? 4.5 : 9.81*air*air/8);
+    const bend=anchored ? (mirror*crossing.x-linear.x)/norm : 0;
+    // Deflections close to the tape and high defensive lobs can make a
+    // parabola through three marks overshoot the court. Interpolate each
+    // side independently in that case, keeping all three observations.
+    const split = anchored && (Math.abs(bend)>1.5 || lift<-.18 || lift>11 || t<.08 || t>.92)
+      ? {x:mirror*crossing.x,y:crossing.height,z:0} : null;
+    const run = net ? -.82 : next ? Math.min(15.85-Math.abs(z),chase*pace*.61) : Math.max(0,Math.min(18.15-Math.abs(z),pace*.43));
+    const contact = opponent ?? (blocked ? dest : {
+      x: net ? dest.x : clamp(dest.x + (dest.x-hit.x) * run / Math.max(4,Math.abs(z-hit.z)), -6.45, 6.45),
+      y: net || !next ? floor : height(next), z: dest.z + sign * run,
+    });
+    const from = hit;
+    const evaluate = (time: number): V => {
+      if (time <= air || blocked || reach<=0) {
+        const u = clamp(time/air);
+        if (split) {
+          const before = u < t;
+          const a=before?from:split, b=before?split:dest, fraction=before?t:1-t;
+          const arc = Math.min(1.1,1.22625*(air*fraction)**2);
+          return mix(a,b,before ? u/fraction : (u-t)/fraction,arc);
+        }
+        const pos = mix(from,dest,u,lift);
+        pos.x+=4*u*(1-u)*bend;
+        pos.y=Math.max(floor,pos.y);
+        return pos;
+      }
+      let v = clamp((time-air)/reach);
+      if (net) {
+        const pos = mix(dest,contact,v);
+        pos.y = floor + (dest.y - floor) * Math.max(0, 1 - (v/.68)**2) + (v > .68 ? .065*Math.sin((v-.68)*Math.PI/.32) : 0);
+        return pos;
+      }
+      return mix(dest,contact,v,!next ? .83 : Math.min(.81,1.23*reach*reach));
+    };
+    const duration = delta ?? air + reach, path = new Float32Array(65*3);
+    for (let i=0; i<=64; i++) {
+      const v = evaluate((i <= 44 ? i/44*air : air+(i-44)/20*reach));
+      path.set([v.x,v.y,v.z], i*3);
+    }
+    segments.push({ stroke:s, start, duration, hit, dest, contact, path, bounce: blocked || net ? null : air, evaluate });
+    hit = contact;
+    start = elapsed(p,s.i+1)?.offset ?? start+duration;
+  }
+  return { segments, duration: start + .25 };
+}
+export type Sequence = ReturnType<typeof sequence>;
+export function indexAt(seq: Sequence, t: number) {
+  const i = seq.segments.findIndex(s => s.start + s.duration > t);
+  return i < 0 ? seq.segments.length - 1 : i;
+}
+
+export function model(p: Point, near: number, seq: Sequence, maskRadar=false) {
+  const { segments } = seq;
+  const sign = p.server===near ? 1 : -1;
+  const positions = segments.filter(s => s.stroke.actor === near).map(s => {
+    const loc=annotation(p,s.stroke.i)?.stance ?? fromFilm(p,s.stroke.i)?.stance;
+    const back=s.hit.z-1.6;
+    const lateral=loc ? clamp(loc.x*sign, s.hit.x-1.45, s.hit.x+1.45) : s.hit.x*.8;
+    // A stance is a hint about the eye, not the outgoing ball. Keep the
+    // near hit in front of the viewer even for clipped or late contacts.
+    const depth=loc?.z==null ? back : clamp(loc.z*sign-.61,back-1.18,back+.27);
+    return {t:s.start,x:lateral,z:clamp(depth,-17.5,-3.4)};
+  });
+  // Receiver position at the serve is often very different from the
+  // position reached at return contact. Ease between those observations.
+  const receive=annotation(p,0)?.receiver;
+  if (receive && near!==p.server)positions.unshift({
+    t:0,x:receive.x*sign,z:clamp(receive.z*sign-.56,-18.5,-7),
+  });
+  if (!positions.length) positions.push({ t:0, x: p.side === 'deuce' ? -2.41 : 2.41, z:-13.98 });
+  const frameAt = (ms: number, aspect: number, guide: boolean, orbit?: Orbit, venue?: CourtId): ReplayFrame => {
+    const t = ms / 1000;
+    const i = indexAt(seq,t), s = segments[i], elapsed = t-s.start;
+    const ball = s.evaluate(elapsed);
+    let prev = positions[0], next = positions[0];
+    for (const loc of positions) {
+      next = loc;
+      if (loc.t > t) break;
+      prev = loc;
+    }
+    const f = ease(clamp((t-prev.t-.16)/Math.max(.1,next.t-prev.t-.26)));
+    const eye = { lateral: lerp(prev.x,next.x,f), eyeHeight: 1.68, behindBaseline: -base-lerp(prev.z,next.z,f) };
+    const approach = clamp((6 - (ball.z + base + eye.behindBaseline))/5);
+    const focus = .70 + .24 * ease(approach);
+    const aim = {
+      x: lerp(eye.lateral,ball.x,focus),
+      y: lerp(clamp(ball.y*.45+.52,.5,3),ball.y,.84*ease(approach)),
+      z: Math.max(-base-eye.behindBaseline+1.6, ball.z),
+    };
+    const camera = orbit ? orbitCamera(orbit, aspect, venue) : {
+      ...eye, ...cameraLookAtCourtPoint(eye,aim), fov: clamp(65 + 14 * (aspect - 1.75),55,93),
+    };
+    const impact = s.bounce === null ? -1 : elapsed-s.bounce;
+    const mark = guide && s.bounce !== null ? { point:s.dest, opacity: impact<0 ? .57 : .92, pulse:clamp(impact*3) } : null;
+    return { timeSeconds:t, motion:null, camera, path:guide ? s.path : null, mark, ball,
+      radarKph:maskRadar?undefined:p.row[5] || undefined, sourceZ:s.hit.z, hasFlight:true };
+  };
+  return { frameAt };
+}

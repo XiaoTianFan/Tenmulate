@@ -8,9 +8,9 @@ import type { ReplayFrame } from './timeline';
 // Keep the screen-space ribbon and its shader inside the lazy replay module.
 export class ReplayGuide extends Line2 {
   private path: Float32Array | null = null;
-  constructor() {
+  constructor(color = 0xffe534) {
     super(new LineGeometry(), new LineMaterial({
-      color: 0xffe534, linewidth: 2.25, opacity: .93, transparent: true, depthWrite: false,
+      color, linewidth: 2.25, opacity: .93, transparent: true, depthWrite: false,
     }));
     this.visible = false;
     this.frustumCulled = false;
@@ -40,6 +40,7 @@ export type ReplayRenderer = {
   replayReadiness: (needPartner?: boolean, venue?: ReplayCourtId) => 'loading' | 'ready' | 'error';
 };
 export type ReplayReader = {
+  ballOnly?: boolean;
   orbit?: boolean;
   renderer?: { current: ReplayRenderer | null };
   onRigState?: (state: 'loading' | 'ready' | 'error' | 'unsupported') => void;

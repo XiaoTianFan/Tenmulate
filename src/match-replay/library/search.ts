@@ -1,0 +1,248 @@
+import { clearance, depthOf, elapsed, shotLane } from './measure';
+import type { Catalog, Chart, Match, Marks } from './catalog';
+import { gameNumber, movieFor, player, points, slug, strokes, type Point, type Stroke } from './chart';
+
+export const filterKeys = [
+  'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType',
+  'server','winner','pressure','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
+  'positions','film','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
+  'minTempo','maxTempo','prior','follow','change','ending','width','serveDepth','trackedReturn','moved','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue',
+] as const;
+export type Key = typeof filterKeys[number];
+export type Filter = Partial<Record<Key, string>>;
+export const matchKeys = filterKeys.slice(0, filterKeys.indexOf('set'));
+export const gameKeys = ['set', 'game', 'gameType', 'gameWinner'] as const;
+// Keep the match selection when switching between ready-made tactical queries.
+export function pattern(q: Filter, part: Filter) {
+  const scope: Filter={};
+  for(const k of matchKeys) if(q[k])scope[k]=q[k];
+  return {...scope,...part};
+}
+export const patterns: [string,string,Filter][]=[
+  ['Forehand winner ≤ 4','四拍内正手制胜',{max:'4',outcome:'fhWinner'}],
+  ['T serve + forehand','内角发球抢正手',{serve:'6',third:'f'}],
+  ['Attack second serve','抢二发上网',{attempt:'2',phase:'2',position:'approach'}],
+  ['Deep return +1','深接发后第四拍',{depth:'9',phase:'4'}],
+  ['Slice → forehand','切削后对手正手',{shot:'slice',reply:'f'}],
+  ['Change direction','相持变线',{phase:'rally',change:'switch'}],
+  ['Approach → volley','上网后截击',{position:'approach',follow:'volley'}],
+  ['Break point save','化解破发点',{pressure:'break',phase:'1',ending:'win'}],
+  ['Deep crosscourt','深区斜线',{landing:'deep',line:'cross',phase:'rally'}],
+  ['Reply ≤ 600 ms','600 毫秒内回击',{maxTempo:'600',phase:'rally'}],
+];
+export const matchOnly = (q: Filter) => filterKeys.every(k => !q[k] || matchKeys.includes(k));
+const numeric = (s: string | undefined) => s ? Number(s) : undefined;
+const any = (a: string | undefined, b: string | number) => !a || a === String(b);
+export function ids(names: string | undefined, c: Catalog) {
+  return names ? names.split(',').map(n => c.players.findIndex(p => slug(p) === n)) : [];
+}
+export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
+  const a = ids(q.players, c), b = ids(q.opponents, c), champs = ids(q.champion, c);
+  const other = [q.server, q.winner, q.actor, q.gameWinner].filter(Boolean).map(group => ids(group, c));
+  // Keep serve-only and highlight samples out of broad tactical queries by default.
+  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && !matchOnly(q) &&
+    !(a.length===1 && b.length===1));
+  const pair = (x: number, y: number) => (!a.length || a.includes(x)) && (!b.length || b.includes(y));
+  return c.matches.flatMap((m, i) => {
+    if (includeSelection && !any(q.match, m.key)) return [];
+    if (m.excerpt ? chartsOnly : q.coverage==='selected') return [];
+    if (!(pair(m.a,m.b) || pair(m.b,m.a)) || other.some(arr => !arr.includes(m.a) && !arr.includes(m.b))) return [];
+    if (champs.length && !champs.includes(player(m, m.winner))) return [];
+    if (!any(q.event, m.event) || !any(q.surface, m.surface) || !any(q.year, m.key.slice(0,4)) || !any(q.round, m.round)) return [];
+    if (q.source === 'video' ? !m.video : q.source === 'chart' ? m.video
+      : q.source && q.source!==m.video?.sourceType && q.source!==m.frameVideo?.sourceType && q.source!==m.alternateVideo?.sourceType && !m.otherVideos?.some(v=>v.sourceType===q.source)) return [];
+    if ((q.cue==='frames'||q.minTempo||q.maxTempo) && !m.frames) return [];
+    if ((q.spin && !m.serveTypes) || ((q.minSpin||q.maxSpin) && !m.spins)) return [];
+    if (needsMarks(q) && !m.positions) return [];
+    if (q.annotated && !(q.annotated==='interval'?m.intervals:m.manual)) return [];
+    if (q.film && !(q.film==='stance' ? m.stances : m.filmBounces)) return [];
+    if ((q.cue === 'yes' && !m.cues) || (q.minSpeed || q.maxSpeed) && !m.speeds) return [];
+    if ((q.width || q.serveDepth) && !m.placement || q.trackedReturn && !m.returnDepth) return [];
+    if ((q.minRun || q.maxRun || q.moved) && !m.distance) return [];
+    return [i];
+  });
+}
+const shotClass: Record<string, string> = { forehand: 'frvuolhj', backhand: 'bszypmik', slice: 'rs', volley: 'vzhijk', drop: 'uy', lob: 'lm', smash: 'op' };
+const kind = (s: Stroke | undefined, value?: string) => !value || !!s && (s.kind === value || (s.kind !== 'serve' && !!shotClass[value]?.includes(s.kind)));
+function outcome(p: Point, choice: string) {
+  if (choice === 'fhWinner' || choice === 'bhWinner') {
+    return p.end === 'winner' && strokes(p).at(-1)?.kind === (choice === 'fhWinner' ? 'f' : 'b');
+  }
+  return p.end === choice;
+}
+const needsMarks = (q: Filter) => !!(q.positions || q.minNet || q.maxNet || q.minHeight || q.maxHeight ||
+  q.fromZone || q.toZone || q.landing || q.line);
+const inRange = (value:number | undefined | null,low?:string,high?:string) =>
+  !low && !high || value!=null && value>=(numeric(low)??-Infinity) && value<=(numeric(high)??Infinity);
+export function direction(m: Marks,i:number) {
+  const from=shotLane(m,i,false),to=shotLane(m,i,true);
+  return !to ? '' : to==='2' ? 'centre' : from==='2' ? '' : from===to ? 'line':'cross';
+}
+function measurementMatch(q:Filter,p:Point,i:number) {
+  if (q.minTempo||q.maxTempo) {
+    const t=elapsed(p,i)?.toReply;
+    if (t==null || !inRange(Math.round(t*1000),q.minTempo,q.maxTempo)) return false;
+  }
+  if(q.annotated) {
+    const pos=({contact:0,bounce:2,hitter:4,receiver:6,interval:8} as Record<string,number>)[q.annotated];
+    if(p.row[14]?.[i]?.[pos]==null)return false;
+  }
+  if (q.film && p.row[13]?.[i]?.[q.film==='stance'?0:2]==null) return false;
+  if (!needsMarks(q)) return true;
+  const m=p.row[10]?.[i];
+  if (!m || !inRange(m[2]*5,q.minHeight,q.maxHeight))return false;
+  if (q.minNet||q.maxNet) {
+    const v=clearance(m);
+    if(v==null || v<0 || !inRange(Math.round(v*100),q.minNet,q.maxNet))return false;
+  }
+  return any(q.fromZone,shotLane(m,i,false)) && any(q.toZone,shotLane(m,i,true)) &&
+    any(q.line,direction(m,i)) && any(q.landing,m[6]==null?'':depthOf(m[6]/10));
+}
+export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p?:Point) {
+  return (!actors.length || actors.includes(s.actor)) && kind(s, q.shot) && any(q.target,s.target)
+    && (!q.position || (q.position === 'approach' ? s.approach : q.position === 'net' ? s.net : !s.net && s.i !== 0))
+    && (!q.phase || (q.phase === 'last' ? s.i === ss.length - 1 : q.phase === 'rally' ? s.i >= 2 : s.i + 1 === Number(q.phase)))
+    && kind(ss[s.i-1],q.prior) && kind(ss[s.i+1],q.reply) && kind(ss[s.i+2],q.follow)
+    && (!q.change || (s.i>=3 && !!ss[s.i-2].target && !!s.target &&
+       (q.change==='repeat'?ss[s.i-2].target===s.target:ss[s.i-2].target!==s.target)))
+    && (!p || measurementMatch(q,p,s.i))
+    && (!q.ending || !!p && (q.ending==='win' ? p.winner===s.actor : q.ending==='lose' ? p.winner!==s.actor :
+        q.ending==='finish' ? p.winner===s.actor && s.i===ss.length-1 :
+        q.ending==='force' ? s.i===ss.length-2 && p.winner===s.actor && p.end==='forced' :
+        q.ending==='miss' && s.i===ss.length-1 && p.winner!==s.actor));
+}
+export const usesStroke = (q: Filter) => !!(q.film || q.annotated || q.actor || q.shot || q.target || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
+  q.minNet || q.maxNet || q.minHeight || q.maxHeight || q.fromZone || q.toZone || q.landing || q.line || q.minTempo || q.maxTempo);
+export function distance(p: Point, role: string = 'total') {
+  const event = p.row[8];
+  if (!event || event[3] == null || event[4] == null) return;
+  const [a,b] = [event[3], event[4]];
+  if (role === 'total') return a + b;
+  const first = role === 'server' ? !p.row[0] : role === 'receiver' ? !!p.row[0] : role === 'winner' ? !p.row[1] : !!p.row[1];
+  return first ? a : b;
+}
+export type Found = { p: Point; hits?: number[]; alternate?: boolean };
+// Traverse the very same items as the virtualized list. Keep siblings inside
+// a point and avoid allocating one entry per stroke for broad searches.
+export function queueStep(rows: Found[], row:number, anchor:number, shots:boolean, direction:1|-1) {
+  const current=rows[row];
+  if(!current)return;
+  if(shots) {
+    const targets=current.hits;
+    const next=targets ? (direction===1 ? targets.find(i=>i>anchor) : targets.slice().reverse().find(i=>i<anchor))
+      : anchor+direction;
+    if(next!==undefined && next>=0 && next<current.p.length) return {row,hit:next};
+  }
+  const dest=row+direction, entry=rows[dest];
+  if(!entry)return;
+  const hit=!shots?0:direction===1?entry.hits?.[0]??0:entry.hits?.at(-1)??entry.p.length-1;
+  return {row:dest,hit};
+}
+
+export function search(c: Catalog, data: Chart[], q: Filter) {
+  const out: Found[] = [];
+  const sv = ids(q.server,c), wp = ids(q.winner,c), wg = ids(q.gameWinner,c), actors = ids(q.actor,c);
+  const from = numeric(q.min) ?? 1, to = numeric(q.max) ?? Infinity;
+  const low = numeric(q.minSpeed) ?? 0, high = numeric(q.maxSpeed) ?? Infinity;
+  const scope = usesStroke(q);
+  const fromRun = numeric(q.minRun) ?? 0, toRun = numeric(q.maxRun) ?? Infinity;
+  for (const chart of data) {
+    for (const p of points(chart)) {
+      const { game, length, row, server, winner } = p;
+      if (!length || length < from || length > to || !any(q.set,game[0]) || !any(q.game,gameNumber(game))) continue;
+      if ((sv.length && !sv.includes(server)) || (wp.length && !wp.includes(winner))) continue;
+      const gameWinner = game[4] ? player(chart.m, game[4] - 1) : -1;
+      if (wg.length && !wg.includes(gameWinner)) continue;
+      if (q.gameType) {
+        const kind = game[3] ? 'breaker' : gameWinner < 0 ? 'open' : server === gameWinner ? 'hold' : 'break';
+        if (q.gameType === 'service' ? game[3] : q.gameType !== kind) continue;
+      }
+      if (!any(q.side,p.side) || !any(q.pressure,p.pressure) || !any(q.attempt,row[3]) || !any(q.score,row[2])) continue;
+      if (!any(q.serve,row[4][0]) || (q.fault && !row[7]?.includes(q.fault))) continue;
+      if ((q.minSpeed || q.maxSpeed) && (!row[5] || row[5] < low || row[5] > high)) continue;
+      const feed = row[8];
+      if (!any(q.width,feed?.[0] ?? '') || !any(q.serveDepth,feed?.[1] ?? '') || !any(q.trackedReturn,feed?.[2] ?? '')) continue;
+      if (q.minRun || q.maxRun || q.moved) {
+        const metres = distance(p,q.moved);
+        if (metres == null || metres < fromRun || metres > toRun) continue;
+      }
+      // A timestamp filter and a recording type must match the SAME source.
+      // Preserve a match-level source query when no timestamp is requested.
+      const recording = q.source && !['chart','video'].includes(q.source) ? q.source : '';
+      const satisfies = (cue: typeof row[6]) => !!cue && (!q.cue || q.cue==='yes' || cue[2]===q.cue) &&
+        (!recording || movieFor(chart.m, cue)?.sourceType===recording);
+      const alternate = !!row[12] && !satisfies(row[6]) && satisfies(row[12]);
+      if (q.cue && !alternate && !satisfies(row[6])) continue;
+      if (q.positions && !row[10] || !any(q.spin,row[11]?.[1]??'') || !inRange(row[11]?.[0],q.minSpin,q.maxSpin))continue;
+      if (q.outcome && !outcome(p,q.outcome)) continue;
+      let hits: number[] | undefined;
+      if (q.return || q.third || q.fourth || q.miss || q.depth || scope) {
+        const ss = strokes(p);
+        if (!kind(ss[1],q.return) || !kind(ss[2],q.third) || !kind(ss[3],q.fourth) || !any(q.miss,ss.at(-1)?.miss ?? '') || !any(q.depth,ss[1]?.depth ?? '')) continue;
+        if (scope) {
+          hits = ss.filter(s => shotMatch(ss,q,actors,s,p)).map(s => s.i);
+          if (!hits.length) continue;
+        }
+      }
+      // Point-level filters anchor the shot view to their decisive stroke.
+      // Explicit stroke clauses take precedence and can describe earlier setup shots.
+      if (!hits) {
+        if (q.outcome || q.miss) hits=[length-1];
+        else if (q.fourth) hits=[3];
+        else if (q.third) hits=[2];
+        else if (q.return || q.depth || q.trackedReturn) hits=length>1?[1]:undefined;
+        else if (q.serve || q.attempt || q.fault || q.minSpeed || q.maxSpeed || q.spin ||
+          q.minSpin || q.maxSpin || q.width || q.serveDepth) hits=[0];
+      }
+      out.push(alternate ? {p,hits,alternate} : {p,hits});
+    }
+  }
+  return out;
+}
+
+export function byPair(c:Catalog,q:Filter) {
+  const a=ids(q.players,c),b=ids(q.opponents,c);
+  if (a.length!==1 || b.length!==1 || a[0]===b[0] || a[0]<0 || b[0]<0) return;
+  const record=c.rivalries.find(([x,y])=>(x===a[0]&&y===b[0])||(x===b[0]&&y===a[0]));
+  if (!record) return;
+  return { a:a[0], b:b[0], playable:record[4],
+    wins:record[record[0]===a[0]?2:3], losses:record[record[0]===a[0]?3:2],
+    meetings:c.history?.filter(([x,y])=>(x===a[0]&&y===b[0])||(x===b[0]&&y===a[0]))??[] };
+}
+
+export type Slice = { start: number; size: number };
+export function groups(rows: Found[], mode: 'match' | 'game') {
+  const ranges: Slice[] = [];
+  rows.forEach(({ p }, i) => {
+    const prev = rows[i - 1]?.p;
+    if (prev?.chart.m !== p.chart.m || mode === 'game' && prev.game !== p.game) ranges.push({ start: i, size: 1 });
+    else ranges[ranges.length - 1].size++;
+  });
+  return ranges;
+}
+export type Pane = 'matches' | 'games' | 'points' | 'shots';
+export const pointId = (p: Point) => p.chart.m.key + '.' + p.n;
+export const defaultPane = (q: Filter): Pane => q.match || !matchOnly(q) ? 'points' : 'matches';
+export function readLink() {
+  const params = new URLSearchParams(location.search);
+  const q: Filter = {};
+  for (const k of filterKeys) {
+    const s = params.get(k)?.trim();
+    if (s && s.length <= 512) q[k] = s;
+  }
+  const pane = params.get('pane') as Pane;
+  return { q, pane: ['matches','games','points','shots'].includes(pane) ? pane : defaultPane(q),
+    point: params.get('point') ?? '', hit: /^\d{1,3}$/.test(params.get('hit') ?? '') ? Number(params.get('hit')) - 1 : -1, view: params.get('view') ?? '' };
+}
+export function studyUrl(q: Filter, pane: Pane, p?: Point, hit?: number, view?: string) {
+  const params = new URLSearchParams({ study: '1' });
+  for (const k of filterKeys) if (q[k]) params.set(k, q[k]!);
+  params.set('pane',pane);
+  if (p) params.set('point',pointId(p));
+  if (hit !== undefined && hit >= 0) params.set('hit', String(hit + 1));
+  if (view) params.set('view',view);
+  return location.pathname + '?' + params;
+}
+export function filterForMatch(q: Filter, m: Match): Filter {
+  return { ...q, match: m.key, game: undefined, set: undefined };
+}

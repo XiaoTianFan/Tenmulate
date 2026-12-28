@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
+import { videoUrl, gameNumber, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
+import { groups, search, filterMatches, queueStep } from '../src/match-replay/library/search';
+import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
+import { studyFile } from '../src/match-replay/library/studyFile';
+
+const sample: Match = {
+  key:'20000101-M-Example-F-A_B-C_D', a:0,b:1, event:'Example', surface:'Clay', round:'F', winner:1, by:'Fixture', result:'RET',
+  part:0, games:2, ready:5, points:6, shots:16, speeds:1, cues:2,
+  video:{ id:'aaaaaaaaaaa', title:'Fixture', channel:'Fixture', sourceType:'condensed', seconds:18 },
+};
+const games: Game[] = [
+  [1,1,0,0,1,[
+    [0,0,'0-0',1,'4*',170,[0,222,'anchor']],
+    [0,0,'15-0',2,'6b28f1*',0,[222,650,'score'],'4w'],
+    [0,1,'30-0',1,'5f29s3b1v2n#'],
+    [0,0,'30-15',1,'4+b1v3*'],
+    [0,0,'40-15',0,''],
+  ]],
+  [2,0,0,0,0,[[1,0,'30-40',2,'6b39b3f1*',0,null,'6n']]],
+];
+const chart: Chart = { i:0, m:sample, games };
+const catalog: Catalog = {
+  schema:'court-study/1', edition:'a100000000',date:'2000-01-01',totals:{matches:1},
+  players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
+};
+const rows=Array.from(points(chart));
+describe('Chart selection',()=>{
+  it('uses the source clock and keeps archive identifiers in one path segment',()=>{
+    const fixture:Match={...sample,video:{...sample.video!,id:'example.record-1',provider:'archive'},constructed:'broadcast'};
+    expect(videoUrl(fixture,[1222,1270,'score'])).toBe('https://archive.org/details/example.record-1?start=12');
+    expect(videoUrl(sample,[1222,1270,'score'])).toBe('https://www.youtube.com/watch?v=aaaaaaaaaaa&t=12s');
+    for (const id of ['a/../b','a..b','bad?x=1','bad#link','bad%2fid','https://example.com/']) {
+      const broken={...fixture,video:{...fixture.video!,id}};
+      expect(videoUrl(broken)).toBeUndefined();
+      expect(()=>validateIndex({...catalog,matches:[broken]})).toThrow();
+    }
+  });
+  it('keeps independent clocks for multi-part recordings, including the public match file',()=>{
+    const part=(page:number):NonNullable<Match['video']>=>({...sample.video!,id:'BV1abcDEF234',provider:'bilibili',page});
+    const m:Match={...sample,video:part(1),alternateVideo:part(2),otherVideos:[part(3)],cues:3};
+    const gs=structuredClone(games);
+    gs[0][5][1][6]=[0,504,'score',1];
+    gs[0][5][2][6]=[101,700,'score',2];
+    validateIndex({...catalog,matches:[m]});
+    validateGames(m,gs);
+    expect(videoUrl(m,gs[0][5][2][6])).toBe('https://www.bilibili.com/video/BV1abcDEF234/?p=3&t=1');
+    expect(studyFile(catalog,{...chart,m,games:gs}).points[1].source?.url).toContain('/?p=2&t=0');
+    for (const v of [part(0),part(2.4),{...part(1),id:'BV1a/../bad!'}]) {
+      expect(videoUrl({...m,video:v})).toBeUndefined();
+      expect(()=>validateIndex({...catalog,matches:[{...m,otherVideos:[v]}]})).toThrow();
+    }
+    gs[0][5][2][6]=[101,700,'score',1];
+    expect(()=>validateGames(m,gs)).toThrow();
+    gs[0][5][2][6]=[101,700,'score',99];
+    expect(()=>validateGames(m,gs)).toThrow();
+  });
+  it('uses a second broadcast only where its own clock satisfies the query',()=>{
+    const alt:Match={...sample,alternateVideo:{...sample.video!,provider:'archive',id:'fixture-pair',sourceType:'broadcast'}};
+    const gs=structuredClone(games);
+    gs[0][5][1][12]=[800,1200,'clock',1];
+    const data=[{...chart,m:alt,games:gs}];
+    validateGames(alt,gs);
+    expect(()=>validateGames(sample,gs)).toThrow();
+    expect(search(catalog,data,{source:'broadcast',cue:'score'})).toHaveLength(0);
+    const hits=search(catalog,data,{source:'broadcast',cue:'clock'});
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({alternate:true,p:{n:2}});
+    expect(search(catalog,data,{cue:'yes'})).toHaveLength(2);
+    expect(videoUrl(alt,hits[0].p.row[12])).toBe('https://archive.org/details/fixture-pair?start=8');
+  });
+  it('keeps selected footage available to a pair without biasing broad tactic searches',()=>{
+    const excerpt:Match={...sample,key:'20000102-M-Example-F-A_B-C_D',excerpt:true,sparse:true,result:'7-6(4) 4-6 6-4'};
+    const withExcerpt={...catalog,matches:[sample,excerpt]};
+    expect(filterMatches(withExcerpt,{max:'4'})).toEqual([0]);
+    expect(filterMatches(withExcerpt,{max:'4',coverage:'all'})).toEqual([0,1]);
+    expect(filterMatches(withExcerpt,{max:'4',coverage:'selected'})).toEqual([1]);
+    expect(filterMatches(withExcerpt,{max:'4',players:'a-b',opponents:'c-d'})).toEqual([0,1]);
+    expect(filterMatches(withExcerpt,{max:'4',match:excerpt.key})).toEqual([1]);
+    expect(filterMatches(withExcerpt,{coverage:'charts'})).toEqual([0]);
+    const sparse:Chart={...chart,m:excerpt,games:[
+      [1,6,6,1,2,[[1,1,'3-2',1,'4*']]],
+      [2,1,2,0,1,[[0,0,'15-0',1,'4*'],[0,0,'40-15',1,'6*']]],
+    ]};
+    expect(Array.from(points(sparse),p=>p.side)).toEqual(['ad','ad','deuce']);
+    expect(setsAt(sparse,sparse.games[1])).toEqual([0,1]);
+  });
+  it('plays all selected strokes in list order and steps back across points',()=>{
+    const q=[{p:rows[1],hits:[0,2]},{p:rows[2]}];
+    expect(queueStep(q,0,0,true,-1)).toBeUndefined();
+    expect(queueStep(q,0,0,true,1)).toEqual({row:0,hit:2});
+    expect(queueStep(q,0,2,true,1)).toEqual({row:1,hit:0});
+    expect(queueStep(q,1,0,true,-1)).toEqual({row:0,hit:2});
+    expect(queueStep(q,1,0,true,1)).toEqual({row:1,hit:1});
+    expect(queueStep(q,1,4,true,1)).toBeUndefined();
+    expect(queueStep(q,0,0,false,1)).toEqual({row:1,hit:0});
+    const p=rows[0], a=sequence(p,0);
+    expect(model(p,0,a,true).frameAt(0,1.6,false).radarKph).toBeUndefined();
+    expect(model(p,0,a).frameAt(0,1.6,false).radarKph).toBe(170);
+  });
+  it('validates the collection and rejects mismatched ranges, keys and totals',()=>{
+    expect(validateIndex(catalog)).toBe(catalog);
+    expect(validateGames(sample,games)).toBe(games);
+    expect(()=>validateGames({...sample,ready:6},games)).toThrow();
+    expect(()=>validateGames({...sample,video:{...sample.video!,seconds:3}},games)).toThrow();
+    expect(()=>validateIndex({...catalog,matches:[{...sample,key:'../other'}]})).toThrow();
+  });
+  it('treats the two groups as an unordered cross, including player zero',()=>{
+    expect(filterMatches(catalog,{players:'c-d,e-f',opponents:'a-b'})).toEqual([0]);
+    expect(filterMatches(catalog,{players:'c-d,a-b',opponents:'e-f'})).toEqual([]);
+    expect(filterMatches(catalog,{players:'a-b',opponents:'a-b'})).toEqual([]);
+    expect(filterMatches(catalog,{champion:'a-b'})).toEqual([]);
+  });
+  it('keeps the server, winning player and the hitter of an error distinct',()=>{
+    const data=[chart];
+    expect(search(catalog,data,{winner:'a-b',outcome:'fhWinner',max:'4'}).map(v=>v.p.n)).toEqual([2,6]);
+    expect(search(catalog,data,{server:'a-b',outcome:'fhWinner',max:'4'}).map(v=>v.p.n)).toEqual([2]);
+    expect(search(catalog,data,{outcome:'forced',actor:'a-b',phase:'last',miss:'n',winner:'c-d'})).toHaveLength(1);
+    expect(search(catalog,data,{pressure:'break',attempt:'2',fault:'n',depth:'9'})).toHaveLength(1);
+    expect(search(catalog,data,{maxSpeed:'180'})).toHaveLength(1);
+    expect(search(catalog,data,{gameType:'hold'})).toHaveLength(4);
+  });
+  it('matches a reply only at the requested position immediately after the indexed shot',()=>{
+    const data=[chart];
+    const q={shot:'f',actor:'c-d',target:'2',reply:'s'};
+    const result=search(catalog,data,q);
+    expect(result.map(({p,hits})=>[p.n,hits])).toEqual([[3,[1]]]);
+    expect(search(catalog,data,{...q,reply:'b'})).toEqual([]);
+    expect(search(catalog,data,{shot:'volley',phase:'last',position:'net'})).toHaveLength(2);
+    expect(search(catalog,data,{serve:'6',return:'b',third:'f',cue:'yes'})).toHaveLength(1);
+  });
+  it('preserves gap numbering and normalizes the server-first score',()=>{
+    expect(sideScore(rows[5],0)).toBe('40');
+    expect(setsAt(chart,rows[5].game)).toEqual([1,0]);
+    expect(gameNumber(games[0])).toBe(2);
+    expect(groups(search(catalog,[chart],{}),'game')).toEqual([{ start:0,size:4 },{ start:4,size:1 }]);
+    const file=studyFile(catalog,chart);
+    expect(file.points[4]).toMatchObject({point:5,finish:'gap',hits:[],sequence:null});
+    expect(file.points[5]).toMatchObject({point:6,strokeCount:4});
+    expect(file.schema).toBe('tenmulate-tour/1');
+    expect(file.statistics[0].points.total).toBe(6);
+  });
+});
+describe('Chart-based court',()=>{
+  it('does not create a bounce before a volley, and holds the ball after hitting the net',()=>{
+    expect(sequence(rows[3],0).segments[1].bounce).toBeNull();
+    const arc=sequence(rows[2],0);
+    const net=arc.segments.at(-1)!;
+    expect(net.bounce).toBeNull();
+    const stop=model(rows[2],0,arc).frameAt(arc.duration*1000,1.7,true);
+    expect(stop.ball?.z).toBeLessThan(0);
+    expect(stop.motion).toBeNull();
+  });
+  it('mirrors every segment, connects contacts and keeps the camera deterministic on seeks',()=>{
+    for(const p of rows.filter(r=>r.length)){
+      const a=sequence(p,0), b=sequence(p,1);
+      expect(a.segments.length).toBe(strokes(p).length);
+      const reader=model(p,0,a);
+      for(const [i,s] of a.segments.entries()){
+        const other=b.segments[i];
+        const land=s.evaluate(s.duration);
+        expect(land.x).toBeCloseTo(-other.evaluate(other.duration).x);
+        expect(land.z).toBeCloseTo(-other.evaluate(other.duration).z);
+        if (i+1<p.length)expect(s.contact).toEqual(a.segments[i+1].hit);
+        const probe=s.start*1000+50;
+        const first=reader.frameAt(probe,1.6,true);
+        expect(first.ball).not.toBeNull();
+        reader.frameAt(0,1.6,false);
+        expect(reader.frameAt(probe,1.6,true)).toEqual(first);
+      }
+    }
+  });
+  it('selects venue eras and lets the caller override them',()=>{
+    const finals={...sample,event:'Tour Finals',surface:'Hard'};
+    const at=(year:number)=>suggestedCourt({...finals,key:year+sample.key.slice(4)});
+    expect([at(2008),at(2015),at(2024)]).toEqual(['petal-stadium','london-indoor','indoor-finals']);
+    const venue = (year: number, event: string) => suggestedCourt({...sample, event, key:year+sample.key.slice(4)});
+    expect(venue(2018,'Miami Masters')).toBe('island-arena');
+    expect(venue(2019,'Miami Masters')).toBe('canopy-arena');
+    expect(venue(2024,'Paris Masters')).toBe('paris-indoor');
+    expect(venue(2025,'Paris Masters')).not.toBe('paris-indoor');
+    expect(venue(2018,'Canada Masters')).toBe('maple-arena');
+    expect(venue(2019,'Canada Masters')).toBe('park-arena');
+    expect(venue(2021,'Canada Masters')).toBe('maple-arena');
+    expect(venue(2024,'Canada Masters')).toBe('park-arena');
+    expect(venue(2010,'Beijing')).not.toBe('diamond-stadium');
+    expect(venue(2011,'Beijing')).toBe('diamond-stadium');
+    expect(venue(2009,'Doha')).toBe('dune-arena');
+    expect(venue(2013,'Basel')).toBe('basel-indoor');
+    expect(venue(2010,'Dubai')).toBe('oasis-arena');
+    expect(suggestedCourt({...sample,event:'Rome Masters'})).toBe('roman-clay');
+    expect(suggestedCourt({...sample,event:'Wimbledon',surface:'Grass'})).toBe('grass-center-court');
+  });
+});

@@ -11,17 +11,18 @@ const ignore = () => {};
 
 /** Read the clock from the renderer, without re-publishing the shared court
  * lease or uploading geometry on each React transport update. */
-export const ReplayCourt = memo(function ReplayCourt({ timeline, offset, clock, guide, orbit, environment, listener, renderer, onRigState }: {
+export const ReplayCourt = memo(function ReplayCourt({ timeline, offset, clock, guide, orbit, environment, listener, renderer, onRigState, ballOnly }: {
+  ballOnly?: boolean;
   environment: EnvironmentConfiguration; listener: RefObject<ReplayFrame['camera'] | null>;
   orbit?: RefObject<Orbit>; renderer: RefObject<ReplayRenderer | null>; onRigState: ReplayReader['onRigState'];
-  timeline: ReturnType<typeof reconstruct>; offset: number; clock: RefObject<number>; guide: boolean;
+  timeline: Pick<ReturnType<typeof reconstruct>, 'frameAt'>; offset: number; clock: RefObject<number>; guide: boolean;
 }) {
   const venue = courtId(environment);
-  const ribbon = useMemo(() => new ReplayGuide(), []);
+  const ribbon = useMemo(() => new ReplayGuide(ballOnly ? 0xd9fc57 : undefined), [ballOnly]);
   const reader = useMemo(() => {
     let lastMs = NaN, lastAspect = NaN, frame: ReplayFrame | null = null;
     let lastOrbit: Orbit | undefined;
-    return { guide: ribbon, renderer, onRigState, orbit: !!orbit, sample: (aspect: number) => {
+    return { guide: ribbon, ballOnly, renderer, onRigState, orbit: !!orbit, sample: (aspect: number) => {
       const ms = offset + clock.current;
       if (lastMs !== ms || lastAspect !== aspect || lastOrbit !== orbit?.current) {
         lastOrbit = orbit?.current;
@@ -32,7 +33,7 @@ export const ReplayCourt = memo(function ReplayCourt({ timeline, offset, clock, 
       }
       return frame;
     } };
-  }, [timeline, offset, clock, guide, ribbon, orbit, renderer, onRigState, listener, venue]);
+  }, [timeline, offset, clock, guide, ribbon, orbit, renderer, onRigState, listener, venue, ballOnly]);
   return <CourtViewport camera={camera} surface={courtMaterial(environment)} environment={environment} replay={reader}
     trajectory={null} showTrajectory={false} loopTrajectory={false} highContrastBall running={false} resetToken={0} onMetrics={ignore}/>;
 });

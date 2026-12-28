@@ -1,6 +1,6 @@
 import { StartPanel } from '../components/StartPanel';
-import { ArrowUpRight, FileUp, Play } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowUpRight, FileUp, Library, Play } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { MatchPackage } from '../../collaboration/match/decode.mjs';
 import { AppHeader, type AppRoute } from '../components/AppHeader';
 import { t } from '../i18n/locale';
@@ -17,6 +17,8 @@ import type { InitialReplay } from './agentPlan';
 import { retainReplay, transferFragment } from './session';
 import { openYM } from './ymTransfer';
 
+const TourLibrary = lazy(() => import('./library/TourLibrary'));
+const studying = () => new URLSearchParams(location.search).get('study') === '1' && location.hash !== transferFragment;
 export type Visit = {
   analysisName?: string; video?: Link;
   bundle: MatchPackage; source: ReplaySource; folder?: PointFolder; serial: number; cues?: LocalCues; initial?: InitialReplay;
@@ -31,6 +33,18 @@ export type VisitControls = {
 export function ReplayEntry({ active, onRoute, children }: {
   active: boolean; onRoute: (route: AppRoute) => void; children: (props: Visit & VisitControls) => ReactNode;
 }) {
+  const [study, setStudy] = useState(studying);
+  const [session,setSession] = useState(0);
+  useLayoutEffect(() => {
+    const sync = () => { setStudy(studying()); setSession(v => v+1); };
+    if (active) sync();
+    window.addEventListener('popstate',sync);
+    return () => window.removeEventListener('popstate',sync);
+  },[active]);
+  const toggleStudy = (open: boolean) => {
+    history.pushState(history.state,'',location.pathname + (open ? '?study=1' : ''));
+    setStudy(open);
+  };
   const [visit, setVisit] = useState<Visit | null>(null);
   const [transfer, setTransfer] = useState<'pending' | 'failed' | null>(() => location.hash === transferFragment ? 'pending' : null);
   const [demo, setDemo] = useState<'loading' | 'failed' | null>(null);
@@ -54,7 +68,7 @@ export function ReplayEntry({ active, onRoute, children }: {
     setDemo(null); setTransfer(null); setVisit(null); setUpload(manual ? dropped ?? {} : undefined);
   }, []);
   const occupied: Occupied = transfer === 'pending' ? 'transfer' : upload ? 'manual' :
-    visit?.source === 'demo' || demo === 'loading' ? 'demo' : visit ? 'manual' : null;
+    visit?.source === 'demo' || demo === 'loading' ? 'demo' : visit || study ? 'manual' : null;
   useLayoutEffect(() => {
     // Returning from another tool may resume a personal match, never
     // an example or a pending request to load one.
@@ -114,6 +128,9 @@ export function ReplayEntry({ active, onRoute, children }: {
     append: bundle => setVisit({ ...visit, bundle, cues: undefined, video: undefined, analysisName: undefined,
       folder: bundle.data.coverage === 'whole-match' ? undefined : visit.folder }) });
   if (!active) return null;
+  if (study && !transfer && !demo && !agent && !upload) return <Suspense fallback={<main className="replay-shell"><AppHeader route="replay" onRoute={onRoute}/></main>}>
+    <TourLibrary key={session} onRoute={onRoute} exit={() => toggleStudy(false)}/>
+  </Suspense>;
   const busy = transfer === 'pending' || demo === 'loading' || agent === 'loading';
   return <main className="replay-shell replay-entry" onDragOver={event => {
     if (event.dataTransfer.types.includes('Files')) event.preventDefault();
@@ -140,6 +157,9 @@ export function ReplayEntry({ active, onRoute, children }: {
         {agent === 'failed' && <p role="alert">{t('Agent import failed. No match was opened.')}</p>}
         <button type="button" className="start-primary" onClick={() => clear(true)}>
           <FileUp size={22}/><strong>{t('Upload JSON')}</strong><ArrowUpRight size={20}/>
+        </button>
+        <button type="button" onClick={() => toggleStudy(true)}>
+          <Library size={21}/><strong>{t('Tour library')}</strong><ArrowUpRight size={20}/>
         </button>
         <button type="button" aria-label={t('Open demo')} onClick={() => { setTransfer(null); setDemo('loading'); }}>
           <Play size={20}/><strong>{t('Open demo')}</strong>

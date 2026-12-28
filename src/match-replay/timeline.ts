@@ -20,9 +20,9 @@ import type { Alternative } from './alternative';
 import { ballAt, flightPath, knotPosition, lastAt, originalFlight, vec, type Flight } from './flight';
 
 export type ReplayFrame = {
-  timeSeconds: number;
-  /** Confirmed radar reading for this frame only. Never derived from the reconstructed flight. */
+  /** Optional published serve radar value, never derived from the guide. */
   radarKph?: number;
+  timeSeconds: number;
   projection?: boolean;
   repair?: Repair;
   postImpact?: boolean;

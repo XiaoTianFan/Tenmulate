@@ -1,8 +1,8 @@
 import type { ViewShot } from '../../collaboration/match/view.mjs';
 import { cameraLookAtCourtPoint, wrapCameraAngle } from '../domain/camera';
 import { airHallOrbitLimit } from '../domain/airHall';
-import { isArenaStyle } from '../domain/environment';
 import { COURT } from '../domain/court';
+import { isArenaStyle } from '../domain/environment';
 import type { CameraConfiguration } from '../engine/rendering/TennisScene';
 import { halls } from '../engine/rendering/venueSections';
 import type { ReplayCourtId } from './replayEnvironment';

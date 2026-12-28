@@ -1,0 +1,82 @@
+import { studyOrigin, type Catalog, type Chart } from './catalog';
+import { points, strokes, player, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
+import { suggestedCourt } from './flight';
+import { observed, elapsed, fromFilm, annotation } from './measure';
+
+// A tour record can contain measured events but has no local recording
+// identity or player skeletons. Never promote interpolated paths to observations.
+export function studyFile(c: Catalog, chart: Chart) {
+  const { m } = chart;
+  const name = (id:number) => c.players[id];
+  const rows = Array.from(points(chart), p => {
+    const g = p.game, r = p.row;
+    const trace = r[9];
+    const hits = strokes(p).map(s => ({
+      marks:observed(p,s.i), timing:elapsed(p,s.i) ?? null,
+      filmEstimate:fromFilm(p,s.i), annotation:annotation(p,s.i),
+      index:s.i+1, player:name(s.actor), code:s.raw, kind:s.kind, target:s.target || null,
+      depth:s.depth || null, approach:s.approach, error:s.miss || null,
+      netPosition:s.raw.includes('-') ? true : s.raw.includes('=') ? false : null,
+    }));
+    return {
+      point:p.n, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
+      scoreBefore:[sideScore(p,m.a),sideScore(p,m.b)], server:name(p.server), winner:name(p.winner),
+      serveSide:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
+      serveAttempt:r[3] || null, firstFault:r[7] || null, serveKph:r[5] || null,
+      service:{type:r[11]?.[1]??null,rpm:r[11]?.[0]??null,
+        speedSource:r[5]?(m.constructed==='broadcast' && m.speedSource==='mph'?'broadcastMPH':m.annotation==='lim'?'broadcastKMH':r[11]?.[2]?'tracking':m.speedSource==='mph'?'tournamentMPH':'tournamentKMH'):null},
+      tournamentRecord:r[8] ? {
+        serveWidth:r[8][0], serveDepth:r[8][1], returnDepth:r[8][2],
+        metresRun:r[8].slice(3,5), rallyCount:r[8][5], matchClockSeconds:r[8][6],
+      } : null,
+      finish:p.end, strokeCount:p.length || null, sequence:r[4] || null, hits,
+      clip:trace?{startFrame:trace[0],endExclusive:trace[1],fps:m.videoFps,serverEnd:trace[4]?'far':'near'}:null,
+      additionalSource:r[12]?{startSeconds:r[12][0]/100,endSeconds:r[12][1]/100,method:r[12][2],url:videoUrl(m,r[12])}:null,
+      source:r[6] ? { startSeconds:r[6][0]/100, endSeconds:r[6][1]/100, method:r[6][2], url:videoUrl(m,r[6]) } : null,
+    };
+  });
+  const statistics = [m.a,m.b].map(id=>{
+    const player = name(id), tally = (rowsToCount: typeof rows) => ({
+      won:rowsToCount.filter(p=>p.winner===player).length, total:rowsToCount.length,
+    });
+    const served = rows.filter(p=>p.server===player), returned = rows.filter(p=>p.server!==player);
+    return {
+      player, points:tally(rows), onServe:tally(served), returning:tally(returned),
+      firstServe:tally(served.filter(p=>p.serveAttempt===1)), secondServe:tally(served.filter(p=>p.serveAttempt===2)),
+      shortPoints:tally(rows.filter(p=>p.strokeCount && p.strokeCount<=4)),
+      breakPointsSaved:tally(served.filter(p=>p.situation==='break')),
+      breakPointsConverted:tally(returned.filter(p=>p.situation==='break')),
+      finishes:Object.fromEntries(['ace','winner','forced','unforced','unreturned','double','error'].map(k=>[k,
+        rows.filter(p=>p.finish===k && p.hits.at(-1)?.player===player).length])),
+    };
+  });
+  return {
+    schema:'tenmulate-tour/1', replayPath:'/match-replay?study=1&match='+m.key, manualSource:m.annotation??null, edition:c.edition, chartKey:m.key, recordType:m.constructed??'chart', event:m.event, round:m.round, surface:m.surface,
+    suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
+    coverage:{selections:!!m.excerpt,scoreComplete:!m.sparse,playable:m.ready,listed:m.points},
+    points:rows, statistics, charter:m.by, sources:{...c.sources, crossCheck:m.crossCheck??null, chart:recordUrl(m), video:m.video ? {...m.video,url:videoUrl(m)} : null,
+      ...(m.otherVideos ? {otherVideos:m.otherVideos.map(video=>({...video,url:videoUrl({...m,video})}))} : {}),
+      alternateVideo:m.alternateVideo ? {...m.alternateVideo,url:videoUrl({...m,video:m.alternateVideo})} : null,
+      frameVideo:m.frameVideo?{...m.frameVideo,url:videoUrl(m,[0,1,'frames'])}:null,
+      trackingId:m.tracking??null, courtName:m.venue??null, radarFile:m.slam ?? null, data:studyOrigin+'/v1-'+c.edition+'/index.json'},
+    notes:[
+      ...(m.excerpt?['Selected rallies only. Shot totals and patterns are not representative of a match.',...(m.sparse?['Point numbers index the selections. Statistics cover only these examples.']:[])]:[]),
+      ...(m.constructed==='broadcast'?['Charted from the linked broadcast. Contact frames and targets are estimates. A missing point may be present in the score but absent from the footage.']:[]),
+      'Match and point scores use player order except resultWinnerFirst. Shot 1 is the final service attempt. A gap does not have an invented stroke.',
+      'Targets 4/5/6 are wide/body/T. 1/2/3 are right-handed forehand/middle/backhand. Depth 7/8/9 means short/mid/deep.',
+      'Tournament distance uses player order. Width W/BW/B/BC/C means wide through body to center. CTL means close to line. D means deep. Tournament rally count and elapsed clock are separate from shot count and film time.',
+      'Statistics count every known result. Finishes identify the last hitter. * winner, # forced miss, @ unforced miss, ? error not classified. q = unknown stroke. Target 0 = unknown serve direction.',
+      'Timing uses absolute source frames and seconds relative to the first serve contact of the playable sequence. FPS = numerator/denominator. Bounce and reply intervals are relative to that shot. Score and clock windows are approximate.',
+      'Marks use metres from court centre, +Z from server to receiver, +X to server’s left. Margin estimates ball centre height above nominal tape. Marks contain no rendered or inferred coordinates.',
+      'Film estimates are separate, rounded to 0.5 m, with the same axes. Stance is a player location, not a ball contact. Null depth means cropped feet or a serve. Bounce support counts agreeing image samples. No implied line calls.',
+      'Annotation fields are manually charted on broadcast video, quarter-metre bins. Opponent and hitter location are player positions, distinct from ball contact. Intervals are approximate milliseconds between contacts. See manualNotes and manualRepairs for provenance.',
+      'Modelled cameras and paths are illustrative. Missing measurements are null or absent. The library player looks up this match by key in the online edition.',
+    ],
+  };
+}
+export function download(name: string, data: string, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([data],{type}));
+  const link = document.createElement('a');
+  link.href=url; link.download=name; link.click();
+  window.setTimeout(()=>URL.revokeObjectURL(url),15000);
+}

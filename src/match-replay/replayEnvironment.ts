@@ -8,7 +8,7 @@ export {
 } from '../domain/venueSelection';
 
 // Stable, human-readable agent choices. Old saved court IDs remain local.
-export const renderVenues = ['practice-hall-1', 'practice-hall-2', ...arenaStyles, ...VENUE_IDS] as const;
+export const renderVenues = ['practice-hall-1', 'practice-hall-2', ...VENUE_IDS, ...arenaStyles] as const;
 export type RenderVenue = typeof renderVenues[number];
 export function renderVenueId(requested: RenderVenue): ReplayCourtId {
   return requested === 'practice-hall-1' ? 'paris' : requested === 'practice-hall-2' ? 'air-hall' : requested;

@@ -1,0 +1,164 @@
+import { useState } from 'react';
+import { Check, ChevronDown, RotateCcw, X } from 'lucide-react';
+import type { Catalog } from './catalog';
+import { shortName, slug } from './chart';
+import { courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
+import { pattern, patterns, type Key, type Filter } from './search';
+
+type Option = [string,string];
+const nameOptions = (c: Catalog): Option[] => c.players.map(p => [slug(p),p]);
+const options = (labels: Labels): Option[] => Object.keys(labels).map(v => [v,label(labels,v)]);
+const numbers = (n: number, start = 1) => Array.from({length:n},(_,i) => String(i+start));
+const scores = ['0','15','30','40'].flatMap(s => ['0','15','30','40'].map(r => s+'-'+r)).concat(['AD-40','40-AD']);
+const pairs = (values: string[]): Option[] => values.map(v => [v,v]);
+const values = (c: Catalog, key: 'surface' | 'event' | 'round' | 'year') =>
+  [...new Set(c.matches.map(m => key === 'year' ? m.key.slice(0,4) : m[key]))].sort();
+
+export function PlayerPicker({ c, value, onChange, title }: {
+  c: Catalog; value?: string; onChange: (v:string) => void; title: string;
+}) {
+  const selected = (value || '').split(',').filter(Boolean);
+  const [open,setOpen] = useState(false);
+  const names = c.players.filter(p=>selected.includes(slug(p))).map(shortName);
+  return <div className="tour-multiple">
+    <button type="button" aria-label={title} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <span>{names.length ? names.join(', ') : say('Any','不限')}</span><ChevronDown size={16}/>
+    </button>
+    {open && <div className="tour-choices">
+      <button type="button" onClick={() => { onChange(''); setOpen(false); }}>{say('Any','不限')}</button>
+      {nameOptions(c).map(([id,n]) => <label key={id}>
+        <input type="checkbox" checked={selected.includes(id)} onChange={e =>
+          onChange((e.target.checked ? [...selected,id] : selected.filter(k=>k!==id)).join(','))}/>{n}
+      </label>)}
+      <button type="button" onClick={() => setOpen(false)}>{say('Done','完成')}</button>
+    </div>}
+  </div>;
+}
+
+export function FiltersPanel({ c, q, apply, close }: {
+  c: Catalog; q: Filter; apply: (q: Filter) => void; close: () => void;
+}) {
+  const [draft,update] = useState(q);
+  const set = (key: Key,v: string) => update(d => {
+    const next = {...d,[key]: v || undefined};
+    if (['players','opponents','surface','event','year','round','champion','source','coverage'].includes(key)) next.match = undefined;
+    return next;
+  });
+  const select = (k: Key,title: string,opts: Option[]) => <label>{title}
+    <select value={draft[k] ?? ''} onChange={e=>set(k,e.target.value)}>
+      <option value="">{k==='coverage'?say('Auto','自动'):say('Any','不限')}</option>
+      {opts.map(([key,v])=><option value={key} key={key}>{v}</option>)}
+    </select>
+  </label>;
+  const numeric = (k: Key,title: string,max: number,min=1) => <label>{title}
+    <input type="number" inputMode="numeric" min={min} max={max} placeholder="—" value={draft[k] || ''} onChange={e=>set(k,e.target.value)}/>
+  </label>;
+  const multi = (k: Key,title:string) => <div className="tour-multi-field">{title}
+    <PlayerPicker c={c} title={title} value={draft[k]} onChange={v => set(k,v)}/></div>;
+  const invalid = [['min','max'],['minSpeed','maxSpeed'],['minRun','maxRun'],['minSpin','maxSpin'],['minTempo','maxTempo'],['minNet','maxNet'],['minHeight','maxHeight']].some(([a,b]) => Number(draft[a as Key]) > Number(draft[b as Key]));
+  const shots = options(types), returns = shots.filter(([k])=>k!=='serve');
+  const has = (...keys:Key[]) => keys.some(k=>draft[k]);
+  const scored = has('year','event','round','champion','set','game','gameType','gameWinner','score','pressure','source','coverage','cue');
+  return <form className="tour-filters" onSubmit={e => { e.preventDefault(); if(!invalid) apply(draft); }}>
+    <header><h2>{say('Filters','筛选')}</h2><button type="button" onClick={close} aria-label={say('Close','关闭')}><X/></button></header>
+    <section>
+      {draft.match && <button type="button" className="tour-limit" onClick={()=>set('match','')}>
+        {say('Within selected match','仅限当前比赛')} <X size={16}/></button>}
+      <div className="tour-templates">
+        {patterns.map(([en,zh,part])=><button type="button" key={en}
+          aria-pressed={Object.entries(part).every(([k,v])=>draft[k as Key]===v)}
+          onClick={()=>update(pattern(draft,part))}>{say(en,zh)}</button>)}
+      </div>
+      <fieldset>
+        {multi('players',say('Players','球员'))}{multi('opponents',say('Opponents','对手'))}
+        {multi('server',say('Point server','本分发球方'))}{multi('winner',say('Point won by','得分方'))}
+        {select('outcome',say('Finish','结束方式'),options(results).filter(([v])=>v!=='gap'))}
+        {select('surface',say('Surface','场地'),options(courts))}
+        {numeric('min',say('Min shots','最少拍数'),250)}{numeric('max',say('Max shots','最多拍数'),250)}
+      </fieldset>
+      <p>{say('The live serve counts as shot 1. A first fault is separate.','有效发球记作第 1 拍，一发失误另计。')}</p>
+      <details open={scored}>
+        <summary>{say('Match, game & score','比赛、局与比分')}</summary>
+        <fieldset>
+          {select('event',say('Event','赛事'),values(c,'event').map(v=>[v,tournament(v)]))}
+          {select('year',say('Year','年份'),pairs(values(c,'year').reverse()))}
+          {select('round',say('Round','轮次'),options(rounds))}
+          {select('champion',say('Match won by','比赛胜者'),nameOptions(c))}
+          {numeric('set',say('Set','第几盘'),5)}{numeric('game',say('Game in set','盘内局序'),200)}
+          {select('gameType',say('Game type','局类型'),options({service:['Service games only','发球局（不含抢七）'],hold:['Hold','保发'],break:['Break','破发'],breaker:['Tiebreak','抢七']}))}
+          {select('gameWinner',say('Game won by','该局胜者'),nameOptions(c))}
+          {select('pressure',say('Situation','关键分'),options({break:['Break point','破发点'],hold:['Server game point','发球方局点'],even:['Deuce','平分'],breaker:['Tiebreak','抢七']}))}
+          {select('score',say('Server score first','比分（发球方在前）'),pairs(scores))}
+          {select('coverage',say('Coverage','记录范围'),[
+            ['charts',say('Match charts','逐拍比赛')],['selected',say('Selections only','仅选分')],['all',say('Include selections','含选分')],
+          ])}
+          {select('source',say('Match source','比赛来源'),options(sources))}
+          {select('cue',say('Point footage','得分片段'),options({yes:['Any timestamp','有时间码'],...cueNames}))}
+        </fieldset>
+      </details>
+      <details open={has('side','attempt','serve','fault','minSpeed','maxSpeed','return','depth','third','fourth','miss')}><summary>{say('First four shots','前四拍')}</summary>
+        <fieldset>
+          {select('side',say('Serve side','发球区'),options({deuce:['Deuce court','平分区'],ad:['Ad court','占先区']}))}
+          {select('attempt',say('Serve number','发球次序'),options({1:['First serve','一发'],2:['Second serve','二发']}))}
+          {select('serve',say('Serve target','发球方向'),options(serves))}
+          {select('fault',say('First fault','一发失误'),options(misses))}
+          {numeric('minSpeed',say('Min km/h','最低时速 km/h'),300)}{numeric('maxSpeed',say('Max km/h','最高时速 km/h'),300)}
+          {select('return',say('Return','接发'),returns)}{select('depth',say('Return depth','接发深度'),options(depths))}
+          {select('third',say('Serve +1','第三拍'),returns)}{select('fourth',say('Return +1','第四拍'),returns)}
+        </fieldset>
+      </details>
+      <details open={has('actor','shot','target','phase','position','reply','miss','prior','follow','change','ending')}><summary>{say('Stroke & immediate reply','击球与紧接的回球')}</summary>
+        <fieldset>
+          {multi('actor',say('Hitter','击球人'))}{select('shot',say('Stroke','技术'),shots)}
+          {select('target',say('Direction','方向'),options({...targets,...serves}))}
+          {select('phase',say('Shot in point','拍序'),options({1:['Serve','发球'],2:['Return','接发'],3:['Serve +1','第三拍'],4:['Return +1','第四拍'],rally:['Shot 3 onwards','第三拍起'],last:['Last shot','最后一拍']}))}
+          {select('position',say('Court position','站位'),options({net:['At net','网前'],approach:['Approach','上网'],baseline:['Non-net stroke','非网前击球']}))}
+          {select('prior',say('Incoming stroke','对手来球'),shots)}
+          {select('reply',say('Reply','对手下一拍'),returns)}
+          {select('follow',say('Own follow-up','本方再下一拍'),returns)}
+          {select('change',say('Own prior target','对比本方上次击球'),options({repeat:['Same lane','同一方向'],switch:['Changed lane','变线']}))}
+          {select('ending',say('Hitter result','击球结果'),options({win:['Won point','赢下该分'],lose:['Lost point','输掉该分'],finish:['Won on this shot','本拍直接得分'],force:['Forced a miss','迫使对手失误'],miss:['Missed this shot','本拍失误']}))}
+          {select('miss',say('Final miss','末拍失误'),options(misses))}
+        </fieldset>
+        <p>{say('Conditions apply to one stroke. Directions use a right-handed receiver as reference.','这些条件须由同一拍满足。方向按右手接球人标注。')}</p>
+      </details>
+      <details open={has('positions','film','annotated','fromZone','toZone','landing','line','minNet','maxNet','minHeight','maxHeight','minTempo','maxTempo')}>
+        <summary>{say('Shot location & timing','击球位置与节奏')}</summary>
+        <fieldset>
+          {select('positions',say('Location data','空间记录'),options({yes:['Tracked points','含坐标的分']}))}
+          {select('line',say('Path across court','线路'),options(directions))}
+          {select('fromZone',say('Contact lane','触球区'),options(orientations))}
+          {select('toZone',say('Bounce lane','落点区'),options(orientations))}
+          {select('landing',say('Bounce depth','落点深度'),options(depthBands))}
+          {select('film',say('Film estimate','录像估算'),options({stance:['Hitter position','击球人站位'],bounce:['Ball bounce','球的落点']}))}
+          {select('annotated',say('Manual record','人工标注'),options({
+            contact:['Ball contact','球拍触球点'],bounce:['Landing','落点'],hitter:['Hitter position','击球方站位'],
+            receiver:['Receiver position','对手站位'],interval:['Time to reply','回击用时']}))}
+          {numeric('minHeight',say('Min contact · cm','触球高度下限 cm'),520,0)}
+          {numeric('maxHeight',say('Max contact · cm','触球高度上限 cm'),520,0)}
+          {numeric('minNet',say('Min over net · cm','过网余量下限 cm'),1900,0)}
+          {numeric('maxNet',say('Max over net · cm','过网余量上限 cm'),1900,0)}
+          {numeric('minTempo',say('Min to reply · ms','到回击至少 ms'),6000)}
+          {numeric('maxTempo',say('Max to reply · ms','到回击至多 ms'),6000)}
+        </fieldset>
+        <p>{say('Left and right face upcourt from the hitter. Net margin uses the ball centre. Tracked positions and film estimates come from different sources.','左右以击球人面向球网为准。过网余量按球心估算。追踪坐标与录像估算来自不同的比赛。')}</p>
+      </details>
+      <details open={has('spin','minSpin','maxSpin','width','serveDepth','trackedReturn','moved','minRun','maxRun')}><summary>{say('Tournament tracking','赛事追踪数据')}</summary>
+        <fieldset>
+          {select('spin',say('Serve type','发球类型'),options(serviceKinds))}
+          {select('width',say('Serve width','发球横向落点'),options(widths))}
+          {select('serveDepth',say('Serve depth','发球深度'),options(serveDepths))}
+          {select('trackedReturn',say('Tracked return','接发落点'),options(returnDepths))}
+          {numeric('minSpin',say('Min spin · rpm','最低转速 rpm'),6000)}
+          {numeric('maxSpin',say('Max spin · rpm','最高转速 rpm'),6000)}
+          {select('moved',say('Distance run by','跑动距离归属'),options({total:['Both combined','双方合计'],server:['Server','发球方'],receiver:['Receiver','接发方'],winner:['Point winner','得分方'],loser:['Point loser','失分方']}))}
+          {numeric('minRun',say('Min metres','最少米数'),500)}{numeric('maxRun',say('Max metres','最多米数'),500)}
+        </fieldset>
+        <p>{say('Only recorded points qualify. Distance defaults to both players combined.','仅统计有赛事记录的分，跑动距离默认为双方合计。')}</p>
+      </details>
+    </section>
+    {invalid && <p role="alert">{say('Minimum exceeds maximum.','最小值超过最大值。')}</p>}
+    <footer><button type="button" onClick={()=>update({})}><RotateCcw size={15}/>{say('Reset','重置')}</button>
+      <button type="submit" className="tour-primary" disabled={invalid}><Check size={17}/>{say('Show results','显示结果')}</button></footer>
+  </form>;
+}
