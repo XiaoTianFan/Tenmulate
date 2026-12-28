@@ -562,6 +562,14 @@ link, and a second reference never doubles a result. Regular charts and
 selected samples have distinct coverage rules. Game and match ranges group
 the qualifying points. The shot queue traverses individual hits in order.
 
+The match map lays out game slots from the set scores and recorded games.
+A bracketed match tiebreak takes one slot, and a retirement can leave a
+partial game. Missing slots never create a point. Counts use playable rows
+in the chart, the unique point numbers in the current query, or the rows
+with linked video. Opening a score keeps the match and queues the game from
+that point. Event and year select the venue before any colour overrides.
+Custom court selection always takes precedence.
+
 The timeline joins successive contacts and uses the same `ReplayCourt` as
 personal projects. Both rigs stay hidden. The court-end transform mirrors
 both horizontal axes. Tracked locations, manual chart marks, video estimates

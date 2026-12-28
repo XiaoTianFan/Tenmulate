@@ -9,7 +9,7 @@ import type { ReplayRenderer } from '../guide';
 import type { ReplayFrame } from '../timeline';
 import type { Catalog } from './catalog';
 import { gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
-import { courts, cueNames, endLabel, label, rounds, say, strokeLabel, tournament } from './labels';
+import { courts, cueNames, endLabel, label, stageName, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
 import { annotation, observed, elapsed, depthOf, fromFilm } from './measure';
 import { depthBands, serviceKinds, serves, targets, kinds } from './labels';
@@ -17,11 +17,16 @@ import { queueStep, type Found } from './search';
 
 const pad = (n:number) => String(n).padStart(2,'0');
 const elapsedText = (s:number) => pad(Math.floor(s/60)) + ':' + pad(Math.floor(s%60)) + '.' + Math.floor(s*10%10);
-function Score({ c,p }: { c:Catalog;p:Point }) {
+function Score({ c,p,open }: { c:Catalog;p:Point;open:()=>void }) {
   const m=p.chart.m, sets=setsAt(p.chart,p.game), chance=opportunity(p);
   const situation=chance?.match ? say('Match point','赛点') : chance ? say('Set point','盘点')
     : p.pressure==='decider' ? say('Deciding point','决胜分') : p.pressure==='break' ? say('Break point','破发点') : '';
   return <div className="tour-score">
+    <button onClick={open} aria-haspopup="dialog" title={say('Match map','盘局导航')}
+      aria-label={say('Match map','盘局导航')+' · '+p.game[0]+' / '+gameNumber(p.game)}>
+      {say('Set','盘')} {p.game[0]} · {say('Game','局')} {gameNumber(p.game)}
+      {m.excerpt&&say(' · Selected',' · 选分')}<ChevronRight size={14}/>
+    </button>
     {situation && <small>{situation}{chance ? ' · '+shortName(c.players[chance.player]) : ''}</small>}
     {[m.a,m.b].map((id,k)=><div key={id}>
       <strong>{shortName(c.players[id])}{p.server===id && <i aria-label={say('Server','发球方')}/>}</strong>
@@ -62,10 +67,10 @@ export type Cursor = { row:number; hit:number; nonce:number; play:boolean; lead?
 type PlayerProps = {
   blind:boolean; setBlind:(v:boolean)=>void; paused:boolean;
   c:Catalog; shots:boolean; results:Found[]; cursor:Cursor; select:(row:number, hit?:number, play?:boolean, lead?:boolean)=>void;
-  track:(hit:number)=>void; view:string; setView:(v:string)=>void; court:CourtId|null; configure:()=>void; sources:()=>void; stats:()=>void;
+  track:(hit:number)=>void; view:string; setView:(v:string)=>void; court:CourtId|null; configure:()=>void; sources:()=>void; stats:()=>void; map:()=>void;
   choices:(i:number)=>void; showList:()=>void; share:(index:number)=>void; expanded:boolean; expand:()=>void;
 };
-export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,select,track,view,setView,court,configure,sources,stats,choices,showList,share,expanded,expand }:PlayerProps) {
+export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,showList,share,expanded,expand }:PlayerProps) {
   const {row,hit,nonce,play,lead}=cursor;
   const found=results[row], p=found.p, m=p.chart.m;
   const orbit=view==='3d';
@@ -80,7 +85,7 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
   const venue=court ?? suggestedCourt(m);
   const env=useMemo(()=>{
     const env=switchCourt(venue);
-    if(!court && m.event==='Australian Open') return {...env,hardCourtColors:{court:'#15539b',runoff:'#378cc3'}};
+    if(!court && m.event==='Australian Open' && venue==='hard-open-arena') return {...env,hardCourtColors:{court:'#15539b',runoff:'#378cc3'}};
     if(!court && m.event==='US Open' && Number(m.key.slice(0,4)) < 2005)
       return {...env,hardCourtColors:{court:'#467864',runoff:'#508562'}};
     return env;
@@ -203,7 +208,7 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
     <header className="tour-heading">
       <button className="tour-mobile" onClick={action(showList)} aria-label={say('Browse','浏览')}><List size={22}/></button>
       <div><h1>{c.players[m.a]} <span>vs</span> {c.players[m.b]}</h1>
-        <p>{tournament(m.event)} {m.key.slice(0,4)} <i>/</i> {label(rounds,m.round)} <i>/</i> {label(courts,m.surface)}</p>
+        <p>{tournament(m.event)} {m.key.slice(0,4)} <i>/</i> {stageName(m.event,m.round)} <i>/</i> {label(courts,m.surface)}</p>
       </div>
       <button className="tour-stats-toggle" onClick={action(stats)} aria-label={say('Filtered stats','筛选统计')}><ChartNoAxesCombined size={19}/></button>
       <button onClick={()=>{if(!blind)setView('hitter');setBlind(!blind);}} aria-pressed={blind}
@@ -215,7 +220,7 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
       <ReplayCourt timeline={timeline} environment={env} clock={clock} offset={0} guide={guide&&!hidden} orbit={orbit?camera:undefined}
         listener={lens} renderer={renderer} ballOnly onRigState={onState}/>
       {orbit && <OrbitControls camera={camera} lens={lens}/>}
-      <Score c={c} p={p}/>
+      <Score c={c} p={p} open={action(map)}/>
       <button className="tour-badge" onClick={action(sources)}><Route size={18}/>{p.row[14]?say('Manual record','人工标注'):p.row[10]?say('Tracked marks','含追踪坐标'):p.row[13]?say('Film estimates','录像估算'):p.row[9]?say('Frame timing','按录像计时'):say('Modelled flight','模拟球路')}</button>
       {plan&&!hidden&&<Overhead seq={seq} active={active} p={p}/>}
       {guide && !hidden && <ShotFacts p={p} i={active}/>}

@@ -5,7 +5,8 @@ import { useLocale } from '../../i18n/locale';
 import type { CourtId } from '../../domain/venueSelection';
 import { loadCatalog, makeReader, type Catalog, type Chart } from './catalog';
 import { byPair, filterMatches, pointId, readLink, search, studyUrl, type Filter, type Pane, type Found, usesStroke } from './search';
-import { slug } from './chart';
+import { slug, type Point } from './chart';
+import { GameNavigator } from './GameNavigator';
 import { say } from './labels';
 import { FiltersPanel } from './FiltersPanel';
 import { ResultsRail } from './ResultsRail';
@@ -14,7 +15,7 @@ import { ChoicePanel, CourtPanel, History, Numbers, Overlay, Sources } from './S
 import './study.css';
 
 type Props = { onRoute: (route:AppRoute)=>void; exit: ()=>void };
-type Panel = 'choices' | 'history' | 'court' | 'filters' | 'source' | 'stats';
+type Panel = 'map' | 'choices' | 'history' | 'court' | 'filters' | 'source' | 'stats';
 function defaultEnd(q: Filter) {
   if(q.sequence)return 'hitter';
   const first=[q.actor,q.winner,q.server].find(v=>v&&!v.includes(','));
@@ -92,9 +93,9 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
     try{await navigator.clipboard.writeText(location.href);notify(say('Link copied','已复制链接'));}
     catch{notify(say('Copy the link in the address bar','请复制地址栏中的链接'));}
   };
-  function change(query:Filter, mode?:Pane, leavePrediction=false) {
+  function change(query:Filter, mode?:Pane, leavePrediction=false, at?:Point) {
     const current=Object.fromEntries(Object.entries(query).filter(([,v])=>!!v));
-    anchor.current='';setInitialHit(-1);
+    anchor.current=at?pointId(at):'';setInitialHit(-1);
     initialMode.current=mode??(current.sequence||usesStroke(current)?'shots':'points');
     if(leavePrediction)setRead(false);
     else if(read&&initialMode.current==='shots')initialMode.current='points';
@@ -123,7 +124,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         }}
         exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} history={()=>open('history')} filters={()=>open('filters')} stats={()=>open('stats')} source={()=>open('source')} hide={()=>show(false)}/>
       {p?<StudyPlayer c={c} blind={read} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
-        court={court} configure={()=>open('court')} showList={()=>show(true)} stats={()=>open('stats')}
+        court={court} configure={()=>open('court')} showList={()=>show(true)} stats={()=>open('stats')} map={()=>open('map')}
         choices={hit=>{focus(hit);open('choices');}} sources={()=>open('source')} share={share} expanded={expanded} expand={()=>expand(v=>!v)}/>:
         <div className="tour-empty">
           <h2>{pair?.playable===0?say('This pairing has results only.','此组合仅有赛果。'):say('No playable points match these conditions.','没有符合条件的可回放分。')}</h2>
@@ -133,7 +134,9 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         </div>}
     </>}
     {panel && <Overlay close={close}>
-      {panel==='history'&&pair?<History c={c} pair={pair} close={close} watch={i=>
+      {panel==='map'&&p?<GameNavigator c={c} p={p} rows={rows} q={q} blind={read} close={close}
+          watch={(query,at)=>{change(query,'points',false,at);setView(view);}}/>:
+        panel==='history'&&pair?<History c={c} pair={pair} close={close} watch={i=>
         change({players:q.players,opponents:q.opponents,match:c.matches[i].key},'points')}/>:
         panel==='filters'?<FiltersPanel c={c} q={q} apply={v=>change(v)} close={close}/>:
         panel==='choices'&&p?<ChoicePanel p={p} hit={pivot} c={c} reader={reader} close={close}

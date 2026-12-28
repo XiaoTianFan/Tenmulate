@@ -66,7 +66,7 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
       if(pane==='matches'){
         items.push(<button key={v.key} className="tour-match-result" aria-current={m===v} onClick={()=>withMatch(v.key)}>
           <div><b>{versus(v,c)}</b><small>{eventName(v)}</small>
-            <em>{v.excerpt?(v.sparse?say('Selected','选录'):v.ready+' / '+v.points):v.positions?say('Tracked','含坐标'):v.frames?say('Frame timing','原片计时'):label(sources,v.video?.sourceType??'chart')} · {quantity(size,'points')}</em></div><ChevronRight size={17}/></button>);
+            <em>{v.sparse?[...new Set(p.chart.games.filter(g=>g[5].some(t=>t[4])).map(g=>g[0]))].map(s=>say('S'+s,'第'+s+'盘')).join(' '):v.excerpt?v.ready+' / '+v.points:v.positions?say('Tracked','含坐标'):v.frames?say('Frame timing','原片计时'):label(sources,v.video?.sourceType??'chart')} · {quantity(size,'points')}{!!v.cues&&<span className="tour-footage-count">{say('Film','原片')} {v.cues}</span>}</em></div><ChevronRight size={17}/></button>);
       }else{
         const server=game[3]?say('Tiebreak','抢七'):shortName(c.players[p.server])+' '+say('serving','发球');
         items.push(<button className="tour-match-result" key={i} aria-current={focus?.game===game} onClick={()=>change({...query,match:v.key,set:String(game[0]),game:String(gameNumber(game))},'points')}>
@@ -89,7 +89,7 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
     }
     const s=shot===undefined?null:strokes(p)[shot];
     items.push(<button key={i} className="tour-result" aria-current={row===j&&(shot===undefined||shot===hit)} onClick={()=>select(j,shot??0)}>
-      <span>{upper(p.n)}</span>
+      <span className={p.row[6]?'tour-timed':''} title={p.row[6]?say('Timestamp available','可定位原片'):undefined}>{upper(p.n)}</span>
       <span>{s?'#'+(s.i+1):blind?'·':p.row[2].replace('-','–')}</span>
       <div><b>{shortName(c.players[s?.actor??(blind?p.server:p.winner)])}</b><small>{blind?s?say('Hitting','击球方'):say('Serving','发球方'):s?strokeLabel(p,s):endLabel(p)}</small></div>
       <strong>{s||blind?'':p.length}</strong>

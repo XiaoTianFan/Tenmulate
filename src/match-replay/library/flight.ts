@@ -13,6 +13,7 @@ export function suggestedCourt(m: Match): CourtId {
     if (year >= 2021) return 'indoor-finals';
     if (year >= 2009) return 'london-indoor';
     if (year >= 2005) return 'petal-stadium';
+    if (year === 2003 || year === 2004) return 'houston-hard';
   }
   if (m.event === 'Laver Cup' && year >= 2017 && year <= 2021) return 'exhibition-black';
   if (/^St\.? Petersburg$/.test(m.event) && year >= 2016 && year <= 2018) return 'neva-indoor';
@@ -24,6 +25,14 @@ export function suggestedCourt(m: Match): CourtId {
     if (year === 2005 && (tie === 'SUI vs GBR' || !tie && m.key.startsWith('20050923'))) return 'lake-clay';
     if (year === 2006 && (tie === 'SUI vs SCG' || !tie && m.key.startsWith('20060922'))) return 'lake-indoor';
   }
+  if (/^Davis Cup (?:World Group|WG) F(?: |$)/.test(m.event)) {
+    if (year === 2004) return 'seville-04';
+    if (year === 2011) return 'seville-11';
+  }
+  if (/^Davis Cup (?:World Group|WG) R1/.test(m.event) && year === 2018 && m.surface === 'Hard') return 'riverbank-arena';
+  if (m.event === 'Stuttgart' && year === 2007 && m.surface === 'Clay') return 'hill-clay';
+  if (m.event === 'Nice' && m.surface === 'Clay') return 'riviera-clay';
+  if (m.event === 'Antwerp' && year === 2019) return 'antwerp-indoor';
   if (m.event.startsWith('Indian Wells')) return 'desert-arena';
   if (m.event === 'Monte Carlo Masters') return 'coastal-clay';
   if (m.event === 'Rome Masters') return 'roman-clay';
@@ -81,6 +90,8 @@ export function suggestedCourt(m: Match): CourtId {
   if (m.event === 'Shanghai Masters' || m.event === 'Rolex Shanghai Masters') return 'petal-stadium';
   if (m.event === 'Cincinnati Masters' && year !== 2020) return 'river-arena';
   if (m.event === 'Wimbledon') return 'grass-center-court';
+  if (m.event === 'Roland Garros' && year < 2019) return 'classic-clay';
+  if (m.event === 'Australian Open' && year <= 2007) return 'melbourne-green';
   if (m.event === 'Roland Garros' || m.event === 'Paris Olympics') return 'clay-sunset-arena';
   if (m.event === 'Australian Open') return 'hard-open-arena';
   if (m.surface === 'Grass') return 'grass-center-court';
