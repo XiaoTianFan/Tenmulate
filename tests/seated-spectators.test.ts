@@ -65,6 +65,25 @@ describe('seated spectators', () => {
     expect(shade('timber-hall', [2]).getX(0)).toBe(0);
   });
 
+  it('shades the end sector separately from the parked vaults at either sideline', () => {
+    const row: SeatPlacement[] = [[0, 20, 51, 0], [0, 20, -51, 0], [-46, 20, 0, 0], [46, 20, 0, 0]];
+    const shade = (style: 'lagoon-arena' | 'bay-stadium' | 'bay-blue') => {
+      const mesh = spectatorSection('hard-open-arena', new THREE.MeshLambertMaterial(), row, spectatorPoses(row),
+        [0, 1, 2, 3], true, style);
+      const values = Array.from(mesh.geometry.getAttribute('audienceCover').array);
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+      return values;
+    };
+    const lagoon = shade('lagoon-arena');
+    expect(lagoon.slice(1)).toEqual([0, 0, 0]);
+    expect(lagoon[0]).toBeGreaterThan(0);
+    const vaults = shade('bay-stadium');
+    expect(shade('bay-blue')).toEqual(vaults);
+    expect(vaults).toEqual([0, 0, vaults[2], vaults[2]]);
+    expect(vaults[2]).toBeGreaterThan(0);
+  });
+
   it.each(['front', 'back'])('keeps crowns and soles inside every %s crop in the shipped atlas', async view => {
     const indices = Array.from({ length: 16 }, (_, i) => i);
     const mesh = section(indices, Uint8Array.from(indices));

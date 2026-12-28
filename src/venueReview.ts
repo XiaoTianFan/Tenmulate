@@ -100,8 +100,10 @@ const initialCamera = parameters.get('camera') ?? 'player';
 let cameraPreset = Object.hasOwn(views, initialCamera) ? initialCamera : 'player';
 function cameraView(name: string): CameraConfiguration {
   const style = environment.arenaStyle;
-  if (style === 'harbour-arena' && name === 'roof')
+  if ((style === 'harbour-arena' || style === 'riverbank-arena') && name === 'roof')
     return { ...views.player!, behindBaseline: 4, pitch: 51, fov: 113 };
+  if (style === 'arch-indoor' && name === 'roof')
+    return { ...views.player!, lateral: 6.55, behindBaseline: 6.7, yaw: -19, pitch: 57, fov: 117 };
   if (style === 'rotterdam-indoor' && name === 'roof')
     return { ...views.player!, lateral: 6.85, behindBaseline: 6.6, yaw: -21, pitch: 37, fov: 116 };
   if (style === 'vienna-indoor' && name === 'roof')
@@ -114,12 +116,22 @@ function cameraView(name: string): CameraConfiguration {
       ? { eyeHeight: 152, behindBaseline: 53, lateral: 56, yaw: -40, pitch: -52, fov: 94 }
       : { eyeHeight: 171, behindBaseline: 61, lateral: 62, yaw: -40, pitch: -56, fov: 98 };
   }
-  if (style === 'westphalia-grass' || style === 'club-grass') {
+  if (style === 'bay-stadium' || style === 'bay-blue') {
+    if (name === 'roof') return { eyeHeight: 204, behindBaseline: 104, lateral: 39, yaw: -19, pitch: -54, fov: 101 };
+    if (name === 'overview') return { eyeHeight: 97, behindBaseline: 70, lateral: 58, yaw: -36, pitch: -40, fov: 94 };
+  }
+  if (style === 'westphalia-grass' || style === 'club-grass' || style === 'hill-grass') {
+    if (style === 'hill-grass' && name === 'roof')
+      return { eyeHeight: 129, behindBaseline: 49, lateral: 51, yaw: -40, pitch: -53, fov: 97 };
     if (name === 'overview') return { eyeHeight: 72, behindBaseline: 50, lateral: 55, yaw: -40, pitch: -40, fov: 96 };
     if (name === 'roof') return { eyeHeight: 118, behindBaseline: 45, lateral: 48, yaw: -40, pitch: -54, fov: 96 };
     if (name === 'sideline') return { ...views.sideline!, lateral: 13.2, pitch: 1, fov: 106 };
   }
-  if (style === 'garden-clay' || style === 'pacific-arena') {
+  if (style === 'garden-clay' || style === 'pacific-arena' || style === 'lagoon-arena' || style === 'lotus-stadium') {
+    if (style === 'lotus-stadium' && name === 'roof')
+      return { eyeHeight: 149, behindBaseline: 60, lateral: 51, yaw: -35, pitch: -52, fov: 97 };
+    if (style === 'lagoon-arena' && name === 'roof')
+      return { eyeHeight: 115, behindBaseline: 60, lateral: 57, yaw: -38, pitch: -45, fov: 97 };
     if (name === 'overview') return { eyeHeight: 79, behindBaseline: 59, lateral: 55, yaw: -38, pitch: -38, fov: 93 };
     if (name === 'roof') return { eyeHeight: 96, behindBaseline: 53, lateral: 51, yaw: -38, pitch: -45, fov: 94 };
   }

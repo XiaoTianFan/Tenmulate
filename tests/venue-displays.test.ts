@@ -40,11 +40,13 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
     const set = bindCourtDisplay(root)!;
     const hanging = root.getObjectByName('Hanging court displays');
     const fixed = root.getObjectByName('Fixed court signs') as THREE.Mesh;
-    if (style === 'canopy-arena' || style === 'rotterdam-indoor') {
+    if (style === 'canopy-arena' || style === 'rotterdam-indoor' || style === 'arch-indoor') {
       // Four faces, all reading the same live speed atlas.
       expect((hanging as THREE.Mesh).geometry.index!.count).toBe(4 * 5 * 6);
     }
     if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
+      || style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'lotus-stadium'
+      || style === 'lagoon-arena' || style === 'bay-stadium' || style === 'bay-blue'
       || style === 'pacific-arena' || style === 'garden-clay' || isGrassArenaStyle(style)
       || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || style === 'iberian-indoor') {
       expect(hanging).toBeUndefined();

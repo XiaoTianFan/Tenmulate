@@ -41,6 +41,14 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'iberian-indoor') return { ...hard, paint: 0xebe9fa, trim: 0x576bbc, cushion: 0xb12631 };
   if (arenaStyle === 'westphalia-grass') return { ...grass, paint: 0x0b423a, trim: 0xe6e8e1, cushion: 0x154f41 };
   if (arenaStyle === 'club-grass') return { ...grass, paint: 0x145b9c, trim: 0xd9e5ef, cushion: 0x2a66b4 };
+  if (arenaStyle === 'hill-grass') return { ...grass, paint: 0x333431, trim: 0xeee8db, cushion: 0xc7c3b7 };
+  if (arenaStyle === 'riverbank-arena') return { ...hard, paint: 0x15468a, trim: 0x3079d0, cushion: 0x192639 };
+  if (arenaStyle === 'steppe-indoor') return { ...hard, paint: 0x162657, trim: 0xb4d1ee, cushion: 0x29336e };
+  if (arenaStyle === 'arch-indoor') return { ...hard, paint: 0x0e191e, trim: 0x2b8471, cushion: 0x1e2c31 };
+  if (arenaStyle === 'lagoon-arena') return { ...hard, paint: 0x177949, trim: 0xe9f3d9, cushion: 0x286958 };
+  if (arenaStyle === 'bay-stadium') return { ...hard, paint: 0x9c2731, trim: 0xe6dfd3, cushion: 0x602734 };
+  if (arenaStyle === 'bay-blue') return { ...hard, paint: 0x1a469b, trim: 0xe3edfb, cushion: 0x26558e };
+  if (arenaStyle === 'lotus-stadium') return { ...hard, paint: 0x122970, trim: 0x3ca1c7, cushion: 0x304d96 };
   if (arenaStyle === 'roman-clay') return { ...clay, paint: 0x424857, trim: 0xd8dbd3, cushion: 0x252d3c };
   if (arenaStyle === 'coastal-clay') return { ...clay, paint: 0x155639, trim: 0xb6bdab, cushion: 0x22593e };
   if (arenaStyle === 'metal-clay') return { ...clay, paint: 0x28323b, trim: 0xe8e9df, cushion: 0x2479a2 };

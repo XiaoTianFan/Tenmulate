@@ -15,7 +15,8 @@ import { cornerBoard } from '../src/engine/rendering/upperDeck';
 describe.each(arenaStyles)('%s', style => {
   const finals = style === 'indoor-finals';
   const indoor = finals || style === 'london-indoor' || style === 'basel-indoor' || style === 'paris-indoor'
-    || style === 'harbour-arena' || style === 'vienna-indoor' || style === 'rotterdam-indoor' || style === 'iberian-indoor';
+    || style === 'harbour-arena' || style === 'vienna-indoor' || style === 'rotterdam-indoor' || style === 'iberian-indoor'
+    || style === 'steppe-indoor' || style === 'arch-indoor' || style === 'riverbank-arena';
   const clay = isClayArenaStyle(style);
   const grass = isGrassArenaStyle(style);
   const model = arenaModel(style);
@@ -71,6 +72,8 @@ describe.each(arenaStyles)('%s', style => {
       || style === 'harbour-arena' || style === 'vienna-indoor' || style === 'rotterdam-indoor'
       || style === 'iberian-indoor' || style === 'metropolitan-open' || style === 'metropolitan-hard'
       || style === 'capital-hard' || grass || style === 'blue-clay'
+      || style === 'steppe-indoor' || style === 'arch-indoor' || style === 'riverbank-arena'
+      || style === 'lagoon-arena' || style === 'bay-stadium' || style === 'bay-blue' || style === 'lotus-stadium'
       || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay') {
       expect(roof.castShadow).toBe(!indoor);
       expect(roof.geometry.index!.array).toBeInstanceOf(Uint16Array);
@@ -84,11 +87,24 @@ describe.each(arenaStyles)('%s', style => {
         for (const [x, z] of [[24.4, 1.5], [-24.4, 1.5], [1.5, 35.7], [1.5, -35.7]]) expect(height(x, z)).toBeGreaterThan(27);
         expect(height(-60, 4)).toBeGreaterThan(30);
         expect(height(60, 4)).toBeUndefined();
+      } else if (style === 'riverbank-arena') {
+        expect(upper).toBeUndefined();
+        expect(height(1.41, .39)).toBeGreaterThan(26);
+        expect(height(41.3, 1.8)).toBeGreaterThan(23);
+        expect(height(42.9, 1.8)).toBeUndefined();
+      } else if (style === 'steppe-indoor') {
+        expect(upper).toBeUndefined();
+        expect(height(.47, .34)).toBeLessThan(21);
+        expect(height(31.35, 1.8)).toBeGreaterThan(21);
+        expect(root.getObjectByName('Steppe press lighting')).toBeDefined();
       } else if (style === 'metropolitan-open' || style === 'metropolitan-hard' || style === 'capital-hard'
+        || style === 'bay-stadium' || style === 'bay-blue' || style === 'lotus-stadium' || style === 'lagoon-arena' || style === 'arch-indoor'
         || style === 'iberian-indoor' || grass) {
         const seats = {
           'metropolitan-open': 7524, 'metropolitan-hard': 7524, 'capital-hard': 3780,
           'iberian-indoor': 5404, 'club-grass': 3465, 'westphalia-grass': 6512,
+          'hill-grass': 3636, 'bay-stadium': 4914, 'bay-blue': 4914,
+          'lagoon-arena': 4784, 'lotus-stadium': 5152, 'arch-indoor': 6804,
         };
         expect(upper?.style).toBe(style);
         expect(upper?.seats.length).toBe(seats[style]);
@@ -102,6 +118,35 @@ describe.each(arenaStyles)('%s', style => {
             expect(height(46 * s, 3) !== undefined).toBe(style === 'metropolitan-hard');
             expect(height(2, 47 * s) !== undefined).toBe(style === 'metropolitan-hard');
           }
+        } else if (style === 'bay-stadium' || style === 'bay-blue') {
+          for (const s of [-1, 1]) {
+            expect(height(33 * s, 1)).toBeUndefined();
+            expect(height(69 * s, 1)).toBeGreaterThan(45);
+            expect(height(69 * s, 58)).toBeLessThan(39);
+          }
+        } else if (style === 'lagoon-arena') {
+          expect(height(1, 48)).toBeGreaterThan(25);
+          expect(height(1, -48)).toBeUndefined();
+          const [width, length] = roofOpenings[style]!;
+          for (const x of [-width / 2, width / 2]) for (const z of [-length / 2, length / 2])
+            expect(height(x, z)).toBeUndefined();
+        } else if (style === 'lotus-stadium') {
+          const [width, length] = roofOpenings[style]!;
+          for (const x of [-width / 2, width / 2]) for (const z of [-length / 2, length / 2])
+            expect(height(x, z)).toBeUndefined();
+          for (let i = 0; i < 12; i++) {
+            const a = i * Math.PI / 6;
+            expect(height(41 * Math.sin(a), 48 * Math.cos(a))).toBeGreaterThan(28);
+          }
+        } else if (style === 'arch-indoor') {
+          expect(root.getObjectByName('Flown light ring')?.userData.arenaPart).toBe('roof');
+          expect(root.getObjectByName('Arch suites')).toBeDefined();
+          expect(height(1, 1)).toBeLessThan(20);
+          expect(height(-9, -14)).toBeGreaterThan(30);
+        } else if (style === 'hill-grass') {
+          expect(upper!.seats.some(([, , z]) => z > 30)).toBe(false);
+          expect(upper!.seats.some(([, , z]) => z < -30)).toBe(true);
+          expect(height(1, 42)).toBeUndefined();
         } else if (style === 'westphalia-grass') {
           expect(height(16, .12)).toBeUndefined();
           expect(height(24, .12)).toBeGreaterThan(23);
@@ -243,10 +288,11 @@ describe.each(arenaStyles)('%s', style => {
   });
 });
 
-it.each([...clayArenaStyles.filter(s => s !== 'garden-clay'), 'oasis-arena'] as const)('%s keeps the audience and seat shells on the same decks', style => {
+const nativeDecks = [...clayArenaStyles.filter(s => s !== 'garden-clay'), 'oasis-arena', 'steppe-indoor', 'riverbank-arena'] as const;
+it.each(nativeDecks)('%s keeps the audience and seat shells on the same decks', style => {
   const root = new THREE.Group();
   const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 4);
-  const hard = style === 'oasis-arena';
+  const hard = !isClayArenaStyle(style);
   const singleTier = hard || style === 'coastal-clay';
   seats.material.name = hard ? 'Moulded polypropylene • blue 1' : 'Laminated ash seating • 1';
   const rows = [14.15, 2.47, 22.4, 11.44];
@@ -276,6 +322,7 @@ it.each([...clayArenaStyles.filter(s => s !== 'garden-clay'), 'oasis-arena'] as 
 });
 
 it.each(['maple-arena', 'park-arena', 'dune-arena', 'garden-clay', 'pacific-arena', 'vienna-indoor', 'rotterdam-indoor',
+  'hill-grass', 'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'arch-indoor',
   'metropolitan-open', 'metropolitan-hard', 'capital-hard', 'iberian-indoor', 'westphalia-grass', 'club-grass'] as const)(
   '%s registers each replacement seat once in either render mode', style => {
     let whiteSeats: number | undefined;

@@ -40,6 +40,14 @@ const circuitSigns = {
   'iberian-indoor': ['IBERIAN HALL', '#234592', '#315caa', '#b8cfe3'],
   'westphalia-grass': ['WESTPHALIA', '#154738', '#236751', '#b4d8c1'],
   'club-grass': ['LONDON CLUB', '#134e91', '#1867b5', '#a2dafa'],
+  'hill-grass': ['HILL CLUB', '#1d2121', '#343b3c', '#dedcd2'],
+  'riverbank-arena': ['RIVERBANK', '#101931', '#1e3254', '#76b2e7'],
+  'steppe-indoor': ['STEPPE HALL', '#101852', '#28487e', '#66b2d0'],
+  'arch-indoor': ['ARCH ARENA', '#081716', '#10332b', '#74c3b7'],
+  'lagoon-arena': ['LAGOON ARENA', '#04662e', '#0d984c', '#ccdc33'],
+  'bay-stadium': ['BAY STADIUM', '#aa2331', '#ba3537', '#f8bb80'],
+  'bay-blue': ['BAY STADIUM', '#124a9c', '#2073ba', '#a2c2ef'],
+  'lotus-stadium': ['LOTUS COURT', '#142d7b', '#1c5295', '#4aa9d3'],
 } as const;
 
 // Each ribbon sits in the same 512 x 112 atlas slot, above the speed glyphs.
@@ -74,7 +82,26 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'iberian-indoor': (x, i) => 465 + i * 6 + 15 * Math.sin(x / 42) + 12 * Math.sin(x / 28 + i * .73),
   'westphalia-grass': (x, i) => 478 + i * 8 - 38 * Math.sin((x - 11 * i) * Math.PI / 128) ** 2,
   'club-grass': (x, i) => 486 + i * 5 - 41 * (1 - Math.abs((x + i * 16) % 128 - 64) / 64),
+  'hill-grass': (x, i) => 498 - i * 5 - 36 * Math.max(0, 1 - Math.abs(x % 64 - 32) / 29),
+  'riverbank-arena': (x, i) => 494 - i * 6 - 41 * Math.sin(x * Math.PI / 256 + .16 * i) ** 2,
+  'steppe-indoor': (x, i) => 467 + 7 * i + 14 * Math.cos(x / 14 + i * .62),
+  'arch-indoor': (x, i) => 501 - i * 7 - 48 * Math.sin(x * Math.PI / 128) ** 4,
+  'lagoon-arena': (x, i) => 480 + i * 5 - 34 * Math.cos(x / 48 + .26 * i) + 8 * Math.cos(x / 23),
+  'bay-stadium': (x, i) => 502 - i * 7 - 46 * (1 - ((x % 256 - 128) / 128) ** 2),
+  'bay-blue': (x, i) => 493 - i * 8 - 31 * Math.cos(x / 40 + i * .19),
+  'lotus-stadium': (x, i) => 498 - i * 7 - 46 * Math.abs(Math.cos(x * Math.PI / 80 + .16 * i)),
 };
+
+// Permanent upper signs share the live floor atlas. Keep them attached
+// to the press cabin or parapet when the overhead rig is cut away.
+const endBoards = {
+  'riverbank-arena': [13.98, 40.85, 6.76],
+  'steppe-indoor': [15.47, 43.29, 8.94],
+  'lagoon-arena': [24.37, 55.59, 8.56],
+  'bay-stadium': [25.36, 56.12, 10.24],
+  'bay-blue': [25.36, 56.12, 10.24],
+  'lotus-stadium': [27.31, 59.11, 9.28],
+} as const;
 
 export function bindCourtDisplay(group: THREE.Object3D) {
   const hanging = group.getObjectByName('Hanging court displays');
@@ -358,6 +385,17 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         hanging.add([k * 4.12, 19.72, 0], [0, 0, -k], 7.83, 3.34, -1, pixels);
         continue;
       }
+      if (style === 'arch-indoor') {
+        hanging.add([0, 22.16, k * 5.65], [k, 0, 0], 10.42, 4.45, -1, pixels);
+        hanging.add([k * 5.65, 22.16, 0], [0, 0, -k], 10.42, 4.45, -1, pixels);
+        continue;
+      }
+      if (style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'bay-stadium'
+        || style === 'bay-blue' || style === 'lagoon-arena' || style === 'lotus-stadium') {
+        const [h, z, w] = endBoards[style];
+        fixed.add([0, h, k * z], [-k, 0, 0], w, w * .426, -1, pixels);
+        continue;
+      }
       if (style === 'pacific-arena') {
         fixed.add([0, 25, k * 55.87], [-k, 0, 0], 7.55, 3.22, -1, pixels);
         continue;
@@ -396,12 +434,16 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       }
     }
     if (grass) {
-      if (style === 'westphalia-grass' || style === 'club-grass') {
+      if (isGrassArenaStyle(style)) {
         for (const side of [-1, 1]) {
           fixed.artwork([side * 4.02, 1.29, k * 21.89], [-k, 0, 0], 3.84, .78, pixels);
           for (const z of [3.03, 9.27]) fixed.artwork([k * 12.14, .72, side * z], [0, 0, k], 4.81, .96, pixels);
         }
-        if (style === 'club-grass') {
+        if (style === 'hill-grass') {
+          const { x, z, cut } = standsProfile[style];
+          const at = cornerFrame(k, k, x - cut / 2, z - cut / 2);
+          fixed.add(at(0, 11.95, -.46), [-k * Math.SQRT1_2, 0, k * Math.SQRT1_2], 10.62, 4.52, -1, pixels);
+        } else if (style === 'club-grass') {
           const { x, z, cut } = standsProfile[style];
           const at = cornerFrame(-1, k, x - cut / 2, z - cut / 2);
           fixed.add(at(0, 11.29, -.96), [-k * Math.SQRT1_2, 0, -Math.SQRT1_2], 7.81, 3.33, -1, pixels);
@@ -415,7 +457,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       const dx = -.966 * k, dz = -.259 * k;
       const corner = (u: number, h: number, d = 0): Point =>
         [-8.72 * k + dx * u - dz * d, h, 21.32 * k + dz * u + dx * d];
-      const paint = style === 'club-grass' ? 0x102d57 : 0x22372c;
+      const paint = style === 'club-grass' ? 0x102d57 : style === 'hill-grass' ? 0x24292b : 0x22372c;
       trim.beam(corner(-1.9, 2.1), corner(1.9, 2.1), .20, 2.04, paint, true);
       for (const s of [-1, 1]) {
         trim.beam(corner(s, 0), corner(s, 1.1), .113, .13, 0x233a30);
