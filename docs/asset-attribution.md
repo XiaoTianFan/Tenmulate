@@ -133,6 +133,14 @@ and [the renovated seating](https://www.kotobuki-seating.co.jp/en/projects/list/
 Other references include [Stuttgart’s temporary stands](https://www.nussli.com/en/projects/boss-open-stuttgart),
 [Astana’s hall](https://www.sports.ru/tennis/blogs/3091643.html)
 and [the Paris move to La Défense](https://www.prod.rolexparismasters.com/en/news/article/new-area-paris-la-defense-arena-cedric-pioline-alexander-zverev-feeling).
+Additional references informed the arena shapes and seating arrangements
+of the [Stockholm hall](https://scanlight.se/projekt/kungliga-tennishallen/),
+[Bangkok](https://application.impact.co.th/en/pictures-impact-arena),
+[San Jose](https://commons.wikimedia.org/wiki/File:HP_Pavilion_06.jpg),
+[Memphis](https://lwasser4.wixsite.com/racquetclub),
+[Acapulco from 2022](https://www.elfinanciero.com.mx/viajes/2022/04/18/inauguran-la-nueva-arena-gnp-seguros/),
+[Munich before 2025](https://sz-erleben.sueddeutsche.de/pages/bmw-open-tennis-munchen)
+and [Umag](https://www.croatiaopen.hr/hr-hr/tournament/goran-ivanisevic-court).
 Each scene uses custom meshes. References are linked for context only.
 
 Practice Hall 1 adapts the project's original comparison-render scene.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
 import { videoUrl, gameNumber, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
+import { compare, situation, withChoice } from '../src/match-replay/library/choices';
 import { summarize } from '../src/match-replay/library/tactics';
 import { groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
@@ -27,6 +28,33 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+describe('Compare choices before the ball is struck',()=>{
+  it('matches first or second serves on the same side and leaves the outcome open',()=>{
+    expect(situation(catalog,rows[1],0,'pair')).toEqual({
+      players:'a-b',actor:'a-b',opponents:'c-d',phase:'1',coverage:'charts',attempt:'2',side:'ad',
+    });
+    const q=situation(catalog,rows[1],1,'match');
+    expect(q).toMatchObject({players:'c-d',opponents:'a-b',phase:'2',prior:'serve',incomingTarget:'6',side:'ad',attempt:'2',match:sample.key});
+    expect(search(catalog,[chart],q).map(v=>v.hits)).toEqual([[1]]);
+    const broad=situation(catalog,rows[1],2,'tour');
+    expect(broad).toEqual({players:'a-b',actor:'a-b',prior:'b',incomingTarget:'2',phase:'3',coverage:'charts'});
+    expect(filterMatches({...catalog,matches:[sample,{...sample,excerpt:true}]},broad)).toEqual([0]);
+  });
+  it('counts repeat choices as separate shots, counts point wins once, and reopens exact groups',()=>{
+    const replay:Chart={...chart,games:[[1,0,0,0,1,[
+      [0,0,'0-0',1,'6b2f1b2f1b2f1b2f*'],[0,1,'15-0',1,'5b2f1b2f1n@'],
+      [0,1,'15-15',2,'5b3f1b3b1n@'],
+    ]]]};
+    const q=situation(catalog,[...points(replay)][0],4,'tour');
+    const total=compare(catalog,[replay],q);
+    expect(total).toMatchObject({points:2,total:4,matches:1});
+    const [forehand,other]=total.options;
+    expect(forehand).toMatchObject({kind:'f',target:'1',count:3,points:2,won:1});
+    expect(search(catalog,[replay],withChoice(q,forehand)).map(v=>v.hits)).toEqual([[4,6],[4]]);
+    expect(search(catalog,[replay],withChoice(q,other)).map(v=>v.hits)).toEqual([[8]]);
+  });
+});
+
 describe('Sequence playlists',()=>{
   it('keeps each published pattern in its original search and counts each point once',()=>{
     const repeat:Chart={...chart,games:[[1,0,0,0,1,[[0,0,'0-0',1,'6b2f1b2f1b2f*']]]]};
@@ -236,6 +264,17 @@ describe('Chart-based court',()=>{
     expect([madrid(2009),madrid(2012),madrid(2013)]).toEqual(['metal-clay','blue-clay','metal-clay']);
     expect(venue(2017,'Halle')).toBe('westphalia-grass');
     expect(venue(2017,'Queens Club')).toBe('club-grass');
+    expect(venue(2011,"Queen's Club")).toBe('club-grass');
+    expect(venue(2023,'Us Open')).toBe('metropolitan-hard');
+    expect([venue(2021,'Acapulco'),venue(2022,'Acapulco')]).toEqual(['pacific-arena','pacific-bowl']);
+    expect([venue(2021,'Stockholm'),venue(2022,'Stockholm')]).toEqual(['nordic-charcoal','nordic-indoor']);
+    expect(venue(2004,'Bangkok')).toBe('pavilion-indoor');
+    expect(venue(2007,'San Jose')).toBe('valley-indoor');
+    expect(venue(2011,'Memphis')).toBe('bluff-indoor');
+    const clayVenue = (event:string,year:number) => suggestedCourt({...sample,event,surface:'Clay',key:year+sample.key.slice(4)});
+    expect(clayVenue('Umag',2022)).toBe('adriatic-clay');
+    expect(clayVenue('Munich',2022)).toBe('bavarian-clay');
+    expect(clayVenue('Munich',2025)).not.toBe('bavarian-clay');
     expect(venue(2017,'Washington')).toBe('capital-hard');
     expect(venue(2018,'Miami Masters')).toBe('island-arena');
     expect(venue(2019,'Miami Masters')).toBe('canopy-arena');

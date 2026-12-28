@@ -416,3 +416,33 @@
 @media(max-height:540px) {
   .tour-plan { top:auto; right:auto; left:var(--edge); bottom:var(--edge); height: min(52%,158px); }
 }
+
+.tour .tour-strokes header button.tour-compare {
+  width: auto; flex: none; font-size: 13px; min-height: 30px; padding: 2px 8px;
+  color: var(--accent); background: transparent; white-space: nowrap; gap: 5px;
+}
+.tour-compare + button { flex-shrink: 0; }
+.tour .tour-compare:hover { text-decoration: underline; }
+.tour-choice-tabs { display: grid; grid-template-columns: repeat(3,1fr); }
+.tour .tour-panel .tour-choice-tabs button { font-size: .94em; margin: 0; padding: 6px 2px; }
+.tour .tour-panel .tour-choice-tabs button + button { border-left: 0; }
+.tour .tour-panel button.tour-choice-all { width: 100%; margin: 5px 0 10px; color: var(--accent); }
+.tour-choice-head { display: flex; justify-content: space-between; padding: 7px; font-size: .87em; color: var(--secondary); }
+.tour .tour-panel button.tour-choice-line {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; text-align: left; width: 100%; margin: 0;
+  border: none; border-top: 1px solid var(--line); padding: 10px 7px; background: transparent;
+}
+.tour .tour-panel .tour-choice-line:is(:hover,:focus-visible) { background: #182834; }
+.tour .tour-panel .tour-choice-line[aria-current=true] { background: #202c22; }
+.tour-choice-line span:last-child { text-align: right; }
+.tour-choice-line b { font-weight: 620; font-size: .99em; line-height: 1.3; }
+.tour-choice-line small { display: block; font-weight: 460; line-height: 1.6; color: var(--secondary); }
+.tour-choice-line em { color: var(--accent); font-style: normal; }
+.tour-choice-line i { display:block; width: 90%; height: 3px; background: #2a3a45; }
+.tour-choice-line i i { background: #7bc5fc; }
+.tour-choice-line[aria-current=true] i i { background: var(--accent); }
+@media(max-width: 650px) {
+  .tour .tour-strokes header button.tour-compare { padding-inline: 4px; margin-left: auto; font-size: 12px; gap: 2px; }
+  .tour-strokes header button { flex-shrink: 0; }
+  .tour .tour-choice-line { font-size: .96em; }
+}

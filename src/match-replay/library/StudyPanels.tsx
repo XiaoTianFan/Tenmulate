@@ -1,14 +1,15 @@
-import { useMemo, useEffect, useRef, type ReactNode } from 'react';
+import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react';
 import { ArrowUpRight, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
 import { t } from '../../i18n/locale';
-import { studyOrigin, type Catalog } from './catalog';
-import { movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
+import { type makeReader, studyOrigin, type Catalog } from './catalog';
+import { strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
-import { combinationLabel, targets, serves, rounds, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
+import { combinationLabel, kinds, targets, serves, rounds, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
 import { download, studyFile } from './studyFile';
-import { sequenceKey, type Found, type byPair } from './search';
+import { compare, situation, withChoice, type Scope } from './choices';
+import { filterMatches, type Filter, sequenceKey, type Found, type byPair } from './search';
 
 export function Overlay({ children, close }: { children:ReactNode; close:()=>void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -155,6 +156,64 @@ export function CourtPanel({ p,c,view,setView,value,set,close }: { p:Point;c:Cat
       <button aria-pressed={!value} onClick={()=>{set(null);close();}}>{say('By event','跟随赛事')} · {t(courtLabel(suggested))}</button>
       {courtIds.map(v=><button aria-pressed={v===value} key={v} onClick={()=>{set(v);close();}}>{t(courtLabel(v))}</button>)}
       </div>
+    </section>
+  </div>;
+}
+
+
+export function ChoicePanel({ c,p,hit,reader,close,watch }: {
+  c:Catalog; p:Point; hit:number; reader:ReturnType<typeof makeReader>; close:()=>void; watch:(q:Filter)=>void;
+}) {
+  const [scope,setScope]=useState<Scope>('match');
+  const [retry,refresh]=useState(0);
+  const shot=strokes(p)[hit];
+  const q=useMemo(()=>situation(c,p,hit,scope),[c,p,hit,scope]);
+  const [page,set]=useState<{ q:Filter; result?:ReturnType<typeof compare> }>();
+  useEffect(()=>{
+    const cancel=new AbortController();
+    void reader(filterMatches(c,q),cancel.signal).then(data=>{
+      if(!cancel.signal.aborted)set({q,result:compare(c,data,q)});
+    }).catch(()=>{if(!cancel.signal.aborted)set({q});});
+    return ()=>cancel.abort();
+  },[c,q,reader,retry]);
+  const opt=page?.q===q?page.result:undefined;
+  const phase=hit===0?say('Serve','发球'):hit===1?say('Return','接发'):hit===2?say('Serve +1','第三拍'):
+    hit===3?say('Return +1','第四拍'):say('Shot 5 onwards','第五拍起');
+  const context=[q.side&&(q.side==='deuce'?say('Deuce court','平分区'):say('Ad court','占先区')),
+    q.attempt&&(q.attempt==='1'?say('First serve','一发'):say('Second serve','二发')),
+    q.prior&&q.prior!=='serve'&&label(kinds,q.prior), q.incomingTarget&&label(hit===1?serves:targets,q.incomingTarget)].filter(Boolean).join(' · ');
+  const pct=(n:number,d:number)=>(n*100/d).toFixed(1)+'%';
+  return <div className="tour-panel">
+    <Title title={say('Compare choices','比较处理方式')} close={close}/>
+    <section className="tour-decisions">
+      <div className="tour-choice-tabs">
+        {(['match','pair','tour'] as const).map(key=><button key={key} aria-pressed={key===scope} onClick={()=>setScope(key)}>
+          {key==='match'?say('This match','本场'):key==='pair'?say('Head to head','双方交手'):say('All opponents','全部对手')}
+        </button>)}
+      </div>
+      <h3>{shortName(c.players[shot.actor])} · {phase}</h3>
+      <div>{hit>1?say('Facing ','来球 · '):''}{context||say('Any incoming ball','不限来球')}</div>
+      <p>{scope==='match'?(p.chart.m.excerpt?say('Selected points only.','本场仅收录选分。'):eventName(p.chart.m)+' ·'):
+        say('Excludes selections.','已排除选分。')} {say('Both won and lost points.','包含得分与失分。')}</p>
+      {page?.q!==q?<p role="status">{say('Looking for similar situations…','正在查找相似局面…')}</p>:
+        !opt?<button onClick={()=>{set(undefined);refresh(n=>n+1);}}>{say('Retry','重试')}</button>:
+        !opt.total?<p>{say('No charted examples in this group.','该组没有匹配记录。')}</p>:<>
+          <button className="tour-choice-all" onClick={()=>watch(q)}>
+            <ListVideo size={19}/>{say('Watch all','查看全部')} · {quantity(opt.total,'shots')} · {quantity(opt.matches,'matches')}
+          </button>
+          <div className="tour-choice-head"><span>{say('Shot / share','击球 / 占比')}</span><span>{say('Points won','得分率')}</span></div>
+          {opt.options.map(line=>{
+            const selected=line.kind===shot.kind&&line.target===shot.target;
+            return <button className="tour-choice-line" key={line.kind+line.target} aria-current={selected} onClick={()=>watch(withChoice(q,line))}>
+              <span><b>{label(kinds,line.kind)} · {line.target?label(hit?targets:serves,line.target):say('Uncharted target','方向未记录')}</b>
+              <small>{selected&&<em>#{hit+1} · </em>}{fmt(line.count)}/{fmt(opt.total)} · {pct(line.count,opt.total)}</small>
+              <i><i style={{width:line.count*100/opt.total+'%'}}/></i></span>
+              <span><b>{pct(line.won,line.points)}</b><small>{fmt(line.won)}/{fmt(line.points)}</small></span>
+            </button>;
+          })}
+          <p>{say('Share counts strokes. Each option counts a point once. Small samples can swing widely.',
+            '占比按拍数计算。每种处理方式下同一分只计一次。小样本波动大。')}</p>
+        </>}
     </section>
   </div>;
 }
