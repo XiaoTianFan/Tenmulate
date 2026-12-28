@@ -18,6 +18,8 @@ describe.each(arenaStyles)('%s', style => {
     || style === 'harbour-arena' || style === 'vienna-indoor' || style === 'rotterdam-indoor' || style === 'iberian-indoor'
     || style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
     || style === 'pavilion-indoor' || style === 'valley-indoor'
+    || style === 'exhibition-black' || style === 'neva-indoor' || style === 'milan-indoor'
+    || style === 'lake-indoor' || style === 'lake-clay'
     || style === 'steppe-indoor' || style === 'arch-indoor' || style === 'riverbank-arena';
   const clay = isClayArenaStyle(style);
   const grass = isGrassArenaStyle(style);
@@ -30,7 +32,7 @@ describe.each(arenaStyles)('%s', style => {
     expect(env.lighting).toBe(indoor ? 'indoor-bright' : night ? 'night' : 'day');
     expect(courtMaterial(env)).toBe(clay ? 'clay' : grass ? 'grass' : 'hard');
     if (clay || grass) {
-      expect(env.venue).toBe(clay ? 'clay-sunset-arena' : 'grass-center-court');
+      expect(env.venue).toBe(style === 'lake-clay' ? 'clay-stadium' : clay ? 'clay-sunset-arena' : 'grass-center-court');
       expect(venueHardCourtColors(env.venue, undefined, style)).toEqual(venueHardCourtColors(env.venue));
       expect(switchCourt(env.venue, env).arenaStyle).toBeUndefined();
     } else expect(venueHardCourtColors(env.venue, undefined, style)).not.toEqual(venueHardCourtColors(env.venue));
@@ -38,7 +40,7 @@ describe.each(arenaStyles)('%s', style => {
     expect(courtId(normalizeEnvironmentConfiguration(restored.environment))).toBe(style);
     expect(switchCourt('paris', env).arenaStyle).toBeUndefined();
     expect(switchCourt('hard-open-arena', env).arenaStyle).toBeUndefined();
-    const bad = { ...env, venue: 'clay-stadium' };
+    const bad = { ...env, venue: style === 'lake-clay' ? 'timber-hall' : 'clay-stadium' };
     expect(normalizeEnvironmentConfiguration(bad).arenaStyle).toBeUndefined();
     expect(() => validatePracticeConfig({ ...restored, environment: bad })).toThrow('Invalid environment');
   });
@@ -80,6 +82,8 @@ describe.each(arenaStyles)('%s', style => {
       || style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
       || style === 'pavilion-indoor' || style === 'valley-indoor' || style === 'pacific-bowl'
       || style === 'bavarian-clay' || style === 'adriatic-clay'
+      || style === 'exhibition-black' || style === 'neva-indoor' || style === 'milan-indoor'
+      || style === 'lake-indoor' || style === 'lake-clay'
       || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay') {
       expect(roof.castShadow).toBe(!indoor);
       expect(roof.geometry.index!.array).toBeInstanceOf(Uint16Array);
@@ -113,6 +117,22 @@ describe.each(arenaStyles)('%s', style => {
         expect(height(.26, 1.16)).toBeLessThan(17);
         expect(height(.26, 11.64)).toBeGreaterThan(25);
         expect(root.getObjectByName('Bluff press windows')).toBeDefined();
+      } else if (style === 'neva-indoor' || style === 'milan-indoor' || style === 'lake-indoor' || style === 'lake-clay') {
+        expect(upper).toBeUndefined();
+        if (style === 'milan-indoor') {
+          expect(height(1, 1)).toBeGreaterThan(17);
+          expect(height(1, 1)).toBeLessThan(18);
+          expect(height(9, 3)).toBeGreaterThan(28);
+          expect(root.getObjectByName('Milan portal lighting')).toBeDefined();
+        } else if (style === 'neva-indoor') {
+          expect(height(1.5, 3.5)).toBeGreaterThan(26);
+          expect(height(32.5, 3.5)).toBeLessThan(24);
+          expect(root.getObjectByName('Neva press cabins')).toBeDefined();
+        } else {
+          expect(height(.5, 3.5)).toBeGreaterThan(25);
+          expect(height(3.09, 3.51)).toBeLessThan(20);
+          expect(root.getObjectByName('Lakeside press lights')).toBeDefined();
+        }
       } else if (style === 'adriatic-clay' || style === 'bavarian-clay') {
         expect(upper).toBeUndefined();
         const [width, length] = roofOpenings[style]!;
@@ -126,6 +146,7 @@ describe.each(arenaStyles)('%s', style => {
           expect(height(38.5, 4)).toBeUndefined();
         }
       } else if (style === 'metropolitan-open' || style === 'metropolitan-hard' || style === 'capital-hard'
+        || style === 'exhibition-black'
         || style === 'pavilion-indoor' || style === 'valley-indoor' || style === 'pacific-bowl'
         || style === 'bay-stadium' || style === 'bay-blue' || style === 'lotus-stadium' || style === 'lagoon-arena' || style === 'arch-indoor'
         || style === 'iberian-indoor' || grass) {
@@ -135,6 +156,7 @@ describe.each(arenaStyles)('%s', style => {
           'hill-grass': 3636, 'bay-stadium': 4914, 'bay-blue': 4914,
           'lagoon-arena': 4784, 'lotus-stadium': 5152, 'arch-indoor': 6804,
           'pavilion-indoor': 4896, 'valley-indoor': 6156, 'pacific-bowl': 6176,
+          'exhibition-black': 6498,
         };
         expect(upper?.style).toBe(style);
         expect(upper?.seats.length).toBe(seats[style]);
@@ -174,6 +196,11 @@ describe.each(arenaStyles)('%s', style => {
           expect(root.getObjectByName('Pavilion light channels')).toBeDefined();
           expect(height(30.1, 49.27)).toBeGreaterThan(26);
           expect(height(1, 1)).toBeGreaterThan(31);
+        } else if (style === 'exhibition-black') {
+          expect(height(1, 1)).toBeLessThan(22);
+          expect(height(9, 19)).toBeGreaterThan(36);
+          expect(root.getObjectByName('Split exhibition halo')?.userData.arenaPart).toBe('roof');
+          expect(root.getObjectByName('Twin gallery lights')).toBeDefined();
         } else if (style === 'valley-indoor') {
           expect(height(1, 1)).toBeLessThan(22);
           expect(height(8, 19)).toBeGreaterThan(31);
@@ -301,6 +328,8 @@ describe.each(arenaStyles)('%s', style => {
       const position = new THREE.Vector3();
       if (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'pavilion-indoor'
         || style === 'valley-indoor' || style === 'bluff-indoor' || style === 'pacific-bowl'
+        || style === 'exhibition-black' || style === 'neva-indoor' || style === 'milan-indoor'
+        || style === 'lake-indoor' || style === 'lake-clay'
         || style === 'adriatic-clay' || style === 'bavarian-clay') {
         // Every physical lens and its billboard halo share one draw.
         // Check winding separately from the position of the light anchor.
@@ -345,12 +374,13 @@ describe.each(arenaStyles)('%s', style => {
 });
 
 const nativeDecks = [...clayArenaStyles.filter(s => s !== 'garden-clay'), 'oasis-arena', 'steppe-indoor',
+  'neva-indoor', 'milan-indoor', 'lake-indoor',
   'riverbank-arena', 'nordic-indoor', 'nordic-charcoal', 'bluff-indoor'] as const;
 it.each(nativeDecks)('%s keeps the audience and seat shells on the same decks', style => {
   const root = new THREE.Group();
   const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 4);
   const hard = !isClayArenaStyle(style);
-  const singleTier = hard || style === 'coastal-clay' || style === 'bavarian-clay' || style === 'adriatic-clay';
+  const singleTier = hard || style === 'coastal-clay' || style === 'bavarian-clay' || style === 'adriatic-clay' || style === 'lake-clay';
   seats.material.name = hard ? 'Moulded polypropylene • blue 1' : 'Laminated ash seating • 1';
   const rows = [14.15, 2.47, 22.4, 11.44];
   rows.forEach((y, i) => seats.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, y + .65, i)));
@@ -380,7 +410,7 @@ it.each(nativeDecks)('%s keeps the audience and seat shells on the same decks', 
 
 it.each(['maple-arena', 'park-arena', 'dune-arena', 'garden-clay', 'pacific-arena', 'vienna-indoor', 'rotterdam-indoor',
   'hill-grass', 'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'arch-indoor',
-  'pavilion-indoor', 'valley-indoor', 'pacific-bowl',
+  'pavilion-indoor', 'valley-indoor', 'pacific-bowl', 'exhibition-black',
   'metropolitan-open', 'metropolitan-hard', 'capital-hard', 'iberian-indoor', 'westphalia-grass', 'club-grass'] as const)(
   '%s registers each replacement seat once in either render mode', style => {
     let whiteSeats: number | undefined;

@@ -50,7 +50,7 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
   const choosePlayers=(v:string)=>{
     if(v==='multi')return filters();
     const [players,opponents]=v.split('~');
-    change({...query,players,opponents,match:undefined,sequence:undefined,set:undefined,game:undefined,actor:undefined,server:undefined,winner:undefined,champion:undefined,gameWinner:undefined},'matches');
+    change({...query,players,opponents,match:undefined,sequence:undefined,set:undefined,game:undefined,actor:undefined,server:undefined,winner:undefined,champion:undefined,gameWinner:undefined,chanceFor:undefined},'matches');
   };
   const withMatch=(match?:string)=>change({...query,match,set:undefined,game:undefined},match?'points':'matches');
   const items=[];

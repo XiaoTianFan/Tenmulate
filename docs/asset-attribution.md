@@ -141,6 +141,13 @@ of the [Stockholm hall](https://scanlight.se/projekt/kungliga-tennishallen/),
 [Acapulco from 2022](https://www.elfinanciero.com.mx/viajes/2022/04/18/inauguran-la-nueva-arena-gnp-seguros/),
 [Munich before 2025](https://sz-erleben.sueddeutsche.de/pages/bmw-open-tennis-munchen)
 and [Umag](https://www.croatiaopen.hr/hr-hr/tournament/goran-ivanisevic-court).
+
+The black exhibition court combines features of a travelling indoor series,
+including the [Chicago conversion](https://lavercup.com/news/2018/09/17/united-center-transforms-for-laver-cup).
+The smaller halls draw on the [St Petersburg arena](https://www.tohology.com/en/travel-stories/events/tennis-tournament-st-petersburg-open-2015/),
+[Milan’s staging](https://www.stipa.it/en/fit-next-gen-atp-finals)
+and [Geneva’s temporary seating](https://www.nussli.com/en/projects/davis-cup-semifinals).
+The two Lakeside surfaces share an approximate exhibition hall structure.
 Each scene uses custom meshes. References are linked for context only.
 
 Practice Hall 1 adapts the project's original comparison-render scene.

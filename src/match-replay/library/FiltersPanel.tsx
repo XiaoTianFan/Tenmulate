@@ -58,7 +58,7 @@ export function FiltersPanel({ c, q, apply, close }: {
   const invalid = [['min','max'],['minSpeed','maxSpeed'],['minRun','maxRun'],['minSpin','maxSpin'],['minTempo','maxTempo'],['arriveMin','arriveMax'],['minNet','maxNet'],['minHeight','maxHeight']].some(([a,b]) => Number(draft[a as Key]) > Number(draft[b as Key]));
   const shots = options(types), returns = shots.filter(([k])=>k!=='serve');
   const has = (...keys:Key[]) => keys.some(k=>draft[k]);
-  const scored = has('year','event','round','champion','set','game','gameType','gameWinner','score','pressure','source','coverage','cue');
+  const scored = has('year','event','round','champion','set','game','gameType','gameWinner','closing','setScore','score','pressure','chance','chanceFor','source','coverage','cue');
   return <form className="tour-filters" onSubmit={e => { e.preventDefault(); if(!invalid) apply(draft); }}>
     <header><h2>{say('Filters','筛选')}</h2><button type="button" onClick={close} aria-label={say('Close','关闭')}><X/></button></header>
     <section>
@@ -89,8 +89,20 @@ export function FiltersPanel({ c, q, apply, close }: {
           {numeric('set',say('Set','第几盘'),5)}{numeric('game',say('Game in set','盘内局序'),200)}
           {select('gameType',say('Game type','局类型'),options({service:['Service games only','发球局（不含抢七）'],hold:['Hold','保发'],break:['Break','破发'],breaker:['Tiebreak','抢七']}))}
           {select('gameWinner',say('Game won by','该局胜者'),nameOptions(c))}
-          {select('pressure',say('Situation','关键分'),options({break:['Break point','破发点'],hold:['Server game point','发球方局点'],even:['Deuce','平分'],breaker:['Tiebreak','抢七']}))}
+          {select('closing',say('Serving situation','发球局处境'),options({
+            forSet:['Serving for the set','发球胜盘局'],forMatch:['Serving for the match','发球胜赛局'],
+            staySet:['Serving to stay in the set','失守即丢盘'],stayMatch:['Serving to stay in the match','失守即输球'],
+          }))}
+          {select('setScore',say('Sets before play','本分前盘分'),options({
+            deciding:['Deciding set','决胜盘'],ahead:['Server ahead','发球方领先'],behind:['Server behind','发球方落后'],tied:['Level','双方打平'],
+          }))}
+          {select('pressure',say('Situation','关键分'),options({break:['Break point','破发点'],hold:['Server game point','发球方局点'],even:['Deuce','平分'],decider:['No-ad deciding point','无占先决胜分'],breaker:['Tiebreak','抢七']}))}
           {select('score',say('Server score first','比分（发球方在前）'),pairs(scores))}
+          {select('chance',say('Set or match point','盘点或赛点'),options({
+            set:['Set point','盘点'],setWon:['Set point converted','兑现盘点'],setSaved:['Set point saved','挽救盘点'],
+            match:['Match point','赛点'],matchWon:['Match point converted','兑现赛点'],matchSaved:['Match point saved','挽救赛点'],
+          }))}
+          {multi('chanceFor',say('Set / match point for','拿到盘点或赛点的球员'))}
           {select('coverage',say('Coverage','记录范围'),[
             ['charts',say('Match charts','逐拍比赛')],['selected',say('Selections only','仅选分')],['all',say('Include selections','含选分')],
           ])}

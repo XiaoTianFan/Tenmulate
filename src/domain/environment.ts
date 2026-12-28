@@ -66,16 +66,19 @@ export const isPracticeHall = (id: unknown): id is PracticeHall => practiceHalls
  * The environment venue determines sky, weather, lighting and acoustics. */
 export const clayArenaStyles = [
   'roman-clay', 'coastal-clay', 'metal-clay', 'blue-clay', 'garden-clay', 'canopy-clay', 'bavarian-clay', 'adriatic-clay',
+  'lake-clay',
 ] as const;
 export const grassArenaStyles = ['westphalia-grass', 'club-grass', 'hill-grass'] as const;
-const indoorArenaStyles = [
+const indoorHardArenaStyles = [
   'indoor-finals', 'london-indoor', 'basel-indoor', 'paris-indoor',
   'harbour-arena', 'vienna-indoor', 'rotterdam-indoor', 'iberian-indoor',
   'riverbank-arena', 'steppe-indoor', 'arch-indoor',
   'nordic-charcoal', 'nordic-indoor', 'pavilion-indoor', 'valley-indoor', 'bluff-indoor',
+  'exhibition-black', 'neva-indoor', 'milan-indoor', 'lake-indoor',
 ] as const;
+const indoorArenaStyles = [...indoorHardArenaStyles, 'lake-clay'] as const;
 export const arenaStyles = [
-  ...indoorArenaStyles, 'desert-arena', 'petal-stadium', 'river-arena',
+  ...indoorHardArenaStyles, 'desert-arena', 'petal-stadium', 'river-arena',
   'island-arena', 'canopy-arena', 'oasis-arena', 'maple-arena', 'park-arena',
   'diamond-stadium', 'dune-arena', 'pacific-arena', 'metropolitan-open', 'metropolitan-hard', 'capital-hard',
   'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'pacific-bowl',
@@ -91,7 +94,8 @@ export const isClayArenaStyle = (id: unknown): id is ClayArenaStyle => clayArena
 export const isGrassArenaStyle = (id: unknown): id is GrassArenaStyle => grassArenaStyles.some(style => id === style);
 export const arenaModel = (style: ArenaStyle) => isClayArenaStyle(style) ? 'clay-sunset-arena'
   : isGrassArenaStyle(style) ? 'grass-center-court' : 'hard-open-arena';
-export const arenaVenue = (style: ArenaStyle): VenueId => isIndoorArenaStyle(style) ? 'timber-hall' : arenaModel(style);
+export const arenaVenue = (style: ArenaStyle): VenueId => style === 'lake-clay' ? 'clay-stadium'
+  : isIndoorArenaStyle(style) ? 'timber-hall' : arenaModel(style);
 
 export type EnvironmentConfiguration = Readonly<{
   audience: AudienceOccupancy;

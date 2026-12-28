@@ -106,14 +106,18 @@ function cameraView(name: string): CameraConfiguration {
     return { ...views.player!, lateral: 6.55, behindBaseline: 6.7, yaw: -19, pitch: 57, fov: 117 };
   if ((style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor') && name === 'roof')
     return { ...views.player!, behindBaseline: 6.5, pitch: 48, fov: 116 };
-  if ((style === 'valley-indoor' || style === 'pavilion-indoor') && name === 'roof')
+  const lakeside = style === 'lake-indoor' || style === 'lake-clay';
+  if ((style === 'neva-indoor' || style === 'milan-indoor' || lakeside) && name === 'roof')
+    return { ...views.player!, behindBaseline: 6, pitch: 48, fov: 114 };
+  if ((style === 'valley-indoor' || style === 'pavilion-indoor' || style === 'exhibition-black') && name === 'roof')
     return { ...views.player!, behindBaseline: 6, lateral: -6, yaw: 20, pitch: 49, fov: 119 };
   if (style === 'pavilion-indoor' && name === 'sideline')
     return { ...views.sideline!, eyeHeight: 7.4, lateral: -13.3, yaw: 90, pitch: 9, fov: 104 };
-  if (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor') {
+  if (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
+    || style === 'neva-indoor' || style === 'milan-indoor' || lakeside) {
     if (name === 'overview') return { eyeHeight: 86, behindBaseline: 29, lateral: 37, yaw: -42, pitch: -55, fov: 93 };
   }
-  if (style === 'valley-indoor' || style === 'pavilion-indoor' || style === 'pacific-bowl') {
+  if (style === 'valley-indoor' || style === 'pavilion-indoor' || style === 'pacific-bowl' || style === 'exhibition-black') {
     if (name === 'overview') return { eyeHeight: 103, behindBaseline: 46, lateral: 52, yaw: -41, pitch: -53, fov: 103 };
   }
   if ((style === 'bavarian-clay' || style === 'adriatic-clay' || style === 'pacific-bowl') && name === 'roof')

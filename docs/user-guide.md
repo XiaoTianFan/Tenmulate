@@ -848,6 +848,23 @@ history list the winner first. Retirements count and walkovers are excluded.
   three different filters. Point scores show the server first before the
   point. The court scoreboard keeps the players in a stable order and marks
   the server with a dot.
+- **Serving situation** selects the whole game, including the opening
+  point. Choose **Serving for the match** to see a player serve with a
+  chance to close, including attempts broken back. Choose **Serving to
+  stay in the match** for cases where a break would end the match.
+  Both exclude tiebreaks. Use **Sets before play** to restrict the search
+  to the deciding set or to compare servers ahead or behind in sets.
+- Under **Match, game & score**, choose **Set or match point**. To review how
+  a player defended a match point, choose **Match point saved** and set
+  **Point won by** to that player. To see chances they failed to convert,
+  put their name in **Set / match point for** instead. Set points include
+  match points. The opportunity comes from the score before play. A missing
+  rally contributes no replay. A no-ad deciding point counts as both a
+  service game point and a break point. The receiver can choose the side.
+  Filtered statistics and the point-list CSV identify whose chances these
+  were. Counts of saved and converted opportunities include only the
+  selected playable points. The full match file also counts known outcomes
+  with no replay.
 - **Matches**, **Games**, **Points** and **Shots** change the unit of the list.
   On a phone, the list icon opens the browser. Pick a shot to see its lead-in
   and reply. Play advances to the following match in the list of hits, even
@@ -1216,6 +1233,9 @@ distinguishes the New York and Paris venues across eras, Madrid's indoor
 and blue clay editions, and Tokyo before and after renovation. The Olympic
 matches use settings for Beijing, London, Rio, Tokyo and Paris. Other stops
 include Halle, Queen’s Club, Washington, Brisbane, Stuttgart and Astana.
+In the indoor collection, the black team-event court, the singles-only
+court in Milan and the hall in St. Petersburg have different layouts.
+The two Swiss home ties use indoor clay in 2005 and hard court in 2006.
 For events that move between cities, the round can matter too. You can
 override the suggestion. Other matches use a court with a similar surface.
 

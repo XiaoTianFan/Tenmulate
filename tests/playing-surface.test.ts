@@ -3,6 +3,23 @@ import * as THREE from 'three';
 import { createSurfaceAtlas, dressSurface, setHardCourtPigment } from '../src/engine/rendering/playingSurface';
 import { applyCourtSurface, createSceneMaterialBundle } from '../src/engine/rendering/sceneMaterials';
 
+it('limits the Milan baseline to singles width and restores doubles alleys when switching courts', () => {
+  const material = new THREE.MeshStandardMaterial();
+  const compile = (singles: boolean) => {
+    dressSurface(material, 'hard', undefined, singles ? 'milan-indoor' : undefined);
+    const shader = { vertexShader: '', fragmentShader: '#include <map_fragment>', uniforms: {} };
+    material.onBeforeCompile(shader as never, {} as never);
+    return { key: material.customProgramCacheKey(), glsl: shader.fragmentShader };
+  };
+  const standard = compile(false), milan = compile(true);
+  expect(standard.key).not.toBe(milan.key);
+  expect(standard.glsl).toContain('const float outerEdge = 5.485;');
+  expect(milan.glsl).toContain('const float outerEdge = 4.115;');
+  expect(milan.glsl).toContain('const float service = 6.4;');
+  expect(compile(false)).toEqual(standard);
+  material.dispose();
+});
+
 it('keeps clay texture, chalk and slide marks while changing the mineral dye only on the blue court', () => {
   const compile = (blue: boolean) => {
     const material = new THREE.MeshStandardMaterial();

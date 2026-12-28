@@ -236,6 +236,10 @@ export function Numbers({ c,rows,close,example,charts,watch }: { watch:(key:stri
           <span>{say('On serve','发球得分')}</span><strong>{ratio(s.hold,s.served)}</strong>
           <span>{say('On return','接发得分')}</span><strong>{ratio(s.converted,s.returning)}</strong>
           <span>{say('Break points saved','挽救破发点')}</span><strong>{ratio(s.saved,s.pressure)}</strong>
+          {!!s.setChances&&<><span>{say('Set points converted','兑现盘点')}</span><strong>{ratio(s.setsClosed,s.setChances)}</strong></>}
+          {!!s.setFaced&&<><span>{say('Set points saved','挽救盘点')}</span><strong>{ratio(s.setSaved,s.setFaced)}</strong></>}
+          {!!s.matchChances&&<><span>{say('Match points converted','兑现赛点')}</span><strong>{ratio(s.matchesClosed,s.matchChances)}</strong></>}
+          {!!s.matchFaced&&<><span>{say('Match points saved','挽救赛点')}</span><strong>{ratio(s.matchSaved,s.matchFaced)}</strong></>}
           <span>{say('Winners incl. aces','制胜分（含 Ace）')}</span><strong>{s.attacking}</strong>
           <span>{say('Unforced incl. doubles','非受迫失误（含双误）')}</span><strong>{s.errors}</strong>
           {s.examples!==s.total&&<><span>{say('As matched hitter','作为命中筛选的击球人')}</span><strong>{ratio(s.examplesWon,s.examples)}</strong></>}

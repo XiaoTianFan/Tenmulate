@@ -1,17 +1,17 @@
 import { clearance, depthOf, elapsed, shotLane } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
-import { gameNumber, movieFor, player, points, slug, strokes, type Point, type Stroke } from './chart';
+import { gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
 export const filterKeys = [
-  'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType',
-  'server','winner','pressure','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
+  'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
+  'server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
   'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue',
 ] as const;
 export type Key = typeof filterKeys[number];
 export type Filter = Partial<Record<Key, string>>;
 export const matchKeys = filterKeys.slice(0, filterKeys.indexOf('set'));
-export const gameKeys = ['set', 'game', 'gameType', 'gameWinner'] as const;
+export const gameKeys = ['set', 'game', 'gameType', 'gameWinner', 'closing'] as const;
 // Keep the match selection when switching between ready-made tactical queries.
 export function pattern(q: Filter, part: Filter) {
   const scope: Filter={};
@@ -26,6 +26,9 @@ export const patterns: [string,string,Filter][]=[
   ['Slice → forehand','切削后对手正手',{shot:'slice',reply:'f'}],
   ['Change direction','相持变线',{phase:'rally',change:'switch'}],
   ['Approach → volley','上网后截击',{position:'approach',follow:'volley'}],
+  ['Serving for the match','发球胜赛局',{closing:'forMatch'}],
+  ['Serving to stay in','非保不可的发球局',{closing:'stayMatch'}],
+  ['Match point saved','挽救赛点',{chance:'matchSaved'}],
   ['Break point save','化解破发点',{pressure:'break',phase:'1',ending:'win'}],
   ['Deep crosscourt','深区斜线',{landing:'deep',line:'cross',phase:'rally'}],
   ['Wide serve → BH return','外角发球后的反手接发',{phase:'2',incomingTarget:'4',shot:'backhand'}],
@@ -41,7 +44,7 @@ export function ids(names: string | undefined, c: Catalog) {
 export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
   const a = ids(q.players, c), b = ids(q.opponents, c), champs = ids(q.champion, c);
   const drill=q.sequence ? sequenceFilter(c,q.sequence) : undefined;
-  const other = [q.server, q.winner, q.actor, q.gameWinner].filter(Boolean).map(group => ids(group, c));
+  const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor].filter(Boolean).map(group => ids(group, c));
   // Keep serve-only and highlight samples out of broad tactical queries by default.
   // A statistics drill-down must preserve the exact population shown in the panel.
   const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && !matchOnly(q.sequence ? {...q,sequence:undefined} : q) &&
@@ -163,6 +166,7 @@ export function queueStep(rows: Found[], row:number, anchor:number, shots:boolea
 
 export function search(c: Catalog, data: Chart[], q: Filter) {
   const out: Found[] = [];
+  const leaders = ids(q.chanceFor,c);
   const sv = ids(q.server,c), wp = ids(q.winner,c), wg = ids(q.gameWinner,c), actors = ids(q.actor,c);
   const from = numeric(q.min) ?? 1, to = numeric(q.max) ?? Infinity;
   const low = numeric(q.minSpeed) ?? 0, high = numeric(q.maxSpeed) ?? Infinity;
@@ -183,7 +187,27 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         const kind = game[3] ? 'breaker' : gameWinner < 0 ? 'open' : server === gameWinner ? 'hold' : 'break';
         if (q.gameType === 'service' ? game[3] : q.gameType !== kind) continue;
       }
-      if (!any(q.side,p.side) || !any(q.pressure,p.pressure) || !any(q.attempt,row[3]) || !any(q.score,row[2])) continue;
+      if (q.closing) {
+        const role=closingGame(p);
+        if (!role || !['forSet','forMatch','staySet','stayMatch'].includes(q.closing) ||
+            q.closing.startsWith('for')!==role.servingFor || q.closing.endsWith('Match')&&!role.match) continue;
+      }
+      if (q.setScore) {
+        const sets=setsAt(chart,game), delta=sets[row[0]]-sets[1-row[0]];
+        if (q.setScore==='deciding' ? game[0]!==chart.m.bestOf :
+          q.setScore!==(delta>0?'ahead':delta<0?'behind':'tied')) continue;
+      }
+      if (!any(q.side,p.side) || !any(q.attempt,row[3]) || !any(q.score,row[2])) continue;
+      if (q.pressure && p.pressure !== q.pressure &&
+          !(p.pressure === 'decider' && (q.pressure === 'hold' || q.pressure === 'break'))) continue;
+      if (q.chance || leaders.length) {
+        const chance = opportunity(p);
+        if (!chance || leaders.length && !leaders.includes(chance.player)) continue;
+        const saved = chance.player !== p.winner;
+        if (q.chance && !['set','match','setWon','setSaved','matchWon','matchSaved'].includes(q.chance)) continue;
+        if (q.chance?.startsWith('match') && !chance.match ||
+          q.chance?.endsWith('Won') && saved || q.chance?.endsWith('Saved') && !saved) continue;
+      }
       if (!any(q.serve,row[4][0]) || (q.fault && !row[7]?.includes(q.fault))) continue;
       if ((q.minSpeed || q.maxSpeed) && (!row[5] || row[5] < low || row[5] > high)) continue;
       const feed = row[8];

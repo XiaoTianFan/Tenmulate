@@ -25,6 +25,8 @@ const standTint: Record<ArenaStyle, number> = {
   'nordic-indoor': 0x978b78, 'nordic-charcoal': 0x978b78, 'bluff-indoor': 0xbbcbd6,
   'valley-indoor': 0x546f82, 'pavilion-indoor': 0x958381, 'pacific-bowl': 0xf4e3db,
   'adriatic-clay': 0xedeeef, 'bavarian-clay': 0xe6e6e8,
+  'exhibition-black': 0x685f6a, 'neva-indoor': 0x9bb5c9, 'milan-indoor': 0x7993ca,
+  'lake-indoor': 0xb5a294, 'lake-clay': 0xb4a097,
 };
 
 export function validateSeatPlacements(value: unknown, expectedCount: number): asserts value is { seats: SeatPlacement[] } {

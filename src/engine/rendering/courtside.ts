@@ -50,6 +50,12 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'pavilion-indoor') return { ...hard, paint: 0x234481, trim: 0x9acfe2, cushion: 0x373677 };
   if (arenaStyle === 'valley-indoor') return { ...hard, paint: 0x142b47, trim: 0x5da3ad, cushion: 0x1a3f45 };
   if (arenaStyle === 'bluff-indoor') return { ...hard, paint: 0x233762, trim: 0xb7d0de, cushion: 0x384676 };
+  if (arenaStyle === 'exhibition-black') return { ...hard, paint: 0x19191b, trim: 0xa5acb4, cushion: 0x2b2c33 };
+  if (arenaStyle === 'neva-indoor') return { ...hard, paint: 0x1b4284, trim: 0xd2dce6, cushion: 0x2867ba };
+  if (arenaStyle === 'milan-indoor') return { ...hard, paint: 0x111423, trim: 0x35a4df, cushion: 0x2676d3 };
+  if (arenaStyle === 'lake-indoor' || arenaStyle === 'lake-clay') {
+    return { ...(arenaStyle === 'lake-clay' ? clay : hard), paint: 0x154536, trim: 0xe7e2d9, cushion: 0x214b39 };
+  }
   if (arenaStyle === 'pacific-bowl') return { ...hard, paint: 0xe0e4ea, trim: 0x294986, cushion: 0x1f337a };
   if (arenaStyle === 'lagoon-arena') return { ...hard, paint: 0x177949, trim: 0xe9f3d9, cushion: 0x286958 };
   if (arenaStyle === 'bay-stadium') return { ...hard, paint: 0x9c2731, trim: 0xe6dfd3, cushion: 0x602734 };

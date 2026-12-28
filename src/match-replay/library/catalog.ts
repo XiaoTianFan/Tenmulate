@@ -31,6 +31,7 @@ export type Match = {
   by: string; part: number; points: number; ready: number; games: number; shots: number; speeds: number; cues: number;
   tracking?: string; venue?: string; positions?: number; spins?: number; serveTypes?: number;
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
+  bestOf?: 3 | 5; decidingSides?: Record<number, 'deuce'|'ad'>;
   excerpt?: boolean; sparse?: boolean; citation?: string; crossCheck?: string;
   annotation?: 'seidl' | 'lim'; manual?: number; intervals?: number;
   archived?: boolean; originalKey?: string; slam?: string; video?: Movie; placement?: number; returnDepth?: number; distance?: number;
@@ -71,6 +72,12 @@ export function validateIndex(c: Catalog) {
     if (m.constructed==='broadcast') check(m.video);
     if (m.constructed==='event') check(m.excerpt && m.citation);
     if (m.sparse) check(m.excerpt);
+    if (m.bestOf !== undefined) check(m.bestOf === 3 || m.bestOf === 5);
+    if (m.decidingSides !== undefined) {
+      check(!!m.decidingSides && typeof m.decidingSides === 'object' && !Array.isArray(m.decidingSides));
+      for (const [index,side] of Object.entries(m.decidingSides))
+        check(/^[1-9]\d*$/.test(index) && +index <= m.points && (side === 'deuce' || side === 'ad'));
+    }
     for (const link of [m.citation, m.crossCheck]) if (link != null) {
       const url=new URL(link);
       check(url.protocol==='https:' && !url.port && !url.username && !url.password && !url.search && !url.hash &&
@@ -78,8 +85,10 @@ export function validateIndex(c: Catalog) {
          ['as.com','chile.as.com','mexico.as.com','colombia.as.com'].includes(url.hostname) &&
          url.pathname.startsWith('/resultados/tenis/')));
     }
+    // Older broadcast excerpts can have a 10 Hz source clock. Keep the original
+    // rational rate so timing and clip URLs agree with the recording.
     if (m.videoFps) check(m.video && count(m.videoFps[0],120000) && count(m.videoFps[1],10000) &&
-      m.videoFps[1] > 0 && m.videoFps[0]/m.videoFps[1] >= 20 && m.videoFps[0]/m.videoFps[1] <= 120);
+      m.videoFps[1] > 0 && m.videoFps[0]/m.videoFps[1] >= 10 && m.videoFps[0]/m.videoFps[1] <= 120);
     if (m.tracking) check(/^atp_(australian_open|roland_garros)_\d{4}(?:SM|MS)\d{3}$/.test(m.tracking));
   }
   check(c.totals.matches === c.matches.length && Array.isArray(c.rivalries) && c.sources.license === 'CC BY-NC-SA 4.0');

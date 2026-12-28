@@ -23,6 +23,11 @@ const indoorWash = {
   'bluff-indoor': { fog: 0x1e2f3a, distance: 123, upper: 0xe8edf8, lower: 0x918d83 },
   'valley-indoor': { fog: 0x09141c, distance: 113, upper: 0x7196ab, lower: 0x474039 },
   'pavilion-indoor': { fog: 0x12121c, distance: 105, upper: 0xb2b8ce, lower: 0x735843 },
+  'exhibition-black': { fog: 0x08090f, distance: 105, upper: 0xaaa6b0, lower: 0x50505c },
+  'neva-indoor': { fog: 0x121d32, distance: 124, upper: 0xc6d0ef, lower: 0x76778d },
+  'milan-indoor': { fog: 0x060f2b, distance: 106, upper: 0x90acf7, lower: 0x505a75 },
+  'lake-indoor': { fog: 0x241617, distance: 117, upper: 0xe6ded4, lower: 0x827466 },
+  'lake-clay': { fog: 0x281817, distance: 115, upper: 0xe8dfda, lower: 0x816358 },
 } satisfies Record<IndoorArenaStyle, { fog: number; distance: number; upper: number; lower: number }>;
 
 export class DynamicSkySystem {

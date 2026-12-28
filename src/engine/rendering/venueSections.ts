@@ -5,6 +5,8 @@ export function suspendedBoards(style: ArenaStyle) {
     && style !== 'riverbank-arena' && style !== 'steppe-indoor' && style !== 'arch-indoor'
     && style !== 'bluff-indoor' && style !== 'nordic-indoor' && style !== 'nordic-charcoal'
     && style !== 'pavilion-indoor' && style !== 'valley-indoor'
+    && style !== 'exhibition-black' && style !== 'neva-indoor' && style !== 'milan-indoor'
+    && style !== 'lake-indoor' && style !== 'lake-clay'
     && (isIndoorArenaStyle(style) || style === 'petal-stadium');
 }
 

@@ -14,6 +14,16 @@ export function suggestedCourt(m: Match): CourtId {
     if (year >= 2009) return 'london-indoor';
     if (year >= 2005) return 'petal-stadium';
   }
+  if (m.event === 'Laver Cup' && year >= 2017 && year <= 2021) return 'exhibition-black';
+  if (/^St\.? Petersburg$/.test(m.event) && year >= 2016 && year <= 2018) return 'neva-indoor';
+  if (/^Next ?Gen Finals$/.test(m.event) && year === 2021) return 'milan-indoor';
+  // The chart archive sometimes omits the country names from play-off titles.
+  // Keep the Geneva settings specific to the two home ties in this collection.
+  if (/^Davis Cup (?:World Group|WG) PO/.test(m.event)) {
+    const tie = m.event.replace(':', '').split(' PO ')[1];
+    if (year === 2005 && (tie === 'SUI vs GBR' || !tie && m.key.startsWith('20050923'))) return 'lake-clay';
+    if (year === 2006 && (tie === 'SUI vs SCG' || !tie && m.key.startsWith('20060922'))) return 'lake-indoor';
+  }
   if (m.event.startsWith('Indian Wells')) return 'desert-arena';
   if (m.event === 'Monte Carlo Masters') return 'coastal-clay';
   if (m.event === 'Rome Masters') return 'roman-clay';
@@ -113,7 +123,7 @@ export type Segment = {
 export function sequence(p: Point, near: number) {
   const list = strokes(p);
   const segments: Segment[] = [];
-  const deuce = p.side === 'deuce', serving = near === p.server;
+  const deuce = p.side !== 'ad', serving = near === p.server;
   const mirror = serving ? 1 : -1;
   const recorded = (i:number) => {
     const h=p.row[10]?.[i];
@@ -256,7 +266,7 @@ export function model(p: Point, near: number, seq: Sequence, maskRadar=false) {
   if (receive && near!==p.server)positions.unshift({
     t:0,x:receive.x*sign,z:clamp(receive.z*sign-.56,-18.5,-7),
   });
-  if (!positions.length) positions.push({ t:0, x: p.side === 'deuce' ? -2.41 : 2.41, z:-13.98 });
+  if (!positions.length) positions.push({ t:0, x: p.side === 'ad' ? 2.41 : -2.41, z:-13.98 });
   const frameAt = (ms: number, aspect: number, guide: boolean, orbit?: Orbit, venue?: CourtId): ReplayFrame => {
     const t = ms / 1000;
     const i = indexAt(seq,t), s = segments[i], elapsed = t-s.start;

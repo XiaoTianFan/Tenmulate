@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PracticeHall } from '../../domain/environment';
 import { venueHardCourtColors, type HardCourtRole } from '../../domain/hardCourtColors';
 import { COURT, type SurfaceId } from '../../domain/court';
-import { COURT_PAINT_GLSL } from './courtPaint';
+import { courtPaint } from './courtPaint';
 import { NET_SUN_GLSL } from './filteredNet';
 
 // The first two channels tile at grain scale. The other two are in absolute
@@ -206,7 +206,7 @@ type Override = { colorA: { value: THREE.Color }; colorB: { value: THREE.Color }
 /** An authored surface and a user-selected alternative share metre-scale
  * texture coordinates, independent of each venue export's UV layout. */
 export function dressSurface(material: THREE.MeshStandardMaterial, surface: SurfaceId, override?: Override,
-  style?: { id: PracticeHall; role: HardCourtRole } | 'blue-clay' | 'hill-grass') {
+  style?: { id: PracticeHall; role: HardCourtRole } | 'blue-clay' | 'hill-grass' | 'milan-indoor') {
   const hall = typeof style === 'object' ? style : undefined;
   const finish = (surface === 'clay' && style === 'blue-clay') || (surface === 'grass' && style === 'hill-grass')
     ? style : surface;
@@ -214,9 +214,11 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
   const pigment = hall && (dome ? new THREE.Color(venueHardCourtColors('timber-hall', hall.id)[hall.role])
     : hall.role === 'court' ? new THREE.Color(.064,.245,.171) : new THREE.Color(.084,.085,.103));
   const paint = pigment ? `diffuseColor.rgb = vec3(` + pigment.toArray().join(',') + ');' : '';
-  if (material.userData.courtDetail === finish) return;
+  const singlesOnly = style === 'milan-indoor';
+  const detail = singlesOnly ? finish + '-singles' : finish;
+  if (material.userData.courtDetail === detail) return;
   const atlasTexture = material.userData.courtDetail ? atlas! : acquireAtlas(material);
-  material.userData.courtDetail = finish;
+  material.userData.courtDetail = detail;
   const compact = !override && material.map?.width === 256 && material.map.height === 256;
   if (material.map && (!compact || surface === 'grass')) material.map.anisotropy = 4;
   if (surface === 'hard' && !pigments.has(material)) pigments.set(material, new THREE.Vector4(0, 0, 0, 0));
@@ -225,7 +227,7 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
        float lane = abs(fract(courtPoint.x / 2.74) - .5);
        float edge = max(.001, fwidth(courtPoint.x) / 5.48);
        diffuseColor.rgb *= .82 + .36 * smoothstep(.25 - edge, .25 + edge, lane);` : '';
-  material.customProgramCacheKey = () => 'court-surface-v4-' + finish + (hall ? hall.id + hall.role : '') + (override ? '-alternative' : compact ? '-compact' : '');
+  material.customProgramCacheKey = () => 'court-surface-v4-' + detail + (hall ? hall.id + hall.role : '') + (override ? '-alternative' : compact ? '-compact' : '');
   material.onBeforeCompile = shader => {
     shader.uniforms.courtAtlas = { value: atlasTexture };
     if (surface === 'hard') shader.uniforms.hardCourtPigment = { value: pigments.get(material)! };
@@ -246,7 +248,7 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
       uniform sampler2D courtAtlas;
       ${surface === 'hard' ? 'uniform vec4 hardCourtPigment;' : ''}
       ${surface === 'grass' && !override ? 'uniform float lawnMean;' : ''}
-      ${COURT_PAINT_GLSL}
+      ${courtPaint(singlesOnly)}
       ${override ? 'uniform vec3 courtColorA, courtColorB; uniform float courtRain;' : ''}
       ` + shader.fragmentShader
       .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${NET_SUN_GLSL}`)
