@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
-import { videoUrl, gameNumber, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
+import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { compare, situation, withChoice } from '../src/match-replay/library/choices';
-import { summarize } from '../src/match-replay/library/tactics';
+import { pointList, summarize } from '../src/match-replay/library/tactics';
 import { groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
 import { studyFile } from '../src/match-replay/library/studyFile';
@@ -28,6 +28,74 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+describe('Opportunities before the point',()=>{
+  const study = (patch:Partial<Match>,gs:Game[]):Chart=>({...chart, games:gs, m:{...sample,bestOf:3,sparse:true,excerpt:true,result:'6-4 6-4',...patch}});
+  it('keeps saved chances, uses the receiver score, and distinguishes sets from matches',()=>{
+    const m=study({},[
+      [1,4,5,0,2,[[0,1,'30-40',1,'6f*']]],
+      [2,4,5,0,2,[[1,0,'40-30',1,'6f*'],[1,1,'AD-40',2,'4*']]],
+      [2,5,5,0,1,[[0,0,'40-0',1,'6*']]],
+    ]);
+    expect(Array.from(points(m),opportunity)).toEqual([{player:1,match:false},{player:1,match:true},{player:1,match:true},undefined]);
+    const pick = (chance:string, chanceFor?:string)=>search(catalog,[m],{chance,chanceFor}).map(r=>r.p.n);
+    expect(pick('set')).toEqual([1,2,3]);
+    expect(pick('matchSaved','c-d')).toEqual([2]);
+    expect(pick('matchWon','a-b')).toEqual([]);
+    expect(pick('matchWon','c-d')).toEqual([3]);
+    const file=studyFile(catalog,m);
+    expect(file.statistics[1].matchPointsConverted).toEqual({won:1,total:2});
+    expect(file.statistics[0].matchPointsSaved).toEqual({won:1,total:2});
+    const all=search(catalog,[m],{chance:'match'});
+    expect(summarize(all).find(x=>x.id===0)).toMatchObject({matchSaved:1,matchFaced:2});
+    expect(summarize(all).find(x=>x.id===1)).toMatchObject({matchesClosed:1,matchChances:2});
+    const csv=pointList(catalog,all,'https://example.org/');
+    expect(csv).toContain('set_point_for,match_point_for');
+    expect(csv).toContain('"1 – 0","5 – 4","C D","C D"');
+  });
+  it('keeps whole closing games independent of the result and the deciding set',()=>{
+    const m=study({result:'3-6 6-3 7-6(5)'},[
+      [2,3,5,0,2,[[0,0,'0-0',1,'6*']]],
+      [3,5,4,0,2,[[0,1,'0-0',1,'6f*'],[0,1,'0-40',1,'6f*']]],
+      [3,5,6,0,1,[[0,0,'0-0',2,'4*']]],
+      [3,6,6,1,2,[[1,1,'0-0',2,'4*']]],
+    ]);
+    const get=(closing?:string,setScore?:string)=>search(catalog,[m],{closing,setScore}).map(r=>r.p.n);
+    expect(get('forMatch')).toEqual([2,3]);
+    expect(get('stayMatch')).toEqual([4]);
+    expect(get('staySet')).toEqual([1,4]);
+    expect(get(undefined,'deciding')).toEqual([2,3,4,5]);
+    expect(get('staySet','ahead')).toEqual([1]);
+    expect(get('staySet','behind')).toEqual([]);
+    expect(search(catalog,[m],{chance:'match'})).toHaveLength(0);
+  });
+  it('requires nine points before a ten-point tiebreak can end',()=>{
+    const gs:Game[]=[[5,6,6,1,2,[[0,1,'5-6',1,'6f*'],[1,1,'9-8',1,'4*']]]];
+    const slam=study({bestOf:5,event:'US Open',key:'20240901-M-Example-F-A_B-C_D',result:'2-6 6-2 6-4 4-6 7-6(8)'},gs);
+    expect(search(catalog,[slam],{chance:'match'}).map(r=>r.p.n)).toEqual([2]);
+    const traditional={...slam,m:{...slam.m,key:'20190901-M-Example-F-A_B-C_D'}};
+    expect(search(catalog,[traditional],{chance:'match'})).toHaveLength(2);
+    gs[0]=[3,0,0,1,2,gs[0][5]];
+    const team=study({result:'6-4 4-6 [10-8]'},gs);
+    expect(search(catalog,[team],{chance:'matchWon'}).map(r=>r.p.n)).toEqual([2]);
+  });
+  it('keeps the receiving choice at no-ad and the 3–3 breaker in a short set',()=>{
+    const m=study({event:'NextGen Finals',bestOf:5,key:'20211109-M-Example-RR-A_B-C_D',result:'4-3(6) 4-2 4-0',decidingSides:{1:'ad'}},[
+      [1,3,2,0,2,[[1,1,'40-40',1,'4*']]],
+      [1,3,3,1,2,[[0,1,'6-7',2,'6b*']]],
+      [2,2,3,0,2,[[0,1,'40-40',1,'4b*']]],
+      [3,0,3,0,2,[[0,1,'0-40',1,'4b*']]],
+    ]);
+    const ps=Array.from(points(m));
+    expect(ps.map(p=>p.side)).toEqual(['ad','ad','unknown','ad']);
+    expect(search(catalog,[m],{pressure:'break',chance:'setSaved'}).map(r=>r.p.n)).toEqual([1]);
+    expect(search(catalog,[m],{pressure:'decider'})).toHaveLength(2);
+    expect(search(catalog,[m],{pressure:'hold',chance:'setWon'}).map(r=>r.p.n)).toEqual([3]);
+    expect(search(catalog,[m],{chance:'match'}).map(r=>r.p.n)).toEqual([4]);
+    expect(studyFile(catalog,m).points[2].serveSide).toBeNull();
+    expect(situation(catalog,ps[2],0,'match').side).toBeUndefined();
+    expect(summarize(search(catalog,[m],{})).find(x=>x.id===1)?.saved).toBe(1);
+  });
+});
 describe('Compare choices before the ball is struck',()=>{
   it('matches first or second serves on the same side and leaves the outcome open',()=>{
     expect(situation(catalog,rows[1],0,'pair')).toEqual({
@@ -101,6 +169,23 @@ describe('Sequence playlists',()=>{
 });
 
 describe('Chart selection',()=>{
+  it('keeps lower-rate source time without manufacturing intermediate frames',()=>{
+    const copy:Chart=structuredClone(chart);
+    copy.m.videoFps = [10,1];
+    copy.m.frames = 1;
+    const r=copy.games[0][5][1];
+    r[6]=[230,650,'frames'];
+    r[9]=[23,65,[24,32,45],[29,41,null],0];
+    const data={...catalog,matches:[copy.m]};
+    expect(validateIndex(data)).toBe(data);
+    expect(()=>validateGames(copy.m,copy.games)).not.toThrow();
+    expect(search(data,[copy],{arriveMax:'800'})).toMatchObject([{hits:[1]}]);
+    expect(search(data,[copy],{arriveMax:'799'})).toEqual([]);
+    copy.m.videoFps=[9,1];
+    expect(()=>validateIndex(data)).toThrow();
+    copy.m.videoFps=[10,0];
+    expect(()=>validateIndex(data)).toThrow();
+  });
   it('uses the source clock and keeps archive identifiers in one path segment',()=>{
     const fixture:Match={...sample,video:{...sample.video!,id:'example.record-1',provider:'archive'},constructed:'broadcast'};
     expect(videoUrl(fixture,[1222,1270,'score'])).toBe('https://archive.org/details/example.record-1?start=12');
@@ -268,6 +353,16 @@ describe('Chart-based court',()=>{
     expect(venue(2023,'Us Open')).toBe('metropolitan-hard');
     expect([venue(2021,'Acapulco'),venue(2022,'Acapulco')]).toEqual(['pacific-arena','pacific-bowl']);
     expect([venue(2021,'Stockholm'),venue(2022,'Stockholm')]).toEqual(['nordic-charcoal','nordic-indoor']);
+    expect(venue(2018,'Laver Cup')).toBe('exhibition-black');
+    expect(venue(2022,'Laver Cup')).not.toBe('exhibition-black');
+    expect(venue(2018,'St. Petersburg')).toBe('neva-indoor');
+    expect(venue(2016,'St Petersburg')).toBe('neva-indoor');
+    expect(venue(2021,'NextGen Finals')).toBe('milan-indoor');
+    expect(venue(2023,'NextGen Finals')).not.toBe('milan-indoor');
+    expect(venue(2005,'Davis Cup WG PO SUI vs GBR')).toBe('lake-clay');
+    expect(venue(2006,'Davis Cup WG PO: SUI vs SCG')).toBe('lake-indoor');
+    expect(venue(2006,'Davis Cup WG PO: ITA vs ESP')).not.toBe('lake-indoor');
+    expect(suggestedCourt({...sample,key:'20060922-M-Example-RR-A_B-C_D',event:'Davis Cup World Group PO'})).toBe('lake-indoor');
     expect(venue(2004,'Bangkok')).toBe('pavilion-indoor');
     expect(venue(2007,'San Jose')).toBe('valley-indoor');
     expect(venue(2011,'Memphis')).toBe('bluff-indoor');

@@ -127,6 +127,7 @@
   position: absolute; top: var(--edge); background: #050b0feb; border: 1px solid #c4d2de77; color: #fff; font-size: 1.02em;
 }
 .tour-score { left: var(--edge); pointer-events: none; }
+.tour-score > small { display: block; background: var(--accent); color: #081013; font-weight: 780; padding: 3px 9px; }
 .tour-score > div { display: grid; grid-template-columns: minmax(7em,1fr) 2em 2em 2.3em; }
 .tour-score > div + div { border-top: 1px solid #a0b3bd85; }
 .tour-score :is(b,strong,span) { min-height: 2em; display: flex; align-items: center; justify-content: center; font-weight: 660; }

@@ -14,26 +14,72 @@ export function finish(s: string, length = shotCount(s)) {
 export type Finish = ReturnType<typeof finish>;
 export type Point = {
   chart: Chart; game: Game; row: Row; n: number; within: number; length: number; end: Finish;
-  server: number; winner: number; side: 'ad' | 'deuce'; pressure: 'break' | 'hold' | 'even' | 'normal' | 'breaker';
+  server: number; winner: number; side: 'ad' | 'deuce' | 'unknown';
+  pressure: 'break' | 'hold' | 'even' | 'normal' | 'breaker' | 'decider';
 };
 export function* points(chart: Chart): Generator<Point> {
   let n = 0;
+  const noAd = shortSets(chart.m);
   for (const game of chart.games) {
     let within = 0;
     for (const row of game[5]) {
       n++;
       const length = shotCount(row[4]);
       const [s, r] = row[2].split('-');
-      const pressure = game[3] ? 'breaker' : s === '40' && r === '40' ? 'even'
+      const pressure = game[3] ? 'breaker' : s === '40' && r === '40' ? (noAd ? 'decider' : 'even')
         : r === 'AD' || (r === '40' && s !== 'AD') ? 'break' : s === 'AD' || s === '40' ? 'hold' : 'normal';
       // Selected points can skip part of a game. Recover the side from the score.
       const odd = (score:string) => game[3] ? Number(score) % 2 : +(score==='15'||score==='40');
       const ad = chart.m.sparse ? odd(s)!==odd(r) : within%2;
       yield { chart, game, row, n, length, end: finish(row[4], length), within, pressure,
-        side: ad ? 'ad' : 'deuce', server: player(chart.m, row[0]), winner: player(chart.m, row[1]) };
+        side: pressure === 'decider' ? chart.m.decidingSides?.[n] ?? 'unknown' : ad ? 'ad' : 'deuce',
+        server: player(chart.m, row[0]), winner: player(chart.m, row[1]) };
       within++;
     }
   }
+}
+export const shortSets = (m: Match) => /^Next ?Gen Finals$/.test(m.event) && m.key.startsWith('2021');
+export type Opportunity = { player: number; match: boolean };
+
+// A whole closing game can be selected even if it never reached game point.
+function closingSide(p: Point) {
+  const { game:g, chart:{m} }=p;
+  if (g[3]) return;
+  const first = shortSets(m) ? 3 : 5;
+  if (g[1] >= first && g[1] > g[2]) return 0;
+  if (g[2] >= first && g[2] > g[1]) return 1;
+}
+
+export function closingGame(p: Point) {
+  const side=closingSide(p);
+  if (side === undefined) return;
+  const { chart, game, row }=p, { bestOf }=chart.m;
+  return { servingFor:side===row[0],
+    match:!!bestOf && setsAt(chart,game)[side]===Math.floor(bestOf/2) };
+}
+
+// Evaluate the score BEFORE this point, including chances the leader missed.
+// The score within a game is server-first, whereas games and sets use A/B order.
+export function opportunity(p: Point): Opportunity | undefined {
+  if (p.pressure === 'even' || p.pressure === 'normal') return;
+  const { chart, game: g, row } = p, { m } = chart;
+  let side: number;
+  if (g[3]) {
+    const [s,r] = row[2].split('-').map(Number);
+    const major = /^(Australian Open|Wimbledon|Roland Garros|US Open)$/i.test(m.event);
+    const year = Number(m.key.slice(0,4));
+    const ten = g[1] === 0 && g[2] === 0 || g[0] === 5 && major &&
+      (year >= 2022 || year >= 2019 && m.event === 'Australian Open');
+    if (s === r || Math.max(s,r) < (ten ? 9 : 6)) return;
+    side = s > r ? row[0] : 1 - row[0];
+  } else {
+    const leader = closingSide(p);
+    if (leader === undefined) return;
+    side = leader;
+    if (p.pressure !== 'decider' && (side === row[0]) !== (p.pressure === 'hold')) return;
+  }
+  const match = !!m.bestOf && setsAt(chart,g)[side] === Math.floor(m.bestOf/2);
+  return { player: player(m,side), match };
 }
 export type Stroke = {
   actor: number; i: number; raw: string; kind: string; target: string; depth: string; approach: boolean; net: boolean; miss: string;

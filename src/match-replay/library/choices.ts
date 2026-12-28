@@ -15,7 +15,7 @@ export function situation(c:Catalog, p:Point, i:number, scope:Scope) {
   else q.coverage='charts';
   if (scope!=='tour') q.opponents=slug(c.players[hit.actor===m.a?m.b:m.a]);
   if (i<2) {
-    q.side=p.side;
+    if (p.side!=='unknown') q.side=p.side;
     if (p.row[3]) q.attempt=String(p.row[3]);
   }
   if (prev && prev.kind!=='q') q.prior=prev.kind;

@@ -8,7 +8,7 @@ import { OrbitControls } from '../OrbitControls';
 import type { ReplayRenderer } from '../guide';
 import type { ReplayFrame } from '../timeline';
 import type { Catalog } from './catalog';
-import { gameNumber, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
+import { gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
 import { courts, cueNames, endLabel, label, rounds, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
 import { annotation, observed, elapsed, depthOf, fromFilm } from './measure';
@@ -18,8 +18,11 @@ import { queueStep, type Found } from './search';
 const pad = (n:number) => String(n).padStart(2,'0');
 const elapsedText = (s:number) => pad(Math.floor(s/60)) + ':' + pad(Math.floor(s%60)) + '.' + Math.floor(s*10%10);
 function Score({ c,p }: { c:Catalog;p:Point }) {
-  const m=p.chart.m, sets=setsAt(p.chart,p.game);
+  const m=p.chart.m, sets=setsAt(p.chart,p.game), chance=opportunity(p);
+  const situation=chance?.match ? say('Match point','赛点') : chance ? say('Set point','盘点')
+    : p.pressure==='decider' ? say('Deciding point','决胜分') : p.pressure==='break' ? say('Break point','破发点') : '';
   return <div className="tour-score">
+    {situation && <small>{situation}{chance ? ' · '+shortName(c.players[chance.player]) : ''}</small>}
     {[m.a,m.b].map((id,k)=><div key={id}>
       <strong>{shortName(c.players[id])}{p.server===id && <i aria-label={say('Server','发球方')}/>}</strong>
       <span>{sets[k]}</span><span>{p.game[k+1]}</span><b>{sideScore(p,id)}</b>

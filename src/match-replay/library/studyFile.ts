@@ -1,5 +1,5 @@
 import { studyOrigin, type Catalog, type Chart } from './catalog';
-import { points, strokes, player, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
+import { points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
 import { suggestedCourt } from './flight';
 import { observed, elapsed, fromFilm, annotation } from './measure';
 
@@ -10,7 +10,7 @@ export function studyFile(c: Catalog, chart: Chart) {
   const name = (id:number) => c.players[id];
   const rows = Array.from(points(chart), p => {
     const g = p.game, r = p.row;
-    const trace = r[9];
+    const trace = r[9], chance = opportunity(p);
     const hits = strokes(p).map(s => ({
       marks:observed(p,s.i), timing:elapsed(p,s.i) ?? null,
       filmEstimate:fromFilm(p,s.i), annotation:annotation(p,s.i),
@@ -21,7 +21,8 @@ export function studyFile(c: Catalog, chart: Chart) {
     return {
       point:p.n, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
       scoreBefore:[sideScore(p,m.a),sideScore(p,m.b)], server:name(p.server), winner:name(p.winner),
-      serveSide:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
+      setPointFor:chance ? name(chance.player) : null, matchPointFor:chance?.match ? name(chance.player) : null,
+      serveSide:p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
       serveAttempt:r[3] || null, firstFault:r[7] || null, serveKph:r[5] || null,
       service:{type:r[11]?.[1]??null,rpm:r[11]?.[0]??null,
         speedSource:r[5]?(m.constructed==='broadcast' && m.speedSource==='mph'?'broadcastMPH':m.annotation==='lim'?'broadcastKMH':r[11]?.[2]?'tracking':m.speedSource==='mph'?'tournamentMPH':'tournamentKMH'):null},
@@ -44,15 +45,19 @@ export function studyFile(c: Catalog, chart: Chart) {
       player, points:tally(rows), onServe:tally(served), returning:tally(returned),
       firstServe:tally(served.filter(p=>p.serveAttempt===1)), secondServe:tally(served.filter(p=>p.serveAttempt===2)),
       shortPoints:tally(rows.filter(p=>p.strokeCount && p.strokeCount<=4)),
-      breakPointsSaved:tally(served.filter(p=>p.situation==='break')),
-      breakPointsConverted:tally(returned.filter(p=>p.situation==='break')),
+      breakPointsSaved:tally(served.filter(p=>p.situation==='break'||p.situation==='decider')),
+      setPointsSaved:tally(rows.filter(p=>p.setPointFor && p.setPointFor!==player)),
+      matchPointsSaved:tally(rows.filter(p=>p.matchPointFor && p.matchPointFor!==player)),
+      setPointsConverted:tally(rows.filter(p=>p.setPointFor===player)),
+      matchPointsConverted:tally(rows.filter(p=>p.matchPointFor===player)),
+      breakPointsConverted:tally(returned.filter(p=>p.situation==='break'||p.situation==='decider')),
       finishes:Object.fromEntries(['ace','winner','forced','unforced','unreturned','double','error'].map(k=>[k,
         rows.filter(p=>p.finish===k && p.hits.at(-1)?.player===player).length])),
     };
   });
   return {
     schema:'tenmulate-tour/1', replayPath:'/match-replay?study=1&match='+m.key, manualSource:m.annotation??null, edition:c.edition, chartKey:m.key, recordType:m.constructed??'chart', event:m.event, round:m.round, surface:m.surface,
-    suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
+    bestOf:m.bestOf??null, suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
     coverage:{selections:!!m.excerpt,scoreComplete:!m.sparse,playable:m.ready,listed:m.points},
     points:rows, statistics, charter:m.by, sources:{...c.sources, crossCheck:m.crossCheck??null, chart:recordUrl(m), video:m.video ? {...m.video,url:videoUrl(m)} : null,
       ...(m.otherVideos ? {otherVideos:m.otherVideos.map(video=>({...video,url:videoUrl({...m,video})}))} : {}),
