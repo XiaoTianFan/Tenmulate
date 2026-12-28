@@ -74,7 +74,9 @@ export function validateIndex(c: Catalog) {
     for (const link of [m.citation, m.crossCheck]) if (link != null) {
       const url=new URL(link);
       check(url.protocol==='https:' && !url.port && !url.username && !url.password && !url.search && !url.hash &&
-        ['www.tennis-x.com','www.oasport.it','github.com','www.theguardian.com','theworldoftennis.com'].includes(url.hostname));
+        (['www.tennis-x.com','www.oasport.it','github.com','www.theguardian.com','theworldoftennis.com'].includes(url.hostname) ||
+         ['as.com','chile.as.com','mexico.as.com','colombia.as.com'].includes(url.hostname) &&
+         url.pathname.startsWith('/resultados/tenis/')));
     }
     if (m.videoFps) check(m.video && count(m.videoFps[0],120000) && count(m.videoFps[1],10000) &&
       m.videoFps[1] > 0 && m.videoFps[0]/m.videoFps[1] >= 20 && m.videoFps[0]/m.videoFps[1] <= 120);

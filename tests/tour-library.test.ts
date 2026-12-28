@@ -147,6 +147,13 @@ describe('Chart selection',()=>{
   });
   it('validates the collection and rejects mismatched ranges, keys and totals',()=>{
     expect(validateIndex(catalog)).toBe(catalog);
+    const withSource=(citation: string)=>validateIndex({...catalog,matches:[{...sample,citation}]});
+    for(const host of ['as.com','mexico.as.com','chile.as.com','colombia.as.com']) {
+      expect(withSource('https://'+host+'/resultados/tenis/sample/').matches).toHaveLength(1);
+    }
+    for(const bad of ['other.as.com/resultados/tenis/','as.com/news/','as.com/resultados/tenis/../redirect','as.com/resultados/tenis/?other']) {
+      expect(()=>withSource('https://'+bad)).toThrow();
+    }
     expect(validateGames(sample,games)).toBe(games);
     expect(()=>validateGames({...sample,ready:6},games)).toThrow();
     expect(()=>validateGames({...sample,video:{...sample.video!,seconds:3}},games)).toThrow();
@@ -233,7 +240,16 @@ describe('Chart-based court',()=>{
     expect(venue(2018,'Miami Masters')).toBe('island-arena');
     expect(venue(2019,'Miami Masters')).toBe('canopy-arena');
     expect(venue(2024,'Paris Masters')).toBe('paris-indoor');
-    expect(venue(2025,'Paris Masters')).not.toBe('paris-indoor');
+    expect(venue(2025,'Paris Masters')).toBe('arch-indoor');
+    expect(venue(2011,'Tokyo')).toBe('bay-stadium');
+    expect(venue(2022,'Astana')).toBe('steppe-indoor');
+    expect(venue(2024,'Brisbane')).toBe('riverbank-arena');
+    const games = (year: number) => venue(year,'Olympics');
+    expect([2008,2012,2016,2021,2024].map(games)).toEqual([
+      'lotus-stadium','grass-center-court','lagoon-arena','bay-blue','clay-sunset-arena',
+    ]);
+    expect(venue(2015,'Stuttgart')).not.toBe('hill-grass');
+    expect(suggestedCourt({...sample,key:'2016'+sample.key.slice(4),event:'Stuttgart',surface:'Grass'})).toBe('hill-grass');
     expect(venue(2018,'Canada Masters')).toBe('maple-arena');
     expect(venue(2019,'Canada Masters')).toBe('park-arena');
     expect(venue(2021,'Canada Masters')).toBe('maple-arena');
@@ -254,7 +270,9 @@ describe('Chart-based court',()=>{
     expect(suggestedCourt({...sample,event:'Hamburg Masters',surface:'Clay'})).toBe('canopy-clay');
     const team=(year:number, event:string, round:string, a=6, b=12)=>
       suggestedCourt({...finals,key:year+sample.key.slice(4),event,round,a,b});
-    expect(team(2020,'ATP Cup','RR')).not.toBe('harbour-arena');
+    expect(team(2020,'ATP Cup','RR')).toBe('riverbank-arena');
+    expect(team(2020,'Atp Cup','RR',12,8)).toBe('riverbank-arena');
+    expect(team(2020,'ATP Cup','RR',1,2)).not.toBe('riverbank-arena');
     expect(team(2020,'Atp Cup','SF')).toBe('harbour-arena');
     expect(team(2021,'ATP Cup','SF')).not.toBe('harbour-arena');
     expect(team(2024,'United Cup','QF')).toBe('harbour-arena');
