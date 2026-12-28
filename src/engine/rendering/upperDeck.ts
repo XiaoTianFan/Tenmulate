@@ -16,8 +16,12 @@ export type StandStyle = keyof typeof standsProfile;
 export type UpperDeck = Readonly<{ style: StandStyle; seats: readonly SeatPlacement[] }>;
 export type Band = (trim: VenueTrim, depth: number, y: number, w: number, h: number, color: number) => void;
 
-export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | 'oasis-arena' {
-  return style === 'oasis-arena' || (style !== undefined && Object.hasOwn(standsProfile, style));
+export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | 'oasis-arena' | 'riverbank-arena' | 'steppe-indoor' {
+  return style === 'oasis-arena' || style === 'riverbank-arena' || style === 'steppe-indoor' || hasUpperDeck(style);
+}
+
+export function hasUpperDeck(style?: ArenaStyle): style is StandStyle {
+  return style !== undefined && Object.hasOwn(standsProfile, style);
 }
 
 /** Strip the shared high bowl before compact seat supports or quality
@@ -126,13 +130,17 @@ export function stands(style: StandStyle): StandFrame[] {
   // of the gallery. The London pavilion takes the place of the west tier.
   const bays = style === 'metropolitan-open' || style === 'metropolitan-hard'
     ? [[3, 21], [2, 20], [2, 17]]
-    : style === 'capital-hard' ? [[4, 18], [3, 15], [2, 18]]
+    : (style === 'capital-hard' || style === 'bay-stadium' || style === 'bay-blue' || style === 'arch-indoor')
+      ? [[4, 18], [3, 15], [2, 18]]
+    : style === 'lagoon-arena' || style === 'lotus-stadium' ? [[4, 16], [2, 20], [2, 20]]
     : style === 'iberian-indoor' ? [[5, 17], [4, 13], [2, 14]]
     : style === 'westphalia-grass' ? [[4, 17], [2, 18], [1, 22]]
+    : style === 'hill-grass' ? [[5, 16], [2, 21], [1, 16]]
     : style === 'club-grass' ? [[5, 15], [3, 15], [1, 16]] : undefined;
   if (bays) {
     return galleryFrames(style)
       .filter(({ at, side, end }) => style !== 'club-grass' || end || side && at(0, 0)[0] > 0)
+      .filter(({ at, side, end }) => style !== 'hill-grass' || side || end && at(0, 0)[2] < 0)
       .map(frame => {
         const [sections, count] = bays[frame.side ? 0 : frame.end ? 1 : 2];
         return { ...frame, span: frame.span - 1.24, bays: sections, count, splayed: true };
@@ -162,6 +170,7 @@ export function stands(style: StandStyle): StandFrame[] {
 // A single definition drives tread geometry, the seat transforms and
 // spectator positions. Do not index the new stands into the old seat map.
 const metropolitan = { x: 36, z: 45, cut: 22.5, rows: 20, base: 19.85, rise: .64, tread: .82, inset: 2.16, fascia: 0x1a365d, deck: 0xb3b7bd };
+const bay = { x: 35, z: 44, cut: 18, rows: 13, base: 14.23, rise: .57, tread: .83, inset: 1.4, fascia: 0x586576, deck: 0xb5b9b9 };
 export const standsProfile = {
   'maple-arena': { x: 36, z: 45, cut: 20.4, rows: 18, base: 17.78, rise: .52, tread: .81, inset: 2.1, fascia: 0x20304b, deck: 0x9cabb8 },
   'park-arena': { x: 35, z: 44, cut: 15.5, rows: 16, base: 16.91, rise: .49, tread: .84, inset: 1.7, fascia: 0x202744, deck: 0xbfb8ae },
@@ -176,6 +185,12 @@ export const standsProfile = {
   'iberian-indoor': { x: 35, z: 44, cut: 14, rows: 14, base: 14.68, rise: .57, tread: .81, inset: .89, fascia: 0x303142, deck: 0x55535f },
   'westphalia-grass': { x: 23, z: 32.8, cut: 9, rows: 22, base: 9.18, rise: .49, tread: .78, inset: 1.42, fascia: 0x123e36, deck: 0x8d998d },
   'club-grass': { x: 23, z: 32.8, cut: 9, rows: 21, base: 7.28, rise: .53, tread: .78, inset: .94, fascia: 0x123e70, deck: 0x8792a5 },
+  'hill-grass': { x: 23, z: 32.8, cut: 9, rows: 18, base: 7.55, rise: .54, tread: .78, inset: .8, fascia: 0x333837, deck: 0xb0b9ba },
+  'lagoon-arena': { x: 35, z: 44, cut: 20.5, rows: 13, base: 14.15, rise: .54, tread: .8, inset: .78, fascia: 0x50636c, deck: 0xbab9af },
+  'bay-stadium': bay,
+  'bay-blue': bay,
+  'lotus-stadium': { x: 35, z: 44, cut: 20.5, rows: 14, base: 14.65, rise: .58, tread: .8, inset: .72, fascia: 0x627181, deck: 0xc0c4c4 },
+  'arch-indoor': { x: 36, z: 45, cut: 17, rows: 18, base: 19.85, rise: .59, tread: .82, inset: 2.31, fascia: 0x152041, deck: 0x243252 },
 };
 
 function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact: boolean, seats: SeatPlacement[]) {

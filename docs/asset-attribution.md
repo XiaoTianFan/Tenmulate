@@ -123,6 +123,16 @@ Additional references include [Sydney’s roof and stands](https://www.arup.com/
 [the former Acapulco stadium](https://www.indoinnovations.com/images/Partner-Brands/Euro-Seating/Stadium_2018.pdf#page=13),
 [Barcelona’s club grounds](https://www.rctb1899.es/sites/default/files/noticia/adjunt/carta-socios-venta-entradas-godo-2026_esp-1.pdf#page=3)
 and [Hamburg’s cable canopy](https://www.wernersobek.com/projects/rothenbaum-stadium/).
+
+The roof and ventilation in Brisbane draw on [Populous](https://populous.com/projects/queensland-tennis-centre)
+and [WSP](https://www.wsp.com/en-au/projects/queensland-tennis-centre).
+The Olympic settings refer to [Beijing’s petal tiers](https://www.bvn.com.au/project/beijing-2008-olympic-and-paralympic-games-tennis-centre/),
+[the Rio complex](https://www.lacapitalmdp.com/difunden-imagenes-del-parque-olimpico-de-rio-de-janeiro/),
+[Ariake’s roof](https://www.miyaji-eng.co.jp/technology/newsletter/media/08/no08-p071-078.pdf)
+and [the renovated seating](https://www.kotobuki-seating.co.jp/en/projects/list/detail.html?pdid1=01079).
+Other references include [Stuttgart’s temporary stands](https://www.nussli.com/en/projects/boss-open-stuttgart),
+[Astana’s hall](https://www.sports.ru/tennis/blogs/3091643.html)
+and [the Paris move to La Défense](https://www.prod.rolexparismasters.com/en/news/article/new-area-paris-la-defense-arena-cedric-pioline-alexander-zverev-feeling).
 Each scene uses custom meshes. References are linked for context only.
 
 Practice Hall 1 adapts the project's original comparison-render scene.

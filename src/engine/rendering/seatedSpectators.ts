@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { ArenaStyle, AudienceOccupancy, VenueId } from '../../domain/environment';
-import { roofOpenings } from './venueSections';
+import { bayVault, lagoonShade, roofOpenings } from './venueSections';
 
 export type SeatPlacement = readonly [number, number, number, number];
 export const seatCoordinateLimit = 150;
+const sector = 2 * Math.PI * lagoonShade.sideSections / lagoonShade.sections;
+const sectorSine = Math.sin(sector), sectorCosine = Math.cos(sector);
 
 // Angular obstruction of the sky towards the nearest soffit. Evaluate
 // at seated head height once, including the offset clay roof opening.
@@ -12,8 +14,20 @@ function cover(venue: VenueId, x: number, y: number, z: number, style?: ArenaSty
   // rows below the balcony see sustained shade from their own stand.
   if (style === 'maple-arena' || style === 'park-arena') return y > 14 && y < 14.3 ? .71 : 0;
   if (style === 'dune-arena' || style === 'pacific-arena' || style === 'capital-hard'
-    || style === 'metropolitan-open' || style === 'club-grass') return 0;
+    || style === 'metropolitan-open' || style === 'club-grass' || style === 'hill-grass') return 0;
+  if (style === 'lagoon-arena') {
+    // The strip of white shade covers one 105° sector of the round bowl.
+    const inset = Math.min(Math.hypot(x, z) - lagoonShade.lip, sectorSine * z - sectorCosine * Math.abs(x));
+    return .55 * THREE.MathUtils.smoothstep(inset, -6, 8);
+  }
+  if (style === 'bay-stadium' || style === 'bay-blue') {
+    // The two vaults park along the sidelines, with sky at both ends.
+    const { eave, rise, truss, halfDepth, edge } = bayVault;
+    const beam = eave + rise * (1 - (z / halfDepth) ** 2) - truss;
+    return .57 * THREE.MathUtils.smoothstep((Math.abs(x) - edge) / (beam - y - 1.08), -.35, 1.45);
+  }
   const opening = roofOpenings[style === 'diamond-stadium' || style === 'metropolitan-hard'
+    || style === 'lotus-stadium'
     || style === 'westphalia-grass' ? style : venue];
   if (!opening) return 0;
   const [width, depth, centre, height] = opening;

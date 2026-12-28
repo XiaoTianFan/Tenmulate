@@ -347,7 +347,7 @@ export class VenueAssetManager {
           for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
             if (mat instanceof THREE.MeshStandardMaterial) dressSurface(mat, AUTHORED_VENUES[this.venueId].surface,
               undefined, this.hall ? { id: this.hall, role: object.userData.surfaceRole }
-                : this.arenaStyle === 'blue-clay' ? this.arenaStyle : undefined);
+                : this.arenaStyle === 'blue-clay' || this.arenaStyle === 'hill-grass' ? this.arenaStyle : undefined);
           }
         }
       });

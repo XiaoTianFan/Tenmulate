@@ -116,8 +116,8 @@ function clayFinish(blue: boolean) {
     float polish = .12;`;
 }
 
-const treatment: Record<SurfaceId | 'blue-clay', string> = {
-  grass: `
+function grassFinish(dry: boolean) {
+  return `
     // Opposite mowing passes lay the blades in alternating directions.
     // Reverse the nap on the return view without replacing the authored map.
     float along = dot(normalize(vViewPosition), viewMatrix[2].xyz);
@@ -130,12 +130,27 @@ const treatment: Record<SurfaceId | 'blue-clay', string> = {
     float thinning = smoothstep(.33, .95, traffic * .90 + steps + .58 * footfall + .32 * grit.y);
     float earth = smoothstep(.31, 1.08, footfall + .27 * traffic + .47 * turf);
     vec3 worn = mix(vec3(.491,.35,.117), vec3(.222,.124,.058), earth);
+    ${dry ? `
+    // The dry club lawn shows broader braking patches at both ends
+    // and scuffs inside the service line. Reuse the same wear atlas.
+    vec2 laneWear = vec2(courtAbs.x * .237, (courtAbs.y - 12.18) * .48);
+    float drySoil = 1. - smoothstep(.16, 1.36, dot(laneWear, laneWear) - .84 * turf);
+    float trampling = .23 * (1. - smoothstep(1.3, 3.7, courtAbs.x)) * (1. - smoothstep(7., 14., courtAbs.y));
+    thinning = clamp(thinning + .68 * drySoil + .32 * steps + .14 * footfall + trampling, 0., .99);
+    worn = mix(vec3(.47,.311,.157), vec3(.269,.162,.069), earth);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.28,.19,.085), .13 + .1 * coarse.x);` : ''}
     diffuseColor.rgb *= vec3(.962,1.025,.69);
     diffuseColor.rgb = mix(diffuseColor.rgb, worn, thinning * .89);
     diffuseColor.rgb *= 1. + .65 * grit.x + .26 * turf + .14 * skid;
     vec3 chalk = vec3(.79,.80,.68) * (1. + .24 * grit.x - .13 * footfall);
     float rake = .25;
-    float polish = .06;`,
+    float polish = .06;`;
+}
+
+type CourtFinish = SurfaceId | 'blue-clay' | 'hill-grass';
+const treatment: Record<CourtFinish, string> = {
+  grass: grassFinish(false),
+  'hill-grass': grassFinish(true),
   clay: clayFinish(false),
   'blue-clay': clayFinish(true),
   hard: `
@@ -191,9 +206,10 @@ type Override = { colorA: { value: THREE.Color }; colorB: { value: THREE.Color }
 /** An authored surface and a user-selected alternative share metre-scale
  * texture coordinates, independent of each venue export's UV layout. */
 export function dressSurface(material: THREE.MeshStandardMaterial, surface: SurfaceId, override?: Override,
-  style?: { id: PracticeHall; role: HardCourtRole } | 'blue-clay') {
+  style?: { id: PracticeHall; role: HardCourtRole } | 'blue-clay' | 'hill-grass') {
   const hall = typeof style === 'object' ? style : undefined;
-  const finish = surface === 'clay' && style === 'blue-clay' ? style : surface;
+  const finish = (surface === 'clay' && style === 'blue-clay') || (surface === 'grass' && style === 'hill-grass')
+    ? style : surface;
   const dome = hall?.id === 'air-hall';
   const pigment = hall && (dome ? new THREE.Color(venueHardCourtColors('timber-hall', hall.id)[hall.role])
     : hall.role === 'court' ? new THREE.Color(.064,.245,.171) : new THREE.Color(.084,.085,.103));

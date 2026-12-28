@@ -8,7 +8,7 @@ import { riverRoof } from './riverArena';
 import { baselRoof, parisRoof } from './indoorGalleries';
 import { islandRoof, canopyRoof } from './tropicalStadiums';
 import { oasisRoof } from './oasisArena';
-import { buildUpperDeck, lowerDeck, usesLowerDeck, type UpperDeck } from './upperDeck';
+import { buildUpperDeck, hasUpperDeck, lowerDeck, usesLowerDeck, type UpperDeck } from './upperDeck';
 import { mapleRoof, parkRoof } from './summerStadiums';
 import { diamondRoof } from './diamondStadium';
 import { duneRoof } from './duneArena';
@@ -21,6 +21,12 @@ import { metropolitanRoof, openBowlRoof } from './metropolitanArena';
 import { capitalRoof } from './capitalPark';
 import { iberianRoof } from './iberianHall';
 import { clubRoof, dressGrassArena, westphaliaRoof } from './grassArenas';
+import { hillRoof } from './hillClub';
+import { riverbankRoof } from './riverbankArena';
+import { lagoonRoof } from './lagoonArena';
+import { bayRoof } from './bayStadium';
+import { lotusRoof } from './lotusStadium';
+import { archRoof, steppeRoof } from './indoorStages';
 import { bowls, halls } from './venueSections';
 import { VenueTrim } from './venueTrim';
 import { detailBowl } from './bowlDetails';
@@ -44,6 +50,9 @@ const circuitRig = {
   'metropolitan-hard': metropolitanRoof, 'metropolitan-open': openBowlRoof,
   'capital-hard': capitalRoof, 'iberian-indoor': iberianRoof, 'blue-clay': metalRoof,
   'westphalia-grass': westphaliaRoof, 'club-grass': clubRoof,
+  'riverbank-arena': riverbankRoof, 'lagoon-arena': lagoonRoof,
+  'bay-stadium': bayRoof, 'bay-blue': bayRoof, 'lotus-stadium': lotusRoof,
+  'steppe-indoor': steppeRoof, 'arch-indoor': archRoof, 'hill-grass': hillRoof,
 } satisfies Record<ArenaStyle, typeof finalsRoof>;
 
 /** Add only profiles belonging to a registered Blender assembly. */
@@ -61,7 +70,7 @@ export function detailArchitecture(
     const section = isClayArenaStyle(style) ? dressClayArena(root, trim, style, performance)
       : isGrassArenaStyle(style) ? dressGrassArena(root, trim, style, performance)
       : usesLowerDeck(style) ? lowerDeck(root) : bowl;
-    if (usesLowerDeck(style) && style !== 'oasis-arena') upperDeck = buildUpperDeck(root, style, performance);
+    if (hasUpperDeck(style)) upperDeck = buildUpperDeck(root, style, performance);
     if (performance) supportSeats(root, trim, bowl.tiers[0].base);
     else partitionSeatInstances(root);
     detailBowl(trim, section, venue, performance, roof,
@@ -81,8 +90,8 @@ export function detailArchitecture(
   installLuminaires(root, roof, venue, fixtures, rig && (panel => rig(roof, performance, panel)));
   trim.install(root);
   const canopy = roof.install(root, true);
-  if (canopy && style === 'harbour-arena' && canopy.material instanceof THREE.MeshStandardMaterial) {
-    // Fabric admits diffuse skylight in this enclosed arena. Brighten
+  if (canopy && (style === 'harbour-arena' || style === 'riverbank-arena') && canopy.material instanceof THREE.MeshStandardMaterial) {
+    // Fabric admits diffuse skylight over these courts. Brighten
     // neutral panels without a transmissive surface or a second pass.
     canopy.material.color.setScalar(2.45);
   }
@@ -97,6 +106,7 @@ export function detailArchitecture(
   if (canopy && (style === 'metal-clay' || style === 'blue-clay' || style === 'river-arena' || style === 'island-arena'
     || style === 'canopy-arena' || style === 'oasis-arena' || style === 'diamond-stadium'
     || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
+    || style === 'lagoon-arena' || style === 'bay-stadium' || style === 'bay-blue' || style === 'lotus-stadium'
     || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || isGrassArenaStyle(style)
     || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay')) canopy.castShadow = true;
   return upperDeck;

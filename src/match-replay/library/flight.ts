@@ -23,6 +23,20 @@ export function suggestedCourt(m: Match): CourtId {
     if (m.surface === 'Clay') return 'metal-clay';
   }
   if (m.event === 'US Open') return year >= 2016 ? 'metropolitan-hard' : 'metropolitan-open';
+  if (m.event === 'Brisbane' && year >= 2009) return 'riverbank-arena';
+  // Only group F in the current 2020 ATP Cup sample played at Pat Rafter Arena.
+  if (/^ATP Cup$/i.test(m.event) && year === 2020 && m.round === 'RR' &&
+      [m.a, m.b].includes(12) && [m.a, m.b].some(p => p === 8 || p === 6)) return 'riverbank-arena';
+  if (/^(?:Beijing |Rio |Tokyo |London |Paris )?Olympics$/i.test(m.event)) {
+    if (year === 2008) return 'lotus-stadium';
+    if (year === 2012) return 'grass-center-court';
+    if (year === 2016) return 'lagoon-arena';
+    if (year === 2021) return 'bay-blue';
+    if (year === 2024) return 'clay-sunset-arena';
+  }
+  if (m.event === 'Tokyo' && [2011,2012].includes(year)) return 'bay-stadium';
+  if (m.event === 'Stuttgart' && year >= 2016 && m.surface === 'Grass') return 'hill-grass';
+  if (m.event === 'Astana') return 'steppe-indoor';
   if (m.event === 'Halle') return 'westphalia-grass';
   if (m.event === 'Queens Club') return 'club-grass';
   if (m.event === 'Washington') return 'capital-hard';
@@ -38,7 +52,7 @@ export function suggestedCourt(m: Match): CourtId {
   if (m.event === 'Barcelona' && m.surface === 'Clay') return 'garden-clay';
   if (['Hamburg Masters','Hamburg'].includes(m.event) && m.surface === 'Clay') return 'canopy-clay';
   if (m.event === 'Basel') return 'basel-indoor';
-  if ((m.event === 'Paris Masters' || m.event === 'Paris') && year < 2025) return 'paris-indoor';
+  if (m.event === 'Paris Masters' || m.event === 'Paris') return year < 2025 ? 'paris-indoor' : 'arch-indoor';
   if (m.event === 'Canada Masters') {
     // The two host cities swapped their alternating years after 2020.
     const toronto = year < 2020 ? year % 2 === 0 : year % 2 === 1;

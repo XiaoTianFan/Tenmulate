@@ -1201,8 +1201,13 @@ a petal roof, a coastal terrace, a forum, a steel-roof clay court, two eras
 of the Miami tournament, indoor galleries, two alternating Canadian stops,
 a diamond-shaped roof and two Gulf hard courts. Further settings cover
 Sydney under the roof, the halls in Vienna and Rotterdam, Acapulco’s former
-hard court, Barcelona’s club grounds and Hamburg’s cable canopy. These are
-stylized venues. Match study uses the event and year to suggest a court.
+hard court, Barcelona’s club grounds and Hamburg’s cable canopy.
+
+Match study uses the event and year to suggest a stylized court. The library
+distinguishes the New York and Paris venues across eras, Madrid's indoor
+and blue clay editions, and Tokyo before and after renovation. The Olympic
+matches use settings for Beijing, London, Rio, Tokyo and Paris. Other stops
+include Halle, Queen’s Club, Washington, Brisbane, Stuttgart and Astana.
 For events that move between cities, the round can matter too. You can
 override the suggestion. Other matches use a court with a similar surface.
 

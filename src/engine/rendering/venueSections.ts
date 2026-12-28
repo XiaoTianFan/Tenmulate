@@ -2,6 +2,7 @@ import { isIndoorArenaStyle, type ArenaStyle, type VenueId } from '../../domain/
 
 export function suspendedBoards(style: ArenaStyle) {
   return style !== 'vienna-indoor' && style !== 'rotterdam-indoor' && style !== 'iberian-indoor'
+    && style !== 'riverbank-arena' && style !== 'steppe-indoor' && style !== 'arch-indoor'
     && (isIndoorArenaStyle(style) || style === 'petal-stadium');
 }
 
@@ -40,6 +41,10 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
   'metropolitan-open': [56, 74, 0, 35],
   'metropolitan-hard': [72, 72, 0, 42],
   'capital-hard': [48, 64, 0, 23],
+  'lagoon-arena': [46, 58, 0, 24],
+  'bay-stadium': [62, 78, 0, 27],
+  'bay-blue': [62, 78, 0, 27],
+  'lotus-stadium': [44, 52, 0, 28],
   // Inset the four corners inside the swept edges of the oval aperture.
   'petal-stadium': [24, 32, 0, 31],
   'metal-clay': [44, 66, 0, 26],
@@ -50,7 +55,13 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
   // The canopy trims 7.2 m off each corner of the central opening.
   'westphalia-grass': [28, 40, 0, 23],
   'club-grass': [37, 54, 0, 18],
+  'hill-grass': [39, 55, 0, 18],
 };
+
+// The rectangular rain aperture above is conservative. Match the shade
+// on individual seats to the actual radial lip and curved steel chords.
+export const lagoonShade = { sections: 48, sideSections: 7, lip: 38.6 };
+export const bayVault = { halfDepth: 68, edge: 35.84, eave: 33.29, rise: 16.82, truss: 3.59 };
 
 export const halls: Partial<Record<VenueId, Hall>> = {
   'timber-hall': { x: 18, z: 26, eave: 8.8, crown: 12.4, rows: 5, lens: 7.9 },

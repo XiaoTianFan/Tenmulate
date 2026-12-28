@@ -26,6 +26,25 @@ it('keeps clay texture, chalk and slide marks while changing the mineral dye onl
   red.material.dispose();
 });
 
+it('keeps the broad dry patches on the hill lawn while sharing the grass atlas and chalk', () => {
+  const material = new THREE.MeshStandardMaterial();
+  const compile = () => {
+    const shader = { vertexShader: '', fragmentShader: '#include <map_fragment>', uniforms: {} as Record<string, THREE.IUniform> };
+    material.onBeforeCompile(shader as never, {} as never);
+    return { key: material.customProgramCacheKey(), atlas: shader.uniforms.courtAtlas.value, source: shader.fragmentShader };
+  };
+  dressSurface(material, 'grass', undefined, 'hill-grass');
+  const dry = compile();
+  dressSurface(material, 'grass');
+  const ordinary = compile();
+  expect(dry.atlas).toBe(ordinary.atlas);
+  expect(dry.key).not.toBe(ordinary.key);
+  expect(dry.source).toContain('float drySoil');
+  expect(dry.source.indexOf('float drySoil')).toBeLessThan(dry.source.indexOf('vec3 chalk'));
+  expect(ordinary.source).not.toContain('float drySoil');
+  material.dispose();
+});
+
 it('packs non-repeating baseline abrasion into a bounded mipmapped atlas', () => {
   const atlas = createSurfaceAtlas();
   const { data, width, height } = atlas.image;
