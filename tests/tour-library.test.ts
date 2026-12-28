@@ -383,9 +383,6 @@ describe('Chart-based court',()=>{
     expect(venue(2011,'Davis Cup WG F ESP vs ARG')).toBe('seville-11');
     expect(venue(2011,'Davis Cup Finals')).not.toBe('seville-11');
     expect(venue(2019,'Antwerp')).toBe('antwerp-indoor');
-    const clayVenue = (year:number, event:string) => suggestedCourt({...sample, event, surface:'Clay', key:year+sample.key.slice(4)});
-    expect(clayVenue(2007,'Stuttgart')).toBe('hill-clay');
-    expect(clayVenue(2016,'Nice')).toBe('riviera-clay');
     expect(venue(2007,'Australian Open')).toBe('melbourne-green');
     expect(venue(2008,'Australian Open')).toBe('hard-open-arena');
     expect(venue(2018,'Roland Garros')).toBe('classic-clay');
@@ -415,6 +412,8 @@ describe('Chart-based court',()=>{
     expect(venue(2007,'San Jose')).toBe('valley-indoor');
     expect(venue(2011,'Memphis')).toBe('bluff-indoor');
     const clayVenue = (event:string,year:number) => suggestedCourt({...sample,event,surface:'Clay',key:year+sample.key.slice(4)});
+    expect(clayVenue('Stuttgart',2007)).toBe('hill-clay');
+    expect(clayVenue('Nice',2016)).toBe('riviera-clay');
     expect(clayVenue('Umag',2022)).toBe('adriatic-clay');
     expect(clayVenue('Munich',2022)).toBe('bavarian-clay');
     expect(clayVenue('Munich',2025)).not.toBe('bavarian-clay');
