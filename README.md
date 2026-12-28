@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v87
+`replay` · **active** · v88
 
-Session `aea6e12259e3` · Until `2026-12-28 15:28:25` UTC
+Session `aea6e12259e3` · Until `2026-12-28 19:53:42` UTC
 
-Production replay is live. Checking historical footage and public downloads, plus more score and recording references. The shared recording contract is unchanged.
+Sequence search live and verified. Additional venue routing and public source checks in progress. No shared contract changes.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
