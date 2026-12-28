@@ -78,9 +78,10 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
   const env=useMemo(()=>{
     const env=switchCourt(venue);
     if(!court && m.event==='Australian Open') return {...env,hardCourtColors:{court:'#15539b',runoff:'#378cc3'}};
-    if(!court && m.event==='US Open') return {...env,hardCourtColors:{court:'#214e94',runoff:'#437846'}};
+    if(!court && m.event==='US Open' && Number(m.key.slice(0,4)) < 2005)
+      return {...env,hardCourtColors:{court:'#467864',runoff:'#508562'}};
     return env;
-  },[venue,court,m.event]);
+  },[venue,court,m.event,m.key]);
   const camera=useRef(homeOrbit), lens=useRef<ReplayFrame['camera'] | null>(null);
   const renderer=useRef<ReplayRenderer|null>(null);
   const clock=useRef(0), request=useRef(0), stamp=useRef(0);
@@ -96,9 +97,11 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
   const maskRadar=hidden&&decision===0;
   const timeline=useMemo(()=>model(p,near,seq,maskRadar),[p,near,seq,maskRadar]);
   const hold=useRef(0);
-  const playFrom=shots?Math.max(0,seq.segments[anchor].start-.72):0;
+  const playFrom=shots ? found.leadIn && anchor>0
+    ? Math.max(0,seq.segments[anchor-1].start-.12)
+    : Math.max(0,seq.segments[anchor].start-.72) : 0;
   // Include the reply. The scrubber and stroke cards always retain the entire point.
-  const playTo=shots?(seq.segments[anchor+2]?.start??seq.duration):seq.duration;
+  const playTo=shots?(seq.segments[anchor+(found.followUp?3:2)]?.start??seq.duration):seq.duration;
   const previous=useMemo(()=>queueStep(results,row,anchor,shots,-1),[results,row,anchor,shots]);
   const following=useMemo(()=>queueStep(results,row,anchor,shots,1),[results,row,anchor,shots]);
   const pivot=seq.segments[decision];
@@ -123,9 +126,9 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
   useLayoutEffect(()=>{
     const s=seq.segments[hit] ?? seq.segments[0];
     reveal(false); choose('');
-    move(blind?Math.max(0,freeze-1.55):s.start+(lead&&hit ? -.72 : play ? 0 : Math.min(.19,s.duration*.27)));
+    move(blind?Math.max(0,freeze-1.55):shots&&lead?playFrom:s.start+(lead&&hit ? -.72 : play ? 0 : Math.min(.19,s.duration*.27)));
     run(blind?!!freeze:play);
-  },[p,nonce,hit,play,lead,move,blind,freeze]);
+  },[p,nonce,hit,play,lead,move,blind,freeze,playFrom,shots]);
   useEffect(()=>{if(paused)run(false);},[paused]);
   useLayoutEffect(()=>{camera.current=homeOrbit;},[venue]);
   useLayoutEffect(()=>{
@@ -189,8 +192,8 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
   const cue = found.alternate ? p.row[12] : p.row[6];
   const video=videoUrl(m,cue);
   const loopText=mode==='queue'?say('Continue through selection','连续播放筛选结果'):mode==='one'?
-    shots?say('Repeat this shot and reply','循环本拍及回应'):say('Repeat this point','循环本分'):
-    shots?say('Stop after the reply','回应后暂停'):say('Stop after this point','本分结束后暂停');
+    shots&&found.followUp?say('Loop this sequence','循环本组合'):shots?say('Repeat this shot and reply','循环本拍及回应'):say('Repeat this point','循环本分'):
+    shots&&found.followUp?say('Stop after this sequence','本组合结束后暂停'):shots?say('Stop after the reply','回应后暂停'):say('Stop after this point','本分结束后暂停');
   const action=(fn:()=>void)=>()=>{run(false);fn();};
   const winner=shortName(c.players[p.winner]);
   return <article className="tour-player">

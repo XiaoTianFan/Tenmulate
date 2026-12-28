@@ -541,7 +541,11 @@ and local video identities stay outside this URL and the public reader.
 The tour reader has no upload endpoint and cannot drive the recording API.
 
 A chart preserves point order and gaps. Search separates score, serve,
-point, single-stroke and immediate-reply constraints. Two source clocks may
+point and shot constraints. Incoming, selected, reply and follow-up strokes
+are offsets within one point. The sequence link intersects the result's hit
+indices with a specific hitter, stroke, target and reply. Patterns deduplicate
+point outcomes while retaining every occurrence for the shot queue.
+Incoming and outgoing time intervals use adjacent reviewed frame numbers. Two source clocks may
 reference the same point. The selected recording determines the outgoing
 link, and a second reference never doubles a result. Regular charts and
 selected samples have distinct coverage rules. Game and match ranges group

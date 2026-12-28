@@ -1,14 +1,14 @@
 import { useMemo, useEffect, useRef, type ReactNode } from 'react';
-import { ArrowUpRight, Play, Download, X } from 'lucide-react';
+import { ArrowUpRight, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
 import { t } from '../../i18n/locale';
 import { studyOrigin, type Catalog } from './catalog';
 import { movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
-import { targets, serves, rounds, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
+import { combinationLabel, targets, serves, rounds, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
 import { download, studyFile } from './studyFile';
-import { type Found, type byPair } from './search';
+import { sequenceKey, type Found, type byPair } from './search';
 
 export function Overlay({ children, close }: { children:ReactNode; close:()=>void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -159,7 +159,7 @@ export function CourtPanel({ p,c,view,setView,value,set,close }: { p:Point;c:Cat
   </div>;
 }
 
-export function Numbers({ c,rows,close,example,charts }: { charts:()=>void; c:Catalog; rows:Found[]; close:()=>void; example:(row:number,hit:number)=>void }) {
+export function Numbers({ c,rows,close,example,charts,watch }: { watch:(key:string)=>void; charts:()=>void; c:Catalog; rows:Found[]; close:()=>void; example:(row:number,hit:number)=>void }) {
   const tally=useMemo(()=>summarize(rows),[rows]);
   const hits=tally.reduce((n,item)=>n+item.hits,0);
   const ratio = (n:number,d:number) => d ? `${(100*n/d).toFixed(1)}%   ${fmt(n)}/${fmt(d)}` : '—';
@@ -168,7 +168,7 @@ export function Numbers({ c,rows,close,example,charts }: { charts:()=>void; c:Ca
     <section>
       {rows.some(r=>r.p.chart.m.excerpt) && <p>{say('Includes selected examples. Rates describe the list only.','含选分，胜率只反映当前样本。')}
         {rows.some(r=>!r.p.chart.m.excerpt)&&<button onClick={charts}>{say('Exclude selections','排除选分')}</button>}</p>}
-      <p>{quantity(rows.length,'points')} · {quantity(hits,'shots')}<br/>{say('Each point counts once per pattern. Tap a sequence to play an example.','每种组合按不重复的分计算胜率。点选组合观看实例。')}</p>
+      <p>{quantity(rows.length,'points')} · {quantity(hits,'shots')}<br/>{say('Each point counts once per sequence. Choose a row to study every occurrence.','每种组合按不重复的分计算胜率。点选一行查看全部实例。')}</p>
       <button disabled={!rows.length} onClick={()=>download('points-'+c.edition+'.csv',pointList(c,rows,location.origin+location.pathname),'text/csv;charset=utf-8')}>
         <Download size={16}/>{say('Point list · CSV','逐分清单 · CSV')}</button>
       {tally.map(s=><div key={s.id}>
@@ -183,12 +183,19 @@ export function Numbers({ c,rows,close,example,charts }: { charts:()=>void; c:Ca
         </div>
         {!!s.hits&&<div className="tour-sequences">
           <div><b>{say('Stroke → reply','击球 → 对手回球')}</b><span>{quantity(s.hits,'shots')}</span></div>
-          {s.top.map((v,i)=><button key={i} onClick={()=>example(...v.first)}>
-            <span>{[label(types,v.kind), label(v.kind==='serve'?serves:targets,v.target)].filter(Boolean).join(' · ')}
-              {' → '}{v.reply?label(types,v.reply):say('End','结束')}
-              <small>{quantity(v.count,'shots')} · {quantity(v.matches.size,'matches')}</small></span>
-            <strong>{ratio(v.won,v.total)}</strong><Play size={14}/>
-          </button>)}
+          {s.top.map(v=>{
+            const title=combinationLabel(v), key=sequenceKey(c.players[s.id],v);
+            const prompt=c.players[s.id]+' · '+title;
+            return <div key={key} className="tour-sequence">
+              <button onClick={()=>watch(key)} title={say('Open sequence','查看全部实例')}>
+                <ListVideo size={17}/><span>{title}
+                  <small>{quantity(v.count,'shots')} · {quantity(v.matches.size,'matches')}</small></span>
+                <strong>{ratio(v.won,v.total)}</strong>
+              </button>
+              <button aria-label={say('Play one example','播放单例')+' · '+prompt} title={say('Play one example','播放单例')}
+                onClick={()=>example(...v.first)}><Play size={14}/></button>
+            </div>;
+          })}
         </div>}
         </div>)}
     </section>

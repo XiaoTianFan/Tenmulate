@@ -1,5 +1,7 @@
 import { getLocale } from '../../i18n/locale';
-import { strokes, type Stroke, type Point } from './chart';
+import { sequenceFilter, type Pairing } from './search';
+import type { Catalog } from './catalog';
+import { shortName, strokes, type Stroke, type Point } from './chart';
 import type { Match } from './catalog';
 
 export const say = (en: string, zh: string) => getLocale() === 'zh-CN' ? zh : en;
@@ -33,6 +35,14 @@ export const targets: Labels = {
   '1':['To FH corner (R)','右手球员正手位'], '2':['Middle','中路'], '3':['To BH corner (R)','右手球员反手位'],
 };
 export const serves: Labels = { '4':['Wide','外角'], '5':['Body','追身'], '6':['T','内角'] };
+export function combinationLabel(v:Pairing) {
+  const to=v.target ? label(v.kind==='serve'?serves:targets,v.target) : say('Uncharted target','方向未记录');
+  return label(types,v.kind)+' · '+to+' → '+(v.reply?label(types,v.reply):say('End','结束'));
+}
+export function seriesLabel(c:Catalog,key:string) {
+  const v=sequenceFilter(c,key);
+  return v ? shortName(c.players[v.actor])+' · '+combinationLabel(v) : say('Unavailable sequence','无效组合');
+}
 export const depths: Labels = { '7':['Short','浅区'], '8':['Mid depth','中深区'], '9':['Deep','深区'] };
 export const misses: Labels = {
   n:['Net','下网'], d:['Long','过长'], w:['Wide','出边线'], x:['Long and wide','边线与底线出界'], g:['Foot fault','脚误'], e:['Unspecified','未知'],

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
 import { videoUrl, gameNumber, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
-import { groups, search, filterMatches, queueStep } from '../src/match-replay/library/search';
+import { summarize } from '../src/match-replay/library/tactics';
+import { groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
 import { studyFile } from '../src/match-replay/library/studyFile';
 
@@ -26,6 +27,51 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+describe('Sequence playlists',()=>{
+  it('keeps each published pattern in its original search and counts each point once',()=>{
+    const repeat:Chart={...chart,games:[[1,0,0,0,1,[[0,0,'0-0',1,'6b2f1b2f1b2f*']]]]};
+    for (const base of [{},{outcome:'fhWinner'},{return:'backhand'},{phase:'rally'},{max:'4'}]) {
+      const source=[chart,repeat];
+      const lines=summarize(search(catalog,source,base));
+      if(!Object.keys(base).length)expect(lines.some(s=>s.top.some(v=>v.count>v.total))).toBe(true);
+      for (const s of lines) for (const v of s.top) {
+        const sequence=sequenceKey(catalog.players[s.id],v);
+        const playlist=search(catalog,source,{...base,sequence});
+        expect(playlist).toHaveLength(v.total);
+        expect(playlist.filter(r=>r.p.winner===s.id)).toHaveLength(v.won);
+        expect(playlist.flatMap(r=>r.hits??[])).toHaveLength(v.count);
+        expect(playlist[0].hits?.[0]).toBe(v.first[1]);
+      }
+    }
+    expect(sequenceFilter(catalog,'a-b.f.0.end')).toMatchObject({actor:0,target:'',reply:''});
+    expect(search(catalog,[chart],{sequence:'a-b.f.1.x.extra'})).toEqual([]);
+  });
+  it('binds directions across four strokes in one point, with context on both sides',()=>{
+    const found=search(catalog,[chart],{incomingTarget:'5',shot:'f',replyTarget:'3',followTarget:'1'});
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({hits:[1],leadIn:true,followUp:true});
+    expect(found[0].p.row[2]).toBe('30-0');
+    expect(search(catalog,[chart],{incomingTarget:'4',shot:'f',replyTarget:'3'})).toEqual([]);
+  });
+  it('uses the left lane for a right-hander running around the backhand',()=>{
+    const preset=patterns.find(([,,q])=>q.fromZone!==undefined)![2];
+    const tracked:Chart=structuredClone(chart);
+    tracked.games[0][5][1][10]=[[0,0,0,null,null,null,null],[0,0,0,null,null,null,null],[28,-120,20,null,null,null,null]];
+    expect(search(catalog,[tracked],preset)).toMatchObject([{hits:[2]}]);
+    tracked.games[0][5][1][10]![2][0]=-28;
+    expect(search(catalog,[tracked],preset)).toHaveLength(0);
+  });
+  it('compares adjacent frame times and skips points without timing evidence',()=>{
+    const timed:Chart=structuredClone(chart);
+    timed.m.videoFps=[50,1]; timed.m.frames=1;
+    timed.games[0][5][1][9]=[111,325,[125,154,202],[143,184,null],0];
+    expect(search(catalog,[timed],{arriveMax:'580',minTempo:'960'})).toMatchObject([{hits:[1],leadIn:true}]);
+    expect(search(catalog,[timed],{arriveMax:'579'})).toEqual([]);
+    expect(search(catalog,[timed],{arriveMin:'960'})).toMatchObject([{hits:[2]}]);
+    expect(filterMatches(catalog,{arriveMin:'500'})).toHaveLength(0);
+  });
+});
+
 describe('Chart selection',()=>{
   it('uses the source clock and keeps archive identifiers in one path segment',()=>{
     const fixture:Match={...sample,video:{...sample.video!,id:'example.record-1',provider:'archive'},constructed:'broadcast'};
@@ -176,6 +222,14 @@ describe('Chart-based court',()=>{
     const at=(year:number)=>suggestedCourt({...finals,key:year+sample.key.slice(4)});
     expect([at(2008),at(2015),at(2024)]).toEqual(['petal-stadium','london-indoor','indoor-finals']);
     const venue = (year: number, event: string) => suggestedCourt({...sample, event, key:year+sample.key.slice(4)});
+    expect(venue(2015,'US Open')).toBe('metropolitan-open');
+    expect(venue(2016,'US Open')).toBe('metropolitan-hard');
+    expect(venue(2008,'Madrid Masters')).toBe('iberian-indoor');
+    const madrid = (year:number) => suggestedCourt({...sample, event:'Madrid Masters', surface:'Clay', key:year+sample.key.slice(4)});
+    expect([madrid(2009),madrid(2012),madrid(2013)]).toEqual(['metal-clay','blue-clay','metal-clay']);
+    expect(venue(2017,'Halle')).toBe('westphalia-grass');
+    expect(venue(2017,'Queens Club')).toBe('club-grass');
+    expect(venue(2017,'Washington')).toBe('capital-hard');
     expect(venue(2018,'Miami Masters')).toBe('island-arena');
     expect(venue(2019,'Miami Masters')).toBe('canopy-arena');
     expect(venue(2024,'Paris Masters')).toBe('paris-indoor');
