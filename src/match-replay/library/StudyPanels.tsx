@@ -6,7 +6,7 @@ import { type makeReader, studyOrigin, type Catalog } from './catalog';
 import { strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
-import { combinationLabel, kinds, targets, serves, rounds, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
+import { combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
 import { download, studyFile } from './studyFile';
 import { compare, situation, withChoice, type Scope } from './choices';
 import { filterMatches, type Filter, sequenceKey, type Found, type byPair } from './search';
@@ -129,7 +129,7 @@ export function History({c,pair,watch,close}:{c:Catalog; pair:Pair; watch:(id:nu
       <p>{quantity(pair.meetings.length,'matches')} · {fmt(pair.playable)} {say('playable','场可回放')}<br/>
         {say('All meetings on file, including retirements. Scores list the winner first. Play opens the available points.','全部已开赛交手，含退赛。胜方在前，点击播放已有的逐拍记录。')}</p>
       {pair.meetings.map(([winner,,year,event,round,,score,id],i)=><div key={i} className="tour-meeting">
-        <div><span>{year} · {tournament(event)} · {label(rounds,round)}</span>
+        <div><span>{year} · {tournament(event)} · {stageName(event,round)}</span>
           <div><b>{shortName(c.players[winner])}</b> {score}{id!=null&&c.matches[id].excerpt&&say(' · Selections',' · 选分')}</div></div>
         {id==null?<small>{say('Score only','仅赛果')}</small>:<button
           aria-label={say('Play match','回放比赛')+' '+eventName(c.matches[id])} onClick={()=>watch(id)}><Play size={16}/></button>}

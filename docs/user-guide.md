@@ -842,6 +842,14 @@ an event or year and choose a match. Click the head-to-head score to see
 all recorded meetings, including results with no replay. Scores in this
 history list the winner first. Retirements count and walkovers are excluded.
 
+- Click the set and game above the scoreboard to open **Match map**. Each
+  cell shows the game number and playable points. A blue line marks a game
+  with a link to the recording. Empty cells preserve the original order,
+  including sets missing from highlights. Choose a game to inspect each
+  score, or queue the set, game or match. Select **Current filter** to
+  retain a tactical search or **With footage** for timestamped points only.
+  **All playable** restores all available rallies in this match. The view
+  stays on your chosen end. Selection numbers refer to the excerpt.
 - In **Filters**, put the two groups of players on opposite sides of the net.
   To study one player's serve, set **Server** and choose **Service games only**
   to exclude tiebreaks. A point winner, game winner and match winner can be
@@ -1236,6 +1244,11 @@ include Halle, Queen’s Club, Washington, Brisbane, Stuttgart and Astana.
 In the indoor collection, the black team-event court, the singles-only
 court in Milan and the hall in St. Petersburg have different layouts.
 The two Swiss home ties use indoor clay in 2005 and hard court in 2006.
+Melbourne through 2007 has a green court. Before 2019 the Paris clay event
+uses an open stadium, and the 2003 and 2004 year-end events use an outdoor
+court in Houston. The two team finals in Seville use different covered
+clay settings for 2004 and 2011. Other stops include Antwerp's indoor
+court, Nice and Stuttgart's earlier clay venue.
 For events that move between cities, the round can matter too. You can
 override the suggestion. Other matches use a court with a similar surface.
 

@@ -66,9 +66,14 @@ export const tournament = (event:string) => getLocale() === 'zh-CN' ? ({
   Wimbledon:'温网', 'Roland Garros':'法网', 'US Open':'美网', 'Australian Open':'澳网', 'Tour Finals':'年终总决赛',
   'Indian Wells Masters':'印第安维尔斯', 'Monte Carlo Masters':'蒙特卡洛', 'Rome Masters':'罗马', 'Madrid Masters':'马德里',
   'Cincinnati Masters':'辛辛那提', 'Shanghai Masters':'上海', 'Miami Masters':'迈阿密', 'Paris Masters':'巴黎大师赛',
-  'Masters Cup':'大师杯', 'Canada Masters':'加拿大', Olympics:'奥运会', 'Davis Cup Finals':'戴维斯杯决赛', 'Laver Cup':'拉沃尔杯',
+  'Masters Cup':'大师杯', 'Canada Masters':'加拿大', Olympics:'奥运会', 'Davis Cup Finals':'戴维斯杯决赛阶段', 'Davis Cup World Group F':'戴维斯杯决赛',
+  'Davis Cup World Group QF':'戴维斯杯八强', 'Davis Cup World Group SF':'戴维斯杯半决赛',
+  'Davis Cup World Group PO':'戴维斯杯附加赛', 'Davis Cup World Group R1':'戴维斯杯首轮',
+  'Davis Cup WG PO SUI vs GBR':'戴维斯杯附加赛', 'Davis Cup WG PO SUI vs SCG':'戴维斯杯附加赛',
+  'NextGen Finals':'新生力量总决赛', 'Antwerp':'安特卫普', 'Stuttgart':'斯图加特', 'Nice':'尼斯', 'Laver Cup':'拉沃尔杯',
 } as Record<string,string>)[event] ?? event : event;
-export const eventName = (m: Match) => `${m.key.slice(0,4)} · ${tournament(m.event)} · ${label(rounds,m.round)}${m.excerpt?say(" · Selections"," · 选分"):""}`;
+export const stageName = (event:string, round:string)=> /^Davis Cup/.test(event) && round==='RR' ? say('Singles','单打') : label(rounds,round);
+export const eventName = (m: Match) => `${m.key.slice(0,4)} · ${tournament(m.event)} · ${stageName(m.event,m.round)}${m.excerpt?say(" · Selections"," · 选分"):""}`;
 export const fmt = (n: number) => n.toLocaleString('en-US');
 export const quantity = (value: number, unit: keyof typeof modes) => say(
   fmt(value) + ' ' + (value === 1 ? ({ matches:'match', points:'point', games:'game', shots:'shot' } as Record<string,string>)[unit] : unit),

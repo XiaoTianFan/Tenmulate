@@ -7,6 +7,7 @@ export function suspendedBoards(style: ArenaStyle) {
     && style !== 'pavilion-indoor' && style !== 'valley-indoor'
     && style !== 'exhibition-black' && style !== 'neva-indoor' && style !== 'milan-indoor'
     && style !== 'lake-indoor' && style !== 'lake-clay'
+    && style !== 'antwerp-indoor' && style !== 'seville-04' && style !== 'seville-11'
     && (isIndoorArenaStyle(style) || style === 'petal-stadium');
 }
 
@@ -55,6 +56,11 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
   'metal-clay': [44, 66, 0, 26],
   'blue-clay': [44, 66, 0, 26],
   'garden-clay': [42, 60, 0, 22],
+  'classic-clay': [62, 80, 0, 24],
+  'hill-clay': [48, 67, 0, 24],
+  'riviera-clay': [48, 65, 0, 22],
+  'melbourne-green': [38, 48, 0, 27],
+  'houston-hard': [46, 66, 0, 21],
   'bavarian-clay': [48, 66, 0, 23],
   'adriatic-clay': [50, 68, 0, 24],
   'canopy-clay': [34, 44, 0, 24],
@@ -69,6 +75,12 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
 // on individual seats to the actual radial lip and curved steel chords.
 export const lagoonShade = { sections: 48, sideSections: 7, lip: 38.6 };
 export const bayVault = { halfDepth: 68, edge: 35.84, eave: 33.29, rise: 16.82, truss: 3.59 };
+// Half spans and vertical section of the temporary space frames. The
+// later frame has a separate fabric extension to the stadium eaves.
+export const stadiumCovers = {
+  'seville-04': { x: 32.7, z: 32.55, low: 22, depth: 3.74, extension: false },
+  'seville-11': { x: 27, z: 29.63, low: 20, depth: 3.24, extension: true },
+} as const;
 
 export const halls: Partial<Record<VenueId, Hall>> = {
   'timber-hall': { x: 18, z: 26, eave: 8.8, crown: 12.4, rows: 5, lens: 7.9 },

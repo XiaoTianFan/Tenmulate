@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
 import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
+import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
 import { compare, situation, withChoice } from '../src/match-replay/library/choices';
 import { pointList, summarize } from '../src/match-replay/library/tactics';
 import { groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
@@ -28,6 +29,41 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+describe('Match map',()=>{
+  it('groups the whole chart by set and game, ignoring gaps and repeat hits in playable counts',()=>{
+    const filtered=search(catalog,[chart],{shot:'f'});
+    const {sets}=gameMap(chart,filtered);
+    expect(sets).toHaveLength(2);
+    expect(sets[0].slots[0]).toMatchObject({ready:0,filmed:0,points:[]});
+    expect(sets[0].slots[1]).toMatchObject({index:2,ready:4,filmed:2,included:2});
+    expect(sets[0].slots[1].points).toHaveLength(5);
+    expect(available(sets[0],'filtered')).toBe(2);
+    expect(available(sets[1],'film')).toBe(0);
+    expect(available(sets[1],'all')).toBe(1);
+  });
+  it('keeps missing games, match tiebreaks and retirements in their original positions',()=>{
+    const sparse: Chart={...chart,m:{...sample,sparse:true,excerpt:true,result:'6-3 5-7 [10-6]'},
+      games:[[3,0,0,1,1,[[0,0,'9-6',1,'6*']]]]};
+    const {sets}=gameMap(sparse,[]);
+    expect(sets.map(s=>s.slots.length)).toEqual([9,12,1]);
+    expect(sets.map(s=>s.ready)).toEqual([0,0,1]);
+    const partial={...chart,m:{...sample,result:'6-3 RET'}};
+    expect(gameMap(partial,[]).sets.map(s=>s.slots.length)).toEqual([9,1]);
+    const extended={...chart,m:{...sample,result:'6-3 5-7 13-12(3)'}};
+    expect(gameMap(extended,[]).sets[2].slots).toHaveLength(25);
+  });
+  it('queues a game with or without the current filter and exposes only actual video links',()=>{
+    const query={players:'a-b',set:'1',game:'2',winner:'a-b',min:'3'};
+    for(const mode of ['all','filtered','film'] as const){
+      const q=gameQuery(chart,query,mode,1,2);
+      expect(q.match).toBe(sample.key);
+      expect(q.players).toBe(query.players);
+      expect(search(catalog,[chart],q).map(r=>r.p.n)).toEqual(mode==='all'?[1,2,3,4]:mode==='film'?[1,2]:[2,4]);
+    }
+    expect(gameQuery(chart,query,'filtered')).toMatchObject(query);
+    expect(gameQuery(chart,query,'all').game).toBeUndefined();
+  });
+});
 describe('Opportunities before the point',()=>{
   const study = (patch:Partial<Match>,gs:Game[]):Chart=>({...chart, games:gs, m:{...sample,bestOf:3,sparse:true,excerpt:true,result:'6-4 6-4',...patch}});
   it('keeps saved chances, uses the receiver score, and distinguishes sets from matches',()=>{
@@ -342,6 +378,15 @@ describe('Chart-based court',()=>{
     const at=(year:number)=>suggestedCourt({...finals,key:year+sample.key.slice(4)});
     expect([at(2008),at(2015),at(2024)]).toEqual(['petal-stadium','london-indoor','indoor-finals']);
     const venue = (year: number, event: string) => suggestedCourt({...sample, event, key:year+sample.key.slice(4)});
+    expect([at(2003),at(2004),at(2005)]).toEqual(['houston-hard','houston-hard','petal-stadium']);
+    expect(venue(2004,'Davis Cup World Group F')).toBe('seville-04');
+    expect(venue(2011,'Davis Cup WG F ESP vs ARG')).toBe('seville-11');
+    expect(venue(2011,'Davis Cup Finals')).not.toBe('seville-11');
+    expect(venue(2019,'Antwerp')).toBe('antwerp-indoor');
+    expect(venue(2007,'Australian Open')).toBe('melbourne-green');
+    expect(venue(2008,'Australian Open')).toBe('hard-open-arena');
+    expect(venue(2018,'Roland Garros')).toBe('classic-clay');
+    expect(venue(2019,'Roland Garros')).toBe('clay-sunset-arena');
     expect(venue(2015,'US Open')).toBe('metropolitan-open');
     expect(venue(2016,'US Open')).toBe('metropolitan-hard');
     expect(venue(2008,'Madrid Masters')).toBe('iberian-indoor');
@@ -367,6 +412,8 @@ describe('Chart-based court',()=>{
     expect(venue(2007,'San Jose')).toBe('valley-indoor');
     expect(venue(2011,'Memphis')).toBe('bluff-indoor');
     const clayVenue = (event:string,year:number) => suggestedCourt({...sample,event,surface:'Clay',key:year+sample.key.slice(4)});
+    expect(clayVenue('Stuttgart',2007)).toBe('hill-clay');
+    expect(clayVenue('Nice',2016)).toBe('riviera-clay');
     expect(clayVenue('Umag',2022)).toBe('adriatic-clay');
     expect(clayVenue('Munich',2022)).toBe('bavarian-clay');
     expect(clayVenue('Munich',2025)).not.toBe('bavarian-clay');

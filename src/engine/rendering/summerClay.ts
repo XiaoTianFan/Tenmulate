@@ -20,8 +20,8 @@ export function bavarianBank(sx: number, sz: number): Point {
 
 // Scaffolding follows the rakes on all four sides. Open bays below the
 // temporary stands frame the walk from the park into the central court.
-function bleachers(trim: VenueTrim, compact: boolean, band: Band, sea: boolean) {
-  const edge = sea ? blue : navy;
+export function clubBleachers(trim: VenueTrim, compact: boolean, band: Band, edge: number, setting: 'marina' | 'pavilion' | 'club' = 'club') {
+  const sea = setting === 'marina';
   band(trim, -.26, 2.3, .14, .36, edge);
   band(trim, 19.32, 11.24, 1.66, .42, aluminium);
   band(trim, 19.92, 12.12, .15, 1.39, edge);
@@ -41,9 +41,9 @@ function bleachers(trim: VenueTrim, compact: boolean, band: Band, sea: boolean) 
         if (i === count) continue;
         trim.beam(at(a, .51, .04), at(b, 7.68, .04), .19, .19, aluminium);
         if (!compact) trim.beam(at(b, .51, .08), at(a, 7.68, .08), .17, .18, aluminium);
-        if (!sea && !end && k < 0 && Math.abs(a) < 17) continue;
+        if (setting === 'pavilion' && !end && k < 0 && Math.abs(a) < 17) continue;
         trim.beam(at(a, 10.16, .18), at(b, 10.16, .18), .13, 1.51, edge);
-        if (sea || i % 2 === 0) {
+        if (sea || (i % 2 === 0 && setting !== 'club')) {
           trim.beam(at(a, 12.82, 0), at(a, 15.18, 0), .082, .088, white);
           trim.beam(at(a, 14.46, 0), at(a + .72, 14.46, .29), .08, 1.21, i % 3 ? edge : white, true);
         }
@@ -183,7 +183,7 @@ function marina(trim: VenueTrim, compact: boolean) {
 }
 
 export function summerClayGallery(trim: VenueTrim, compact: boolean, band: Band, sea: boolean) {
-  bleachers(trim, compact, band, sea);
+  clubBleachers(trim, compact, band, sea ? blue : navy, sea ? 'marina' : 'pavilion');
   if (sea) marina(trim, compact);
   else parkGallery(trim, compact);
 }

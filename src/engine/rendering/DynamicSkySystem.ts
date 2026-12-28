@@ -28,6 +28,9 @@ const indoorWash = {
   'milan-indoor': { fog: 0x060f2b, distance: 106, upper: 0x90acf7, lower: 0x505a75 },
   'lake-indoor': { fog: 0x241617, distance: 117, upper: 0xe6ded4, lower: 0x827466 },
   'lake-clay': { fog: 0x281817, distance: 115, upper: 0xe8dfda, lower: 0x816358 },
+  'antwerp-indoor': { fog: 0x111726, distance: 111, upper: 0xd8e6f9, lower: 0x7d8390 },
+  'seville-04': { fog: 0xa7a39e, distance: 223, upper: 0xf3e9dd, lower: 0xa28670 },
+  'seville-11': { fog: 0xa5aba7, distance: 220, upper: 0xebecee, lower: 0x917868 },
 } satisfies Record<IndoorArenaStyle, { fog: number; distance: number; upper: number; lower: number }>;
 
 export class DynamicSkySystem {
@@ -165,8 +168,9 @@ export class DynamicSkySystem {
       this.hemisphere.groundColor.setHex(warm ? 0x826f57 : 0x717578);
       if (isIndoorArenaStyle(configuration.arenaStyle)) {
         const wash = indoorWash[configuration.arenaStyle];
-        // The open sides of the riverbank shelter admit diffuse sky.
-        this.scene.background = new THREE.Color(configuration.arenaStyle === 'riverbank-arena' ? 0xb4c9dc : 0x050920);
+        const openSides = configuration.arenaStyle === 'riverbank-arena'
+          || configuration.arenaStyle === 'seville-04' || configuration.arenaStyle === 'seville-11';
+        this.scene.background = new THREE.Color(openSides ? 0xb4c9dc : 0x050920);
         this.scene.fog = new THREE.Fog(wash.fog, 28, wash.distance);
         this.hemisphere.color.setHex(wash.upper);
         this.hemisphere.groundColor.setHex(wash.lower);

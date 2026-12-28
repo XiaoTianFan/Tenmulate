@@ -148,7 +148,26 @@ The smaller halls draw on the [St Petersburg arena](https://www.tohology.com/en/
 [Milan’s staging](https://www.stipa.it/en/fit-next-gen-atp-finals)
 and [Geneva’s temporary seating](https://www.nussli.com/en/projects/davis-cup-semifinals).
 The two Lakeside surfaces share an approximate exhibition hall structure.
+
+The historical outdoor settings draw on the [open Paris stands](https://commons.wikimedia.org/wiki/File:Court_Philippe_Chatrier_-_1er_tour_de_Roland_Garros_2010_-_tennis_french_open.jpg),
+[green court in Melbourne](https://commons.wikimedia.org/wiki/File:Australian_Open_2007_Night_Session.JPG)
+and [Houston’s outdoor hard court](https://www.tennisserver.com/lines/lines_03_11_02.html).
+Capacity, fixtures and stands are approximate. Small lights on the Paris
+parapets support optional night previews of an originally daytime setting.
 Each scene uses custom meshes. References are linked for context only.
+
+The Seville conversions put covered clay courts at one end of an open
+athletics stadium. The 2004 canopy follows [the engineer’s project area](https://www.lanik.com/es/cubierta-estadio-olimpico-sevilla-copa-davis)
+and [the reported height](https://elpais.com/diario/2004/11/11/andalucia/1100128957_850215.html).
+The 2011 model draws on [the federation’s description of both canopies](https://www.rfet.es/es/noticia/la-cubierta-del-estadio-de-la-cartuja-cubre-ya-la-futura-pista-de-la-final-de-la-copa-davis)
+and [the change from four towers to two with side supports](https://www.europapress.es/andalucia/sevilla-00357/noticia-nuevas-instalaciones-estadio-cartuja-davis-eliminan-vigas-mejorar-visibilidad-20111031152805.html).
+Both settings keep the playing surface dry. The surrounding oval, practice
+areas and seating densities are approximate.
+
+Club and hall references include [Antwerp’s indoor arena](https://www.lotto-arena.be/en/about-us/about-lotto-arena-antwerpen),
+[the Stuttgart club before its grass conversion](https://www.tcweissenhof.de/Geschichte)
+and [the setting in Nice](https://nice-weekend.com/tennis-open-de-nice-cote-dazur/).
+The two Hill Club surfaces share grounds, media cabin construction and light towers.
 
 Practice Hall 1 adapts the project's original comparison-render scene.
 `src/engine/rendering/parisHall.ts` builds the curtain folds, overhead structure,
