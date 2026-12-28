@@ -29,6 +29,7 @@ const arenaNames: Record<ArenaStyle, string> = {
   'harbour-arena': 'Harbour Arena · Hard',
   'vienna-indoor': 'Vienna Hall · Hard',
   'rotterdam-indoor': 'Rotterdam Hall · Hard',
+  'iberian-indoor': 'Iberian Hall · Hard',
   'desert-arena': 'Desert Arena · Hard',
   'petal-stadium': 'Petal Stadium · Hard',
   'river-arena': 'River Arena · Hard',
@@ -40,11 +41,17 @@ const arenaNames: Record<ArenaStyle, string> = {
   'diamond-stadium': 'Diamond Stadium · Hard',
   'dune-arena': 'Dune Arena · Hard',
   'pacific-arena': 'Pacific Arena · Hard',
+  'metropolitan-open': 'Metropolitan Bowl · Hard',
+  'metropolitan-hard': 'Metropolitan Stadium · Hard',
+  'capital-hard': 'Capital Park · Hard',
   'roman-clay': 'Roman Forum · Clay',
   'coastal-clay': 'Coastal Terrace · Clay',
   'metal-clay': 'Steel Court · Clay',
+  'blue-clay': 'Steel Court · Blue Clay',
   'garden-clay': 'Garden Club · Clay',
   'canopy-clay': 'Cable Canopy · Clay',
+  'westphalia-grass': 'Westphalia Arena · Grass',
+  'club-grass': 'London Club · Grass',
 };
 export const courtLabel = (id: CourtId) => isPracticeHall(id) ? hallNames[id] : isArenaStyle(id) ? arenaNames[id] : VENUE_LABELS[id];
 export const courtMaterial = (env: EnvironmentConfiguration) => SCENE_DEFINITIONS[env.venue].defaultSurface;

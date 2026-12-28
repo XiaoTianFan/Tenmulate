@@ -11,14 +11,16 @@ function cover(venue: VenueId, x: number, y: number, z: number, style?: ArenaSty
   // Open bleachers have no overhanging canopy. Only the two low gallery
   // rows below the balcony see sustained shade from their own stand.
   if (style === 'maple-arena' || style === 'park-arena') return y > 14 && y < 14.3 ? .71 : 0;
-  if (style === 'dune-arena' || style === 'pacific-arena') return 0;
-  const opening = roofOpenings[style === 'diamond-stadium' ? style : venue];
+  if (style === 'dune-arena' || style === 'pacific-arena' || style === 'capital-hard'
+    || style === 'metropolitan-open' || style === 'club-grass') return 0;
+  const opening = roofOpenings[style === 'diamond-stadium' || style === 'metropolitan-hard'
+    || style === 'westphalia-grass' ? style : venue];
   if (!opening) return 0;
   const [width, depth, centre, height] = opening;
   const overhang = Math.max(Math.abs(x) - width * .5, Math.abs(z - centre) - depth * .5);
   const slope = overhang / Math.max(.8, height - y - 1.08);
   // The hard bowl already has a fully opaque roof and less sky fill.
-  const strength = venue === 'hard-open-arena' ? .57 : 1;
+  const strength = venue === 'hard-open-arena' || style === 'westphalia-grass' ? .57 : 1;
   return strength * THREE.MathUtils.smoothstep(slope, -.35, 1.45);
 }
 

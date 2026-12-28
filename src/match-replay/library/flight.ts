@@ -17,7 +17,15 @@ export function suggestedCourt(m: Match): CourtId {
   if (m.event.startsWith('Indian Wells')) return 'desert-arena';
   if (m.event === 'Monte Carlo Masters') return 'coastal-clay';
   if (m.event === 'Rome Masters') return 'roman-clay';
-  if (m.event === 'Madrid Masters' && m.surface === 'Clay' && year !== 2012) return 'metal-clay';
+  if (m.event === 'Madrid Masters') {
+    if (year >= 2002 && year < 2009) return 'iberian-indoor';
+    if (year === 2012) return 'blue-clay';
+    if (m.surface === 'Clay') return 'metal-clay';
+  }
+  if (m.event === 'US Open') return year >= 2016 ? 'metropolitan-hard' : 'metropolitan-open';
+  if (m.event === 'Halle') return 'westphalia-grass';
+  if (m.event === 'Queens Club') return 'club-grass';
+  if (m.event === 'Washington') return 'capital-hard';
   if (m.event === 'Miami Masters') return year < 2019 ? 'island-arena' : 'canopy-arena';
   // Sydney's roof opened in 2020. Opening rounds were split across cities,
   // and the 2021 ATP Cup was staged in Melbourne.

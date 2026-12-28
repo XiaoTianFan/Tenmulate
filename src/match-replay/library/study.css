@@ -66,7 +66,7 @@
 .tour .tour-rail nav button { flex: 1 1 25%; padding: 6px 3px; }
 .tour .tour-rail nav button + button,.tour .tour-pov button + button { margin-left: -1px; }
 .tour .tour-rail nav button[aria-pressed=true], .tour .tour-pov button[aria-pressed=true] { position: relative; z-index: 1; }
-.tour-scope { display: grid; gap: 8px; margin-top: 15px; }
+.tour-scope { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; margin-top: 15px; }
 .tour-scope select, .tour-scope input { width: 100%; }
 .tour-find { display: flex; align-items: center; position: relative; }
 .tour-find svg { position: absolute; left: 10px; color: var(--secondary); }
@@ -354,9 +354,19 @@
 
 .tour-sequences { margin-bottom: 24px; }
 .tour-sequences > div { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; }
-.tour .tour-panel .tour-sequences button {
-  padding: 8px 0; margin: 0; width: 100%; display: grid; grid-template-columns: 1fr auto auto;
-  border: 0; border-bottom: 1px solid var(--line); text-align: left; font-size: .92em; gap: 8px;
+.tour .tour-scope .tour-series { justify-content: space-between; width: 100%; min-width: 0; padding: 5px 8px; color: var(--accent); }
+.tour-series span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tour-series svg { flex-shrink: 0; }
+.tour-sequences > .tour-sequence { border-bottom: 1px solid var(--line); padding: 0; }
+.tour .tour-panel .tour-sequence button { padding: 9px 5px; margin: 0; border: 0; min-width: 40px; min-height: 41px; }
+.tour .tour-panel .tour-sequence button:first-child {
+  flex: 1; display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  text-align: left; font-size: .92em; gap: 8px;
+}
+.tour .tour-panel .tour-sequence button + button { border-left: 1px solid var(--line); align-self: stretch; }
+@media (max-width: 470px) {
+  .tour .tour-panel .tour-sequence button:first-child { grid-template-columns: auto minmax(0,1fr); gap: 4px 8px; }
+  .tour-sequence strong { grid-column: 2; }
 }
 .tour-sequences small { display: block; padding-top: 3px; color: var(--secondary); }
 .tour-sequences svg { color: var(--accent); }

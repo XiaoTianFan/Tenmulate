@@ -6,7 +6,7 @@ export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType',
   'server','winner','pressure','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
-  'minTempo','maxTempo','prior','follow','change','ending','width','serveDepth','trackedReturn','moved','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue',
+  'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue',
 ] as const;
 export type Key = typeof filterKeys[number];
 export type Filter = Partial<Record<Key, string>>;
@@ -28,6 +28,8 @@ export const patterns: [string,string,Filter][]=[
   ['Approach → volley','上网后截击',{position:'approach',follow:'volley'}],
   ['Break point save','化解破发点',{pressure:'break',phase:'1',ending:'win'}],
   ['Deep crosscourt','深区斜线',{landing:'deep',line:'cross',phase:'rally'}],
+  ['Wide serve → BH return','外角发球后的反手接发',{phase:'2',incomingTarget:'4',shot:'backhand'}],
+  ['Forehand from left (R)','左侧正手（右手反手位）',{phase:'rally',fromZone:'1',shot:'f'}],
   ['Reply ≤ 600 ms','600 毫秒内回击',{maxTempo:'600',phase:'rally'}],
 ];
 export const matchOnly = (q: Filter) => filterKeys.every(k => !q[k] || matchKeys.includes(k));
@@ -38,12 +40,15 @@ export function ids(names: string | undefined, c: Catalog) {
 }
 export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
   const a = ids(q.players, c), b = ids(q.opponents, c), champs = ids(q.champion, c);
+  const drill=q.sequence ? sequenceFilter(c,q.sequence) : undefined;
   const other = [q.server, q.winner, q.actor, q.gameWinner].filter(Boolean).map(group => ids(group, c));
   // Keep serve-only and highlight samples out of broad tactical queries by default.
-  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && !matchOnly(q) &&
+  // A statistics drill-down must preserve the exact population shown in the panel.
+  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && !matchOnly(q.sequence ? {...q,sequence:undefined} : q) &&
     !(a.length===1 && b.length===1));
   const pair = (x: number, y: number) => (!a.length || a.includes(x)) && (!b.length || b.includes(y));
   return c.matches.flatMap((m, i) => {
+    if(q.sequence && (!drill || m.a!==drill.actor && m.b!==drill.actor))return [];
     if (includeSelection && !any(q.match, m.key)) return [];
     if (m.excerpt ? chartsOnly : q.coverage==='selected') return [];
     if (!(pair(m.a,m.b) || pair(m.b,m.a)) || other.some(arr => !arr.includes(m.a) && !arr.includes(m.b))) return [];
@@ -51,7 +56,7 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if (!any(q.event, m.event) || !any(q.surface, m.surface) || !any(q.year, m.key.slice(0,4)) || !any(q.round, m.round)) return [];
     if (q.source === 'video' ? !m.video : q.source === 'chart' ? m.video
       : q.source && q.source!==m.video?.sourceType && q.source!==m.frameVideo?.sourceType && q.source!==m.alternateVideo?.sourceType && !m.otherVideos?.some(v=>v.sourceType===q.source)) return [];
-    if ((q.cue==='frames'||q.minTempo||q.maxTempo) && !m.frames) return [];
+    if ((q.cue==='frames'||q.minTempo||q.maxTempo||q.arriveMin||q.arriveMax) && !m.frames) return [];
     if ((q.spin && !m.serveTypes) || ((q.minSpin||q.maxSpin) && !m.spins)) return [];
     if (needsMarks(q) && !m.positions) return [];
     if (q.annotated && !(q.annotated==='interval'?m.intervals:m.manual)) return [];
@@ -79,6 +84,10 @@ export function direction(m: Marks,i:number) {
   return !to ? '' : to==='2' ? 'centre' : from==='2' ? '' : from===to ? 'line':'cross';
 }
 function measurementMatch(q:Filter,p:Point,i:number) {
+  if (q.arriveMin||q.arriveMax) {
+    const t=i>0 ? elapsed(p,i-1)?.toReply : undefined;
+    if(t==null || !inRange(Math.round(t*1000),q.arriveMin,q.arriveMax))return false;
+  }
   if (q.minTempo||q.maxTempo) {
     const t=elapsed(p,i)?.toReply;
     if (t==null || !inRange(Math.round(t*1000),q.minTempo,q.maxTempo)) return false;
@@ -103,6 +112,8 @@ export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p
     && (!q.position || (q.position === 'approach' ? s.approach : q.position === 'net' ? s.net : !s.net && s.i !== 0))
     && (!q.phase || (q.phase === 'last' ? s.i === ss.length - 1 : q.phase === 'rally' ? s.i >= 2 : s.i + 1 === Number(q.phase)))
     && kind(ss[s.i-1],q.prior) && kind(ss[s.i+1],q.reply) && kind(ss[s.i+2],q.follow)
+    && any(q.incomingTarget,ss[s.i-1]?.target??'') && any(q.replyTarget,ss[s.i+1]?.target??'')
+    && any(q.followTarget,ss[s.i+2]?.target??'')
     && (!q.change || (s.i>=3 && !!ss[s.i-2].target && !!s.target &&
        (q.change==='repeat'?ss[s.i-2].target===s.target:ss[s.i-2].target!==s.target)))
     && (!p || measurementMatch(q,p,s.i))
@@ -111,7 +122,7 @@ export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p
         q.ending==='force' ? s.i===ss.length-2 && p.winner===s.actor && p.end==='forced' :
         q.ending==='miss' && s.i===ss.length-1 && p.winner!==s.actor));
 }
-export const usesStroke = (q: Filter) => !!(q.film || q.annotated || q.actor || q.shot || q.target || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
+export const usesStroke = (q: Filter) => !!(q.incomingTarget || q.replyTarget || q.followTarget || q.arriveMin || q.arriveMax || q.film || q.annotated || q.actor || q.shot || q.target || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
   q.minNet || q.maxNet || q.minHeight || q.maxHeight || q.fromZone || q.toZone || q.landing || q.line || q.minTempo || q.maxTempo);
 export function distance(p: Point, role: string = 'total') {
   const event = p.row[8];
@@ -121,7 +132,18 @@ export function distance(p: Point, role: string = 'total') {
   const first = role === 'server' ? !p.row[0] : role === 'receiver' ? !!p.row[0] : role === 'winner' ? !p.row[1] : !!p.row[1];
   return first ? a : b;
 }
-export type Found = { p: Point; hits?: number[]; alternate?: boolean };
+export type Found = { p: Point; hits?: number[]; alternate?: boolean; leadIn?: boolean; followUp?: boolean };
+export type Pairing = { kind:string; target:string; reply:string };
+// A blank direction is itself a category, never a wildcard. Preserve terminal
+// strokes separately from unknown replies (q) and from other shot families.
+export const sequenceKey=(name:string,v:Pairing)=>[slug(name),v.kind,v.target||'0',v.reply||'end'].join('.');
+export function sequenceFilter(c:Catalog,key:string) {
+  const [name,kind,target,reply,...tail]=key.split('.');
+  const actor=c.players.findIndex(p=>slug(p)===name);
+  if (actor<0 || tail.length || !/^(serve|[fbsrvzopuylmhijktq])$/.test(kind) ||
+      !/^[0-6]$/.test(target) || !/^(end|[fbsrvzopuylmhijktq])$/.test(reply))return;
+  return {actor,kind,target:target==='0'?'':target,reply:reply==='end'?'':reply};
+}
 // Traverse the very same items as the virtualized list. Keep siblings inside
 // a point and avoid allocating one entry per stroke for broad searches.
 export function queueStep(rows: Found[], row:number, anchor:number, shots:boolean, direction:1|-1) {
@@ -145,6 +167,10 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
   const from = numeric(q.min) ?? 1, to = numeric(q.max) ?? Infinity;
   const low = numeric(q.minSpeed) ?? 0, high = numeric(q.maxSpeed) ?? Infinity;
   const scope = usesStroke(q);
+  const drill = q.sequence ? sequenceFilter(c,q.sequence) : undefined;
+  if(q.sequence && !drill)return out;
+  const leadIn=!!(q.prior||q.incomingTarget||q.arriveMin||q.arriveMax);
+  const followUp=!!(q.follow||q.followTarget);
   const fromRun = numeric(q.minRun) ?? 0, toRun = numeric(q.maxRun) ?? Infinity;
   for (const chart of data) {
     for (const p of points(chart)) {
@@ -175,12 +201,12 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
       if (q.cue && !alternate && !satisfies(row[6])) continue;
       if (q.positions && !row[10] || !any(q.spin,row[11]?.[1]??'') || !inRange(row[11]?.[0],q.minSpin,q.maxSpin))continue;
       if (q.outcome && !outcome(p,q.outcome)) continue;
-      let hits: number[] | undefined;
+      let hits: number[] | undefined, ss: Stroke[] | undefined;
       if (q.return || q.third || q.fourth || q.miss || q.depth || scope) {
-        const ss = strokes(p);
+        ss = strokes(p);
         if (!kind(ss[1],q.return) || !kind(ss[2],q.third) || !kind(ss[3],q.fourth) || !any(q.miss,ss.at(-1)?.miss ?? '') || !any(q.depth,ss[1]?.depth ?? '')) continue;
         if (scope) {
-          hits = ss.filter(s => shotMatch(ss,q,actors,s,p)).map(s => s.i);
+          hits = ss.filter((s,_,all) => shotMatch(all,q,actors,s,p)).map(s => s.i);
           if (!hits.length) continue;
         }
       }
@@ -194,7 +220,17 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         else if (q.serve || q.attempt || q.fault || q.minSpeed || q.maxSpeed || q.spin ||
           q.minSpin || q.maxSpin || q.width || q.serveDepth) hits=[0];
       }
-      out.push(alternate ? {p,hits,alternate} : {p,hits});
+      if (drill) {
+        const all=ss??strokes(p);
+        hits=all.filter((s,i)=>(!hits||hits.includes(i)) && drill.actor===s.actor && drill.kind===s.kind &&
+          drill.target===s.target && drill.reply===(all[i+1]?.kind??'')).map(s=>s.i);
+        if(!hits.length)continue;
+      }
+      const item:Found={p,hits};
+      if(alternate)item.alternate=true;
+      if(leadIn)item.leadIn=true;
+      if(followUp)item.followUp=true;
+      out.push(item);
     }
   }
   return out;

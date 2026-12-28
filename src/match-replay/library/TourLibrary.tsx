@@ -16,6 +16,7 @@ import './study.css';
 type Props = { onRoute: (route:AppRoute)=>void; exit: ()=>void };
 type Panel = 'history' | 'court' | 'filters' | 'source' | 'stats';
 function defaultEnd(q: Filter) {
+  if(q.sequence)return 'hitter';
   const first=[q.actor,q.winner,q.server].find(v=>v&&!v.includes(','));
   if(first)return first;
   if(usesStroke(q) || q.outcome || q.third || q.fourth || q.return)return 'hitter';
@@ -93,7 +94,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   function change(query:Filter, mode?:Pane) {
     const current=Object.fromEntries(Object.entries(query).filter(([,v])=>!!v));
     anchor.current='';setInitialHit(-1);
-    initialMode.current=mode??(usesStroke(current)?'shots':'points');
+    initialMode.current=mode??(current.sequence||usesStroke(current)?'shots':'points');
     if(read&&initialMode.current==='shots')initialMode.current='points';
     setQuery(current); tab(initialMode.current);open(undefined);expand(false);
     if (['3d','server','receiver'].includes(view) && Object.keys(current).length) return;
@@ -133,7 +134,8 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
       {panel==='history'&&pair?<History c={c} pair={pair} close={close} watch={i=>
         change({players:q.players,opponents:q.opponents,match:c.matches[i].key},'points')}/>:
         panel==='filters'?<FiltersPanel c={c} q={q} apply={v=>change(v)} close={close}/>:
-        panel==='stats'?<Numbers rows={rows} c={c} close={close} charts={()=>change({...q,coverage:'charts',match:undefined},pane)} example={(i,h)=>{close();setView('hitter');select(i,h,false,true);}}/>:
+        panel==='stats'?<Numbers rows={rows} c={c} close={close}
+          watch={sequence=>{change({...q,sequence},'shots');setView('hitter');}} charts={()=>change({...q,coverage:'charts',match:undefined},pane)} example={(i,h)=>{close();setView('hitter');select(i,h,true,true);}}/>:
         panel==='court' && p ?<CourtPanel p={p} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}
     </Overlay>}
     {toast&&<span role="status" className="tour-toast">{toast}</span>}

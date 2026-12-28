@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronDown, RotateCcw, X } from 'lucide-react';
 import type { Catalog } from './catalog';
 import { shortName, slug } from './chart';
-import { courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
+import { seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
 import { pattern, patterns, type Key, type Filter } from './search';
 
 type Option = [string,string];
@@ -55,13 +55,15 @@ export function FiltersPanel({ c, q, apply, close }: {
   </label>;
   const multi = (k: Key,title:string) => <div className="tour-multi-field">{title}
     <PlayerPicker c={c} title={title} value={draft[k]} onChange={v => set(k,v)}/></div>;
-  const invalid = [['min','max'],['minSpeed','maxSpeed'],['minRun','maxRun'],['minSpin','maxSpin'],['minTempo','maxTempo'],['minNet','maxNet'],['minHeight','maxHeight']].some(([a,b]) => Number(draft[a as Key]) > Number(draft[b as Key]));
+  const invalid = [['min','max'],['minSpeed','maxSpeed'],['minRun','maxRun'],['minSpin','maxSpin'],['minTempo','maxTempo'],['arriveMin','arriveMax'],['minNet','maxNet'],['minHeight','maxHeight']].some(([a,b]) => Number(draft[a as Key]) > Number(draft[b as Key]));
   const shots = options(types), returns = shots.filter(([k])=>k!=='serve');
   const has = (...keys:Key[]) => keys.some(k=>draft[k]);
   const scored = has('year','event','round','champion','set','game','gameType','gameWinner','score','pressure','source','coverage','cue');
   return <form className="tour-filters" onSubmit={e => { e.preventDefault(); if(!invalid) apply(draft); }}>
     <header><h2>{say('Filters','筛选')}</h2><button type="button" onClick={close} aria-label={say('Close','关闭')}><X/></button></header>
     <section>
+      {draft.sequence && <button type="button" className="tour-limit" onClick={()=>set('sequence','')}>
+        {seriesLabel(c,draft.sequence)} <X size={16}/></button>}
       {draft.match && <button type="button" className="tour-limit" onClick={()=>set('match','')}>
         {say('Within selected match','仅限当前比赛')} <X size={16}/></button>}
       <div className="tour-templates">
@@ -107,20 +109,25 @@ export function FiltersPanel({ c, q, apply, close }: {
           {select('third',say('Serve +1','第三拍'),returns)}{select('fourth',say('Return +1','第四拍'),returns)}
         </fieldset>
       </details>
-      <details open={has('actor','shot','target','phase','position','reply','miss','prior','follow','change','ending')}><summary>{say('Stroke & immediate reply','击球与紧接的回球')}</summary>
+      <details open={has('actor','shot','target','phase','position','reply','miss','prior','follow','change','ending','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax')}><summary>{say('Shot sequence','连续击球')}</summary>
         <fieldset>
           {multi('actor',say('Hitter','击球人'))}{select('shot',say('Stroke','技术'),shots)}
           {select('target',say('Direction','方向'),options({...targets,...serves}))}
           {select('phase',say('Shot in point','拍序'),options({1:['Serve','发球'],2:['Return','接发'],3:['Serve +1','第三拍'],4:['Return +1','第四拍'],rally:['Shot 3 onwards','第三拍起'],last:['Last shot','最后一拍']}))}
           {select('position',say('Court position','站位'),options({net:['At net','网前'],approach:['Approach','上网'],baseline:['Non-net stroke','非网前击球']}))}
           {select('prior',say('Incoming stroke','对手来球'),shots)}
+          {select('incomingTarget',say('Incoming target','对手来球方向'),options({...targets,...serves}))}
+          {numeric('arriveMin',say('Incoming min · ms','来球至少 ms'),6000)}
+          {numeric('arriveMax',say('Incoming max · ms','来球至多 ms'),6000)}
           {select('reply',say('Reply','对手下一拍'),returns)}
+          {select('replyTarget',say('Reply target','对手回球方向'),options(targets))}
           {select('follow',say('Own follow-up','本方再下一拍'),returns)}
+          {select('followTarget',say('Follow-up target','本方再下一拍方向'),options(targets))}
           {select('change',say('Own prior target','对比本方上次击球'),options({repeat:['Same lane','同一方向'],switch:['Changed lane','变线']}))}
           {select('ending',say('Hitter result','击球结果'),options({win:['Won point','赢下该分'],lose:['Lost point','输掉该分'],finish:['Won on this shot','本拍直接得分'],force:['Forced a miss','迫使对手失误'],miss:['Missed this shot','本拍失误']}))}
           {select('miss',say('Final miss','末拍失误'),options(misses))}
         </fieldset>
-        <p>{say('Conditions apply to one stroke. Directions use a right-handed receiver as reference.','这些条件须由同一拍满足。方向按右手接球人标注。')}</p>
+        <p>{say('Incoming time runs from the previous contact to this one. Directions assume a right-handed receiver.','来球用时从上一拍触球算到本拍。方向按右手接球人标注。')}</p>
       </details>
       <details open={has('positions','film','annotated','fromZone','toZone','landing','line','minNet','maxNet','minHeight','maxHeight','minTempo','maxTempo')}>
         <summary>{say('Shot location & timing','击球位置与节奏')}</summary>

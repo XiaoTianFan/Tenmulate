@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ArenaStyle } from '../../domain/environment';
+import { arenaModel, isGrassArenaStyle, type ArenaStyle } from '../../domain/environment';
 import { ring } from './bowlDetails';
 import type { SeatPlacement } from './seatedSpectators';
 import { retainLowerSeats } from './seatSectors';
@@ -43,6 +43,7 @@ export type StandFrame = {
   count: number;
   side: boolean;
   end: boolean;
+  splayed?: boolean;
 };
 
 /** Horizontal coordinate read from the court, height and outward setback.
@@ -91,9 +92,10 @@ export function galleryFrames(style: StandStyle) {
 function promenade(trim: VenueTrim, style: StandStyle) {
   const profile = standsProfile[style];
   const x = profile.x + 5, z = profile.z + 5, cut = profile.cut + (style === 'park-arena' ? 1.5 : 1.6);
-  const venue = style === 'garden-clay' ? 'clay-sunset-arena' : 'hard-open-arena';
+  const venue = arenaModel(style);
   const master = bowls[venue]!;
-  const h = style === 'garden-clay' ? 11.46 : 11.84;
+  const lawn = isGrassArenaStyle(style);
+  const h = lawn ? 4.7 : style === 'garden-clay' ? 11.46 : 11.84;
   const project = (u: number, v: number, y: number): Point => {
     const scale = Math.max(Math.abs(u) / x, Math.abs(v) / z, (Math.abs(u) + Math.abs(v)) / (x + z - cut));
     return [u / scale, y, v / scale];
@@ -105,6 +107,11 @@ function promenade(trim: VenueTrim, style: StandStyle) {
   });
   for (const { at, span } of galleryFrames(style)) {
     const w = span / 2 + 1.32;
+    if (lawn) {
+      trim.beam(at(-w, 2.07, 3.01), at(w, 2.07, 3.01), .40, 4.53, profile.fascia, true);
+      trim.beam(at(-w, 4.09, 3.15), at(w, 4.09, 3.15), .52, .21, white);
+      continue;
+    }
     trim.beam(at(-w, 5.69, 3.01), at(w, 5.69, 3.01), .34, 11.75, 0x344957, true);
     for (const y of [.78, 6.33, 11.42]) trim.beam(at(-w, y, 3.15), at(w, y, 3.15), .51, .4, white);
     for (let i = 0; i < 7; i++) {
@@ -115,6 +122,22 @@ function promenade(trim: VenueTrim, style: StandStyle) {
 }
 
 export function stands(style: StandStyle): StandFrame[] {
+  // On the newer courts the stair stringers meet at the actual corners
+  // of the gallery. The London pavilion takes the place of the west tier.
+  const bays = style === 'metropolitan-open' || style === 'metropolitan-hard'
+    ? [[3, 21], [2, 20], [2, 17]]
+    : style === 'capital-hard' ? [[4, 18], [3, 15], [2, 18]]
+    : style === 'iberian-indoor' ? [[5, 17], [4, 13], [2, 14]]
+    : style === 'westphalia-grass' ? [[4, 17], [2, 18], [1, 22]]
+    : style === 'club-grass' ? [[5, 15], [3, 15], [1, 16]] : undefined;
+  if (bays) {
+    return galleryFrames(style)
+      .filter(({ at, side, end }) => style !== 'club-grass' || end || side && at(0, 0)[0] > 0)
+      .map(frame => {
+        const [sections, count] = bays[frame.side ? 0 : frame.end ? 1 : 2];
+        return { ...frame, span: frame.span - 1.24, bays: sections, count, splayed: true };
+      });
+  }
   const frames: StandFrame[] = [];
   for (const s of signs) {
     if (style === 'maple-arena') {
@@ -138,6 +161,7 @@ export function stands(style: StandStyle): StandFrame[] {
 
 // A single definition drives tread geometry, the seat transforms and
 // spectator positions. Do not index the new stands into the old seat map.
+const metropolitan = { x: 36, z: 45, cut: 22.5, rows: 20, base: 19.85, rise: .64, tread: .82, inset: 2.16, fascia: 0x1a365d, deck: 0xb3b7bd };
 export const standsProfile = {
   'maple-arena': { x: 36, z: 45, cut: 20.4, rows: 18, base: 17.78, rise: .52, tread: .81, inset: 2.1, fascia: 0x20304b, deck: 0x9cabb8 },
   'park-arena': { x: 35, z: 44, cut: 15.5, rows: 16, base: 16.91, rise: .49, tread: .84, inset: 1.7, fascia: 0x202744, deck: 0xbfb8ae },
@@ -146,6 +170,12 @@ export const standsProfile = {
   'rotterdam-indoor': { x: 35, z: 44, cut: 11, rows: 19, base: 16.35, rise: .55, tread: .81, inset: 1.42, fascia: 0x0d3337, deck: 0x232d31 },
   'pacific-arena': { x: 35, z: 44, cut: 18, rows: 14, base: 14.42, rise: .57, tread: .82, inset: .63, fascia: 0x1846a2, deck: 0xe1d2bd },
   'garden-clay': { x: 33.2, z: 44.2, cut: 14.2, rows: 11, base: 14.26, rise: .51, tread: .82, inset: .64, fascia: 0x1a3152, deck: 0xb7bdc1 },
+  'metropolitan-hard': metropolitan,
+  'metropolitan-open': metropolitan,
+  'capital-hard': { x: 35, z: 44, cut: 18, rows: 10, base: 15.27, rise: .54, tread: .83, inset: .8, fascia: 0x195385, deck: 0xb2b8b0 },
+  'iberian-indoor': { x: 35, z: 44, cut: 14, rows: 14, base: 14.68, rise: .57, tread: .81, inset: .89, fascia: 0x303142, deck: 0x55535f },
+  'westphalia-grass': { x: 23, z: 32.8, cut: 9, rows: 22, base: 9.18, rise: .49, tread: .78, inset: 1.42, fascia: 0x123e36, deck: 0x8d998d },
+  'club-grass': { x: 23, z: 32.8, cut: 9, rows: 21, base: 7.28, rise: .53, tread: .78, inset: .94, fascia: 0x123e70, deck: 0x8792a5 },
 };
 
 function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact: boolean, seats: SeatPlacement[]) {
@@ -156,6 +186,8 @@ function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact
   const rear = inset + rows * tread;
   const last = base + (rows - 1) * rise;
   const maple = style === 'maple-arena';
+  const lawn = isGrassArenaStyle(style);
+  const level = lawn ? 4.44 : 11.58;
   const place = (h: number, d: number) => {
     for (let section = 0; section < bays; section++) {
       const centre = -w + bay * (section + .5);
@@ -172,6 +204,15 @@ function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact
       const y = 14.02 + i * .21, d = -.84 + i * .89;
       batch.beam(at(-w, y - .13, d), at(w, y - .13, d), .91, .26, deck, true);
       batch.beam(at(-w, y + .2, d), at(w, y + .2, d), .21, .44, steel);
+      place(y, d);
+    }
+  }
+  if (style === 'metropolitan-hard' || style === 'metropolitan-open') {
+    // Two levels of front-row boxes below the upper promenade. Register
+    // individual seats here so the gallery can wrap the same sight lines.
+    for (const [y, d] of [[14.06, 0], [16.88, 1.16]]) {
+      batch.beam(at(-w, y - .13, d), at(w, y - .13, d), .94, .26, deck, true);
+      batch.beam(at(-w, y + .20, d), at(w, y + .20, d), .21, .44, steel);
       place(y, d);
     }
   }
@@ -205,9 +246,9 @@ function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact
     batch.beam(at(v, last, rear), at(v, last + 1.16, rear), .13, .14, steel);
     batch.beam(at(t, base - .51, inset), at(t, last - .28, rear), .31, .48, steel);
     batch.beam(at(t, -.23, rear), at(t, last - .34, rear), .36, .39, steel);
-    batch.beam(at(t, 11.58, 2.94), at(t, 11.58, rear), .49, .55, steel);
-    batch.beam(at(t, 6.29, 2.94), at(t, 11.56, rear), .25, .23, steel);
-    batch.beam(at(t, 11.85, rear), at(t, base - .52, inset + 3.67), .22, .21, steel);
+    batch.beam(at(t, level, 2.94), at(t, level, rear), .49, .55, steel);
+    batch.beam(at(t, lawn ? 2.36 : 6.29, 2.94), at(t, level - .02, rear), .25, .23, steel);
+    batch.beam(at(t, level + .27, rear), at(t, base - .52, inset + 3.67), .22, .21, steel);
   }
   // Exposed diagonal soffits between the front and rear supports.
   batch.sheet(at(-w, base - .58, inset), at(w, base - .58, inset),
@@ -216,6 +257,18 @@ function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact
     const x = k * w;
     batch.sheet(at(x, base - .69, inset), at(x, last - .55, rear),
       at(x, last + .23, rear), at(x, base + .25, inset), fascia, fascia);
+    if (frame.splayed) {
+      // The straight stair and seat groups leave a widening wedge at
+      // every 45 degree turn. Mitre each wedge at the common bisector.
+      const front = k * galleryEdge(span + 1.24, inset);
+      const back = k * galleryEdge(span + 1.24, rear);
+      batch.sheet(at(x, base - .16, inset), at(front, base - .16, inset),
+        at(back, last, rear), at(x, last, rear), deck, fascia);
+      batch.beam(at(front, base - .15, inset), at(back, last, rear), .21, .34, fascia);
+      batch.beam(at(x, last + .52, rear), at(back, last + .52, rear), .18, 1.34, fascia);
+      batch.beam(at(x, last + 1.24, rear), at(back, last + 1.24, rear), .23, .12, white);
+      batch.beam(at(back, -.25, rear), at(back, last + 1.03, rear), .46, .46, steel);
+    }
   }
   batch.beam(at(-w, last + .52, rear), at(w, last + .52, rear), .18, 1.34, fascia, true);
   batch.beam(at(-w, last + 1.24, rear), at(w, last + 1.24, rear), .23, .12, white, true);
@@ -228,20 +281,26 @@ function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact
   }
 }
 
+/** Half-length of an octagonal wall face at a parallel setback. */
+export function galleryEdge(span: number, setback: number) {
+  return span / 2 + setback * (Math.SQRT2 - 1);
+}
+
 /** Fill the vacated instance slots, preserving the art and material of
  * each original mould. Quality and compact seats use different pan axes. */
 export function fitDeckSeats(root: THREE.Group, seats: readonly SeatPlacement[], compact: boolean) {
   const shells: THREE.InstancedMesh[] = [];
   root.traverse(n => {
     if (n instanceof THREE.InstancedMesh && n.instanceMatrix.count > n.count
-      && /Moulded polypropylene|Laminated ash seating/.test(n.material.name)) shells.push(n);
+      && /Moulded polypropylene|Laminated ash seating|Moulded garden green/.test(n.material.name)) shells.push(n);
   });
   if (!shells.length) return;
   const scale = new THREE.Vector3(), matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3();
   const material = shells[0].material;
   const clay = !Array.isArray(material) && material.name.startsWith('Laminated ash seating');
-  const offset = compact ? .015 : clay ? .0427 : .032;
-  const pan = compact ? .655 : clay ? .635 : .645;
+  const grass = !Array.isArray(material) && material.name.startsWith('Moulded garden green');
+  const offset = compact ? .015 : clay ? .0427 : grass ? .038 : .032;
+  const pan = compact ? .655 : clay ? .635 : grass ? .6375 : .645;
   const axis = new THREE.Vector3(0, 1, 0);
   // Read the exported scale even for a shell used only in the upper tier.
   const frames = shells.map(mesh => {

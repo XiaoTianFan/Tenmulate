@@ -28,7 +28,7 @@ function band(trim: VenueTrim, depth: number, y: number, width: number, height: 
 }
 
 function finishes(root: THREE.Group, style: ClayArenaStyle) {
-  const coast = style === 'coastal-clay', metal = style === 'metal-clay';
+  const coast = style === 'coastal-clay', metal = style === 'metal-clay' || style === 'blue-clay';
   const garden = style === 'garden-clay', cable = style === 'canopy-clay';
   const seats = coast ? [0x29714e, 0x34764e, 0x2a6b47, 0x307652]
     : garden ? [0x17325b, 0x234577, 0x22395b, 0x183968]
@@ -49,6 +49,7 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
     if (o.userData.surfaceRole) {
       // Preserve metre-scale skids, court dust, wetness and chalk.
       if (coast) mat.color.setRGB(.94, .94, .80);
+      else if (style === 'blue-clay') mat.color.setScalar(1);
       else if (metal) mat.color.setRGB(.79, .72, .72);
       else if (garden) mat.color.setRGB(.91, .69, .52);
       else if (cable) mat.color.setRGB(.89, .87, .78);
@@ -56,8 +57,8 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
     } else if (metal && o.userData.arenaPart === 'perimeterWall') {
       // The separately finished perimeter is a light-emitting board.
       // Posts and bench cushions retain a dark finish.
-      mat.color.setHex(0x12d8df);
-      mat.emissive.setHex(0x003b42);
+      mat.color.setHex(style === 'blue-clay' ? 0x2fc3eb : 0x12d8df);
+      mat.emissive.setHex(style === 'blue-clay' ? 0x002f4a : 0x003b42);
     } else if (o.userData.arenaPart === 'perimeterWall' || mat.name === 'Forest green court padding') {
       mat.color.setHex(coast ? 0x1e6845 : metal ? 0x213449 : garden ? 0x163668 : cable ? 0x192644 : 0x555868);
     } else if (o instanceof THREE.InstancedMesh && mat.name.startsWith('Laminated ash seating')) {
@@ -73,7 +74,8 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
 
 // Alternating banks of geraniums and ivory flowers, planted outside the
 // sideline rails. The irregular leaf cards and petals share one draw.
-function flowers(root: THREE.Group, trim: VenueTrim, compact: boolean, metal: boolean, garden: boolean) {
+function flowers(root: THREE.Group, trim: VenueTrim, compact: boolean, style: ClayArenaStyle) {
+  const blue = style === 'blue-clay', metal = style === 'metal-clay' || blue, garden = style === 'garden-clay';
   const bed = new FixtureBatch();
   const count = compact ? 32 : 57;
   for (const k of signs) for (const s of signs) for (let row = 0; row < 3; row++) {
@@ -86,7 +88,8 @@ function flowers(root: THREE.Group, trim: VenueTrim, compact: boolean, metal: bo
       const h = 2.77 + .067 * Math.sin(i * 17);
       bed.panel([u, 2.53, v], [u, 2.58, v - .21], [u - k * .14, h + .04, v - .11], [u, h, v + .13],
         i % 3 ? 0x496136 : 0x637c40, .42);
-      const flower = red ? (i % 3 ? 0xe51c2d : 0xff593e) : (i % 3 ? 0xfff3cd : 0xffdddf);
+      const flower = blue ? (i % 3 ? 0xf9c82d : 0xff992b)
+        : red ? (i % 3 ? 0xe51c2d : 0xff593e) : (i % 3 ? 0xfff3cd : 0xffdddf);
       bed.panel([u - .057, h, v - .049], [u, h - .086, v + .117],
         [u + .009, h + .069, v + .14], [u + .09, h + .073, v - .046], flower, .7);
       bed.panel([u - .079, h + .024, v + .132], [u - .095, h, v - .06],
@@ -97,7 +100,8 @@ function flowers(root: THREE.Group, trim: VenueTrim, compact: boolean, metal: bo
     // Red flowers along the end padding and pale blooms on the loge
     // partitions. Leave the 6 m aisle crossings between boxes clear.
     for (const row of [0, 4, 8]) {
-      const z = k * (bowl.z + row * bowl.depth - .31);
+      // Keep the loge planters on the riser between two seat backs.
+      const z = k * (bowl.z + row * bowl.depth + (row ? .04 : -.31));
       const y = bowl.tiers[0].base + row * bowl.tiers[0].rise + (row ? .65 : .08);
       const bays = row ? 2 : 1;
       for (let i = -bays; i < bays; i++) {
@@ -107,7 +111,8 @@ function flowers(root: THREE.Group, trim: VenueTrim, compact: boolean, metal: bo
         for (let j = 0; j < count; j++) {
           const u = x + ((j + .5) / count - .5) * 4.96;
           const h = y + .16 + .047 * Math.sin(j * 16.87);
-          const c = row ? (j % 4 ? 0xfdf7e6 : 0x80955a) : (j % 4 ? 0xef2538 : 0x739046);
+          const c = blue ? (j % 4 ? 0xfbbe2a : 0x79a344)
+            : row ? (j % 4 ? 0xfdf7e6 : 0x80955a) : (j % 4 ? 0xef2538 : 0x739046);
           bed.panel([u - .09, h - .08, z - k * .19], [u + .092, h - .09, z - k * .2],
             [u + .045, h + .08, z], [u - .114, h + .06, z + k * .06], c, .93);
         }
@@ -164,7 +169,7 @@ function coastalTerrace(trim: VenueTrim, compact: boolean) {
 }
 
 export function dressClayArena(root: THREE.Group, trim: VenueTrim, style: ClayArenaStyle, compact: boolean) {
-  const coast = style === 'coastal-clay', metal = style === 'metal-clay';
+  const coast = style === 'coastal-clay', metal = style === 'metal-clay' || style === 'blue-clay';
   const garden = style === 'garden-clay', cable = style === 'canopy-clay';
   finishes(root, style);
   for (const sx of signs) for (const sz of signs) {
@@ -193,7 +198,7 @@ export function dressClayArena(root: THREE.Group, trim: VenueTrim, style: ClayAr
     cableGallery(trim, compact, band);
     return bowl;
   }
-  flowers(root, trim, compact, metal, garden);
+  flowers(root, trim, compact, style);
   if (garden) {
     gardenGallery(root, trim, compact, band);
     return { ...bowl, tiers: bowl.tiers.slice(0, 1) };

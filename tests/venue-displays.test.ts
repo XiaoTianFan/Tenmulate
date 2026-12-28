@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { arenaModel, arenaStyles, isArenaStyle } from '../src/domain/environment';
+import { arenaModel, arenaStyles, isArenaStyle, isGrassArenaStyle } from '../src/domain/environment';
 import { bindCourtDisplay, installDisplays } from '../src/engine/rendering/venueDisplays';
 import { disposeVenue } from '../src/engine/rendering/VenueAssetManager';
 import { VenueTrim } from '../src/engine/rendering/venueTrim';
@@ -45,9 +45,11 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
       expect((hanging as THREE.Mesh).geometry.index!.count).toBe(4 * 5 * 6);
     }
     if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
-      || style === 'pacific-arena' || style === 'garden-clay') {
+      || style === 'pacific-arena' || style === 'garden-clay' || isGrassArenaStyle(style)
+      || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || style === 'iberian-indoor') {
       expect(hanging).toBeUndefined();
-      expect(fixed.geometry.getAttribute('position').count).toBe(4 * 5 * 4 + (style === 'garden-clay' ? 12 : 10) * 4);
+      const ribbons = style === 'garden-clay' || isGrassArenaStyle(style) ? 12 : 10;
+      expect(fixed.geometry.getAttribute('position').count).toBe(4 * 5 * 4 + ribbons * 4);
     }
     const mesh = (hanging ?? fixed) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
     const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;

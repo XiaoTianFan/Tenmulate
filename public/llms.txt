@@ -12,6 +12,14 @@ Use players and opponents (comma-separated name slugs), server, winner,
 max (inclusive shot count), outcome=fhWinner and pane=points or pane=shots.
 Set coverage=charts to exclude selected examples. For example, open
 /match-replay?study=1&max=4&outcome=fhWinner&pane=points&view=hitter
+For tactical study, combine actor, phase, shot, incomingTarget, replyTarget
+and followTarget on one stroke. Directions 1/2/3 mean right-handed forehand,
+centre and backhand. Serve directions 4/5/6 mean wide, body and T.
+For example, study backhand returns of wide serves from the returner's end
+/match-replay?study=1&phase=2&incomingTarget=4&shot=backhand&pane=shots&view=hitter
+arriveMax and maxTempo are contact intervals in milliseconds before and
+after the shot. They require reviewed timing. Use Filtered stats to select
+a pattern, queue all hits and count distinct points for the win rate.
 The share button adds a chart key, one-based point and hit and current view.
 Sources & methods lists evidence and downloads the complete chart. Flights
 are illustrative. Tour files refer to public entries and cannot export

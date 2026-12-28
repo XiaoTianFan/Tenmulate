@@ -859,11 +859,17 @@ history list the winner first. Retirements count and walkovers are excluded.
   first serve has its own field. **Forehand winner** means a forehand drive.
   To include slices or volleys, choose **Winner**, **Last shot** and
   **All forehands**. The hitter of an error is the player who lost the point.
-- In **Stroke & immediate reply**, a single stroke must satisfy the hitter,
-  target, technique, position and timing conditions. Try a slice followed by
-  a forehand, or a change from the hitter's previous lane. The chart icon
-  compares players and shows common sequences. Each pattern counts distinct
-  points. Open a sequence to watch one example.
+- In **Shot sequence**, choose an incoming stroke, your shot, the opponent's
+  reply and your follow-up. Set directions for each one. **Incoming** measures
+  the time between the previous contact and this one. **To reply** measures
+  the time from this contact to the following one. These filters require a
+  reviewed recording clock. Left and right for tracked positions face the
+  net from the hitter's end. Chart targets assume a right-handed receiver.
+- Open the chart icon to see **Filtered stats**. Select a sequence to queue
+  every occurrence from the hitter's end. The triangle plays a single example.
+  A pattern can occur more than once in a rally. Its shot count includes
+  repeats and its win rate counts each point once. Remove the highlighted
+  sequence in the list to return to the underlying filters.
 - Use **Court** to follow a fixed end, server, receiver or selected hitter.
   Drag and zoom **3D**, toggle the overhead map or choose a court until you
   restore **By event**. **Predict** pauses before a decision. Pick a lane
