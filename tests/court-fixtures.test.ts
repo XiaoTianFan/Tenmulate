@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { COURT, OPPONENT_POSITION_LIMITS } from '../src/domain/court';
-import { SCENE_DEFINITIONS, VENUE_IDS, type VenueId } from '../src/domain/environment';
+import { SCENE_DEFINITIONS, VENUE_IDS, type ArenaStyle, type VenueId } from '../src/domain/environment';
 import { netHeightAt } from '../src/engine/trajectory/physics';
 import { dressCourtFixtures } from '../src/engine/rendering/courtFixtures';
 import { installFilteredNet } from '../src/engine/rendering/filteredNet';
@@ -24,7 +24,7 @@ async function loadModel(venue: VenueId, quality = false) {
 
 // Load only fixture geometry into Three. Keep the real mesh names, sharing,
 // transforms and compressed coordinates without a DOM or texture decoder.
-async function loadFixtures(venue: VenueId, quality = false) {
+async function loadFixtures(venue: VenueId, quality = false, arenaStyle?: ArenaStyle) {
   const model = await loadModel(venue, quality);
   const root = new THREE.Group();
   const geometries = new Map<object, THREE.BufferGeometry>();
@@ -54,7 +54,7 @@ async function loadFixtures(venue: VenueId, quality = false) {
     }
   }
   installFilteredNet(root);
-  dressCourtFixtures(root, venue);
+  dressCourtFixtures(root, venue, arenaStyle);
   root.updateWorldMatrix(true, true);
   return root;
 }
@@ -63,6 +63,22 @@ function heightAt(meshes: THREE.Object3D[], x: number, z: number) {
   const ray = new THREE.Raycaster(new THREE.Vector3(x, 1.5, z), new THREE.Vector3(0, -1, 0));
   return ray.intersectObjects(meshes, false)[0]?.point.y;
 }
+
+it.each([true, false])('matches the apron cutout to the Milan singles lines (quality %s)', async quality => {
+  const root = await loadFixtures('hard-open-arena', quality, 'milan-indoor');
+  try {
+    const slabs = root.children.filter(mesh => mesh.userData.surfaceRole);
+    for (const s of [-1, 1]) for (const offset of [-.001, .001, 1.4]) {
+      const x = s * (COURT.singlesWidth / 2 + offset);
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, 1, 4), new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObjects(slabs)[0];
+      expect(hit?.point.y).toBeCloseTo(0, 4);
+      expect(hit?.object.userData.surfaceRole).toBe(offset > 0 ? 'runoff' : 'court');
+    }
+  } finally {
+    disposeVenue(root);
+  }
+});
 
 it.each(VENUE_IDS)('registers the visible net, paint, furniture and runoff in %s', async venue => {
   const root = await loadFixtures(venue);

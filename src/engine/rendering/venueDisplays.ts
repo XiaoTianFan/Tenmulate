@@ -50,6 +50,11 @@ const circuitSigns = {
   'valley-indoor': ['VALLEY ARENA', '#14273c', '#245875', '#71c4bf'],
   'pavilion-indoor': ['PAVILION HALL', '#21336e', '#394d94', '#bfddff'],
   'bluff-indoor': ['BLUFF CLUB', '#11264a', '#243a62', '#87bbe9'],
+  'exhibition-black': ['EXHIBITION', '#101013', '#242428', '#b5b6ba'],
+  'neva-indoor': ['NEVA HALL', '#123e8e', '#393986', '#8bc8fa'],
+  'milan-indoor': ['MILAN HALL', '#11131b', '#242434', '#6fecfa'],
+  'lake-indoor': ['LAKESIDE', '#113b2f', '#1a4638', '#cde1ca'],
+  'lake-clay': ['LAKESIDE', '#113b2f', '#1a4638', '#cde1ca'],
   'pacific-bowl': ['PACIFIC BOWL', '#101d62', '#294594', '#c3d9f8'],
   'adriatic-clay': ['ADRIATIC BAY', '#103a7c', '#1469ba', '#80deed'],
   'bavarian-clay': ['BAVARIAN PARK', '#151e45', '#283667', '#ccdeed'],
@@ -100,6 +105,11 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'valley-indoor': (x, i) => 450 + 8 * i + 22 * Math.abs(Math.sin(x / 24 + .22 * i)),
   'pavilion-indoor': (x, i) => 503 - 6 * i - 35 * Math.abs(Math.sin(x * Math.PI / 80 + .09 * i)),
   'bluff-indoor': (x, i) => 458 + 8 * i + 15 * Math.cos(.034 * x + .4 * i),
+  'exhibition-black': (x, i) => 463 + 7 * i + 10 * Math.cos(.018 * x + i * .12),
+  'neva-indoor': (x, i) => 451 + 6 * i + 25 * Math.sin(.024 * x + .21 * i),
+  'milan-indoor': (x, i) => 486 - 5 * i - 34 * Math.abs(Math.sin(x / 22 - .15 * i)),
+  'lake-indoor': (x, i) => 458 + 7 * i + 13 * Math.cos(x / 30 + .14 * i),
+  'lake-clay': (x, i) => 458 + 7 * i + 13 * Math.cos(x / 30 + .14 * i),
   'pacific-bowl': (x, i) => 490 - 7 * i - 20 * Math.sin(x / 56) - 8 * Math.cos(x / 17 + .41 * i),
   'adriatic-clay': (x, i) => 452 + 6 * i + 22 * Math.sin(x / 23 + Math.sin(x / 67 + .27 * i)),
   'bavarian-clay': (x, i) => 497 - i * 8 - 28 * Math.abs(x / 40 - Math.round(x / 80) * 2),
@@ -112,6 +122,9 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
 // Permanent upper signs share the live floor atlas. Keep them attached
 // to the press cabin or parapet when the overhead rig is cut away.
 const endBoards = {
+  'neva-indoor': [17.58, 43.69, 10.5],
+  'lake-indoor': [15.8, 43.87, 7.32],
+  'lake-clay': [15.8, 43.87, 7.32],
   'riverbank-arena': [13.98, 40.85, 6.76],
   'steppe-indoor': [15.47, 43.29, 8.94],
   'nordic-indoor': [16.15, 43.9, 7.16],
@@ -350,6 +363,11 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         fixed.add([0, 14.55, k * 42.1], [-k, 0, 0], 6.37, 2.71, -1, pixels);
         continue;
       }
+      if (style === 'lake-clay') {
+        const [h, z, w] = endBoards[style];
+        fixed.add([0, h, k * z], [-k, 0, 0], w, w * .426, -1, pixels);
+        continue;
+      }
       if (style === 'garden-clay') {
         // The glass press cabins sit directly on the rear walk.
         fixed.add([0, 16.68, k * 43.74], [-k, 0, 0], 6.43, 2.74, -1, pixels);
@@ -403,8 +421,10 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         hanging.add([0, 20.38, k * 42.31], [-k, 0, 0], 13.5, 5.76, -1, pixels);
         continue;
       }
-      if (style === 'valley-indoor' || style === 'bluff-indoor') {
-        const [h, d, w] = style === 'valley-indoor' ? [24.72, 5.03, 9.15] : [17.9, 3.06, 5.47];
+      if (style === 'valley-indoor' || style === 'bluff-indoor' || style === 'exhibition-black' || style === 'milan-indoor') {
+        const [h, d, w] = style === 'exhibition-black' ? [24.95, 6.07, 11.12]
+          : style === 'milan-indoor' ? [19.71, 3.66, 6.88]
+          : style === 'valley-indoor' ? [24.72, 5.03, 9.15] : [17.9, 3.06, 5.47];
         hanging.add([0, h, k * d], [k, 0, 0], w, w * .426, -1, pixels);
         hanging.add([k * d, h, 0], [0, 0, -k], w, w * .426, -1, pixels);
         continue;
@@ -421,6 +441,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         continue;
       }
       if (style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'bay-stadium'
+        || style === 'neva-indoor' || style === 'lake-indoor'
         || style === 'nordic-charcoal' || style === 'nordic-indoor' || style === 'pavilion-indoor'
         || style === 'bay-blue' || style === 'lagoon-arena' || style === 'lotus-stadium') {
         const [h, z, w] = endBoards[style];

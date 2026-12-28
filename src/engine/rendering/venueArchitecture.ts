@@ -31,6 +31,8 @@ import { nordicRoof, bluffRoof } from './clubHalls';
 import { pavilionRoof, valleyRoof } from './exhibitionArenas';
 import { pacificBowlRoof } from './pacificBowl';
 import { bavarianRoof, adriaticRoof } from './summerClay';
+import { exhibitionBlackRoof } from './teamArena';
+import { lakeRoof, milanRoof, nevaRoof } from './indoorCourts';
 import { bowls, halls } from './venueSections';
 import { VenueTrim } from './venueTrim';
 import { detailBowl } from './bowlDetails';
@@ -60,6 +62,8 @@ const circuitRig = {
   'nordic-charcoal': nordicRoof, 'nordic-indoor': nordicRoof, 'bluff-indoor': bluffRoof,
   'pavilion-indoor': pavilionRoof, 'valley-indoor': valleyRoof, 'pacific-bowl': pacificBowlRoof,
   'bavarian-clay': bavarianRoof, 'adriatic-clay': adriaticRoof,
+  'exhibition-black': exhibitionBlackRoof, 'neva-indoor': nevaRoof, 'milan-indoor': milanRoof,
+  'lake-indoor': lakeRoof, 'lake-clay': lakeRoof,
 } satisfies Record<ArenaStyle, typeof finalsRoof>;
 
 /** Add only profiles belonging to a registered Blender assembly. */
@@ -102,7 +106,8 @@ export function detailArchitecture(
     // neutral panels without a transmissive surface or a second pass.
     canopy.material.color.setScalar(2.45);
   }
-  if (canopy && (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor')
+  if (canopy && (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
+    || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor')
     && canopy.material instanceof THREE.MeshStandardMaterial) {
     // The shallow club ceilings receive more bounced light than deep
     // arena rafters. Lift the lining without bleaching the playing slab.

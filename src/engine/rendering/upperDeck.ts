@@ -17,10 +17,12 @@ export type UpperDeck = Readonly<{ style: StandStyle; seats: readonly SeatPlacem
 export type Band = (trim: VenueTrim, depth: number, y: number, w: number, h: number, color: number) => void;
 
 type SingleTier = 'oasis-arena' | 'riverbank-arena' | 'steppe-indoor' | 'nordic-indoor' | 'nordic-charcoal'
-  | 'bluff-indoor' | 'bavarian-clay' | 'adriatic-clay';
+  | 'bluff-indoor' | 'bavarian-clay' | 'adriatic-clay'
+  | 'lake-indoor' | 'lake-clay' | 'neva-indoor' | 'milan-indoor';
 export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | SingleTier {
   return style === 'oasis-arena' || style === 'riverbank-arena' || style === 'steppe-indoor'
     || style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
+    || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor' || style === 'milan-indoor'
     || style === 'bavarian-clay' || style === 'adriatic-clay' || hasUpperDeck(style);
 }
 
@@ -133,6 +135,7 @@ export function stands(style: StandStyle): StandFrame[] {
   // On the newer courts the stair stringers meet at the actual corners
   // of the gallery. The London pavilion takes the place of the west tier.
   const bays = style === 'metropolitan-open' || style === 'metropolitan-hard' || style === 'valley-indoor'
+    || style === 'exhibition-black'
     ? [[3, 21], [2, 20], [2, 17]]
     : (style === 'capital-hard' || style === 'bay-stadium' || style === 'bay-blue' || style === 'arch-indoor'
       || style === 'pavilion-indoor')
@@ -199,6 +202,7 @@ export const standsProfile = {
   'arch-indoor': { x: 36, z: 45, cut: 17, rows: 18, base: 19.85, rise: .59, tread: .82, inset: 2.31, fascia: 0x152041, deck: 0x243252 },
   'pavilion-indoor': { x: 35, z: 44, cut: 18, rows: 16, base: 15.9, rise: .57, tread: .82, inset: 1.5, fascia: 0x593225, deck: 0x655646 },
   'valley-indoor': { x: 36, z: 45, cut: 22.5, rows: 18, base: 18.8, rise: .62, tread: .82, inset: 2.05, fascia: 0x234454, deck: 0x738286 },
+  'exhibition-black': { x: 36, z: 45, cut: 22.5, rows: 19, base: 19.6, rise: .62, tread: .82, inset: 2.05, fascia: 0x171824, deck: 0x434652 },
   'pacific-bowl': { x: 35, z: 44, cut: 14, rows: 16, base: 16.7, rise: .59, tread: .82, inset: 1.35, fascia: 0x203a6d, deck: 0xc1c1ba },
 };
 

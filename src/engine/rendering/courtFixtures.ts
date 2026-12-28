@@ -32,11 +32,14 @@ function refit(mesh: THREE.Mesh, move: (v: THREE.Vector3) => void) {
   geometry.computeBoundingSphere();
 }
 
-function registerSlab(mesh: THREE.Mesh, venue: VenueId, indoor: boolean) {
+function registerSlab(mesh: THREE.Mesh, venue: VenueId, indoor: boolean, singlesOnly: boolean) {
   const runoff = mesh.userData.surfaceRole === 'runoff';
+  // Move both sides of the shared colour seam, including the cutout
+  // in the apron. Net hardware and ball physics retain their registration.
+  const width = singlesOnly ? COURT.singlesWidth : COURT.doublesWidth;
   refit(mesh, v => {
     if (Math.abs(v.y) < .002) v.y = 0;
-    if (Math.abs(Math.abs(v.x) - COURT.doublesWidth / 2) < .002) v.x = Math.sign(v.x) * COURT.doublesWidth / 2;
+    if (Math.abs(Math.abs(v.x) - COURT.doublesWidth / 2) < .002) v.x = Math.sign(v.x) * width / 2;
     if (Math.abs(Math.abs(v.z) - COURT.halfLength) < .002) v.z = Math.sign(v.z) * COURT.halfLength;
     // Indoor pads start at 12.06 m and 21.30 m. Tuck the slab under
     // their bases instead of leaving a slot down to the foundation.
@@ -114,7 +117,7 @@ export function dressCourtFixtures(root: THREE.Group, venue: VenueId, arenaStyle
     if (!(mesh instanceof THREE.Mesh)) return;
     const name = mesh.userData.name ?? mesh.name.replaceAll('_', ' ');
     if (mesh.userData.surfaceRole) {
-      registerSlab(mesh, venue, indoor);
+      registerSlab(mesh, venue, indoor, arenaStyle === 'milan-indoor');
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       if (materials.every(m => m.userData.courtDetail)) painted.add(mesh.userData.surfaceRole);
     }

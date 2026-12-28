@@ -221,9 +221,15 @@ export class VenueAssetManager {
     const palette = colors ?? (this.arenaStyle ? venueHardCourtColors(this.venueId, undefined, this.arenaStyle) : undefined);
     for (const [mesh, original] of this.surfaces) {
       const nativeSurface = surface === AUTHORED_VENUES[this.venueId].surface;
-      mesh.material = nativeSurface ? original
-        : mesh.userData.surfaceRole === 'court' ? bundle.materials.court : bundle.materials.runoff;
       const role = mesh.userData.surfaceRole === 'court' ? 'court' : 'runoff';
+      if (!nativeSurface) {
+        // The alternative surface is shared across venues. Restore both
+        // alleys as soon as we leave the singles-only hall.
+        const replacement = bundle.materials[role];
+        dressSurface(replacement, surface, replacement.userData.proceduralUniforms,
+          this.arenaStyle === 'milan-indoor' ? this.arenaStyle : undefined);
+      }
+      mesh.material = nativeSurface ? original : bundle.materials[role];
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         if (!(material instanceof THREE.MeshStandardMaterial)) continue;
         if (nativeSurface) material.roughness = THREE.MathUtils.lerp(surface === 'clay' ? .98 : .9, surface === 'clay' ? .72 : .4, wetness);
@@ -347,7 +353,8 @@ export class VenueAssetManager {
           for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
             if (mat instanceof THREE.MeshStandardMaterial) dressSurface(mat, AUTHORED_VENUES[this.venueId].surface,
               undefined, this.hall ? { id: this.hall, role: object.userData.surfaceRole }
-                : this.arenaStyle === 'blue-clay' || this.arenaStyle === 'hill-grass' ? this.arenaStyle : undefined);
+                : this.arenaStyle === 'blue-clay' || this.arenaStyle === 'hill-grass' || this.arenaStyle === 'milan-indoor'
+                  ? this.arenaStyle : undefined);
           }
         }
       });
