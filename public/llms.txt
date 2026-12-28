@@ -5,6 +5,18 @@ Use the user's reviewed match. The demo is a separate opt-in example.
 The page and its replay agent process native local File objects on this device.
 No media URL, public upload, clipboard JSON, API key or sign-in is needed.
 
+## Public chart study
+
+Open /match-replay?study=1 for public noncommercial chart study.
+Use players and opponents (comma-separated name slugs), server, winner,
+max (inclusive shot count), outcome=fhWinner and pane=points or pane=shots.
+Set coverage=charts to exclude selected examples. For example, open
+/match-replay?study=1&max=4&outcome=fhWinner&pane=points&view=hitter
+The share button adds a chart key, one-based point and hit and current view.
+Sources & methods lists evidence and downloads the complete chart. Flights
+are illustrative. Tour files refer to public entries and cannot export
+personal movies. Keep all private videos and projects out of study URLs.
+
 ## Produce or locate one match.json
 
 Use the tennis-point-edit-review skill from https://github.com/XiaoTianFan/tennis-point-edit-review/tree/main/skills/tennis-point-edit-review

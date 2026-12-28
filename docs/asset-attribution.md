@@ -90,7 +90,32 @@ historical provenance, not the current twelve-take contact bank. Volley/drop-sho
 and overhead mappings reuse related recorded families; they are not separately
 recorded or calibrated examples of every shot type.
 
+## Tour library
+
+The optional [public study collection](https://tenmulate-study-data.vercel.app/)
+credits Jeff Sackmann, Tennis Abstract, Match Charting Project contributors and
+each chart author. The site groups and decodes shot sequences and associates
+source times and event records for noncommercial research. The adapted data uses
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+Each chart download and the collection's source index identify the relevant
+datasets and modifications. Sources include the tournament point files,
+point-by-point archives, Hong et al. (ECCV 2022) event annotations,
+OpenSportsLab excerpts, CourtVision numeric observations and separate manual
+markings by Gerald Lim (CC0) and Robert Seidl (CC BY 4.0). Retain the input
+notices with redistributed data. Broadcast links point to their publishers.
+No match footage, audio or broadcast graphics are bundled. The illustrated
+flight and court-end camera are generated locally.
+
 ## Venues and audience
+
+The seventeen touring styles are original procedural variations on the base
+geometry. Their distinct stands, canopies, foreground vegetation, galleries,
+lights and backdrops are built at runtime. Proportions are approximate.
+The designs use no licensed tournament artwork, sponsor graphics or venue scans.
+Architectural references include the [Toronto stands](https://canada.constructconnect.com/dcn/news/others/2004/08/natural-setting-a-point-for-rexall-centre-dcn029514w),
+[Montréal stadium](https://provencherroy.ca/en/projects/stade-iga),
+[Beijing roof](https://cadg.com.cn/en/works/653/) and
+[Doha grounds](https://visitqatar.com/intl-en/things-to-do/adventure-sports/sports-venues/khalifa-international-tennis-and-squash-complex).
 
 Practice Hall 1 adapts the project's original comparison-render scene.
 `src/engine/rendering/parisHall.ts` builds the curtain folds, overhead structure,

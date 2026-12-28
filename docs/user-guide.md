@@ -814,11 +814,12 @@ playback speeds. Changing measurement inputs removes the option until re-estimat
 ## Match Replay
 
 Open [**Match Replay**](https://tenmulate.xiaotianfanx.com/match-replay).
-The page starts empty. Choose **Upload JSON** for your own analysis or
-**Open demo** for nine points and 58 estimated shots.
+The page starts empty. Choose **Upload JSON** for your own analysis,
+**Tour library** for charted singles matches or **Open demo** for nine
+points and 58 estimated shots.
 In the demo, try **Point 2**, shot three, for the forehand volley. Exporting
 the demo requires a separate confirmation and the movie carries a demo label.
-**Close match** returns to the two choices. Failed imports leave the sample closed.
+**Close match** returns to the entry page. Failed imports leave the sample closed.
 
 Ask your agent for **one match.json** from the reviewed singles project.
 Choose **Use an agent** to copy a request or open the instructions. The
@@ -832,6 +833,63 @@ Choose **Play all** to start at the first playable point in your selection. On a
 **Play next point** off to stop at the end of each point.
 
 ![Player A approaching the net for the forehand volley on point two in Practice Hall 1](images/match-replay.jpg)
+
+### Study a match or tactic
+
+[Tour library](https://tenmulate.xiaotianfanx.com/match-replay?study=1)
+opens separately from personal matches. Pick a player or pairing, search for
+an event or year and choose a match. Click the head-to-head score to see
+all recorded meetings, including results with no replay. Scores in this
+history list the winner first. Retirements count and walkovers are excluded.
+
+- In **Filters**, put the two groups of players on opposite sides of the net.
+  To study one player's serve, set **Server** and choose **Service games only**
+  to exclude tiebreaks. A point winner, game winner and match winner can be
+  three different filters. Point scores show the server first before the
+  point. The court scoreboard keeps the players in a stable order and marks
+  the server with a dot.
+- **Matches**, **Games**, **Points** and **Shots** change the unit of the list.
+  On a phone, the list icon opens the browser. Pick a shot to see its lead-in
+  and reply. Play advances to the following match in the list of hits, even
+  when several shots qualify in one rally. Switch to **Points** to watch
+  from the serve. Use the repeat control to loop the list, repeat one entry
+  or stop at its end. Space toggles playback and the arrow keys step between
+  strokes outside the controls.
+- Shot one is the final service attempt. Terminal misses count. A missed
+  first serve has its own field. **Forehand winner** means a forehand drive.
+  To include slices or volleys, choose **Winner**, **Last shot** and
+  **All forehands**. The hitter of an error is the player who lost the point.
+- In **Stroke & immediate reply**, a single stroke must satisfy the hitter,
+  target, technique, position and timing conditions. Try a slice followed by
+  a forehand, or a change from the hitter's previous lane. The chart icon
+  compares players and shows common sequences. Each pattern counts distinct
+  points. Open a sequence to watch one example.
+- Use **Court** to follow a fixed end, server, receiver or selected hitter.
+  Drag and zoom **3D**, toggle the overhead map or choose a court until you
+  restore **By event**. **Predict** pauses before a decision. Pick a lane
+  or reveal the shot. The share button copies the filters, point, shot and
+  view. It does not include private files.
+- **Coverage** defaults to match charts for broad tactical queries. Selections
+  such as highlights and serve-only examples are included for an exact pair
+  or match. Set coverage explicitly for a consistent sample. Rates describe
+  the filtered list only. Some charts have gaps. Score-only records never
+  enter playback. Point numbers in sparse selections refer to that selection.
+- **Match source** describes available recordings. Use **Point footage** to
+  require a timestamp for the point. **Source** opens the corresponding
+  external recording near the selected point. Different edits have separate
+  clocks. Select frame timing to require a contact clock. Availability and
+  precision vary. Ball tracks, manual marks, film estimates, event statistics
+  and shot codes are separate evidence. A model supplies the rest of the
+  flight and court-end view. It cannot establish exact line calls or body
+  movement.
+- **Sources & methods** shows the contributor and coverage and downloads the
+  whole chart as a `.tour.json` file. **Upload JSON** recognizes its key and
+  offers a link to the public entry. Use a private `match.json` for your own
+  match and movie tools.
+
+The collection is for noncommercial study under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+See the [source log and credits](https://tenmulate-study-data.vercel.app/).
 
 ### Open a reviewed analysis
 
@@ -1132,7 +1190,13 @@ In the [hard](images/outdoor-hard.jpg), [clay](images/outdoor-clay.jpg) and
 launch speed in km/h for either side. Slowing playback keeps the same
 reading. The [indoor courts](images/indoor-courts.jpg) use hall lighting.
 
-Two indoor hard courts are available in practice setup, drills, the editor
+Tour courts include indoor finals halls, a desert arena, riverside stands,
+a petal roof, a coastal terrace, a forum, a steel-roof clay court, two eras
+of the Miami tournament, indoor galleries, two alternating Canadian stops,
+a diamond-shaped roof and two Gulf hard courts. These are stylized venues.
+The event and year determine the default, with a surface-based fallback.
+
+Two indoor practice halls are available in practice setup, drills, the editor
 and Match Replay. You can save the venue with your practice session.
 
 - [**Practice Hall 1**](https://tenmulate.xiaotianfanx.com/venue-review.html?venue=paris-practice&camera=corner) has green curtains and overhead trusses.
