@@ -10,8 +10,11 @@ import { baselBank, parisBank, indoorGallery } from './indoorGalleries';
 import { islandBank, canopyBank, tropicalGallery } from './tropicalStadiums';
 import { oasisBank, oasisGallery } from './oasisArena';
 import { mapleBank, parkBank, summerGallery } from './summerStadiums';
-import { diamondBank, diamondGallery, tintDiamondSeats } from './diamondStadium';
+import { diamondBank, diamondGallery } from './diamondStadium';
 import { duneBank, duneGallery } from './duneArena';
+import { harbourBank, harbourGallery } from './harbourArena';
+import { viennaBank, rotterdamBank, hallGallery } from './tourHalls';
+import { pacificBank, pacificGallery } from './pacificArena';
 
 // Keep the lower bowl, access lanes, playing slab and net on their
 // original registration. Custom upper stands use the lower promenade.
@@ -38,6 +41,10 @@ const courtBanks: Record<HardArena, (sx: number, sz: number) => Point> = {
   'park-arena': parkBank,
   'diamond-stadium': diamondBank,
   'dune-arena': duneBank,
+  'harbour-arena': harbourBank,
+  'vienna-indoor': viennaBank,
+  'rotterdam-indoor': rotterdamBank,
+  'pacific-arena': pacificBank,
 };
 const finishesByArena = {
   'indoor-finals': {
@@ -96,7 +103,49 @@ const finishesByArena = {
     seats: [0x943742, 0xaa3946, 0x803740, 0x672d39], wall: 0x183d88, step: 0xe9e5d5,
     glow: 0x121b28, terrace: 0xb6ac98, steel: 0xccc9bc, intensity: 8130,
   },
+  'harbour-arena': {
+    seats: [0x438ac2, 0x599ed4, 0x488ac3, 0x679fc9], wall: 0x111934, step: 0xc3c5c7,
+    glow: 0x181e24, terrace: 0x87909b, steel: 0xb8bec8, intensity: 4380,
+  },
+  'vienna-indoor': {
+    seats: [0x1a2341, 0x0b1f4b, 0x152747, 0x213871], wall: 0x1644a2, step: 0x728bb2,
+    glow: 0x233568, terrace: 0x1e2541, steel: 0x7987a8, intensity: 2840,
+  },
+  'rotterdam-indoor': {
+    seats: [0x162227, 0x102123, 0x111c21, 0x192628], wall: 0x0b3a3d, step: 0x4a5c66,
+    glow: 0x0b2c2e, terrace: 0x112024, steel: 0x545c62, intensity: 3220,
+  },
+  'pacific-arena': {
+    seats: [0xb93d32, 0xad2731, 0xc73927, 0xb44330], wall: 0x144593, step: 0xf0ddc8,
+    glow: 0x26241f, terrace: 0xa5927d, steel: 0xb7bcca, intensity: 8400,
+  },
 };
+
+// Static colour follows each shell through compact ordering and the quality
+// sectors. Derive bands from position so both variants use the same blocks.
+function seatBands(mesh: THREE.InstancedMesh, style: HardArena, shade: number, color: number) {
+  if (!(mesh.material instanceof THREE.MeshStandardMaterial)) return;
+  const top = style === 'diamond-stadium' ? [0x649cb1, 0x4385a4, 0x5b99a9, 0x3784a6]
+    : style === 'harbour-arena' ? [0x124a82, 0x1b5898, 0x3a86bb, 0x164b88]
+    : [0xe9e6d8, 0xdadcdb, 0xe0e2e1, 0xe8e5da];
+  const base = new THREE.Color(style === 'diamond-stadium' && shade === 3 ? 0x6c252b : color);
+  const alternate = new THREE.Color(top[shade]);
+  const matrix = new THREE.Matrix4(), point = new THREE.Vector3();
+  mesh.material.color.setHex(0xffffff);
+  mesh.updateWorldMatrix(true, false);
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    const { x, y } = point.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
+    // Keep the color break between rows. The two pan variants have
+    // different centre offsets, especially in the diagonal corners.
+    const accent = style === 'pacific-arena'
+      ? y > 14 && (Math.abs(x) > 35 ? y < 20.47 : y > 17.1 && y < 18.82)
+      : y >= bowl.tiers[1].base;
+    mesh.setColorAt(i, accent ? alternate : base);
+  }
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.userData.seatColourByDeck = true;
+}
 
 function band(trim: VenueTrim, depth: number, y: number, w: number, h: number, color: number) {
   ring(bowl, 'hard-open-arena', depth, ([x1, z1], [x2, z2]) => {
@@ -126,9 +175,10 @@ function finishes(root: THREE.Group, style: HardArena) {
     }
     const shade = /Moulded polypropylene .* (\d)$/.exec(surface.name);
     if (shade) {
-      const color = paint.seats[Number(shade[1]) - 1];
-      if (style === 'diamond-stadium' && mesh instanceof THREE.InstancedMesh) tintDiamondSeats(mesh, color);
-      else surface.color.setHex(color);
+      const index = Number(shade[1]) - 1;
+      if ((style === 'diamond-stadium' || style === 'harbour-arena' || style === 'pacific-arena')
+        && mesh instanceof THREE.InstancedMesh) seatBands(mesh, style, index, paint.seats[index]);
+      else surface.color.setHex(paint.seats[index]);
     }
     if (mesh.userData.arenaPart === 'perimeterWall' || mesh.userData.arenaPart === 'lowBoards') {
       surface.color.setHex(paint.wall);
@@ -196,14 +246,17 @@ export function dressArena(root: THREE.Group, trim: VenueTrim, style: HardArena,
     root.add(key);
   }
   if (style === 'london-indoor' || style === 'petal-stadium') tourLighting(root, trim, style, compact, band);
+  else if (style === 'harbour-arena') harbourGallery(root, trim, compact, band);
+  else if (style === 'vienna-indoor' || style === 'rotterdam-indoor') hallGallery(root, trim, style, compact, band);
   else if (style === 'basel-indoor' || style === 'paris-indoor') indoorGallery(root, trim, style, compact, band);
   else if (style === 'island-arena' || style === 'canopy-arena') tropicalGallery(trim, style, compact, band);
   else if (style === 'oasis-arena') oasisGallery(trim, compact, band);
-  else if (style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena') {
+  else if (style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena' || style === 'pacific-arena') {
     // All non-court lamps share one small opaque batch. Fade from
     // reflected daylight to lit windows with the same clock as the rig.
     const lamps = new VenueTrim();
     if (style === 'dune-arena') duneGallery(trim, lamps, compact, band);
+    else if (style === 'pacific-arena') pacificGallery(trim, lamps, compact, band);
     else summerGallery(trim, lamps, style, compact, band);
     const windows = lamps.install(root, false, 'Gallery and skyline lamps')!;
     windows.onBeforeRender = () => {

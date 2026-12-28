@@ -186,6 +186,25 @@ describe('Chart-based court',()=>{
     expect(venue(2024,'Canada Masters')).toBe('park-arena');
     expect(venue(2010,'Beijing')).not.toBe('diamond-stadium');
     expect(venue(2011,'Beijing')).toBe('diamond-stadium');
+    expect(venue(2026,'Nitto ATP Finals')).toBe('indoor-finals');
+    expect(venue(2026,'China Open')).toBe('diamond-stadium');
+    expect(venue(2026,'Rolex Shanghai Masters')).toBe('petal-stadium');
+    expect(venue(2024,'Paris Olympics')).toBe('clay-sunset-arena');
+    expect(venue(2021,'Rotterdam')).toBe('rotterdam-indoor');
+    expect(venue(2020,'Vienna')).toBe('vienna-indoor');
+    expect(venue(2023,'Erste Bank Open')).toBe('vienna-indoor');
+    expect(venue(2013,'Acapulco')).not.toBe('pacific-arena');
+    expect(venue(2021,'Acapulco')).toBe('pacific-arena');
+    expect(venue(2022,'Acapulco')).not.toBe('pacific-arena');
+    expect(suggestedCourt({...sample,event:'Barcelona',surface:'Clay'})).toBe('garden-clay');
+    expect(suggestedCourt({...sample,event:'Hamburg Masters',surface:'Clay'})).toBe('canopy-clay');
+    const team=(year:number, event:string, round:string, a=6, b=12)=>
+      suggestedCourt({...finals,key:year+sample.key.slice(4),event,round,a,b});
+    expect(team(2020,'ATP Cup','RR')).not.toBe('harbour-arena');
+    expect(team(2020,'Atp Cup','SF')).toBe('harbour-arena');
+    expect(team(2021,'ATP Cup','SF')).not.toBe('harbour-arena');
+    expect(team(2024,'United Cup','QF')).toBe('harbour-arena');
+    expect(team(2024,'United Cup','QF',1,2)).not.toBe('harbour-arena');
     expect(venue(2009,'Doha')).toBe('dune-arena');
     expect(venue(2013,'Basel')).toBe('basel-indoor');
     expect(venue(2010,'Dubai')).toBe('oasis-arena');

@@ -11,7 +11,7 @@ function cover(venue: VenueId, x: number, y: number, z: number, style?: ArenaSty
   // Open bleachers have no overhanging canopy. Only the two low gallery
   // rows below the balcony see sustained shade from their own stand.
   if (style === 'maple-arena' || style === 'park-arena') return y > 14 && y < 14.3 ? .71 : 0;
-  if (style === 'dune-arena') return 0;
+  if (style === 'dune-arena' || style === 'pacific-arena') return 0;
   const opening = roofOpenings[style === 'diamond-stadium' ? style : venue];
   if (!opening) return 0;
   const [width, depth, centre, height] = opening;

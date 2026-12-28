@@ -208,7 +208,7 @@ function gardenRoof(roof: VenueTrim, b: Bowl, compact: boolean) {
   }
 }
 
-function clayGallery(trim: VenueTrim, b: Bowl) {
+function clayGallery(trim: VenueTrim, b: Bowl, paddedWalk: boolean) {
   // Project the pale slab edges beyond the curtain wall. The last occupied
   // row ends at 22.4 m, so the cantilever starts above seated head height.
   for (const k of signs) {
@@ -226,6 +226,8 @@ function clayGallery(trim: VenueTrim, b: Bowl) {
   const start = b.tiers[0].rows * b.depth;
   // Support both existing glass balustrades and their stainless cap rails.
   for (const [d, h] of [[start - .25, 11.48], [b.tiers[1].start - .10, 14.16]]) {
+    // On the cable court a solid parapet replaces the lower rail posts.
+    if (paddedWalk && h < 13) continue;
     ring(b, 'clay-sunset-arena', d, (a, c) => {
       const n = Math.ceil(Math.hypot(a[0] - c[0], a[1] - c[1]) / 2.92);
       for (let i = 0; i < n; i++) {
@@ -234,7 +236,7 @@ function clayGallery(trim: VenueTrim, b: Bowl) {
       }
     });
   }
-  ring(b, 'clay-sunset-arena', start - .15, (a, c) => {
+  ring(b, 'clay-sunset-arena', start + (paddedWalk ? .25 : -.15), (a, c) => {
     trim.beam(at(a, 13.66), at(c, 13.66), .20, .11, 0x5b625d);
     trim.beam(at(a, 14.09), at(c, 14.09), .30, .065, 0xebe7d9);
     const n = Math.ceil(Math.hypot(a[0] - c[0], a[1] - c[1]) / 5.1);
@@ -375,7 +377,7 @@ function aisleRails(trim: VenueTrim, b: Bowl, venue: VenueId) {
   });
 }
 
-export function detailBowl(trim: VenueTrim, b: Bowl, venue: VenueId, performance: boolean, roof: VenueTrim) {
+export function detailBowl(trim: VenueTrim, b: Bowl, venue: VenueId, performance: boolean, roof: VenueTrim, paddedWalk = false) {
   const hard = venue === 'hard-open-arena', grass = venue === 'grass-center-court';
   const lower = b.tiers[0];
   const colour = grass ? 0x5b735b : hard ? 0x66879d : ash;
@@ -400,7 +402,7 @@ export function detailBowl(trim: VenueTrim, b: Bowl, venue: VenueId, performance
       pavilion(trim);
       gardenDecks(trim, b);
       gardenRoof(roof, b, performance);
-    } else if (b.tiers.length > 1) clayGallery(trim, b);
+    } else if (b.tiers.length > 1) clayGallery(trim, b, paddedWalk);
   }
   // The compact GLBs omit the round-tube rail meshes. Four-sided
   // continuous sections recover their silhouette at a fraction of the cost.

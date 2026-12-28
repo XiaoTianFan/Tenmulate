@@ -40,13 +40,14 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
     const set = bindCourtDisplay(root)!;
     const hanging = root.getObjectByName('Hanging court displays');
     const fixed = root.getObjectByName('Fixed court signs') as THREE.Mesh;
-    if (style === 'canopy-arena') {
-      // One face in each corner, all reading the same live speed atlas.
+    if (style === 'canopy-arena' || style === 'rotterdam-indoor') {
+      // Four faces, all reading the same live speed atlas.
       expect((hanging as THREE.Mesh).geometry.index!.count).toBe(4 * 5 * 6);
     }
-    if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena') {
+    if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
+      || style === 'pacific-arena' || style === 'garden-clay') {
       expect(hanging).toBeUndefined();
-      expect(fixed.geometry.getAttribute('position').count).toBe(4 * 5 * 4 + 10 * 4);
+      expect(fixed.geometry.getAttribute('position').count).toBe(4 * 5 * 4 + (style === 'garden-clay' ? 12 : 10) * 4);
     }
     const mesh = (hanging ?? fixed) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
     const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;
