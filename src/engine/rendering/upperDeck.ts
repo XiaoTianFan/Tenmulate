@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { arenaModel, isGrassArenaStyle, type ArenaStyle } from '../../domain/environment';
+import { arenaModel, isClayArenaStyle, isGrassArenaStyle, type ArenaStyle } from '../../domain/environment';
 import { ring } from './bowlDetails';
 import type { SeatPlacement } from './seatedSpectators';
 import { retainLowerSeats } from './seatSectors';
@@ -105,7 +105,7 @@ function promenade(trim: VenueTrim, style: StandStyle) {
   const venue = arenaModel(style);
   const master = bowls[venue]!;
   const lawn = isGrassArenaStyle(style);
-  const h = lawn ? 4.7 : style === 'garden-clay' ? 11.46 : 11.84;
+  const h = lawn ? 4.7 : isClayArenaStyle(style) ? 11.46 : 11.84;
   const project = (u: number, v: number, y: number): Point => {
     const scale = Math.max(Math.abs(u) / x, Math.abs(v) / z, (Math.abs(u) + Math.abs(v)) / (x + z - cut));
     return [u / scale, y, v / scale];
@@ -137,6 +137,8 @@ export function stands(style: StandStyle): StandFrame[] {
   const bays = style === 'metropolitan-open' || style === 'metropolitan-hard' || style === 'valley-indoor'
     || style === 'exhibition-black'
     ? [[3, 21], [2, 20], [2, 17]]
+    : style === 'classic-clay' ? [[4, 22], [3, 18], [1, 24]]
+    : style === 'houston-hard' ? [[4, 17], [3, 14], [2, 15]]
     : (style === 'capital-hard' || style === 'bay-stadium' || style === 'bay-blue' || style === 'arch-indoor'
       || style === 'pavilion-indoor')
       ? [[4, 18], [3, 15], [2, 18]]
@@ -181,6 +183,8 @@ export function stands(style: StandStyle): StandFrame[] {
 const metropolitan = { x: 36, z: 45, cut: 22.5, rows: 20, base: 19.85, rise: .64, tread: .82, inset: 2.16, fascia: 0x1a365d, deck: 0xb3b7bd };
 const bay = { x: 35, z: 44, cut: 18, rows: 13, base: 14.23, rise: .57, tread: .83, inset: 1.4, fascia: 0x586576, deck: 0xb5b9b9 };
 export const standsProfile = {
+  'classic-clay': { x: 33.4, z: 44.4, cut: 12.5, rows: 18, base: 14.51, rise: .575, tread: .82, inset: 1.03, fascia: 0x4b7067, deck: 0xb2afa5 },
+  'houston-hard': { x: 35, z: 44, cut: 17.2, rows: 9, base: 14.3, rise: .5, tread: .81, inset: .67, fascia: 0x153e34, deck: 0x828b84 },
   'maple-arena': { x: 36, z: 45, cut: 20.4, rows: 18, base: 17.78, rise: .52, tread: .81, inset: 2.1, fascia: 0x20304b, deck: 0x9cabb8 },
   'park-arena': { x: 35, z: 44, cut: 15.5, rows: 16, base: 16.91, rise: .49, tread: .84, inset: 1.7, fascia: 0x202744, deck: 0xbfb8ae },
   'dune-arena': { x: 35, z: 44, cut: 21, rows: 11, base: 15.34, rise: .58, tread: .82, inset: .62, fascia: 0x172f74, deck: 0xe0d7c4 },

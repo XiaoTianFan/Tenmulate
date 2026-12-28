@@ -12,6 +12,7 @@ import { gardenBank, gardenGallery } from './gardenClub';
 import { cableBank, cableGallery } from './cableCanopy';
 import { adriaticBank, bavarianBank, summerClayGallery } from './summerClay';
 import { lakeBank, lakeGallery } from './indoorCourts';
+import { classicBank, classicGallery } from './classicClay';
 
 const bowl = bowls['clay-sunset-arena']!;
 const lower = bowl.tiers[0].rows * bowl.depth;
@@ -34,8 +35,10 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
   const garden = style === 'garden-clay', cable = style === 'canopy-clay';
   const bay = style === 'adriatic-clay', park = style === 'bavarian-clay';
   const lake = style === 'lake-clay';
-  const lowerOnly = coast || garden || bay || park || lake;
+  const classic = style === 'classic-clay';
+  const lowerOnly = coast || garden || bay || park || lake || classic;
   const seats = coast ? [0x29714e, 0x34764e, 0x2a6b47, 0x307652]
+    : classic ? [0x315f59, 0x2e6660, 0x245652, 0x336562]
     : lake ? [0x923132, 0x97342f, 0x8c2c2e, 0x8d3c3f]
     : bay ? [0x689ccc, 0x63a5d8, 0x729dbc, 0x508ec8]
     : park ? [0x1c477d, 0x244783, 0x28579b, 0x3461a3]
@@ -57,6 +60,7 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
     if (o.userData.surfaceRole) {
       // Preserve metre-scale skids, court dust, wetness and chalk.
       if (coast) mat.color.setRGB(.94, .94, .80);
+      else if (classic) mat.color.setRGB(.98, .81, .68);
       else if (lake) mat.color.setRGB(.85, .79, .73);
       else if (bay) mat.color.setRGB(.98, .92, .77);
       else if (park) mat.color.setRGB(.93, .66, .58);
@@ -72,6 +76,7 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
       mat.emissive.setHex(style === 'blue-clay' ? 0x002f4a : 0x003b42);
     } else if (o.userData.arenaPart === 'perimeterWall' || mat.name === 'Forest green court padding') {
       mat.color.setHex(coast ? 0x1e6845 : metal ? 0x213449 : garden ? 0x163668 : cable ? 0x192644
+        : classic ? 0x68aba0
         : lake ? 0x123c30 : bay ? 0x174c9f : park ? 0x19285c : 0x555868);
     } else if (o instanceof THREE.InstancedMesh && mat.name.startsWith('Laminated ash seating')) {
       if (lowerOnly) retainLowerSeats(o, bowl.tiers[1].base);
@@ -192,8 +197,10 @@ export function dressClayArena(root: THREE.Group, trim: VenueTrim, style: ClayAr
     key.name = 'Court light bank';
     key.userData.role = 'venue-light';
     key.userData.intensity = coast ? 8600 : metal ? 5900 : garden ? 9050 : cable ? 7700
+      : style === 'classic-clay' ? 15700
       : bay ? 11800 : park ? 8760 : style === 'lake-clay' ? 1930 : 13750;
     if (coast) key.position.set((mast - .35) * sx, 21.63, (mast + 10.65) * sz);
+    else if (style === 'classic-clay') key.position.fromArray(classicBank(sx, sz));
     else if (metal) key.position.fromArray(steelBank(sx, sz));
     else if (garden) key.position.fromArray(gardenBank(sx, sz));
     else if (cable) key.position.fromArray(cableBank(sx, sz));
@@ -209,6 +216,11 @@ export function dressClayArena(root: THREE.Group, trim: VenueTrim, style: ClayAr
   }
   if (bay || park) {
     summerClayGallery(trim, compact, band, bay);
+    return { ...bowl, tiers: bowl.tiers.slice(0, 1) };
+  }
+  if (style === 'classic-clay') {
+    classicGallery(trim, compact, band);
+    flowers(root, trim, compact, style);
     return { ...bowl, tiers: bowl.tiers.slice(0, 1) };
   }
   band(trim, -.26, 2.30, .12, .36, coast ? green : garden ? 0x182c55 : cable ? 0xa53031 : slate);

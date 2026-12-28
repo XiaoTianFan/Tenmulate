@@ -33,6 +33,9 @@ const circuitSigns = {
   'coastal-clay': ['COASTAL TERRACE', '#0d3526', '#237250', '#fbdfa2'],
   'metal-clay': ['STEEL COURT', '#069ca8', '#174860', '#122c3e'],
   'garden-clay': ['GARDEN CLUB', '#152b53', '#396592', '#e6e5cc'],
+  'classic-clay': ['PARIS CENTRE', '#64a89e', '#92c5b2', '#193c39'],
+  'melbourne-green': ['MELBOURNE', '#0b251b', '#16502e', '#bab583'],
+  'houston-hard': ['HOUSTON CLUB', '#233d61', '#375978', '#b9c7ce'],
   'canopy-clay': ['CABLE CANOPY', '#17223a', '#334d70', '#d19e8f'],
   'blue-clay': ['BLUE CLAY', '#0d739a', '#2b537a', '#b7ecfd'],
   'metropolitan-hard': ['METROPOLITAN', '#122a4b', '#20578d', '#7da9ce'],
@@ -88,6 +91,9 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'rotterdam-indoor': (x, i) => 493 - i * 6 - 36 * Math.max(0, 1 - (x % 128) / 95),
   'pacific-arena': (x, i) => 460 + 8 * i + 17 * Math.sin(x / 43) - 12 * Math.sin(x / 21.5 + i * .37),
   'garden-clay': (x, i) => 501 - i * 8 - 36 * Math.sin((x + i * 3) * Math.PI / 64) ** 4,
+  'classic-clay': (x, i) => 501 - 7 * i - 24 * Math.abs(Math.cos(x / 26 + i * .11)),
+  'melbourne-green': (x, i) => 456 + 6 * i + 18 * Math.sin(x / 44 + i * .33),
+  'houston-hard': (x, i) => 494 - 5 * i - 37 * Math.sin(x / 38 + .09 * i) ** 2,
   'canopy-clay': (x, i) => 507 - 7 * i - 49 * (1 - (Math.abs(x % 128 - 64) / 64) ** .5),
   'blue-clay': (x, i) => 442 + i * 6 + .68 * Math.abs((x + i * 8) % 128 - 64),
   'metropolitan-open': (x, i) => 449 + i * 7 + 42 * Math.abs(Math.sin(x / 73 + i * .09)),
@@ -122,6 +128,7 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
 // Permanent upper signs share the live floor atlas. Keep them attached
 // to the press cabin or parapet when the overhead rig is cut away.
 const endBoards = {
+  'houston-hard': [21.93, 51.5, 8.48],
   'neva-indoor': [17.58, 43.69, 10.5],
   'lake-indoor': [15.8, 43.87, 7.32],
   'lake-clay': [15.8, 43.87, 7.32],
@@ -373,6 +380,12 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         fixed.add([0, 16.68, k * 43.74], [-k, 0, 0], 6.43, 2.74, -1, pixels);
         continue;
       }
+      if (style === 'classic-clay') {
+        // Score clocks are mounted between windows on the press deck.
+        const { x, inset, rows, tread } = standsProfile[style];
+        fixed.add([k * (x + inset + rows * tread - .05), 27.83, 0], [0, 0, k], 9.56, 4.08, -1, pixels);
+        continue;
+      }
       // Each press box carries the same live readout, above the last row.
       const h = coast ? 14.18 : 25.15, z = coast ? 41.19 : 55.05, w = coast ? 5.36 : 8.61;
       const height = w * .426;
@@ -441,6 +454,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         continue;
       }
       if (style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'bay-stadium'
+        || style === 'houston-hard'
         || style === 'neva-indoor' || style === 'lake-indoor'
         || style === 'nordic-charcoal' || style === 'nordic-indoor' || style === 'pavilion-indoor'
         || style === 'bay-blue' || style === 'lagoon-arena' || style === 'lotus-stadium') {
@@ -473,6 +487,12 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         // in the replay cutaway when the mast and luminaires are hidden.
         trim.beam(at(-edge, y), at(edge, y), .54, height + .38, 0x1b2737, true);
         fixed.add(at(0, y, -.29), [tip[0] - base[0], 0, tip[2] - base[2]], width, height, -1, pixels);
+        continue;
+      }
+      if (style === 'melbourne-green') {
+        // Small video panels below opposite corners of the opening,
+        // offset from the end banks and moving with the roof cutaway.
+        hanging.add([k * 13.4, 24.73, k * 25.04], [-k, 0, 0], 5.76, 2.45, -1, pixels);
         continue;
       }
       if (style === 'diamond-stadium') {

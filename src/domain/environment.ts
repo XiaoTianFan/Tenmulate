@@ -66,7 +66,7 @@ export const isPracticeHall = (id: unknown): id is PracticeHall => practiceHalls
  * The environment venue determines sky, weather, lighting and acoustics. */
 export const clayArenaStyles = [
   'roman-clay', 'coastal-clay', 'metal-clay', 'blue-clay', 'garden-clay', 'canopy-clay', 'bavarian-clay', 'adriatic-clay',
-  'lake-clay',
+  'classic-clay', 'lake-clay',
 ] as const;
 export const grassArenaStyles = ['westphalia-grass', 'club-grass', 'hill-grass'] as const;
 const indoorHardArenaStyles = [
@@ -82,6 +82,7 @@ export const arenaStyles = [
   'island-arena', 'canopy-arena', 'oasis-arena', 'maple-arena', 'park-arena',
   'diamond-stadium', 'dune-arena', 'pacific-arena', 'metropolitan-open', 'metropolitan-hard', 'capital-hard',
   'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'pacific-bowl',
+  'melbourne-green', 'houston-hard',
   ...clayArenaStyles, ...grassArenaStyles,
 ] as const;
 export type ClayArenaStyle = typeof clayArenaStyles[number];

@@ -28,6 +28,8 @@ import { exhibitionGallery, pavilionBank, valleyBank } from './exhibitionArenas'
 import { pacificBowlBank, pacificBowlGallery } from './pacificBowl';
 import { exhibitionBlackBank, exhibitionBlackGallery } from './teamArena';
 import { lakeBank, lakeGallery, milanBank, milanGallery, nevaBank, nevaGallery } from './indoorCourts';
+import { melbourneBank, melbourneGallery } from './melbournePark';
+import { houstonBank, houstonGallery } from './houstonClub';
 
 // Keep the lower bowl, access lanes, playing slab and net on their
 // original registration. Custom upper stands use the lower promenade.
@@ -79,12 +81,22 @@ const courtBanks: Record<HardArena, (sx: number, sz: number) => Point> = {
   'lake-indoor': lakeBank,
   'pavilion-indoor': pavilionBank,
   'pacific-bowl': pacificBowlBank,
+  'melbourne-green': melbourneBank,
+  'houston-hard': houstonBank,
 };
 const timberHall = {
   seats: [0xa06a2e, 0x985628, 0xa85c22, 0xb07a40], wall: 0x103d2c, step: 0x725b44,
   glow: 0x231f18, terrace: 0x664736, steel: 0x806c4b, intensity: 1840,
 };
 const finishesByArena = {
+  'melbourne-green': {
+    seats: [0x195039, 0x1f5739, 0x2b5643, 0x145038], wall: 0x124222, step: 0xc7c7bf,
+    glow: 0x171c1c, terrace: 0x8f9594, steel: 0xc7c5bb, intensity: 3850,
+  },
+  'houston-hard': {
+    seats: [0x154237, 0x15382c, 0x244936, 0x244735], wall: 0x233d61, step: 0xe4e3d9,
+    glow: 0x191d1b, terrace: 0x636e68, steel: 0x99a7af, intensity: 14550,
+  },
   'exhibition-black': {
     seats: [0x29262d, 0x30262b, 0x2d2534, 0x272533], wall: 0x131317, step: 0x393849,
     glow: 0x12131a, terrace: 0x1c1b1f, steel: 0x42455a, intensity: 4020,
@@ -401,6 +413,8 @@ export function dressArena(root: THREE.Group, trim: VenueTrim, style: HardArena,
   else if (style === 'island-arena' || style === 'canopy-arena') tropicalGallery(trim, style, compact, band);
   else if (style === 'oasis-arena') oasisGallery(trim, compact, band);
   else if (style === 'riverbank-arena') riverbankGallery(trim, compact, band);
+  else if (style === 'melbourne-green') melbourneGallery(root, trim, compact, band);
+  else if (style === 'houston-hard') houstonGallery(root, trim, compact, band);
   else if (style === 'steppe-indoor') steppeGallery(root, trim, compact, band);
   else if (style === 'arch-indoor') archGallery(root, trim, compact, band);
   else if (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor')

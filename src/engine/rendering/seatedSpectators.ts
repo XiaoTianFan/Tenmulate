@@ -14,6 +14,7 @@ function cover(venue: VenueId, x: number, y: number, z: number, style?: ArenaSty
   // rows below the balcony see sustained shade from their own stand.
   if (style === 'maple-arena' || style === 'park-arena') return y > 14 && y < 14.3 ? .71 : 0;
   if (style === 'dune-arena' || style === 'pacific-arena' || style === 'capital-hard'
+    || style === 'classic-clay' || style === 'houston-hard'
     || style === 'adriatic-clay' || style === 'bavarian-clay' || style === 'pacific-bowl'
     || style === 'metropolitan-open' || style === 'club-grass' || style === 'hill-grass') return 0;
   if (style === 'lagoon-arena') {
@@ -28,7 +29,7 @@ function cover(venue: VenueId, x: number, y: number, z: number, style?: ArenaSty
     return .57 * THREE.MathUtils.smoothstep((Math.abs(x) - edge) / (beam - y - 1.08), -.35, 1.45);
   }
   const opening = roofOpenings[style === 'diamond-stadium' || style === 'metropolitan-hard'
-    || style === 'lotus-stadium'
+    || style === 'lotus-stadium' || style === 'melbourne-green'
     || style === 'westphalia-grass' ? style : venue];
   if (!opening) return 0;
   const [width, depth, centre, height] = opening;

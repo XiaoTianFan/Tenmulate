@@ -46,6 +46,8 @@ export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?:
   if (arena === 'neva-indoor') return { court: '#32486d', runoff: '#345079' };
   if (arena === 'milan-indoor') return { court: '#344561', runoff: '#2864a8' };
   if (arena === 'lake-indoor') return { court: '#547f62', runoff: '#517c5f' };
+  if (arena === 'melbourne-green') return { court: '#618c48', runoff: '#60844c' };
+  if (arena === 'houston-hard') return { court: '#71687a', runoff: '#766e7d' };
   if (arena === 'metropolitan-open') return { court: '#395581', runoff: '#6c8c60' };
   if (arena === 'metropolitan-hard') return { court: '#31558e', runoff: '#59815f' };
   if (arena === 'capital-hard') return { court: '#293f72', runoff: '#5d774a' };

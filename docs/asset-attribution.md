@@ -148,6 +148,12 @@ The smaller halls draw on the [St Petersburg arena](https://www.tohology.com/en/
 [Milan’s staging](https://www.stipa.it/en/fit-next-gen-atp-finals)
 and [Geneva’s temporary seating](https://www.nussli.com/en/projects/davis-cup-semifinals).
 The two Lakeside surfaces share an approximate exhibition hall structure.
+
+The historical outdoor settings draw on the [open Paris stands](https://commons.wikimedia.org/wiki/File:Court_Philippe_Chatrier_-_1er_tour_de_Roland_Garros_2010_-_tennis_french_open.jpg),
+[green court in Melbourne](https://commons.wikimedia.org/wiki/File:Australian_Open_2007_Night_Session.JPG)
+and [Houston’s outdoor hard court](https://www.tennisserver.com/lines/lines_03_11_02.html).
+Capacity, fixtures and stands are approximate. Small lights on the Paris
+parapets support optional night previews of an originally daytime setting.
 Each scene uses custom meshes. References are linked for context only.
 
 Practice Hall 1 adapts the project's original comparison-render scene.

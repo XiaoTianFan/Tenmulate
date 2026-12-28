@@ -134,6 +134,10 @@ function cameraView(name: string): CameraConfiguration {
       ? { eyeHeight: 152, behindBaseline: 53, lateral: 56, yaw: -40, pitch: -52, fov: 94 }
       : { eyeHeight: 171, behindBaseline: 61, lateral: 62, yaw: -40, pitch: -56, fov: 98 };
   }
+  if (style === 'classic-clay' || style === 'melbourne-green' || style === 'houston-hard') {
+    if (name === 'overview') return { eyeHeight: 98, behindBaseline: 70, lateral: 61, yaw: -37, pitch: -41, fov: 96 };
+    if (name === 'roof') return { eyeHeight: 139, behindBaseline: 55, lateral: 54, yaw: -39, pitch: -55, fov: 97 };
+  }
   if (style === 'bay-stadium' || style === 'bay-blue') {
     if (name === 'roof') return { eyeHeight: 204, behindBaseline: 104, lateral: 39, yaw: -19, pitch: -54, fov: 101 };
     if (name === 'overview') return { eyeHeight: 97, behindBaseline: 70, lateral: 58, yaw: -36, pitch: -40, fov: 94 };

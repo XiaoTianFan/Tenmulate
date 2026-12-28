@@ -33,6 +33,9 @@ import { pacificBowlRoof } from './pacificBowl';
 import { bavarianRoof, adriaticRoof } from './summerClay';
 import { exhibitionBlackRoof } from './teamArena';
 import { lakeRoof, milanRoof, nevaRoof } from './indoorCourts';
+import { classicRim, classicFlags } from './classicClay';
+import { melbourneRoof } from './melbournePark';
+import { houstonRig } from './houstonClub';
 import { bowls, halls } from './venueSections';
 import { VenueTrim } from './venueTrim';
 import { detailBowl } from './bowlDetails';
@@ -64,6 +67,7 @@ const circuitRig = {
   'bavarian-clay': bavarianRoof, 'adriatic-clay': adriaticRoof,
   'exhibition-black': exhibitionBlackRoof, 'neva-indoor': nevaRoof, 'milan-indoor': milanRoof,
   'lake-indoor': lakeRoof, 'lake-clay': lakeRoof,
+  'classic-clay': classicRim, 'melbourne-green': melbourneRoof, 'houston-hard': houstonRig,
 } satisfies Record<ArenaStyle, typeof finalsRoof>;
 
 /** Add only profiles belonging to a registered Blender assembly. */
@@ -93,6 +97,7 @@ export function detailArchitecture(
       installClayGallery(root, trim, fixtures);
       installPennants(root, venue, roof);
     }
+    if (style === 'classic-clay') installPennants(root, venue, roof, classicFlags);
   } else if (hall && root.getObjectByName('Primary_roof_portal_ribs')) {
     if (performance) supportSeats(root, trim);
     detailHall(trim, roof, hall, venue, performance);
@@ -126,6 +131,7 @@ export function detailArchitecture(
     || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
     || style === 'lagoon-arena' || style === 'bay-stadium' || style === 'bay-blue' || style === 'lotus-stadium'
     || style === 'pacific-bowl' || style === 'adriatic-clay' || style === 'bavarian-clay'
+    || style === 'classic-clay' || style === 'melbourne-green' || style === 'houston-hard'
     || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || isGrassArenaStyle(style)
     || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay')) canopy.castShadow = true;
   return upperDeck;

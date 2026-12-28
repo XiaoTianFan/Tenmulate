@@ -40,15 +40,17 @@ const billow = /* glsl */ `
 
 /** The fixed north fascia has a level sill at 27.2 m, clear of the
  * retracting wings. All stanchions share the canopy hardware batch. */
-export function installPennants(root: THREE.Group, venue: VenueId, roof: VenueTrim) {
+export function installPennants(root: THREE.Group, venue: VenueId, roof: VenueTrim,
+  mount = { z: 31.15, base: 27.23, spacing: 4.55 }) {
   if (venue !== 'clay-sunset-arena') return;
   const xyz: number[] = [], rgb: number[] = [], uv: number[] = [], indices: number[] = [];
   const color = new THREE.Color();
   panels.forEach((stripes, i) => {
-    const x = (i - 5) * 4.55, z = 31.15, top = 31.54;
-    roof.block(x, 27.23, z, .36, .12, .34, 0x777873);
-    roof.block(x, 27.43, z, .13, .35, .13, 0x505858);
-    roof.beam([x, 27.48, z], [x, top, z], .061, .061, 0xb5b9b7, true);
+    const { z, base, spacing } = mount;
+    const x = (i - 5) * spacing, top = base + 4.31;
+    roof.block(x, base, z, .36, .12, .34, 0x777873);
+    roof.block(x, base + .2, z, .13, .35, .13, 0x505858);
+    roof.beam([x, base + .25, z], [x, top, z], .061, .061, 0xb5b9b7, true);
     roof.block(x, top, z, .098, .098, .098, 0xb4975f);
     const horizontal = i % 3 === 1;
     const columns = horizontal ? 12 : 4, rows = horizontal ? 2 : 4;

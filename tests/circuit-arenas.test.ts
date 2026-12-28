@@ -84,6 +84,7 @@ describe.each(arenaStyles)('%s', style => {
       || style === 'bavarian-clay' || style === 'adriatic-clay'
       || style === 'exhibition-black' || style === 'neva-indoor' || style === 'milan-indoor'
       || style === 'lake-indoor' || style === 'lake-clay'
+      || style === 'classic-clay' || style === 'houston-hard' || style === 'melbourne-green'
       || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay') {
       expect(roof.castShadow).toBe(!indoor);
       expect(roof.geometry.index!.array).toBeInstanceOf(Uint16Array);
@@ -97,6 +98,34 @@ describe.each(arenaStyles)('%s', style => {
         for (const [x, z] of [[24.4, 1.5], [-24.4, 1.5], [1.5, 35.7], [1.5, -35.7]]) expect(height(x, z)).toBeGreaterThan(27);
         expect(height(-60, 4)).toBeGreaterThan(30);
         expect(height(60, 4)).toBeUndefined();
+      } else if (style === 'classic-clay' || style === 'houston-hard') {
+        const classic = style === 'classic-clay';
+        expect(upper?.style).toBe(style);
+        expect(upper?.seats).toHaveLength(classic ? 6840 : 3060);
+        const deck = root.getObjectByName('Upper stand terraces') as THREE.Mesh;
+        expect(deck.geometry.index!.count / 3).toBeLessThan(14_000);
+        expect(deck.geometry.index!.array).toBeInstanceOf(Uint16Array);
+        expect(deck.castShadow).toBe(true);
+        const flags = root.getObjectByName('Clay arena pennants');
+        expect(flags?.userData.arenaPart).toBe(classic ? 'roof' : undefined);
+        // Sky through both ends and above the main stands. The only
+        // overhead elements here are on the rear parapet or the masts.
+        for (const k of [-1, 1]) {
+          expect(height(.1, k * 44)).toBeUndefined();
+          expect(height(k * 36, .1)).toBeUndefined();
+          expect(height(k * 26, k * 31)).toBeUndefined();
+        }
+      } else if (style === 'melbourne-green') {
+        expect(upper).toBeUndefined();
+        expect(root.getObjectByName('Terraced corner beds')).toBeDefined();
+        // Two parked leaf skins on side rails. Nothing spans the open
+        // centre and the end of each guide track bears on the fixed roof.
+        for (const k of [-1, 1]) {
+          expect(height(k * 18.8, 21)).toBeUndefined();
+          expect(height(k * 28, .43)).toBeGreaterThan(25);
+          expect(height(.31, k * 28)).toBeGreaterThan(25);
+          expect(height(k * 41, 5)).toBeGreaterThan(24);
+        }
       } else if (style === 'riverbank-arena') {
         expect(upper).toBeUndefined();
         expect(height(1.41, .39)).toBeGreaterThan(26);
@@ -330,6 +359,7 @@ describe.each(arenaStyles)('%s', style => {
         || style === 'valley-indoor' || style === 'bluff-indoor' || style === 'pacific-bowl'
         || style === 'exhibition-black' || style === 'neva-indoor' || style === 'milan-indoor'
         || style === 'lake-indoor' || style === 'lake-clay'
+        || style === 'classic-clay' || style === 'houston-hard' || style === 'melbourne-green'
         || style === 'adriatic-clay' || style === 'bavarian-clay') {
         // Every physical lens and its billboard halo share one draw.
         // Check winding separately from the position of the light anchor.
@@ -373,7 +403,7 @@ describe.each(arenaStyles)('%s', style => {
   });
 });
 
-const nativeDecks = [...clayArenaStyles.filter(s => s !== 'garden-clay'), 'oasis-arena', 'steppe-indoor',
+const nativeDecks = [...clayArenaStyles.filter(s => s !== 'garden-clay' && s !== 'classic-clay'), 'oasis-arena', 'steppe-indoor',
   'neva-indoor', 'milan-indoor', 'lake-indoor',
   'riverbank-arena', 'nordic-indoor', 'nordic-charcoal', 'bluff-indoor'] as const;
 it.each(nativeDecks)('%s keeps the audience and seat shells on the same decks', style => {
@@ -409,6 +439,7 @@ it.each(nativeDecks)('%s keeps the audience and seat shells on the same decks', 
 });
 
 it.each(['maple-arena', 'park-arena', 'dune-arena', 'garden-clay', 'pacific-arena', 'vienna-indoor', 'rotterdam-indoor',
+  'classic-clay', 'houston-hard',
   'hill-grass', 'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'arch-indoor',
   'pavilion-indoor', 'valley-indoor', 'pacific-bowl', 'exhibition-black',
   'metropolitan-open', 'metropolitan-hard', 'capital-hard', 'iberian-indoor', 'westphalia-grass', 'club-grass'] as const)(
@@ -427,7 +458,7 @@ it.each(['maple-arena', 'park-arena', 'dune-arena', 'garden-clay', 'pacific-aren
         root.add(apron);
       }
       const matrix = new THREE.Matrix4();
-      const clay = style === 'garden-clay';
+      const clay = isClayArenaStyle(style);
       const grass = isGrassArenaStyle(style);
       for (let color = 1; color <= 4; color++) {
         const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 2048);
