@@ -27,6 +27,10 @@ import { lagoonRoof } from './lagoonArena';
 import { bayRoof } from './bayStadium';
 import { lotusRoof } from './lotusStadium';
 import { archRoof, steppeRoof } from './indoorStages';
+import { nordicRoof, bluffRoof } from './clubHalls';
+import { pavilionRoof, valleyRoof } from './exhibitionArenas';
+import { pacificBowlRoof } from './pacificBowl';
+import { bavarianRoof, adriaticRoof } from './summerClay';
 import { bowls, halls } from './venueSections';
 import { VenueTrim } from './venueTrim';
 import { detailBowl } from './bowlDetails';
@@ -53,6 +57,9 @@ const circuitRig = {
   'riverbank-arena': riverbankRoof, 'lagoon-arena': lagoonRoof,
   'bay-stadium': bayRoof, 'bay-blue': bayRoof, 'lotus-stadium': lotusRoof,
   'steppe-indoor': steppeRoof, 'arch-indoor': archRoof, 'hill-grass': hillRoof,
+  'nordic-charcoal': nordicRoof, 'nordic-indoor': nordicRoof, 'bluff-indoor': bluffRoof,
+  'pavilion-indoor': pavilionRoof, 'valley-indoor': valleyRoof, 'pacific-bowl': pacificBowlRoof,
+  'bavarian-clay': bavarianRoof, 'adriatic-clay': adriaticRoof,
 } satisfies Record<ArenaStyle, typeof finalsRoof>;
 
 /** Add only profiles belonging to a registered Blender assembly. */
@@ -95,6 +102,12 @@ export function detailArchitecture(
     // neutral panels without a transmissive surface or a second pass.
     canopy.material.color.setScalar(2.45);
   }
+  if (canopy && (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor')
+    && canopy.material instanceof THREE.MeshStandardMaterial) {
+    // The shallow club ceilings receive more bounced light than deep
+    // arena rafters. Lift the lining without bleaching the playing slab.
+    canopy.material.color.setScalar(style === 'bluff-indoor' ? 1.75 : 1.55);
+  }
   if (canopy && style === 'metropolitan-hard' && canopy.material instanceof THREE.MeshStandardMaterial) {
     // Soft spill from the banks lifts the pale roof at night. Weight by
     // vertex colour so braces stay dark, including from above the bowl.
@@ -107,6 +120,7 @@ export function detailArchitecture(
     || style === 'canopy-arena' || style === 'oasis-arena' || style === 'diamond-stadium'
     || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
     || style === 'lagoon-arena' || style === 'bay-stadium' || style === 'bay-blue' || style === 'lotus-stadium'
+    || style === 'pacific-bowl' || style === 'adriatic-clay' || style === 'bavarian-clay'
     || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || isGrassArenaStyle(style)
     || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay')) canopy.castShadow = true;
   return upperDeck;

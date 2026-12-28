@@ -23,6 +23,9 @@ import { lagoonBank, lagoonGallery } from './lagoonArena';
 import { bayBank, bayGallery } from './bayStadium';
 import { lotusBank, lotusGallery } from './lotusStadium';
 import { archBank, archGallery, steppeBank, steppeGallery } from './indoorStages';
+import { bluffBank, clubHallGallery, nordicBank } from './clubHalls';
+import { exhibitionGallery, pavilionBank, valleyBank } from './exhibitionArenas';
+import { pacificBowlBank, pacificBowlGallery } from './pacificBowl';
 
 // Keep the lower bowl, access lanes, playing slab and net on their
 // original registration. Custom upper stands use the lower promenade.
@@ -64,8 +67,36 @@ const courtBanks: Record<HardArena, (sx: number, sz: number) => Point> = {
   'lotus-stadium': lotusBank,
   'steppe-indoor': steppeBank,
   'arch-indoor': archBank,
+  'nordic-indoor': nordicBank,
+  'nordic-charcoal': nordicBank,
+  'bluff-indoor': bluffBank,
+  'valley-indoor': valleyBank,
+  'pavilion-indoor': pavilionBank,
+  'pacific-bowl': pacificBowlBank,
+};
+const timberHall = {
+  seats: [0xa06a2e, 0x985628, 0xa85c22, 0xb07a40], wall: 0x103d2c, step: 0x725b44,
+  glow: 0x231f18, terrace: 0x664736, steel: 0x806c4b, intensity: 1840,
 };
 const finishesByArena = {
+  'nordic-indoor': timberHall,
+  'nordic-charcoal': timberHall,
+  'bluff-indoor': {
+    seats: [0x192e53, 0x274e71, 0x243966, 0x15284c], wall: 0x132e5b, step: 0x818690,
+    glow: 0x101c32, terrace: 0x5b6878, steel: 0x98a4b4, intensity: 1560,
+  },
+  'valley-indoor': {
+    seats: [0x18565c, 0x173d46, 0x17393d, 0x1f4b52], wall: 0x132c4c, step: 0x956e30,
+    glow: 0x241e13, terrace: 0x283038, steel: 0x556777, intensity: 3800,
+  },
+  'pavilion-indoor': {
+    seats: [0x1e3a78, 0x284693, 0x364785, 0x1c2962], wall: 0x243f8a, step: 0x806a52,
+    glow: 0x211724, terrace: 0x433333, steel: 0x635649, intensity: 2970,
+  },
+  'pacific-bowl': {
+    seats: [0xacaeb4, 0xb8b9bc, 0xc1c6ce, 0xb4b1b0], wall: 0x1e3681, step: 0xbac0cf,
+    glow: 0x0d1227, terrace: 0x8f969f, steel: 0x727b8d, intensity: 14700,
+  },
   'indoor-finals': {
     seats: [0x081d48, 0x112d67, 0x162960, 0x123171], wall: 0x101531, step: 0x304788,
     glow: 0x08173e, terrace: 0x152652, steel: 0x425782, intensity: 2320,
@@ -195,10 +226,13 @@ function seatBands(mesh: THREE.InstancedMesh, style: HardArena, shade: number, c
     : style === 'bay-stadium' ? [0xb44335, 0xbb4d43, 0xb4573c, 0xa34a42]
     : style === 'lagoon-arena' ? [0xbe4236, 0xc3523b, 0xc93e32, 0xd34c3d]
     : style === 'steppe-indoor' ? [0x2c6172, 0x47778c, 0x345b77, 0x406581]
+    : style === 'pacific-bowl' ? [0xb3242f, 0xb73131, 0xbd4241, 0xa93432]
+    : style === 'pavilion-indoor' ? [0x892931, 0x9b3537, 0x932929, 0x833631]
     : style === 'lotus-stadium' ? [0x27689a, 0x135689, 0x314b97, 0x224688]
     : [0xe9e6d8, 0xdadcdb, 0xe0e2e1, 0xe8e5da];
   const base = new THREE.Color(style === 'diamond-stadium' && shade === 3 ? 0x6c252b : color);
   const alternate = new THREE.Color(top[shade]);
+  const indigo = new THREE.Color(0x1d376b), gold = new THREE.Color(0xc68b36);
   const orange = new THREE.Color(0xe67c39), cream = new THREE.Color(0xe3e1d8);
   const matrix = new THREE.Matrix4(), point = new THREE.Vector3();
   mesh.material.color.setHex(0xffffff);
@@ -214,6 +248,13 @@ function seatBands(mesh: THREE.InstancedMesh, style: HardArena, shade: number, c
       const arc = Math.atan2(x, z) * 10 / Math.PI + .27;
       const rise = y - 6.6 * Math.abs(arc - 2 * Math.round(arc / 2));
       mesh.setColorAt(i, y < 4.8 || Math.abs(rise - 6.4) < .44 ? cream : rise > 12.8 ? alternate : rise > 6.4 ? orange : base);
+      continue;
+    }
+    if (style === 'pacific-bowl' || style === 'pavilion-indoor') {
+      const colour = style === 'pacific-bowl'
+        ? y < 15 ? base : y < 19.14 || y > 23.21 ? alternate : indigo
+        : y < 7.1 || y > 22.8 ? base : y < 13 ? alternate : gold;
+      mesh.setColorAt(i, colour);
       continue;
     }
     const accent = style === 'bay-stadium' ? y > 19.49
@@ -258,6 +299,7 @@ function finishes(root: THREE.Group, style: HardArena) {
     if (shade) {
       const index = Number(shade[1]) - 1;
       if ((style === 'diamond-stadium' || style === 'harbour-arena' || style === 'pacific-arena'
+        || style === 'pacific-bowl' || style === 'pavilion-indoor'
         || style === 'iberian-indoor' || style === 'metropolitan-open' || style === 'bay-stadium'
         || style === 'steppe-indoor' || style === 'lagoon-arena' || style === 'lotus-stadium')
         && mesh instanceof THREE.InstancedMesh) seatBands(mesh, style, index, paint.seats[index]);
@@ -339,16 +381,21 @@ export function dressArena(root: THREE.Group, trim: VenueTrim, style: HardArena,
   else if (style === 'riverbank-arena') riverbankGallery(trim, compact, band);
   else if (style === 'steppe-indoor') steppeGallery(root, trim, compact, band);
   else if (style === 'arch-indoor') archGallery(root, trim, compact, band);
+  else if (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor')
+    clubHallGallery(root, trim, compact, band, style === 'bluff-indoor');
+  else if (style === 'pavilion-indoor' || style === 'valley-indoor')
+    exhibitionGallery(root, trim, compact, band, style);
   else if (style === 'bay-stadium' || style === 'bay-blue') bayGallery(trim, compact, band, style === 'bay-blue');
   else if (style === 'lagoon-arena') lagoonGallery(trim, compact, band);
   else if (style === 'lotus-stadium') lotusGallery(trim, compact, band);
   else if (style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena' || style === 'pacific-arena'
-    || style === 'metropolitan-hard' || style === 'metropolitan-open') {
+    || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'pacific-bowl') {
     // All non-court lamps share one small opaque batch. Fade from
     // reflected daylight to lit windows with the same clock as the rig.
     const lamps = new VenueTrim();
     if (style === 'dune-arena') duneGallery(trim, lamps, compact, band);
     else if (style === 'pacific-arena') pacificGallery(trim, lamps, compact, band);
+    else if (style === 'pacific-bowl') pacificBowlGallery(trim, lamps, compact, band);
     else if (style === 'metropolitan-hard' || style === 'metropolitan-open') metropolitanGallery(trim, lamps, compact, band, style);
     else summerGallery(trim, lamps, style, compact, band);
     const windows = lamps.install(root, false, 'Gallery and skyline lamps')!;

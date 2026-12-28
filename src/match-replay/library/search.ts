@@ -108,9 +108,9 @@ function measurementMatch(q:Filter,p:Point,i:number) {
     any(q.line,direction(m,i)) && any(q.landing,m[6]==null?'':depthOf(m[6]/10));
 }
 export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p?:Point) {
-  return (!actors.length || actors.includes(s.actor)) && kind(s, q.shot) && any(q.target,s.target)
+  return (!actors.length || actors.includes(s.actor)) && kind(s, q.shot) && any(q.target,s.target||'unknown')
     && (!q.position || (q.position === 'approach' ? s.approach : q.position === 'net' ? s.net : !s.net && s.i !== 0))
-    && (!q.phase || (q.phase === 'last' ? s.i === ss.length - 1 : q.phase === 'rally' ? s.i >= 2 : s.i + 1 === Number(q.phase)))
+    && (!q.phase || (q.phase === 'last' ? s.i === ss.length - 1 : q.phase === 'rally' ? s.i >= 2 : q.phase === 'later' ? s.i >= 4 : s.i + 1 === Number(q.phase)))
     && kind(ss[s.i-1],q.prior) && kind(ss[s.i+1],q.reply) && kind(ss[s.i+2],q.follow)
     && any(q.incomingTarget,ss[s.i-1]?.target??'') && any(q.replyTarget,ss[s.i+1]?.target??'')
     && any(q.followTarget,ss[s.i+2]?.target??'')

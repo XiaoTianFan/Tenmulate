@@ -36,6 +36,12 @@ export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?:
   if (arena === 'diamond-stadium') return { court: '#1a4691', runoff: '#2185ba' };
   if (arena === 'dune-arena') return { court: '#2d699e', runoff: '#267dbb' };
   if (arena === 'pacific-arena') return { court: '#244e82', runoff: '#178bd0' };
+  if (arena === 'pacific-bowl') return { court: '#354587', runoff: '#6985bb' };
+  if (arena === 'nordic-charcoal') return { court: '#413e3c', runoff: '#405335' };
+  if (arena === 'nordic-indoor') return { court: '#2c4683', runoff: '#2c5938' };
+  if (arena === 'pavilion-indoor') return { court: '#403766', runoff: '#615d89' };
+  if (arena === 'valley-indoor') return { court: '#26445a', runoff: '#365336' };
+  if (arena === 'bluff-indoor') return { court: '#1e4371', runoff: '#4b643f' };
   if (arena === 'metropolitan-open') return { court: '#395581', runoff: '#6c8c60' };
   if (arena === 'metropolitan-hard') return { court: '#31558e', runoff: '#59815f' };
   if (arena === 'capital-hard') return { court: '#293f72', runoff: '#5d774a' };

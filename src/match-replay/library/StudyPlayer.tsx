@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Overhead } from './overhead';
-import { Map as MapIcon, EyeOff, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Expand, List, Minimize, Pause, Play, Repeat, Repeat1, Route, Share2, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react';
+import { Map as MapIcon, EyeOff, Split, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Expand, List, Minimize, Pause, Play, Repeat, Repeat1, Route, Share2, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react';
 import { switchCourt, type CourtId } from '../../domain/venueSelection';
 import { ReplayCourt } from '../ReplayCourt';
 import { homeOrbit } from '../orbit';
@@ -60,9 +60,9 @@ type PlayerProps = {
   blind:boolean; setBlind:(v:boolean)=>void; paused:boolean;
   c:Catalog; shots:boolean; results:Found[]; cursor:Cursor; select:(row:number, hit?:number, play?:boolean, lead?:boolean)=>void;
   track:(hit:number)=>void; view:string; setView:(v:string)=>void; court:CourtId|null; configure:()=>void; sources:()=>void; stats:()=>void;
-  showList:()=>void; share:(index:number)=>void; expanded:boolean; expand:()=>void;
+  choices:(i:number)=>void; showList:()=>void; share:(index:number)=>void; expanded:boolean; expand:()=>void;
 };
-export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,select,track,view,setView,court,configure,sources,stats,showList,share,expanded,expand }:PlayerProps) {
+export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,select,track,view,setView,court,configure,sources,stats,choices,showList,share,expanded,expand }:PlayerProps) {
   const {row,hit,nonce,play,lead}=cursor;
   const found=results[row], p=found.p, m=p.chart.m;
   const orbit=view==='3d';
@@ -270,6 +270,10 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
       <header><strong>{m.sparse?say('Selection','选分'):say('Point','第')} {p.n}{!m.sparse&&say('',' 分')}</strong><i>/</i>
         <b>{hidden?say('Read the play','判断线路'):winner+' · '+endLabel(p)}</b>
         <span>{say('Set','盘')} {p.game[0]} · {say('Game','局')} {gameNumber(p.game)}</span>
+        <button className="tour-compare" disabled={hidden} onClick={action(()=>choices(active))}
+          aria-label={say('Compare choices','比较处理方式')+' · #'+(active+1)} title={say('Compare choices','比较处理方式')}>
+          <Split size={16}/>{say('Choices','对照')} #{active+1}
+        </button>
         <button disabled={!active} onClick={()=>jump(active-1)} aria-label={say('Previous stroke','上一拍')}><ChevronLeft size={18}/></button>
         <button disabled={active>=lastCard} onClick={()=>jump(active+1)} aria-label={say('Following stroke','下一拍')}><ChevronRight size={18}/></button>
       </header>

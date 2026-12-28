@@ -33,6 +33,11 @@ const arenaNames: Record<ArenaStyle, string> = {
   'riverbank-arena': 'Riverbank Arena · Hard',
   'steppe-indoor': 'Steppe Hall · Hard',
   'arch-indoor': 'Arch Arena · Hard',
+  'nordic-charcoal': 'Nordic Hall · Graphite',
+  'nordic-indoor': 'Nordic Hall · Blue',
+  'pavilion-indoor': 'Pavilion Hall · Hard',
+  'valley-indoor': 'Valley Arena · Hard',
+  'bluff-indoor': 'Bluff Club · Hard',
   'desert-arena': 'Desert Arena · Hard',
   'petal-stadium': 'Petal Stadium · Hard',
   'river-arena': 'River Arena · Hard',
@@ -44,6 +49,7 @@ const arenaNames: Record<ArenaStyle, string> = {
   'diamond-stadium': 'Diamond Stadium · Hard',
   'dune-arena': 'Dune Arena · Hard',
   'pacific-arena': 'Pacific Arena · Hard',
+  'pacific-bowl': 'Pacific Bowl · Hard',
   'metropolitan-open': 'Metropolitan Bowl · Hard',
   'metropolitan-hard': 'Metropolitan Stadium · Hard',
   'capital-hard': 'Capital Park · Hard',
@@ -56,6 +62,8 @@ const arenaNames: Record<ArenaStyle, string> = {
   'metal-clay': 'Steel Court · Clay',
   'blue-clay': 'Steel Court · Blue Clay',
   'garden-clay': 'Garden Club · Clay',
+  'bavarian-clay': 'Bavarian Park · Clay',
+  'adriatic-clay': 'Adriatic Bay · Clay',
   'canopy-clay': 'Cable Canopy · Clay',
   'westphalia-grass': 'Westphalia Arena · Grass',
   'club-grass': 'London Club · Grass',
@@ -82,7 +90,7 @@ export function switchCourt(id: CourtId, previous?: EnvironmentConfiguration): E
   const venue = isPracticeHall(id) ? 'timber-hall' : isArenaStyle(id) ? arenaVenue(id) : id;
   const outdoor = isOutdoorVenue(venue);
   const sameSetting = previous && isOutdoorVenue(previous.venue) === outdoor;
-  const lighting = isIndoorArenaStyle(id) ? 'indoor-bright' : id === 'pacific-arena' ? 'night'
+  const lighting = isIndoorArenaStyle(id) ? 'indoor-bright' : id === 'pacific-arena' || id === 'pacific-bowl' ? 'night'
     : isArenaStyle(id) ? 'day' : SCENE_DEFINITIONS[venue].defaultLighting;
   const { hardCourtStyle: _style, arenaStyle: _arena, ...rest } = previous ?? { ...DEFAULT_ENVIRONMENT, audience: 'empty' };
   return {

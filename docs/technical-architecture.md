@@ -545,6 +545,17 @@ point and shot constraints. Incoming, selected, reply and follow-up strokes
 are offsets within one point. The sequence link intersects the result's hit
 indices with a specific hitter, stroke, target and reply. Patterns deduplicate
 point outcomes while retaining every occurrence for the shot queue.
+
+The comparison panel builds a new query from the active stroke's actor,
+phase (serve, return, third, fourth, or fifth and later), previous stroke
+family and direction if known. Serve and return also match service side
+and known attempt number. The query excludes the active shot's execution
+and subsequent results. Serve comparisons include the final attempt only.
+Return comparisons require a recorded return stroke. Each group uses the
+same search function for its counts and playback link. Unknown outgoing
+targets can be selected explicitly. Pair and tour comparisons require
+regular charts, with no weighting for missing records.
+
 Incoming and outgoing time intervals use adjacent reviewed frame numbers. Two source clocks may
 reference the same point. The selected recording determines the outgoing
 link, and a second reference never doubles a result. Regular charts and

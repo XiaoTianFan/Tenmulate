@@ -870,6 +870,14 @@ history list the winner first. Retirements count and walkovers are excluded.
   A pattern can occur more than once in a rally. Its shot count includes
   repeats and its win rate counts each point once. Remove the highlighted
   sequence in the list to return to the underlying filters.
+- Pause on a shot and open **Choices** beside the shot number. Compare
+  **This match**, **Head to head** and **All opponents**. The last two
+  exclude selected highlights. The comparison starts fresh, including
+  points won and lost. Each row shows the share of recorded strokes and
+  the share of distinct points won with that choice. Click a row to watch
+  those plays from the hitter's end. A rare option may have few examples.
+  For instance, on a second-serve return, look for different replies to
+  the same serve direction on the same side.
 - Use **Court** to follow a fixed end, server, receiver or selected hitter.
   Drag and zoom **3D**, toggle the overhead map or choose a court until you
   restore **By event**. **Predict** pauses before a decision. Pick a lane

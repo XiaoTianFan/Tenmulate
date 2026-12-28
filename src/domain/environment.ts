@@ -64,18 +64,21 @@ export const isPracticeHall = (id: unknown): id is PracticeHall => practiceHalls
 
 /** Circuit venues reuse a registered playing surface and lower seat map.
  * The environment venue determines sky, weather, lighting and acoustics. */
-export const clayArenaStyles = ['roman-clay', 'coastal-clay', 'metal-clay', 'blue-clay', 'garden-clay', 'canopy-clay'] as const;
+export const clayArenaStyles = [
+  'roman-clay', 'coastal-clay', 'metal-clay', 'blue-clay', 'garden-clay', 'canopy-clay', 'bavarian-clay', 'adriatic-clay',
+] as const;
 export const grassArenaStyles = ['westphalia-grass', 'club-grass', 'hill-grass'] as const;
 const indoorArenaStyles = [
   'indoor-finals', 'london-indoor', 'basel-indoor', 'paris-indoor',
   'harbour-arena', 'vienna-indoor', 'rotterdam-indoor', 'iberian-indoor',
   'riverbank-arena', 'steppe-indoor', 'arch-indoor',
+  'nordic-charcoal', 'nordic-indoor', 'pavilion-indoor', 'valley-indoor', 'bluff-indoor',
 ] as const;
 export const arenaStyles = [
   ...indoorArenaStyles, 'desert-arena', 'petal-stadium', 'river-arena',
   'island-arena', 'canopy-arena', 'oasis-arena', 'maple-arena', 'park-arena',
   'diamond-stadium', 'dune-arena', 'pacific-arena', 'metropolitan-open', 'metropolitan-hard', 'capital-hard',
-  'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium',
+  'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'pacific-bowl',
   ...clayArenaStyles, ...grassArenaStyles,
 ] as const;
 export type ClayArenaStyle = typeof clayArenaStyles[number];

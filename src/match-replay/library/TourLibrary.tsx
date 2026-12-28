@@ -10,11 +10,11 @@ import { say } from './labels';
 import { FiltersPanel } from './FiltersPanel';
 import { ResultsRail } from './ResultsRail';
 import { StudyPlayer, type Cursor } from './StudyPlayer';
-import { CourtPanel, History, Numbers, Overlay, Sources } from './StudyPanels';
+import { ChoicePanel, CourtPanel, History, Numbers, Overlay, Sources } from './StudyPanels';
 import './study.css';
 
 type Props = { onRoute: (route:AppRoute)=>void; exit: ()=>void };
-type Panel = 'history' | 'court' | 'filters' | 'source' | 'stats';
+type Panel = 'choices' | 'history' | 'court' | 'filters' | 'source' | 'stats';
 function defaultEnd(q: Filter) {
   if(q.sequence)return 'hitter';
   const first=[q.actor,q.winner,q.server].find(v=>v&&!v.includes(','));
@@ -35,6 +35,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   };
   const [view,setView]=useState(()=>link.view || defaultEnd(link.q));
   const [activeStroke,track]=useState(0);
+  const [pivot,focus]=useState(0);
   const [panel,open]=useState<Panel>();
   const [court,configure]=useState<CourtId|null>(null);
   const [expanded,expand]=useState(false);
@@ -91,11 +92,12 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
     try{await navigator.clipboard.writeText(location.href);notify(say('Link copied','已复制链接'));}
     catch{notify(say('Copy the link in the address bar','请复制地址栏中的链接'));}
   };
-  function change(query:Filter, mode?:Pane) {
+  function change(query:Filter, mode?:Pane, leavePrediction=false) {
     const current=Object.fromEntries(Object.entries(query).filter(([,v])=>!!v));
     anchor.current='';setInitialHit(-1);
     initialMode.current=mode??(current.sequence||usesStroke(current)?'shots':'points');
-    if(read&&initialMode.current==='shots')initialMode.current='points';
+    if(leavePrediction)setRead(false);
+    else if(read&&initialMode.current==='shots')initialMode.current='points';
     setQuery(current); tab(initialMode.current);open(undefined);expand(false);
     if (['3d','server','receiver'].includes(view) && Object.keys(current).length) return;
     setView(defaultEnd(current));
@@ -122,7 +124,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} history={()=>open('history')} filters={()=>open('filters')} stats={()=>open('stats')} source={()=>open('source')} hide={()=>show(false)}/>
       {p?<StudyPlayer c={c} blind={read} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
         court={court} configure={()=>open('court')} showList={()=>show(true)} stats={()=>open('stats')}
-        sources={()=>open('source')} share={share} expanded={expanded} expand={()=>expand(v=>!v)}/>:
+        choices={hit=>{focus(hit);open('choices');}} sources={()=>open('source')} share={share} expanded={expanded} expand={()=>expand(v=>!v)}/>:
         <div className="tour-empty">
           <h2>{pair?.playable===0?say('This pairing has results only.','此组合仅有赛果。'):say('No playable points match these conditions.','没有符合条件的可回放分。')}</h2>
           {!!pair?.meetings.length&&<button onClick={()=>open('history')}>{say('All meetings','全部交手')}</button>}
@@ -134,6 +136,8 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
       {panel==='history'&&pair?<History c={c} pair={pair} close={close} watch={i=>
         change({players:q.players,opponents:q.opponents,match:c.matches[i].key},'points')}/>:
         panel==='filters'?<FiltersPanel c={c} q={q} apply={v=>change(v)} close={close}/>:
+        panel==='choices'&&p?<ChoicePanel p={p} hit={pivot} c={c} reader={reader} close={close}
+          watch={query=>{change(query,'shots',true);setView('hitter');}}/>:
         panel==='stats'?<Numbers rows={rows} c={c} close={close}
           watch={sequence=>{change({...q,sequence},'shots');setView('hitter');}} charts={()=>change({...q,coverage:'charts',match:undefined},pane)} example={(i,h)=>{close();setView('hitter');select(i,h,true,true);}}/>:
         panel==='court' && p ?<CourtPanel p={p} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}

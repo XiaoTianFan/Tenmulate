@@ -22,7 +22,7 @@ export function suggestedCourt(m: Match): CourtId {
     if (year === 2012) return 'blue-clay';
     if (m.surface === 'Clay') return 'metal-clay';
   }
-  if (m.event === 'US Open') return year >= 2016 ? 'metropolitan-hard' : 'metropolitan-open';
+  if (/^US Open$/i.test(m.event)) return year >= 2016 ? 'metropolitan-hard' : 'metropolitan-open';
   if (m.event === 'Brisbane' && year >= 2009) return 'riverbank-arena';
   // Only group F in the current 2020 ATP Cup sample played at Pat Rafter Arena.
   if (/^ATP Cup$/i.test(m.event) && year === 2020 && m.round === 'RR' &&
@@ -38,7 +38,13 @@ export function suggestedCourt(m: Match): CourtId {
   if (m.event === 'Stuttgart' && year >= 2016 && m.surface === 'Grass') return 'hill-grass';
   if (m.event === 'Astana') return 'steppe-indoor';
   if (m.event === 'Halle') return 'westphalia-grass';
-  if (m.event === 'Queens Club') return 'club-grass';
+  if (m.event === 'Stockholm') return year === 2021 ? 'nordic-charcoal' : 'nordic-indoor';
+  if (m.event === 'San Jose') return 'valley-indoor';
+  if (m.event === 'Memphis') return 'bluff-indoor';
+  if (m.event === 'Bangkok') return 'pavilion-indoor';
+  if (m.event === 'Munich' && year < 2025 && m.surface === 'Clay') return 'bavarian-clay';
+  if (m.event === 'Umag' && m.surface === 'Clay') return 'adriatic-clay';
+  if (/^Queen['’]?s Club$/i.test(m.event)) return 'club-grass';
   if (m.event === 'Washington') return 'capital-hard';
   if (m.event === 'Miami Masters') return year < 2019 ? 'island-arena' : 'canopy-arena';
   // Sydney's roof opened in 2020. Opening rounds were split across cities,
@@ -48,6 +54,7 @@ export function suggestedCourt(m: Match): CourtId {
         [m.a, m.b].includes(6) && [m.a, m.b].includes(12))) return 'harbour-arena';
   if (m.event === 'Rotterdam') return 'rotterdam-indoor';
   if (m.event === 'Vienna' || m.event === 'Erste Bank Open') return 'vienna-indoor';
+  if (m.event === 'Acapulco' && year >= 2022) return 'pacific-bowl';
   if (m.event === 'Acapulco' && year >= 2014 && year <= 2021) return 'pacific-arena';
   if (m.event === 'Barcelona' && m.surface === 'Clay') return 'garden-clay';
   if (['Hamburg Masters','Hamburg'].includes(m.event) && m.surface === 'Clay') return 'canopy-clay';

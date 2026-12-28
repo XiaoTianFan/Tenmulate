@@ -112,8 +112,8 @@ export function FiltersPanel({ c, q, apply, close }: {
       <details open={has('actor','shot','target','phase','position','reply','miss','prior','follow','change','ending','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax')}><summary>{say('Shot sequence','连续击球')}</summary>
         <fieldset>
           {multi('actor',say('Hitter','击球人'))}{select('shot',say('Stroke','技术'),shots)}
-          {select('target',say('Direction','方向'),options({...targets,...serves}))}
-          {select('phase',say('Shot in point','拍序'),options({1:['Serve','发球'],2:['Return','接发'],3:['Serve +1','第三拍'],4:['Return +1','第四拍'],rally:['Shot 3 onwards','第三拍起'],last:['Last shot','最后一拍']}))}
+          {select('target',say('Direction','方向'),options({...targets,...serves,unknown:['Uncharted target','方向未记录']}))}
+          {select('phase',say('Shot in point','拍序'),options({1:['Serve','发球'],2:['Return','接发'],3:['Serve +1','第三拍'],4:['Return +1','第四拍'],rally:['Shot 3 onwards','第三拍起'],later:['Shot 5 onwards','第五拍起'],last:['Last shot','最后一拍']}))}
           {select('position',say('Court position','站位'),options({net:['At net','网前'],approach:['Approach','上网'],baseline:['Non-net stroke','非网前击球']}))}
           {select('prior',say('Incoming stroke','对手来球'),shots)}
           {select('incomingTarget',say('Incoming target','对手来球方向'),options({...targets,...serves}))}
