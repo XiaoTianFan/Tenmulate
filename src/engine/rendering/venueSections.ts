@@ -8,6 +8,8 @@ export function suspendedBoards(style: ArenaStyle) {
     && style !== 'exhibition-black' && style !== 'neva-indoor' && style !== 'milan-indoor'
     && style !== 'lake-indoor' && style !== 'lake-clay'
     && style !== 'antwerp-indoor' && style !== 'seville-04' && style !== 'seville-11'
+    && style !== 'marseille-indoor' && style !== 'metz-indoor' && style !== 'sofia-indoor'
+    && style !== 'cologne-indoor' && style !== 'malaga-indoor'
     && (isIndoorArenaStyle(style) || style === 'petal-stadium');
 }
 

@@ -24,6 +24,9 @@ import { clubRoof, dressGrassArena, westphaliaRoof } from './grassArenas';
 import { hillRoof } from './hillClub';
 import { rivieraMasts } from './rivieraClub';
 import { antwerpRoof } from './antwerpHall';
+import { marseilleRoof, metzRoof } from './frenchHalls';
+import { cologneRoof } from './cologneHall';
+import { sofiaRoof, malagaRoof } from './internationalHalls';
 import { sevilleRig } from './sevilleClay';
 import { riverbankRoof } from './riverbankArena';
 import { lagoonRoof } from './lagoonArena';
@@ -72,6 +75,8 @@ const circuitRig = {
   'lake-indoor': lakeRoof, 'lake-clay': lakeRoof,
   'classic-clay': classicRim, 'melbourne-green': melbourneRoof, 'houston-hard': houstonRig,
   'hill-clay': hillRoof, 'riviera-clay': rivieraMasts, 'antwerp-indoor': antwerpRoof,
+  'marseille-indoor': marseilleRoof, 'metz-indoor': metzRoof, 'cologne-indoor': cologneRoof,
+  'sofia-indoor': sofiaRoof, 'malaga-indoor': malagaRoof,
   'seville-04': sevilleRig('seville-04'), 'seville-11': sevilleRig('seville-11'),
 } satisfies Record<ArenaStyle, typeof finalsRoof>;
 
@@ -118,6 +123,7 @@ export function detailArchitecture(
     canopy.material.color.setScalar(2.45);
   }
   if (canopy && (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
+    || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
     || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor' || style === 'antwerp-indoor')
     && canopy.material instanceof THREE.MeshStandardMaterial) {
     // The shallow club ceilings receive more bounced light than deep

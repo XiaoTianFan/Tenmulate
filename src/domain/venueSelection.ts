@@ -41,6 +41,11 @@ const arenaNames: Record<ArenaStyle, string> = {
   'exhibition-black': 'Exhibition Arena · Black',
   'neva-indoor': 'Neva Hall · Hard',
   'antwerp-indoor': 'Antwerp Hall · Hard',
+  'marseille-indoor': 'Marseille Hall · Hard',
+  'metz-indoor': 'Metz Hall · Hard',
+  'sofia-indoor': 'Sofia Arena · Hard',
+  'cologne-indoor': 'Cologne Arena · Hard',
+  'malaga-indoor': 'Málaga Arena · Hard',
   'milan-indoor': 'Milan Hall · Singles',
   'lake-indoor': 'Lakeside Hall · Hard',
   'lake-clay': 'Lakeside Hall · Clay',
@@ -106,11 +111,13 @@ export function switchCourt(id: CourtId, previous?: EnvironmentConfiguration): E
   const lighting = isIndoorArenaStyle(id) ? 'indoor-bright' : id === 'pacific-arena' || id === 'pacific-bowl' ? 'night'
     : isArenaStyle(id) ? 'day' : SCENE_DEFINITIONS[venue].defaultLighting;
   const { hardCourtStyle: _style, arenaStyle: _arena, ...rest } = previous ?? { ...DEFAULT_ENVIRONMENT, audience: 'empty' };
+  // The travelling set in Cologne screened off the upper bowl for closed-door play.
+  const audience = previous && !previous.hardCourtStyle ? previous.audience : id === 'cologne-indoor' ? 'empty' : 'full';
   return {
     ...rest,
     venue,
     ...(isPracticeHall(id) ? ({ hardCourtStyle: id, audience: 'empty' } as const) : {}),
-    ...(isArenaStyle(id) ? { arenaStyle: id, audience: previous && !previous.hardCourtStyle ? previous.audience : 'full' } : {}),
+    ...(isArenaStyle(id) ? { arenaStyle: id, audience } : {}),
     ...(sameSetting ? {} : lightingPreset(lighting)),
     ...(outdoor ? {} : ({ weather: 'clear', weatherIntensity: 0, windSpeedMps: 0 } as const))
   };

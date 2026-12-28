@@ -14,7 +14,7 @@ const halfX = 36, halfZ = 47;
 
 // Join the circular hard-court or chamfered clay stands to the same
 // rectangular hall. Keep the walk flush with the top step of each tier.
-function rearWalk(trim: VenueTrim, band: Band, clay: boolean, colour: number) {
+export function rearWalk(trim: VenueTrim, band: Band, clay: boolean, colour: number) {
   const model = clay ? 'clay-sunset-arena' : 'hard-open-arena';
   const bowl = bowls[model]!;
   const tier = bowl.tiers[0], depth = tier.rows * bowl.depth;
@@ -41,7 +41,14 @@ function rearWalk(trim: VenueTrim, band: Band, clay: boolean, colour: number) {
   return y;
 }
 
-function perimeter(trim: VenueTrim, bottom: number, top: number, colour: number) {
+// Rectangular back walls outside the round telescopic stands. The walk
+// stays open all the way around the rear rail, behind the last seat.
+export function hallWall(k: number, end: boolean) {
+  const at = (u: number, y: number, d = 0): Point => end ? [-k * u, y, k * (halfZ + d)] : [k * (halfX + d), y, k * u];
+  return { at, half: end ? halfX : halfZ };
+}
+
+export function perimeter(trim: VenueTrim, bottom: number, top: number, colour: number) {
   for (const k of signs) {
     const h = top - bottom, y = (top + bottom) / 2;
     trim.block(k * halfX, y, 0, .53, h, 2 * halfZ, colour);
@@ -49,7 +56,7 @@ function perimeter(trim: VenueTrim, bottom: number, top: number, colour: number)
   }
 }
 
-function sideLamps(roof: VenueTrim, panel: LampPanel, bank: (sx: number, sz: number) => Point,
+export function sideLamps(roof: VenueTrim, panel: LampPanel, bank: (sx: number, sz: number) => Point,
   span: number, lamps: number, rows: number, colour: number) {
   for (const sx of signs) for (const sz of signs) {
     const [x, h, z] = bank(sx, sz);

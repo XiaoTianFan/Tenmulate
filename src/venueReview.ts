@@ -42,6 +42,10 @@ for (const id of arenaStyles) venue.add(new Option(t(courtLabel(id)), id));
 const reviewCourt = (id: string | null) => switchCourt(
   id === paris ? 'paris' : isArenaStyle(id) || isPracticeHall(id) ? id : normalizeVenueId(id));
 const initial = reviewCourt(parameters.get('venue'));
+let requestedAudience = parameters.get('audience');
+const reviewAudience = (env: EnvironmentConfiguration) =>
+  env.hardCourtStyle ? 'empty' : env.arenaStyle === 'cologne-indoor' && requestedAudience === null
+    ? env.audience : normalizeAudienceOccupancy(requestedAudience);
 const hasOption = (field: HTMLSelectElement, value: string) =>
   Array.from(field.options).some(option => option.value === value);
 
@@ -66,7 +70,7 @@ let environment: EnvironmentConfiguration = {
   ...initial, timeOfDay: Number(clock.value),
   lighting: lightingForVenue(initial.venue, parameters.get('lighting') ?? initial.lighting),
   hardCourtColors: normalizeHardCourtColors({ court: parameters.get('court'), runoff: parameters.get('runoff') }),
-  audience: initial.hardCourtStyle ? 'empty' : normalizeAudienceOccupancy(parameters.get('audience')),
+  audience: reviewAudience(initial),
 };
 const scene = new TennisScene(canvas, metrics => {
   const source = canvas.dataset.venueSource === 'blender'
@@ -107,21 +111,24 @@ function cameraView(name: string): CameraConfiguration {
   if ((style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor') && name === 'roof')
     return { ...views.player!, behindBaseline: 6.5, pitch: 48, fov: 116 };
   const lakeside = style === 'lake-indoor' || style === 'lake-clay';
-  if ((style === 'neva-indoor' || style === 'milan-indoor' || style === 'antwerp-indoor' || lakeside) && name === 'roof')
+  const compactHall = style === 'neva-indoor' || style === 'milan-indoor' || style === 'antwerp-indoor' || lakeside
+    || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor';
+  if (compactHall && name === 'roof')
     return { ...views.player!, behindBaseline: 6, pitch: 48, fov: 114 };
-  if ((style === 'valley-indoor' || style === 'pavilion-indoor' || style === 'exhibition-black') && name === 'roof')
+  const wideHall = style === 'valley-indoor' || style === 'pavilion-indoor' || style === 'exhibition-black'
+    || style === 'malaga-indoor' || style === 'sofia-indoor';
+  if (wideHall && name === 'roof')
     return { ...views.player!, behindBaseline: 6, lateral: -6, yaw: 20, pitch: 49, fov: 119 };
   if (style === 'pavilion-indoor' && name === 'sideline')
     return { ...views.sideline!, eyeHeight: 7.4, lateral: -13.3, yaw: 90, pitch: 9, fov: 104 };
-  if (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
-    || style === 'neva-indoor' || style === 'milan-indoor' || style === 'antwerp-indoor' || lakeside) {
+  if (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor' || compactHall) {
     if (name === 'overview') return { eyeHeight: 86, behindBaseline: 29, lateral: 37, yaw: -42, pitch: -55, fov: 93 };
   }
   if (style === 'seville-04' || style === 'seville-11') {
     if (name === 'roof') return { ...views.player!, lateral: -5, behindBaseline: 6, yaw: 21, pitch: 40, fov: 112 };
     if (name === 'overview') return { eyeHeight: 126, behindBaseline: 74, lateral: 70, yaw: -39, pitch: -45, fov: 98 };
   }
-  if (style === 'valley-indoor' || style === 'pavilion-indoor' || style === 'pacific-bowl' || style === 'exhibition-black') {
+  if (wideHall || style === 'pacific-bowl') {
     if (name === 'overview') return { eyeHeight: 103, behindBaseline: 46, lateral: 52, yaw: -41, pitch: -53, fov: 103 };
   }
   if ((style === 'bavarian-clay' || style === 'adriatic-clay' || style === 'hill-clay'
@@ -278,10 +285,12 @@ function updateReviewIdentity() {
 venue.value = initial.hardCourtStyle === 'paris' ? paris : courtId(environment);
 updateReviewIdentity();
 venue.addEventListener('change', () => {
-  const { venue: id, arenaStyle, hardCourtStyle, lighting } = reviewCourt(venue.value);
+  const selected = reviewCourt(venue.value);
+  const { venue: id, arenaStyle, hardCourtStyle, lighting } = selected;
   status.textContent = t('Loading arena…');
   environment = { ...environment, venue: id, lighting: lightingForVenue(id, lighting), arenaStyle, hardCourtStyle,
-    audience: hardCourtStyle ? 'empty' : normalizeAudienceOccupancy(occupancy.value) };
+    audience: reviewAudience(selected) };
+  occupancy.value = environment.audience;
   rememberReviewChoice('lighting', '');
   rememberReviewChoice('venue', venue.value);
   scene.setSurface(SCENE_DEFINITIONS[id].defaultSurface);
@@ -295,8 +304,9 @@ quality.addEventListener('change', () => {
   rememberReviewChoice('quality', quality.value);
   scene.setQualityMode(quality.value as QualityMode);
 });
-occupancy.value = normalizeAudienceOccupancy(parameters.get('audience'));
+occupancy.value = environment.audience;
 occupancy.addEventListener('change', () => {
+  requestedAudience = occupancy.value;
   environment = { ...environment, audience: normalizeAudienceOccupancy(occupancy.value) };
   rememberReviewChoice('audience', environment.audience);
   scene.setEnvironment(environment);

@@ -75,6 +75,7 @@ const indoorHardArenaStyles = [
   'riverbank-arena', 'steppe-indoor', 'arch-indoor',
   'nordic-charcoal', 'nordic-indoor', 'pavilion-indoor', 'valley-indoor', 'bluff-indoor',
   'exhibition-black', 'neva-indoor', 'milan-indoor', 'lake-indoor', 'antwerp-indoor',
+  'marseille-indoor', 'metz-indoor', 'sofia-indoor', 'cologne-indoor', 'malaga-indoor',
 ] as const;
 // The temporary roofs in the open stadium cover the entire playing area.
 // Use the covered clay lighting and weather model beneath both of them.

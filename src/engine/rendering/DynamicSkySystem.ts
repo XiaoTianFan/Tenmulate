@@ -29,6 +29,11 @@ const indoorWash = {
   'lake-indoor': { fog: 0x241617, distance: 117, upper: 0xe6ded4, lower: 0x827466 },
   'lake-clay': { fog: 0x281817, distance: 115, upper: 0xe8dfda, lower: 0x816358 },
   'antwerp-indoor': { fog: 0x111726, distance: 111, upper: 0xd8e6f9, lower: 0x7d8390 },
+  'marseille-indoor': { fog: 0x13131d, distance: 107, upper: 0xe4ebf7, lower: 0x867f77 },
+  'metz-indoor': { fog: 0x0e1032, distance: 103, upper: 0xdde4fd, lower: 0x8a7d86 },
+  'sofia-indoor': { fog: 0x15162a, distance: 133, upper: 0xd9e8ff, lower: 0x6b7796 },
+  'cologne-indoor': { fog: 0x060920, distance: 113, upper: 0xe0ebfb, lower: 0x66738a },
+  'malaga-indoor': { fog: 0x0c151e, distance: 126, upper: 0xdaeefa, lower: 0x687f88 },
   'seville-04': { fog: 0xa7a39e, distance: 223, upper: 0xf3e9dd, lower: 0xa28670 },
   'seville-11': { fog: 0xa5aba7, distance: 220, upper: 0xebecee, lower: 0x917868 },
 } satisfies Record<IndoorArenaStyle, { fog: number; distance: number; upper: number; lower: number }>;

@@ -40,11 +40,11 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
     const set = bindCourtDisplay(root)!;
     const hanging = root.getObjectByName('Hanging court displays');
     const fixed = root.getObjectByName('Fixed court signs') as THREE.Mesh;
-    if (style === 'melbourne-green') {
+    if (style === 'melbourne-green' || style === 'sofia-indoor') {
       expect((hanging as THREE.Mesh).geometry.index!.count).toBe(2 * 5 * 6);
     }
     if (style === 'canopy-arena' || style === 'rotterdam-indoor' || style === 'arch-indoor'
-      || style === 'exhibition-black' || style === 'milan-indoor'
+      || style === 'exhibition-black' || style === 'milan-indoor' || style === 'malaga-indoor'
       || style === 'valley-indoor' || style === 'bluff-indoor') {
       // Four faces, all reading the same live speed atlas.
       expect((hanging as THREE.Mesh).geometry.index!.count).toBe(4 * 5 * 6);
@@ -52,6 +52,7 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
     if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
       || style === 'classic-clay' || style === 'houston-hard'
       || style === 'antwerp-indoor' || style === 'seville-04' || style === 'seville-11'
+      || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
       || style === 'hill-clay' || style === 'riviera-clay'
       || style === 'neva-indoor' || style === 'lake-indoor' || style === 'lake-clay'
       || style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'lotus-stadium'
