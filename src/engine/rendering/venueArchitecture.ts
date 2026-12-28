@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isClayArenaStyle, type ArenaStyle, type VenueId } from '../../domain/environment';
+import { isClayArenaStyle, isGrassArenaStyle, type ArenaStyle, type VenueId } from '../../domain/environment';
 import { dressArena, finalsRoof, desertRoof } from './circuitArenas';
 import { londonRoof, petalRoof } from './tourArenas';
 import { dressClayArena, romanRoof, coastalRoof } from './clayArenas';
@@ -17,6 +17,10 @@ import { viennaRoof, rotterdamRoof } from './tourHalls';
 import { pacificRoof } from './pacificArena';
 import { gardenRoof } from './gardenClub';
 import { cableRoof } from './cableCanopy';
+import { metropolitanRoof, openBowlRoof } from './metropolitanArena';
+import { capitalRoof } from './capitalPark';
+import { iberianRoof } from './iberianHall';
+import { clubRoof, dressGrassArena, westphaliaRoof } from './grassArenas';
 import { bowls, halls } from './venueSections';
 import { VenueTrim } from './venueTrim';
 import { detailBowl } from './bowlDetails';
@@ -37,6 +41,9 @@ const circuitRig = {
   'roman-clay': romanRoof, 'coastal-clay': coastalRoof, 'metal-clay': metalRoof,
   'harbour-arena': harbourRoof, 'vienna-indoor': viennaRoof, 'rotterdam-indoor': rotterdamRoof,
   'pacific-arena': pacificRoof, 'garden-clay': gardenRoof, 'canopy-clay': cableRoof,
+  'metropolitan-hard': metropolitanRoof, 'metropolitan-open': openBowlRoof,
+  'capital-hard': capitalRoof, 'iberian-indoor': iberianRoof, 'blue-clay': metalRoof,
+  'westphalia-grass': westphaliaRoof, 'club-grass': clubRoof,
 } satisfies Record<ArenaStyle, typeof finalsRoof>;
 
 /** Add only profiles belonging to a registered Blender assembly. */
@@ -52,13 +59,15 @@ export function detailArchitecture(
     // Trim the seat matrices before building the performance supports or
     // partitioning the detailed seats into frustum-cullable sectors.
     const section = isClayArenaStyle(style) ? dressClayArena(root, trim, style, performance)
+      : isGrassArenaStyle(style) ? dressGrassArena(root, trim, style, performance)
       : usesLowerDeck(style) ? lowerDeck(root) : bowl;
     if (usesLowerDeck(style) && style !== 'oasis-arena') upperDeck = buildUpperDeck(root, style, performance);
     if (performance) supportSeats(root, trim, bowl.tiers[0].base);
     else partitionSeatInstances(root);
-    detailBowl(trim, section, venue, performance, roof, style === 'canopy-clay');
-    if (venue !== 'hard-open-arena' && style !== 'coastal-clay' && style !== 'garden-clay') addGalleryGlazing(root, venue, fixtures);
-    if (style && !isClayArenaStyle(style)) dressArena(root, trim, style, performance, fixtures);
+    detailBowl(trim, section, venue, performance, roof,
+      style === 'canopy-clay' || style === 'metal-clay' || style === 'blue-clay');
+    if (venue !== 'hard-open-arena' && section.tiers.length > 1) addGalleryGlazing(root, venue, fixtures);
+    if (style && !isClayArenaStyle(style) && !isGrassArenaStyle(style)) dressArena(root, trim, style, performance, fixtures);
     installDisplays(root, venue, trim, roof, style);
     if (!style && venue === 'clay-sunset-arena') {
       installClayGallery(root, trim, fixtures);
@@ -77,11 +86,18 @@ export function detailArchitecture(
     // neutral panels without a transmissive surface or a second pass.
     canopy.material.color.setScalar(2.45);
   }
+  if (canopy && style === 'metropolitan-hard' && canopy.material instanceof THREE.MeshStandardMaterial) {
+    // Soft spill from the banks lifts the pale roof at night. Weight by
+    // vertex colour so braces stay dark, including from above the bowl.
+    const material = canopy.material;
+    canopy.onBeforeRender = () => material.color.setScalar(1 + 1.35 * fixtures.fixtureLevel.value);
+  }
   // Opaque overhangs interrupt direct daylight as the sun crosses the
   // court. Keep the silhouettes in the existing static shadow cache.
-  if (canopy && (style === 'metal-clay' || style === 'river-arena' || style === 'island-arena'
+  if (canopy && (style === 'metal-clay' || style === 'blue-clay' || style === 'river-arena' || style === 'island-arena'
     || style === 'canopy-arena' || style === 'oasis-arena' || style === 'diamond-stadium'
     || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
+    || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || isGrassArenaStyle(style)
     || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay')) canopy.castShadow = true;
   return upperDeck;
 }

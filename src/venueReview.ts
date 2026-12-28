@@ -106,6 +106,19 @@ function cameraView(name: string): CameraConfiguration {
     return { ...views.player!, lateral: 6.85, behindBaseline: 6.6, yaw: -21, pitch: 37, fov: 116 };
   if (style === 'vienna-indoor' && name === 'roof')
     return { ...views.player!, behindBaseline: 5.8, pitch: 28, fov: 116 };
+  if (style === 'iberian-indoor' && name === 'roof')
+    return { ...views.player!, behindBaseline: 6.2, pitch: 47, fov: 117 };
+  if (style === 'metropolitan-hard' || style === 'metropolitan-open') {
+    if (name === 'overview') return { eyeHeight: 95, behindBaseline: 78, lateral: 74, yaw: -39, pitch: -41, fov: 93 };
+    if (name === 'roof') return style === 'metropolitan-open'
+      ? { eyeHeight: 152, behindBaseline: 53, lateral: 56, yaw: -40, pitch: -52, fov: 94 }
+      : { eyeHeight: 171, behindBaseline: 61, lateral: 62, yaw: -40, pitch: -56, fov: 98 };
+  }
+  if (style === 'westphalia-grass' || style === 'club-grass') {
+    if (name === 'overview') return { eyeHeight: 72, behindBaseline: 50, lateral: 55, yaw: -40, pitch: -40, fov: 96 };
+    if (name === 'roof') return { eyeHeight: 118, behindBaseline: 45, lateral: 48, yaw: -40, pitch: -54, fov: 96 };
+    if (name === 'sideline') return { ...views.sideline!, lateral: 13.2, pitch: 1, fov: 106 };
+  }
   if (style === 'garden-clay' || style === 'pacific-arena') {
     if (name === 'overview') return { eyeHeight: 79, behindBaseline: 59, lateral: 55, yaw: -38, pitch: -38, fov: 93 };
     if (name === 'roof') return { eyeHeight: 96, behindBaseline: 53, lateral: 51, yaw: -38, pitch: -45, fov: 94 };
@@ -122,7 +135,9 @@ function cameraView(name: string): CameraConfiguration {
     if (name === 'roof') return { eyeHeight: 72, behindBaseline: 49, lateral: 49, yaw: -39, pitch: -42, fov: 90 };
     if (name === 'overview') return { eyeHeight: 60, behindBaseline: 46, lateral: 42, yaw: -36, pitch: -38, fov: 88 };
   }
-  if (style === 'dune-arena') {
+  if (style === 'dune-arena' || style === 'capital-hard') {
+    if (style === 'capital-hard' && name === 'roof')
+      return { eyeHeight: 96, behindBaseline: 58, lateral: 55, yaw: -38, pitch: -46, fov: 97 };
     if (name === 'roof') return { eyeHeight: 83, behindBaseline: 55, lateral: 48, yaw: -36, pitch: -41, fov: 92 };
     if (name === 'overview') return { eyeHeight: 73, behindBaseline: 52, lateral: 49, yaw: -37, pitch: -38, fov: 93 };
   }
@@ -132,10 +147,10 @@ function cameraView(name: string): CameraConfiguration {
     return { eyeHeight: 170, behindBaseline: 30, lateral: 24, yaw: -30, pitch: -71, fov: 89 };
   if (style === 'diamond-stadium' && name === 'roof')
     return { eyeHeight: 149, behindBaseline: 63, lateral: 46, yaw: -32, pitch: -57, fov: 93 };
-  if (style === 'metal-clay' || style === 'river-arena' || style === 'island-arena' || style === 'canopy-arena'
+  if (style === 'metal-clay' || style === 'blue-clay' || style === 'river-arena' || style === 'island-arena' || style === 'canopy-arena'
     || style === 'maple-arena' || style === 'park-arena' || style === 'diamond-stadium') {
     if (name === 'overview') return { eyeHeight: 87, behindBaseline: 74, lateral: 68, yaw: -40, pitch: -41, fov: 93 };
-    if (name === 'roof') return environment.arenaStyle === 'metal-clay'
+    if (name === 'roof') return style === 'metal-clay' || style === 'blue-clay'
       ? { eyeHeight: 148, behindBaseline: 65, lateral: 51, yaw: -38, pitch: -58, fov: 91 }
       : { eyeHeight: 98, behindBaseline: 70, lateral: 68, yaw: -40, pitch: -43, fov: 94 };
   }

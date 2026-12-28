@@ -14,6 +14,7 @@ const indoorWash = {
   'harbour-arena': { fog: 0x6b849a, distance: 152, upper: 0xe1ebf7, lower: 0x8f92a6 },
   'vienna-indoor': { fog: 0x090e2d, distance: 106, upper: 0xa2baf8, lower: 0x475581 },
   'rotterdam-indoor': { fog: 0x050c11, distance: 99, upper: 0xa0bcba, lower: 0x655863 },
+  'iberian-indoor': { fog: 0x5c5364, distance: 132, upper: 0xe6e5ef, lower: 0x937587 },
 } satisfies Record<IndoorArenaStyle, { fog: number; distance: number; upper: number; lower: number }>;
 
 export class DynamicSkySystem {
@@ -189,7 +190,8 @@ export class DynamicSkySystem {
       .lerp(new THREE.Color(0xd6e3f4), cloud);
     this.hemisphere.color.setHex(0xe0efff).lerp(new THREE.Color(0xe8eef3), cloud)
       .lerp(new THREE.Color(0xbacedf), 1 - daylight);
-    const ground = configuration.venue === 'clay-sunset-arena' ? 0xc59278
+    const ground = configuration.arenaStyle === 'blue-clay' ? 0x7292b8
+      : configuration.venue === 'clay-sunset-arena' ? 0xc59278
       : configuration.venue === 'grass-center-court' ? 0x99a378 : 0x8b9fb3;
     this.hemisphere.groundColor.setHex(ground).lerp(new THREE.Color(0x89909c), 1 - daylight);
     const fogColor = new THREE.Color(0x9fb6c3)

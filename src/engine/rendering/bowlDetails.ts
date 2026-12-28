@@ -226,7 +226,7 @@ function clayGallery(trim: VenueTrim, b: Bowl, paddedWalk: boolean) {
   const start = b.tiers[0].rows * b.depth;
   // Support both existing glass balustrades and their stainless cap rails.
   for (const [d, h] of [[start - .25, 11.48], [b.tiers[1].start - .10, 14.16]]) {
-    // On the cable court a solid parapet replaces the lower rail posts.
+    // Solid gallery edging replaces the lower posts on clad balconies.
     if (paddedWalk && h < 13) continue;
     ring(b, 'clay-sunset-arena', d, (a, c) => {
       const n = Math.ceil(Math.hypot(a[0] - c[0], a[1] - c[1]) / 2.92);
@@ -398,7 +398,7 @@ export function detailBowl(trim: VenueTrim, b: Bowl, venue: VenueId, performance
     });
   } else {
     terraceEntries(trim, b, venue);
-    if (grass) {
+    if (grass && b.tiers.length > 1) {
       pavilion(trim);
       gardenDecks(trim, b);
       gardenRoof(roof, b, performance);

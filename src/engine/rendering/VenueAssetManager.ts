@@ -308,7 +308,9 @@ export class VenueAssetManager {
       validateCourtRegistration(parsed);
       const surfaces = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
       const membranes = new Map<THREE.MeshPhysicalMaterial, number>();
-      let roofTransmission = 0;
+      // The lightweight grass roof admits some diffuse light. Use the
+      // same inexpensive shadow allowance in both material variants.
+      let roofTransmission = this.arenaStyle === 'westphalia-grass' ? .17 : 0;
       parsed.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
         object.receiveShadow = true;
@@ -344,7 +346,8 @@ export class VenueAssetManager {
           surfaces.set(object, object.material);
           for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
             if (mat instanceof THREE.MeshStandardMaterial) dressSurface(mat, AUTHORED_VENUES[this.venueId].surface,
-              undefined, this.hall ? { id: this.hall, role: object.userData.surfaceRole } : undefined);
+              undefined, this.hall ? { id: this.hall, role: object.userData.surfaceRole }
+                : this.arenaStyle === 'blue-clay' ? this.arenaStyle : undefined);
           }
         }
       });

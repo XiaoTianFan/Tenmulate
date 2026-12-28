@@ -64,23 +64,28 @@ export const isPracticeHall = (id: unknown): id is PracticeHall => practiceHalls
 
 /** Circuit venues reuse a registered playing surface and lower seat map.
  * The environment venue determines sky, weather, lighting and acoustics. */
-export const clayArenaStyles = ['roman-clay', 'coastal-clay', 'metal-clay', 'garden-clay', 'canopy-clay'] as const;
+export const clayArenaStyles = ['roman-clay', 'coastal-clay', 'metal-clay', 'blue-clay', 'garden-clay', 'canopy-clay'] as const;
+export const grassArenaStyles = ['westphalia-grass', 'club-grass'] as const;
 const indoorArenaStyles = [
   'indoor-finals', 'london-indoor', 'basel-indoor', 'paris-indoor',
-  'harbour-arena', 'vienna-indoor', 'rotterdam-indoor',
+  'harbour-arena', 'vienna-indoor', 'rotterdam-indoor', 'iberian-indoor',
 ] as const;
 export const arenaStyles = [
   ...indoorArenaStyles, 'desert-arena', 'petal-stadium', 'river-arena',
   'island-arena', 'canopy-arena', 'oasis-arena', 'maple-arena', 'park-arena',
-  'diamond-stadium', 'dune-arena', 'pacific-arena', ...clayArenaStyles,
+  'diamond-stadium', 'dune-arena', 'pacific-arena', 'metropolitan-open', 'metropolitan-hard', 'capital-hard',
+  ...clayArenaStyles, ...grassArenaStyles,
 ] as const;
 export type ClayArenaStyle = typeof clayArenaStyles[number];
+export type GrassArenaStyle = typeof grassArenaStyles[number];
 export type IndoorArenaStyle = typeof indoorArenaStyles[number];
 export type ArenaStyle = typeof arenaStyles[number];
 export const isArenaStyle = (id: unknown): id is ArenaStyle => arenaStyles.some(style => id === style);
 export const isIndoorArenaStyle = (id: unknown): id is IndoorArenaStyle => indoorArenaStyles.some(style => id === style);
 export const isClayArenaStyle = (id: unknown): id is ClayArenaStyle => clayArenaStyles.some(style => id === style);
-export const arenaModel = (style: ArenaStyle) => isClayArenaStyle(style) ? 'clay-sunset-arena' : 'hard-open-arena';
+export const isGrassArenaStyle = (id: unknown): id is GrassArenaStyle => grassArenaStyles.some(style => id === style);
+export const arenaModel = (style: ArenaStyle) => isClayArenaStyle(style) ? 'clay-sunset-arena'
+  : isGrassArenaStyle(style) ? 'grass-center-court' : 'hard-open-arena';
 export const arenaVenue = (style: ArenaStyle): VenueId => isIndoorArenaStyle(style) ? 'timber-hall' : arenaModel(style);
 
 export type EnvironmentConfiguration = Readonly<{

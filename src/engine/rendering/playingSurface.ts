@@ -99,7 +99,24 @@ function acquireAtlas(material: THREE.Material) {
   return atlas;
 }
 
-const treatment: Record<SurfaceId, string> = {
+// The mineral dye changes the hue of the court, loose powder and marks
+// transferred to the line tapes. Keep the same clay grain and worn tracks.
+function clayFinish(blue: boolean) {
+  return `
+    float drag = texture2D(courtAtlas, courtPoint * vec2(.008,.14)).r - .5;
+    float dust = max(0., skid) * (1. + .66 * drag + .26 * grit.y) + .15 * traffic * (1. - .61 * footfall);
+    diffuseColor.rgb *= vec3(1.035,.753,.791) * (1. + .53 * grit.x + .22 * drag + .17 * turf);
+    diffuseColor.rgb *= 1. + .41 * min(0., skid) + .123 * traffic - .10 * footfall;
+    ${blue ? `
+    float earth = diffuseColor.r;
+    diffuseColor.rgb = vec3(.068, .255, .535) * earth + vec3(.128, .223, .328) * dust;`
+      : 'diffuseColor.rgb += vec3(.298,.139,.068) * dust;'}
+    vec3 chalk = mix(vec3(.82,.79,.685), diffuseColor.rgb, .045 + .24 * footfall + .32 * dust);
+    float rake = .18;
+    float polish = .12;`;
+}
+
+const treatment: Record<SurfaceId | 'blue-clay', string> = {
   grass: `
     // Opposite mowing passes lay the blades in alternating directions.
     // Reverse the nap on the return view without replacing the authored map.
@@ -119,16 +136,8 @@ const treatment: Record<SurfaceId, string> = {
     vec3 chalk = vec3(.79,.80,.68) * (1. + .24 * grit.x - .13 * footfall);
     float rake = .25;
     float polish = .06;`,
-  clay: `
-    // Long drag-mat grain interrupted by burnished slides and raised dust.
-    float drag = texture2D(courtAtlas, courtPoint * vec2(.008,.14)).r - .5;
-    float dust = max(0., skid) * (1. + .66 * drag + .26 * grit.y) + .15 * traffic * (1. - .61 * footfall);
-    diffuseColor.rgb *= vec3(1.035,.753,.791) * (1. + .53 * grit.x + .22 * drag + .17 * turf);
-    diffuseColor.rgb *= 1. + .41 * min(0., skid) + .123 * traffic - .10 * footfall;
-    diffuseColor.rgb += vec3(.298,.139,.068) * dust;
-    vec3 chalk = mix(vec3(.82,.79,.685), diffuseColor.rgb, .045 + .24 * footfall + .32 * dust);
-    float rake = .18;
-    float polish = .12;`,
+  clay: clayFinish(false),
+  'blue-clay': clayFinish(true),
   hard: `
     // A fine silica tooth, abraded high-traffic areas and dark rubber transfer.
     diffuseColor.rgb *= 1. + .37 * grit.x + .105 * turf + .22 * min(0., skid);
@@ -182,14 +191,16 @@ type Override = { colorA: { value: THREE.Color }; colorB: { value: THREE.Color }
 /** An authored surface and a user-selected alternative share metre-scale
  * texture coordinates, independent of each venue export's UV layout. */
 export function dressSurface(material: THREE.MeshStandardMaterial, surface: SurfaceId, override?: Override,
-  hall?: { id: PracticeHall; role: HardCourtRole }) {
+  style?: { id: PracticeHall; role: HardCourtRole } | 'blue-clay') {
+  const hall = typeof style === 'object' ? style : undefined;
+  const finish = surface === 'clay' && style === 'blue-clay' ? style : surface;
   const dome = hall?.id === 'air-hall';
   const pigment = hall && (dome ? new THREE.Color(venueHardCourtColors('timber-hall', hall.id)[hall.role])
     : hall.role === 'court' ? new THREE.Color(.064,.245,.171) : new THREE.Color(.084,.085,.103));
   const paint = pigment ? `diffuseColor.rgb = vec3(` + pigment.toArray().join(',') + ');' : '';
-  if (material.userData.courtDetail === surface) return;
+  if (material.userData.courtDetail === finish) return;
   const atlasTexture = material.userData.courtDetail ? atlas! : acquireAtlas(material);
-  material.userData.courtDetail = surface;
+  material.userData.courtDetail = finish;
   const compact = !override && material.map?.width === 256 && material.map.height === 256;
   if (material.map && (!compact || surface === 'grass')) material.map.anisotropy = 4;
   if (surface === 'hard' && !pigments.has(material)) pigments.set(material, new THREE.Vector4(0, 0, 0, 0));
@@ -198,7 +209,7 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
        float lane = abs(fract(courtPoint.x / 2.74) - .5);
        float edge = max(.001, fwidth(courtPoint.x) / 5.48);
        diffuseColor.rgb *= .82 + .36 * smoothstep(.25 - edge, .25 + edge, lane);` : '';
-  material.customProgramCacheKey = () => 'court-surface-v4-' + surface + (hall ? hall.id + hall.role : '') + (override ? '-alternative' : compact ? '-compact' : '');
+  material.customProgramCacheKey = () => 'court-surface-v4-' + finish + (hall ? hall.id + hall.role : '') + (override ? '-alternative' : compact ? '-compact' : '');
   material.onBeforeCompile = shader => {
     shader.uniforms.courtAtlas = { value: atlasTexture };
     if (surface === 'hard') shader.uniforms.hardCourtPigment = { value: pigments.get(material)! };
@@ -244,7 +255,7 @@ export function dressSurface(material: THREE.MeshStandardMaterial, surface: Surf
           diffuseColor.rgb = hardCourtPigment.rgb * clamp(grain, .58, 1.55);
         }` : ''}
         ${stripes}
-        ${treatment[surface]}
+        ${treatment[finish]}
         float paint = courtMarking(courtPoint);
         diffuseColor.rgb = mix(diffuseColor.rgb, chalk, paint);
         // Gentle bounce falloff. Local occlusion at equipment feet and wall

@@ -3,6 +3,29 @@ import * as THREE from 'three';
 import { createSurfaceAtlas, dressSurface, setHardCourtPigment } from '../src/engine/rendering/playingSurface';
 import { applyCourtSurface, createSceneMaterialBundle } from '../src/engine/rendering/sceneMaterials';
 
+it('keeps clay texture, chalk and slide marks while changing the mineral dye only on the blue court', () => {
+  const compile = (blue: boolean) => {
+    const material = new THREE.MeshStandardMaterial();
+    dressSurface(material, 'clay', undefined, blue ? 'blue-clay' : undefined);
+    const shader = { vertexShader: '', fragmentShader: '#include <map_fragment>', uniforms: {} as Record<string, THREE.IUniform> };
+    material.onBeforeCompile(shader as never, {} as never);
+    return { material, ...shader };
+  };
+  const red = compile(false);
+  const blue = compile(true);
+  expect(blue.material.customProgramCacheKey()).not.toBe(red.material.customProgramCacheKey());
+  expect(blue.uniforms.courtAtlas.value).toBe(red.uniforms.courtAtlas.value);
+  expect(blue.fragmentShader).toContain('float dust');
+  expect(blue.fragmentShader).toContain('float earth');
+  expect(red.fragmentShader).not.toContain('float earth');
+  expect(blue.fragmentShader.indexOf('float earth')).toBeLessThan(blue.fragmentShader.indexOf('vec3 chalk'));
+  expect(blue.fragmentShader.indexOf('float earth')).toBeLessThan(blue.fragmentShader.indexOf('courtMarking(courtPoint)'));
+  dressSurface(blue.material, 'clay');
+  expect(blue.material.customProgramCacheKey()).toBe(red.material.customProgramCacheKey());
+  blue.material.dispose();
+  red.material.dispose();
+});
+
 it('packs non-repeating baseline abrasion into a bounded mipmapped atlas', () => {
   const atlas = createSurfaceAtlas();
   const { data, width, height } = atlas.image;

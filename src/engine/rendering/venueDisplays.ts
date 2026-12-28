@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { isClayArenaStyle, type ArenaStyle, type VenueId } from '../../domain/environment';
+import { isClayArenaStyle, isGrassArenaStyle, type ArenaStyle, type VenueId } from '../../domain/environment';
 import { VenueTrim, type Point } from './venueTrim';
 import { suspendedBoards } from './venueSections';
-import { cornerBoard, usesLowerDeck } from './upperDeck';
+import { cornerBoard, cornerFrame, standsProfile, usesLowerDeck } from './upperDeck';
 
 const label = /^Section_(\d\d)$/;
 const oldScores = /^(Scoreboard_(score|title|identity)|Neutral_score_(title|values))_/;
@@ -33,6 +33,13 @@ const circuitSigns = {
   'metal-clay': ['STEEL COURT', '#069ca8', '#174860', '#122c3e'],
   'garden-clay': ['GARDEN CLUB', '#152b53', '#396592', '#e6e5cc'],
   'canopy-clay': ['CABLE CANOPY', '#17223a', '#334d70', '#d19e8f'],
+  'blue-clay': ['BLUE CLAY', '#0d739a', '#2b537a', '#b7ecfd'],
+  'metropolitan-hard': ['METROPOLITAN', '#122a4b', '#20578d', '#7da9ce'],
+  'metropolitan-open': ['METROPOLITAN BOWL', '#1b3155', '#254981', '#a2bde3'],
+  'capital-hard': ['CAPITAL PARK', '#16448a', '#266bb0', '#c2d8e6'],
+  'iberian-indoor': ['IBERIAN HALL', '#234592', '#315caa', '#b8cfe3'],
+  'westphalia-grass': ['WESTPHALIA', '#154738', '#236751', '#b4d8c1'],
+  'club-grass': ['LONDON CLUB', '#134e91', '#1867b5', '#a2dafa'],
 } as const;
 
 // Each ribbon sits in the same 512 x 112 atlas slot, above the speed glyphs.
@@ -60,6 +67,13 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'pacific-arena': (x, i) => 460 + 8 * i + 17 * Math.sin(x / 43) - 12 * Math.sin(x / 21.5 + i * .37),
   'garden-clay': (x, i) => 501 - i * 8 - 36 * Math.sin((x + i * 3) * Math.PI / 64) ** 4,
   'canopy-clay': (x, i) => 507 - 7 * i - 49 * (1 - (Math.abs(x % 128 - 64) / 64) ** .5),
+  'blue-clay': (x, i) => 442 + i * 6 + .68 * Math.abs((x + i * 8) % 128 - 64),
+  'metropolitan-open': (x, i) => 449 + i * 7 + 42 * Math.abs(Math.sin(x / 73 + i * .09)),
+  'metropolitan-hard': (x, i) => 462 + i * 5 + 24 * Math.sin(x / 61 + i * .48) + 4 * Math.cos(x / 12),
+  'capital-hard': (x, i) => 469 + i * 5 + 22 * Math.sin(x / 38 - i * .41) - 13 * Math.sin(x / 29),
+  'iberian-indoor': (x, i) => 465 + i * 6 + 15 * Math.sin(x / 42) + 12 * Math.sin(x / 28 + i * .73),
+  'westphalia-grass': (x, i) => 478 + i * 8 - 38 * Math.sin((x - 11 * i) * Math.PI / 128) ** 2,
+  'club-grass': (x, i) => 486 + i * 5 - 41 * (1 - Math.abs((x + i * 16) % 128 - 64) / 64),
 };
 
 export function bindCourtDisplay(group: THREE.Object3D) {
@@ -301,7 +315,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       hanging.add([0, h, k * (z - .292)], [-k, 0, 0], w, height, -1, pixels);
       continue;
     }
-    if (style) {
+    if (style && !isGrassArenaStyle(style)) {
       // Inset bands follow the straight padded walls. Keep the central
       // four metres quiet, and leave side access openings clear.
       for (const side of [-1, 1]) {
@@ -313,9 +327,10 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       // the central sight line. Both boards share the speed glyph atlas.
       const corner = (t: number, h: number, d = 0): Point =>
         [k * (9.83 - .875 * t - .484 * d), h, k * (21.6 + .484 * t - .875 * d)];
-      trim.beam(corner(-1.31, .76), corner(1.31, .76), .33, 1.19, 0x172430, true);
-      for (const s of [-1, 1]) trim.beam(corner(s, 0), corner(s, .21), .38, .096, 0x243544, true);
-      fixed.add(corner(0, .76, .174), [-.875 * k, 0, .484 * k], 2.49, 1.06, -1, pixels);
+      // The edge of the foreground cushion reaches 42 cm.
+      trim.beam(corner(-1.31, 1.02), corner(1.31, 1.02), .33, 1.19, 0x172430, true);
+      for (const s of [-1, 1]) trim.beam(corner(s, 0), corner(s, .47), .38, .096, 0x243544, true);
+      fixed.add(corner(0, 1.02, .174), [-.875 * k, 0, .484 * k], 2.49, 1.06, -1, pixels);
       if (style === 'canopy-arena') {
         // The four diagonal video walls hang just outside the skylight.
         for (const s of [-1, 1]) {
@@ -347,6 +362,14 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         fixed.add([0, 25, k * 55.87], [-k, 0, 0], 7.55, 3.22, -1, pixels);
         continue;
       }
+      if (style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || style === 'iberian-indoor') {
+        const { x, z, inset, rows, tread } = standsProfile[style];
+        const rear = inset + rows * tread;
+        if (style === 'capital-hard') fixed.add([k * (x + rear - .35), 24.04, 0], [0, 0, k], 8.24, 3.51, -1, pixels);
+        else if (style === 'iberian-indoor') fixed.add([0, 25.82, k * (z + rear - .69)], [-k, 0, 0], 10.22, 4.38, -1, pixels);
+        else fixed.add([0, 36.85, k * (z + rear - .61)], [-k, 0, 0], 13.17, 5.62, -1, pixels);
+        continue;
+      }
       if (usesLowerDeck(style)) {
         const { at, width, y } = cornerBoard(style, k);
         const height = width * .426, edge = width / 2 + .22;
@@ -373,12 +396,27 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       }
     }
     if (grass) {
+      if (style === 'westphalia-grass' || style === 'club-grass') {
+        for (const side of [-1, 1]) {
+          fixed.artwork([side * 4.02, 1.29, k * 21.89], [-k, 0, 0], 3.84, .78, pixels);
+          for (const z of [3.03, 9.27]) fixed.artwork([k * 12.14, .72, side * z], [0, 0, k], 4.81, .96, pixels);
+        }
+        if (style === 'club-grass') {
+          const { x, z, cut } = standsProfile[style];
+          const at = cornerFrame(-1, k, x - cut / 2, z - cut / 2);
+          fixed.add(at(0, 11.29, -.96), [-k * Math.SQRT1_2, 0, -Math.SQRT1_2], 7.81, 3.33, -1, pixels);
+        } else {
+          const { z, rows, inset, tread } = standsProfile[style];
+          fixed.add([0, 22.18, k * (z + inset + rows * tread - .73)], [-k, 0, 0], 5.58, 2.38, -1, pixels);
+        }
+      }
       // The flat end display cut through the rounded first row. Turn the
       // housing into the corner and land both feet on the perimeter walk.
       const dx = -.966 * k, dz = -.259 * k;
       const corner = (u: number, h: number, d = 0): Point =>
         [-8.72 * k + dx * u - dz * d, h, 21.32 * k + dz * u + dx * d];
-      trim.beam(corner(-1.9, 2.1), corner(1.9, 2.1), .20, 2.04, 0x22372c, true);
+      const paint = style === 'club-grass' ? 0x102d57 : 0x22372c;
+      trim.beam(corner(-1.9, 2.1), corner(1.9, 2.1), .20, 2.04, paint, true);
       for (const s of [-1, 1]) {
         trim.beam(corner(s, 0), corner(s, 1.1), .113, .13, 0x233a30);
       }
