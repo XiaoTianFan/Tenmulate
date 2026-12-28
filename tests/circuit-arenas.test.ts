@@ -14,12 +14,15 @@ import { cornerBoard } from '../src/engine/rendering/upperDeck';
 
 describe.each(arenaStyles)('%s', style => {
   const finals = style === 'indoor-finals';
+  const seville = style === 'seville-04' || style === 'seville-11';
+  const clubClay = style === 'hill-clay' || style === 'riviera-clay';
   const indoor = finals || style === 'london-indoor' || style === 'basel-indoor' || style === 'paris-indoor'
     || style === 'harbour-arena' || style === 'vienna-indoor' || style === 'rotterdam-indoor' || style === 'iberian-indoor'
     || style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
     || style === 'pavilion-indoor' || style === 'valley-indoor'
     || style === 'exhibition-black' || style === 'neva-indoor' || style === 'milan-indoor'
     || style === 'lake-indoor' || style === 'lake-clay'
+    || style === 'antwerp-indoor' || seville
     || style === 'steppe-indoor' || style === 'arch-indoor' || style === 'riverbank-arena';
   const clay = isClayArenaStyle(style);
   const grass = isGrassArenaStyle(style);
@@ -32,7 +35,7 @@ describe.each(arenaStyles)('%s', style => {
     expect(env.lighting).toBe(indoor ? 'indoor-bright' : night ? 'night' : 'day');
     expect(courtMaterial(env)).toBe(clay ? 'clay' : grass ? 'grass' : 'hard');
     if (clay || grass) {
-      expect(env.venue).toBe(style === 'lake-clay' ? 'clay-stadium' : clay ? 'clay-sunset-arena' : 'grass-center-court');
+      expect(env.venue).toBe(indoor ? 'clay-stadium' : clay ? 'clay-sunset-arena' : 'grass-center-court');
       expect(venueHardCourtColors(env.venue, undefined, style)).toEqual(venueHardCourtColors(env.venue));
       expect(switchCourt(env.venue, env).arenaStyle).toBeUndefined();
     } else expect(venueHardCourtColors(env.venue, undefined, style)).not.toEqual(venueHardCourtColors(env.venue));
@@ -40,7 +43,7 @@ describe.each(arenaStyles)('%s', style => {
     expect(courtId(normalizeEnvironmentConfiguration(restored.environment))).toBe(style);
     expect(switchCourt('paris', env).arenaStyle).toBeUndefined();
     expect(switchCourt('hard-open-arena', env).arenaStyle).toBeUndefined();
-    const bad = { ...env, venue: style === 'lake-clay' ? 'timber-hall' : 'clay-stadium' };
+    const bad = { ...env, venue: indoor && clay ? 'timber-hall' : 'clay-stadium' };
     expect(normalizeEnvironmentConfiguration(bad).arenaStyle).toBeUndefined();
     expect(() => validatePracticeConfig({ ...restored, environment: bad })).toThrow('Invalid environment');
   });
@@ -84,6 +87,7 @@ describe.each(arenaStyles)('%s', style => {
       || style === 'bavarian-clay' || style === 'adriatic-clay'
       || style === 'exhibition-black' || style === 'neva-indoor' || style === 'milan-indoor'
       || style === 'lake-indoor' || style === 'lake-clay'
+      || style === 'antwerp-indoor' || seville || clubClay
       || style === 'classic-clay' || style === 'houston-hard' || style === 'melbourne-green'
       || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay') {
       expect(roof.castShadow).toBe(!indoor);
@@ -98,6 +102,35 @@ describe.each(arenaStyles)('%s', style => {
         for (const [x, z] of [[24.4, 1.5], [-24.4, 1.5], [1.5, 35.7], [1.5, -35.7]]) expect(height(x, z)).toBeGreaterThan(27);
         expect(height(-60, 4)).toBeGreaterThan(30);
         expect(height(60, 4)).toBeUndefined();
+      } else if (seville) {
+        const early = style === 'seville-04';
+        expect(upper?.seats).toHaveLength(early ? 2268 : 1890);
+        expect(upper?.seats.every(([, , z]) => Math.abs(z) > 44)).toBe(true);
+        // The later space frame is lower and shorter. Its sloping
+        // wings continue up from the central grid over both end stands.
+        expect(height(.32, 2.14)).toBeGreaterThan(early ? 21.7 : 19.7);
+        expect(height(.32, 2.14)).toBeLessThan(early ? 25.9 : 23.4);
+        for (const k of [-1, 1]) {
+          const aboveEnd = height(2, k * 43);
+          if (early) expect(aboveEnd).toBeUndefined();
+          else expect(aboveEnd).toBeGreaterThan(25);
+        }
+        expect(height(37, 47)).toBeUndefined();
+        expect(roofOpenings[style]).toBeUndefined();
+      } else if (style === 'antwerp-indoor') {
+        expect(upper?.seats).toHaveLength(816);
+        expect(upper?.seats.every(([x]) => Math.abs(x) > 35)).toBe(true);
+        expect(height(0, 3)).toBeGreaterThan(22);
+        expect(height(14.35, 8)).toBeLessThan(18);
+        expect(root.getObjectByName('Antwerp gallery ribbons')).toBeDefined();
+      } else if (clubClay) {
+        expect(upper).toBeUndefined();
+        const [width, depth] = roofOpenings[style]!;
+        for (const s of [-1, 1]) for (const k of [-1, 1]) {
+          expect(height(s * width / 2, k * depth / 2)).toBeUndefined();
+          const lamp = style === 'hill-clay' ? height(s * 34.01, k * 41.23) : height(s * 32.68, k * 22);
+          expect(lamp).toBeGreaterThan(style === 'hill-clay' ? 25 : 20);
+        }
       } else if (style === 'classic-clay' || style === 'houston-hard') {
         const classic = style === 'classic-clay';
         expect(upper?.style).toBe(style);
@@ -359,6 +392,7 @@ describe.each(arenaStyles)('%s', style => {
         || style === 'valley-indoor' || style === 'bluff-indoor' || style === 'pacific-bowl'
         || style === 'exhibition-black' || style === 'neva-indoor' || style === 'milan-indoor'
         || style === 'lake-indoor' || style === 'lake-clay'
+        || style === 'antwerp-indoor' || seville || clubClay
         || style === 'classic-clay' || style === 'houston-hard' || style === 'melbourne-green'
         || style === 'adriatic-clay' || style === 'bavarian-clay') {
         // Every physical lens and its billboard halo share one draw.
@@ -403,14 +437,16 @@ describe.each(arenaStyles)('%s', style => {
   });
 });
 
-const nativeDecks = [...clayArenaStyles.filter(s => s !== 'garden-clay' && s !== 'classic-clay'), 'oasis-arena', 'steppe-indoor',
+const nativeDecks = [...clayArenaStyles.filter(s => s !== 'garden-clay' && s !== 'classic-clay'
+  && s !== 'seville-04' && s !== 'seville-11'), 'oasis-arena', 'steppe-indoor',
   'neva-indoor', 'milan-indoor', 'lake-indoor',
   'riverbank-arena', 'nordic-indoor', 'nordic-charcoal', 'bluff-indoor'] as const;
 it.each(nativeDecks)('%s keeps the audience and seat shells on the same decks', style => {
   const root = new THREE.Group();
   const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 4);
   const hard = !isClayArenaStyle(style);
-  const singleTier = hard || style === 'coastal-clay' || style === 'bavarian-clay' || style === 'adriatic-clay' || style === 'lake-clay';
+  const singleTier = hard || style === 'coastal-clay' || style === 'bavarian-clay' || style === 'adriatic-clay'
+    || style === 'hill-clay' || style === 'riviera-clay' || style === 'lake-clay';
   seats.material.name = hard ? 'Moulded polypropylene • blue 1' : 'Laminated ash seating • 1';
   const rows = [14.15, 2.47, 22.4, 11.44];
   rows.forEach((y, i) => seats.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, y + .65, i)));
@@ -439,7 +475,7 @@ it.each(nativeDecks)('%s keeps the audience and seat shells on the same decks', 
 });
 
 it.each(['maple-arena', 'park-arena', 'dune-arena', 'garden-clay', 'pacific-arena', 'vienna-indoor', 'rotterdam-indoor',
-  'classic-clay', 'houston-hard',
+  'classic-clay', 'houston-hard', 'antwerp-indoor', 'seville-04', 'seville-11',
   'hill-grass', 'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'arch-indoor',
   'pavilion-indoor', 'valley-indoor', 'pacific-bowl', 'exhibition-black',
   'metropolitan-open', 'metropolitan-hard', 'capital-hard', 'iberian-indoor', 'westphalia-grass', 'club-grass'] as const)(
@@ -507,22 +543,28 @@ it.each(['maple-arena', 'park-arena', 'dune-arena', 'garden-clay', 'pacific-aren
   },
 );
 
-it.each(['diamond-stadium', 'harbour-arena'] as const)('%s keeps both color bands after compact seat ordering', style => {
+it.each(['diamond-stadium', 'harbour-arena', 'riviera-clay'] as const)('%s keeps both color bands after compact seat ordering', style => {
   const root = new THREE.Group();
   const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 4);
-  seats.material.name = 'Moulded polypropylene • blue 2';
+  const club = style === 'riviera-clay';
+  seats.material.name = club ? 'Laminated ash seating • 2' : 'Moulded polypropylene • blue 2';
   const lower = new THREE.Object3D();
   lower.name = 'Tier_1_precast_terraces';
   root.add(seats, lower);
   const matrix = new THREE.Matrix4(), color = new THREE.Color();
-  const points = [[34, 15.2, -40], [-14, 3.4, 0], [36, 15.2, 42], [0, 3.4, 23]];
+  const points = club ? [[2, 8, -31], [-14, 3.4, 0], [22, 8, -6], [0, 3.4, 23]]
+    : [[34, 15.2, -40], [-14, 3.4, 0], [36, 15.2, 42], [0, 3.4, 23]];
   points.forEach(([x, y, z], i) => seats.setMatrixAt(i, matrix.makeTranslation(x, y, z)));
-  detailArchitecture(root, 'hard-open-arena', true, new FixtureUniforms(), style);
+  detailArchitecture(root, arenaModel(style), true, new FixtureUniforms(), style);
   orderCompactSeats(seats);
   expect(seats.count).toBe(4);
   for (let i = 0; i < seats.count; i++) {
     seats.getMatrixAt(i, matrix);
     seats.getColorAt(i, color);
+    if (club) {
+      expect(color.b > color.r).toBe(Math.abs(matrix.elements[14]) > 20);
+      continue;
+    }
     const lowerDeck = style === 'diamond-stadium' ? color.r > color.b : color.b > .42;
     expect(lowerDeck).toBe(matrix.elements[13] < 13.8);
   }

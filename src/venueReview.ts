@@ -107,20 +107,25 @@ function cameraView(name: string): CameraConfiguration {
   if ((style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor') && name === 'roof')
     return { ...views.player!, behindBaseline: 6.5, pitch: 48, fov: 116 };
   const lakeside = style === 'lake-indoor' || style === 'lake-clay';
-  if ((style === 'neva-indoor' || style === 'milan-indoor' || lakeside) && name === 'roof')
+  if ((style === 'neva-indoor' || style === 'milan-indoor' || style === 'antwerp-indoor' || lakeside) && name === 'roof')
     return { ...views.player!, behindBaseline: 6, pitch: 48, fov: 114 };
   if ((style === 'valley-indoor' || style === 'pavilion-indoor' || style === 'exhibition-black') && name === 'roof')
     return { ...views.player!, behindBaseline: 6, lateral: -6, yaw: 20, pitch: 49, fov: 119 };
   if (style === 'pavilion-indoor' && name === 'sideline')
     return { ...views.sideline!, eyeHeight: 7.4, lateral: -13.3, yaw: 90, pitch: 9, fov: 104 };
   if (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
-    || style === 'neva-indoor' || style === 'milan-indoor' || lakeside) {
+    || style === 'neva-indoor' || style === 'milan-indoor' || style === 'antwerp-indoor' || lakeside) {
     if (name === 'overview') return { eyeHeight: 86, behindBaseline: 29, lateral: 37, yaw: -42, pitch: -55, fov: 93 };
+  }
+  if (style === 'seville-04' || style === 'seville-11') {
+    if (name === 'roof') return { ...views.player!, lateral: -5, behindBaseline: 6, yaw: 21, pitch: 40, fov: 112 };
+    if (name === 'overview') return { eyeHeight: 126, behindBaseline: 74, lateral: 70, yaw: -39, pitch: -45, fov: 98 };
   }
   if (style === 'valley-indoor' || style === 'pavilion-indoor' || style === 'pacific-bowl' || style === 'exhibition-black') {
     if (name === 'overview') return { eyeHeight: 103, behindBaseline: 46, lateral: 52, yaw: -41, pitch: -53, fov: 103 };
   }
-  if ((style === 'bavarian-clay' || style === 'adriatic-clay' || style === 'pacific-bowl') && name === 'roof')
+  if ((style === 'bavarian-clay' || style === 'adriatic-clay' || style === 'hill-clay'
+    || style === 'riviera-clay' || style === 'pacific-bowl') && name === 'roof')
     return { eyeHeight: 127, behindBaseline: 58, lateral: 55, yaw: -38, pitch: -51, fov: 97 };
   if (style === 'rotterdam-indoor' && name === 'roof')
     return { ...views.player!, lateral: 6.85, behindBaseline: 6.6, yaw: -21, pitch: 37, fov: 116 };

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { arenaModel, arenaStyles, isArenaStyle, isGrassArenaStyle } from '../src/domain/environment';
+import { arenaModel, arenaStyles, isArenaStyle, isClayArenaStyle, isGrassArenaStyle } from '../src/domain/environment';
 import { bindCourtDisplay, installDisplays } from '../src/engine/rendering/venueDisplays';
 import { disposeVenue } from '../src/engine/rendering/VenueAssetManager';
 import { VenueTrim } from '../src/engine/rendering/venueTrim';
@@ -51,6 +51,8 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
     }
     if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
       || style === 'classic-clay' || style === 'houston-hard'
+      || style === 'antwerp-indoor' || style === 'seville-04' || style === 'seville-11'
+      || style === 'hill-clay' || style === 'riviera-clay'
       || style === 'neva-indoor' || style === 'lake-indoor' || style === 'lake-clay'
       || style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'lotus-stadium'
       || style === 'lagoon-arena' || style === 'bay-stadium' || style === 'bay-blue'
@@ -59,8 +61,7 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
       || style === 'pacific-arena' || style === 'garden-clay' || isGrassArenaStyle(style)
       || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || style === 'iberian-indoor') {
       expect(hanging).toBeUndefined();
-      const ribbons = style === 'garden-clay' || style === 'adriatic-clay' || style === 'bavarian-clay'
-        || style === 'classic-clay' || style === 'lake-clay' || isGrassArenaStyle(style) ? 12 : 10;
+      const ribbons = isClayArenaStyle(style) || isGrassArenaStyle(style) ? 12 : 10;
       expect(fixed.geometry.getAttribute('position').count).toBe(4 * 5 * 4 + ribbons * 4);
     }
     const mesh = (hanging ?? fixed) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;

@@ -38,6 +38,10 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'melbourne-green') return { ...hard, paint: 0xe6e6db, trim: 0x1d3a5b, cushion: 0x174282 };
   if (arenaStyle === 'houston-hard') return { ...hard, paint: 0x1f3d64, trim: 0xe1e4dc, cushion: 0x132d4b };
   if (arenaStyle === 'classic-clay') return { ...clay, paint: 0x19433f, trim: 0x6aada0, cushion: 0x1c4a40 };
+  if (arenaStyle === 'hill-clay') return { ...clay, paint: 0x214778, trim: 0xf0eee8, cushion: 0xdadcdc };
+  if (arenaStyle === 'riviera-clay') return { ...clay, paint: 0x2054a6, trim: 0xe6eafa, cushion: 0x2462ae };
+  if (arenaStyle === 'seville-04' || arenaStyle === 'seville-11')
+    return { ...clay, paint: 0x124634, trim: 0xf5f2df, cushion: 0xf0eddc };
   if (arenaStyle === 'metropolitan-open' || arenaStyle === 'metropolitan-hard')
     return { ...hard, paint: 0x172d51, trim: 0xd8e4eb, cushion: 0x1b345a };
   if (arenaStyle === 'capital-hard') return { ...hard, paint: 0xf1f1e3, trim: 0x1c4a89, cushion: 0x1b4285 };
@@ -55,6 +59,7 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'bluff-indoor') return { ...hard, paint: 0x233762, trim: 0xb7d0de, cushion: 0x384676 };
   if (arenaStyle === 'exhibition-black') return { ...hard, paint: 0x19191b, trim: 0xa5acb4, cushion: 0x2b2c33 };
   if (arenaStyle === 'neva-indoor') return { ...hard, paint: 0x1b4284, trim: 0xd2dce6, cushion: 0x2867ba };
+  if (arenaStyle === 'antwerp-indoor') return { ...hard, paint: 0x142f63, trim: 0xf5f6f7, cushion: 0xe7edf1 };
   if (arenaStyle === 'milan-indoor') return { ...hard, paint: 0x111423, trim: 0x35a4df, cushion: 0x2676d3 };
   if (arenaStyle === 'lake-indoor' || arenaStyle === 'lake-clay') {
     return { ...(arenaStyle === 'lake-clay' ? clay : hard), paint: 0x154536, trim: 0xe7e2d9, cushion: 0x214b39 };

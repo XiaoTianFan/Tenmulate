@@ -22,6 +22,9 @@ import { capitalRoof } from './capitalPark';
 import { iberianRoof } from './iberianHall';
 import { clubRoof, dressGrassArena, westphaliaRoof } from './grassArenas';
 import { hillRoof } from './hillClub';
+import { rivieraMasts } from './rivieraClub';
+import { antwerpRoof } from './antwerpHall';
+import { sevilleRig } from './sevilleClay';
 import { riverbankRoof } from './riverbankArena';
 import { lagoonRoof } from './lagoonArena';
 import { bayRoof } from './bayStadium';
@@ -68,6 +71,8 @@ const circuitRig = {
   'exhibition-black': exhibitionBlackRoof, 'neva-indoor': nevaRoof, 'milan-indoor': milanRoof,
   'lake-indoor': lakeRoof, 'lake-clay': lakeRoof,
   'classic-clay': classicRim, 'melbourne-green': melbourneRoof, 'houston-hard': houstonRig,
+  'hill-clay': hillRoof, 'riviera-clay': rivieraMasts, 'antwerp-indoor': antwerpRoof,
+  'seville-04': sevilleRig('seville-04'), 'seville-11': sevilleRig('seville-11'),
 } satisfies Record<ArenaStyle, typeof finalsRoof>;
 
 /** Add only profiles belonging to a registered Blender assembly. */
@@ -106,13 +111,14 @@ export function detailArchitecture(
   installLuminaires(root, roof, venue, fixtures, rig && (panel => rig(roof, performance, panel)));
   trim.install(root);
   const canopy = roof.install(root, true);
-  if (canopy && (style === 'harbour-arena' || style === 'riverbank-arena') && canopy.material instanceof THREE.MeshStandardMaterial) {
+  if (canopy && (style === 'harbour-arena' || style === 'riverbank-arena'
+    || style === 'seville-04' || style === 'seville-11') && canopy.material instanceof THREE.MeshStandardMaterial) {
     // Fabric admits diffuse skylight over these courts. Brighten
     // neutral panels without a transmissive surface or a second pass.
     canopy.material.color.setScalar(2.45);
   }
   if (canopy && (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
-    || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor')
+    || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor' || style === 'antwerp-indoor')
     && canopy.material instanceof THREE.MeshStandardMaterial) {
     // The shallow club ceilings receive more bounced light than deep
     // arena rafters. Lift the lining without bleaching the playing slab.
@@ -132,6 +138,7 @@ export function detailArchitecture(
     || style === 'lagoon-arena' || style === 'bay-stadium' || style === 'bay-blue' || style === 'lotus-stadium'
     || style === 'pacific-bowl' || style === 'adriatic-clay' || style === 'bavarian-clay'
     || style === 'classic-clay' || style === 'melbourne-green' || style === 'houston-hard'
+    || style === 'hill-clay' || style === 'riviera-clay'
     || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || isGrassArenaStyle(style)
     || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay')) canopy.castShadow = true;
   return upperDeck;

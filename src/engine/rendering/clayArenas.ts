@@ -10,7 +10,10 @@ import { installCoast } from './coastalBackdrop';
 import { metalTrim, steelBank } from './steelCourt';
 import { gardenBank, gardenGallery } from './gardenClub';
 import { cableBank, cableGallery } from './cableCanopy';
-import { adriaticBank, bavarianBank, summerClayGallery } from './summerClay';
+import { adriaticBank, bavarianBank, clubBleachers, summerClayGallery } from './summerClay';
+import { hillBank, hillClay } from './hillClub';
+import { rivieraBank, rivieraClub } from './rivieraClub';
+import { sevilleBank, sevilleGallery } from './sevilleClay';
 import { lakeBank, lakeGallery } from './indoorCourts';
 import { classicBank, classicGallery } from './classicClay';
 
@@ -36,8 +39,13 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
   const bay = style === 'adriatic-clay', park = style === 'bavarian-clay';
   const lake = style === 'lake-clay';
   const classic = style === 'classic-clay';
-  const lowerOnly = coast || garden || bay || park || lake || classic;
+  const hill = style === 'hill-clay', riviera = style === 'riviera-clay';
+  const seville = style === 'seville-04' || style === 'seville-11';
+  const lowerOnly = coast || garden || bay || park || lake || classic || hill || riviera || seville;
   const seats = coast ? [0x29714e, 0x34764e, 0x2a6b47, 0x307652]
+    : hill ? [0x214780, 0x265796, 0x1c4485, 0x1d4383]
+    : riviera ? [0x9a332b, 0xab3b26, 0x9c3022, 0xbd3723]
+    : seville ? [0x194334, 0x23553c, 0x214134, 0x244d38]
     : classic ? [0x315f59, 0x2e6660, 0x245652, 0x336562]
     : lake ? [0x923132, 0x97342f, 0x8c2c2e, 0x8d3c3f]
     : bay ? [0x689ccc, 0x63a5d8, 0x729dbc, 0x508ec8]
@@ -60,6 +68,9 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
     if (o.userData.surfaceRole) {
       // Preserve metre-scale skids, court dust, wetness and chalk.
       if (coast) mat.color.setRGB(.94, .94, .80);
+      else if (hill) mat.color.setRGB(.86, .94, .56);
+      else if (riviera) mat.color.setRGB(.99, 1.16, .71);
+      else if (seville) mat.color.setRGB(.98, .84, .68);
       else if (classic) mat.color.setRGB(.98, .81, .68);
       else if (lake) mat.color.setRGB(.85, .79, .73);
       else if (bay) mat.color.setRGB(.98, .92, .77);
@@ -77,10 +88,22 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
     } else if (o.userData.arenaPart === 'perimeterWall' || mat.name === 'Forest green court padding') {
       mat.color.setHex(coast ? 0x1e6845 : metal ? 0x213449 : garden ? 0x163668 : cable ? 0x192644
         : classic ? 0x68aba0
+        : hill ? 0x1d4082 : riviera ? 0x343c79 : seville ? 0x104331
         : lake ? 0x123c30 : bay ? 0x174c9f : park ? 0x19285c : 0x555868);
     } else if (o instanceof THREE.InstancedMesh && mat.name.startsWith('Laminated ash seating')) {
       if (lowerOnly) retainLowerSeats(o, bowl.tiers[1].base);
-      mat.color.setHex(seats[Number(mat.name.at(-1)) - 1] ?? ivory);
+      const paint = seats[Number(mat.name.at(-1)) - 1] ?? ivory;
+      if (riviera) {
+        // Red sideline bleachers, blue ends. Store the colours on the
+        // same instances used for frustum culling and audience placement.
+        const transform = new THREE.Matrix4(), blue = new THREE.Color(0x234981), red = new THREE.Color(paint);
+        mat.color.setScalar(1);
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, transform);
+          const m = transform.premultiply(o.matrixWorld).elements;
+          o.setColorAt(i, Math.abs(m[14]) - Math.abs(m[12]) > 11 ? blue : red);
+        }
+      } else mat.color.setHex(paint);
     } else if (lake && /^Tier_1_(precast_terraces|riser_faces)/.test(o.name)) {
       mat.color.setHex(0x513c39);
     } else if (/^Tier_.*treads$/.test(o.name)) {
@@ -197,9 +220,14 @@ export function dressClayArena(root: THREE.Group, trim: VenueTrim, style: ClayAr
     key.name = 'Court light bank';
     key.userData.role = 'venue-light';
     key.userData.intensity = coast ? 8600 : metal ? 5900 : garden ? 9050 : cable ? 7700
+      : style === 'hill-clay' ? 13400 : style === 'riviera-clay' ? 9200
+      : style === 'seville-04' ? 1860 : style === 'seville-11' ? 1610
       : style === 'classic-clay' ? 15700
       : bay ? 11800 : park ? 8760 : style === 'lake-clay' ? 1930 : 13750;
     if (coast) key.position.set((mast - .35) * sx, 21.63, (mast + 10.65) * sz);
+    else if (style === 'hill-clay') key.position.fromArray(hillBank(sx, sz));
+    else if (style === 'riviera-clay') key.position.fromArray(rivieraBank(sx, sz));
+    else if (style === 'seville-04' || style === 'seville-11') key.position.fromArray(sevilleBank(sx, sz, style));
     else if (style === 'classic-clay') key.position.fromArray(classicBank(sx, sz));
     else if (metal) key.position.fromArray(steelBank(sx, sz));
     else if (garden) key.position.fromArray(gardenBank(sx, sz));
@@ -209,6 +237,16 @@ export function dressClayArena(root: THREE.Group, trim: VenueTrim, style: ClayAr
     else if (style === 'lake-clay') key.position.fromArray(lakeBank(sx, sz));
     else key.position.set(43.6 * sx, 28.12, 26 * sz);
     root.add(key);
+  }
+  if (style === 'hill-clay' || style === 'riviera-clay') {
+    clubBleachers(trim, compact, band, style === 'hill-clay' ? 0x1e4485 : 0x334881);
+    if (style === 'hill-clay') hillClay(trim, compact);
+    else rivieraClub(trim, compact);
+    return { ...bowl, tiers: bowl.tiers.slice(0, 1) };
+  }
+  if (style === 'seville-04' || style === 'seville-11') {
+    sevilleGallery(trim, compact, band, style);
+    return { ...bowl, tiers: bowl.tiers.slice(0, 1) };
   }
   if (style === 'lake-clay') {
     lakeGallery(root, trim, compact, band, true);

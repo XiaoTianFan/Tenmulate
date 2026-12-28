@@ -34,6 +34,11 @@ const circuitSigns = {
   'metal-clay': ['STEEL COURT', '#069ca8', '#174860', '#122c3e'],
   'garden-clay': ['GARDEN CLUB', '#152b53', '#396592', '#e6e5cc'],
   'classic-clay': ['PARIS CENTRE', '#64a89e', '#92c5b2', '#193c39'],
+  'hill-clay': ['HILL CLUB', '#17326a', '#2b5198', '#d9eafc'],
+  'riviera-clay': ['RIVIERA CLUB', '#30386a', '#35539b', '#fae9d1'],
+  'seville-04': ['SEVILLE', '#124b31', '#295837', '#f4d671'],
+  'seville-11': ['SEVILLE', '#10432b', '#215037', '#ede6c1'],
+  'antwerp-indoor': ['ANTWERP', '#13244e', '#1d3678', '#aae2fd'],
   'melbourne-green': ['MELBOURNE', '#0b251b', '#16502e', '#bab583'],
   'houston-hard': ['HOUSTON CLUB', '#233d61', '#375978', '#b9c7ce'],
   'canopy-clay': ['CABLE CANOPY', '#17223a', '#334d70', '#d19e8f'],
@@ -92,6 +97,11 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'pacific-arena': (x, i) => 460 + 8 * i + 17 * Math.sin(x / 43) - 12 * Math.sin(x / 21.5 + i * .37),
   'garden-clay': (x, i) => 501 - i * 8 - 36 * Math.sin((x + i * 3) * Math.PI / 64) ** 4,
   'classic-clay': (x, i) => 501 - 7 * i - 24 * Math.abs(Math.cos(x / 26 + i * .11)),
+  'hill-clay': (x, i) => 491 - 6 * i - 29 * Math.max(0, 1 - Math.abs(x % 88 - 44) / 42),
+  'riviera-clay': (x, i) => 472 + 6 * i - 15 * Math.sin(x / 21 + .32 * i),
+  'seville-04': (x, i) => 473 + 5 * i - 21 * Math.abs(Math.sin(x / 33)),
+  'seville-11': (x, i) => 486 - 4 * i - 19 * Math.cos(x / 49 + .17 * i),
+  'antwerp-indoor': (x, i) => 458 + 6 * i + 19 * Math.cos(x / 21 + .51 * i),
   'melbourne-green': (x, i) => 456 + 6 * i + 18 * Math.sin(x / 44 + i * .33),
   'houston-hard': (x, i) => 494 - 5 * i - 37 * Math.sin(x / 38 + .09 * i) ** 2,
   'canopy-clay': (x, i) => 507 - 7 * i - 49 * (1 - (Math.abs(x % 128 - 64) / 64) ** .5),
@@ -132,6 +142,7 @@ const endBoards = {
   'neva-indoor': [17.58, 43.69, 10.5],
   'lake-indoor': [15.8, 43.87, 7.32],
   'lake-clay': [15.8, 43.87, 7.32],
+  'antwerp-indoor': [17.87, 43.73, 9.04],
   'riverbank-arena': [13.98, 40.85, 6.76],
   'steppe-indoor': [15.47, 43.29, 8.94],
   'nordic-indoor': [16.15, 43.9, 7.16],
@@ -366,8 +377,13 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       trim.beam(at(-1.34, .78), at(1.34, .78), .30, 1.22, frame, true);
       for (const s of [-1, 1]) trim.beam(at(s, 0), at(s, .18), .32, .11, frame);
       fixed.add(at(0, .78, .164), [-d, 0, d], 2.51, 1.06, -1, pixels);
-      if (style === 'adriatic-clay' || style === 'bavarian-clay') {
+      if (style === 'adriatic-clay' || style === 'bavarian-clay' || style === 'hill-clay' || style === 'riviera-clay') {
         fixed.add([0, 14.55, k * 42.1], [-k, 0, 0], 6.37, 2.71, -1, pixels);
+        continue;
+      }
+      if (style === 'seville-04' || style === 'seville-11') {
+        const { z, rows, base, rise, tread, inset } = standsProfile[style];
+        fixed.add([0, base + (rows - 1) * rise + 3.55, k * (z + inset + rows * tread + .18)], [-k, 0, 0], 8.24, 3.51, -1, pixels);
         continue;
       }
       if (style === 'lake-clay') {
@@ -455,7 +471,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       }
       if (style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'bay-stadium'
         || style === 'houston-hard'
-        || style === 'neva-indoor' || style === 'lake-indoor'
+        || style === 'neva-indoor' || style === 'lake-indoor' || style === 'antwerp-indoor'
         || style === 'nordic-charcoal' || style === 'nordic-indoor' || style === 'pavilion-indoor'
         || style === 'bay-blue' || style === 'lagoon-arena' || style === 'lotus-stadium') {
         const [h, z, w] = endBoards[style];

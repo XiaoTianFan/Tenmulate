@@ -31,12 +31,12 @@ function tent(trim: VenueTrim, x: number, z: number, w: number, height: number) 
 // The low end of the club exposes the treetops at eye level. Group
 // small leafy crowns around an irregular trunk, using the same opaque
 // batch as the stands and keeping the canopies clear of the pitch.
-function hillside(trim: VenueTrim, compact: boolean) {
+function hillside(trim: VenueTrim, compact: boolean, clay: boolean) {
   const facets = compact ? 6 : 8;
   const foliage = [0x405a32, 0x536f42, 0x667948, 0x364f32, 0x53663c];
   for (let i = -5; i <= 5; i++) {
-    const x = i * 5.67, z = 46.07 + 1.18 * Math.cos(i * 2.41);
-    const h = 15.92 + 2.21 * Math.sin(i * 1.58 + .52);
+    const x = i * 5.67, z = (clay ? 50.31 : 46.07) + 1.18 * Math.cos(i * 2.41);
+    const h = (clay ? 20.21 : 15.92) + (clay ? 3.96 : 2.21) * Math.sin(i * 1.58 + .52);
     trim.block(x, 4.74, z, .52, 10.01, .61, 0x504337);
     for (let j = 0; j < (compact ? 4 : 6); j++) {
       const a = j * 2.4 + i, shift = j ? 2.92 : .27;
@@ -61,17 +61,17 @@ function hillside(trim: VenueTrim, compact: boolean) {
 
 // Trees, open fabric marquees and adjacent practice lawns remain part
 // of the exterior when the four floodlight masts are cut away.
-function grounds(trim: VenueTrim, compact: boolean) {
-  trim.block(0, -.71, 0, 296, .66, 272, 0x567346);
+function grounds(trim: VenueTrim, compact: boolean, clay = false) {
+  trim.block(0, -.71, 0, clay ? 850 : 296, .66, clay ? 850 : 272, 0x567346);
   trim.block(0, -.34, 0, 109, .19, 117, 0x777b6c);
   treeRow(trim, compact, -44, -39, 0, 6.11, 14, 3.88);
   treeRow(trim, compact, -50, -48, 0, 9.54, 11, 4.01);
-  hillside(trim, compact);
+  hillside(trim, compact, clay);
   treeRow(trim, compact, 44, -51, 0, 8.17, 12, 2.62);
   treeRow(trim, compact, -47, -97, 7.32, 0, 14, 2.04);
   treeRow(trim, compact, 105, -78, 0, 9.41, 15, 1.96);
-  clubCourts(trim, 1, -74, 4, 0x708a49, 0x233228);
-  clubCourts(trim, 80, -37, 2, 0x758d46, 0x263c32);
+  clubCourts(trim, 1, -74, 4, clay ? 0xb97346 : 0x708a49, 0x233228);
+  clubCourts(trim, 80, -37, 2, clay ? 0xb97346 : 0x758d46, 0x263c32);
   clubCourts(trim, 80, 6, 2, 0xb97346, 0x2c4132);
   for (let i = -3; i <= 3; i++) tent(trim, 51.68, i * 10.22, 4.69, 6.01 + .23 * Math.cos(i));
   for (let i = -2; i <= 2; i++) tent(trim, 9.31 * i, 57.6, 4.38, 6.48);
@@ -95,6 +95,47 @@ function mediaCabin(trim: VenueTrim, z: number, y: number, width: number, compac
     if (!compact && j % 2) {
       trim.block(x - .34, y - .37, z - 2.19 * sign, .41, .39, .63, black);
       trim.block(x - .34, y - .74, z - 2.07 * sign, .13, .6, .14, dark);
+    }
+  }
+}
+
+function mastBases(trim: VenueTrim) {
+  for (const s of sides) for (const k of sides) {
+    const [x, , z] = hillBank(s, k);
+    trim.block(x + .59 * s, 7.81, z, .62, 16.28, .65, iron);
+    trim.block(x + .59 * s, .5, z, 1.95, 1.92, 1.87, silver);
+  }
+}
+
+// Before the grass conversion, the blue-fronted boxes stepped back
+// from the clay bleachers. The low end still overlooks the same trees.
+export function hillClay(trim: VenueTrim, compact: boolean) {
+  grounds(trim, compact, true);
+  mastBases(trim);
+  mediaCabin(trim, -45.85, 15.01, 28.66, compact);
+  for (const sign of sides) {
+    const blue = 0x234984;
+    const x = 33.7 * sign;
+    trim.block(x, 12.17, 0, 5.68, .43, 48.88, silver);
+    trim.block(sign * 31.12, 13.12, 0, .37, 1.57, 48.81, blue);
+    trim.block(sign * 31.03, 13.94, 0, .47, .1, 48.84, white);
+    trim.block(x + sign * 1.73, 13.79, 0, 1.2, 3.17, 48.55, glass);
+    for (let j = -6; j <= 6; j++) {
+      const z = j * 3.89;
+      trim.block(x + sign * 1.64, 7.45, z, .19, 15.68, .24, iron);
+      trim.block(x + sign * 1.09, 13.94, z, .26, 3.12, .15, white);
+      trim.block(x, 12.9, z, 4.65, .88, .12, silver);
+      trim.beam([x, 8.18, z], [x - sign * 2.66, 12.13, z], .27, .29, iron);
+      if (j === 6) continue;
+      trim.sheet([x + sign * 2.1, 15.47, z], [x + sign * 2.1, 15.47, z + 3.87],
+        [x - sign * 2.95, 14.78, z + 3.87], [x - sign * 2.95, 14.78, z], white, white);
+      trim.block(x - sign * 2.89, 14.59, z + 1.94, .16, .42, 3.85, j % 3 ? white : blue);
+    }
+    for (let j = 0; j < 3; j++) {
+      const t = (9.8 + j * 3.46) * sign;
+      trim.block(t, 15.15, 42.53, .09, 6.48, .09, silver);
+      trim.beam([t, 17.63, 42.53], [t + 1.15, 17.63, 42.24], .053, 1.52,
+        j === 1 ? white : blue, true);
     }
   }
 }
@@ -138,11 +179,7 @@ export function hillClub(trim: VenueTrim, compact: boolean) {
       }
     }
   }
-  for (const s of sides) for (const k of sides) {
-    const [x, , z] = hillBank(s, k);
-    trim.block(x + .59 * s, 7.81, z, .62, 16.28, .65, iron);
-    trim.block(x + .59 * s, .5, z, 1.95, 1.92, 1.87, silver);
-  }
+  mastBases(trim);
 }
 
 export function hillRoof(roof: VenueTrim, compact: boolean, panel: LampPanel) {

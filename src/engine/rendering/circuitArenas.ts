@@ -28,6 +28,7 @@ import { exhibitionGallery, pavilionBank, valleyBank } from './exhibitionArenas'
 import { pacificBowlBank, pacificBowlGallery } from './pacificBowl';
 import { exhibitionBlackBank, exhibitionBlackGallery } from './teamArena';
 import { lakeBank, lakeGallery, milanBank, milanGallery, nevaBank, nevaGallery } from './indoorCourts';
+import { antwerpBank, antwerpGallery } from './antwerpHall';
 import { melbourneBank, melbourneGallery } from './melbournePark';
 import { houstonBank, houstonGallery } from './houstonClub';
 
@@ -77,6 +78,7 @@ const courtBanks: Record<HardArena, (sx: number, sz: number) => Point> = {
   'valley-indoor': valleyBank,
   'exhibition-black': exhibitionBlackBank,
   'neva-indoor': nevaBank,
+  'antwerp-indoor': antwerpBank,
   'milan-indoor': milanBank,
   'lake-indoor': lakeBank,
   'pavilion-indoor': pavilionBank,
@@ -104,6 +106,10 @@ const finishesByArena = {
   'neva-indoor': {
     seats: [0x314279, 0x183d8f, 0x23499b, 0x1c478a], wall: 0x1e3262, step: 0x9d2d34,
     glow: 0x261020, terrace: 0x385487, steel: 0x7188ad, intensity: 1980,
+  },
+  'antwerp-indoor': {
+    seats: [0x213765, 0x202f50, 0x284575, 0x173263], wall: 0x172f64, step: 0x95979e,
+    glow: 0x131416, terrace: 0x434b5b, steel: 0x858fa2, intensity: 1680,
   },
   'milan-indoor': {
     seats: [0x1e52a1, 0x244a98, 0x1a4388, 0x1e3d8b], wall: 0x10141b, step: 0x255199,
@@ -423,6 +429,7 @@ export function dressArena(root: THREE.Group, trim: VenueTrim, style: HardArena,
     exhibitionGallery(root, trim, compact, band, style);
   else if (style === 'exhibition-black') exhibitionBlackGallery(root, trim, compact, band);
   else if (style === 'neva-indoor') nevaGallery(root, trim, compact, band);
+  else if (style === 'antwerp-indoor') antwerpGallery(root, trim, compact, band);
   else if (style === 'milan-indoor') milanGallery(root, trim, compact, band);
   else if (style === 'lake-indoor') lakeGallery(root, trim, compact, band, false);
   else if (style === 'bay-stadium' || style === 'bay-blue') bayGallery(trim, compact, band, style === 'bay-blue');
