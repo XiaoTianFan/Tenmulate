@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v85
+`replay` · **active** · v86
 
-Session `aea6e12259e3` · Until `2026-12-28 05:43:24` UTC
+Session `aea6e12259e3` · Until `2026-12-28 10:03:11` UTC
 
-Shot filters and blind prediction tested on compact and desktop views. Verifying source coverage and annotation quality before release. Shared recording format unchanged.
+Added timed broadcast examples and separate coverage controls. Verified the full shot queue, source times and camera geometry. Preparing documentation and release checks.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
