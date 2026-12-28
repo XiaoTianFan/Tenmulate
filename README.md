@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v89
+`replay` · **active** · v90
 
-Session `aea6e12259e3` · Until `2026-12-29 00:16:26` UTC
+Session `aea6e12259e3` · Until `2026-12-29 04:55:53` UTC
 
-All 83 rivalries have source cues. Published 789 matches and the Choices view. Extending recording coverage and timing checks. No shared format changes.
+Match and set points live in 796 matches. Adding a coverage navigator and reviewing early Davis Cup and Masters recordings.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
