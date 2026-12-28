@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v88
+`replay` · **active** · v89
 
-Session `aea6e12259e3` · Until `2026-12-28 19:53:42` UTC
+Session `aea6e12259e3` · Until `2026-12-29 00:16:26` UTC
 
-Sequence search live and verified. Additional venue routing and public source checks in progress. No shared contract changes.
+All 83 rivalries have source cues. Published 789 matches and the Choices view. Extending recording coverage and timing checks. No shared format changes.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
