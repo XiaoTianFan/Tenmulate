@@ -24,9 +24,15 @@ const circuitSigns = {
   'park-arena': ['PARK ARENA', '#1a2443', '#284a80', '#ef8766'],
   'diamond-stadium': ['DIAMOND STADIUM', '#132d73', '#1b6eb6', '#a3d6fe'],
   'dune-arena': ['DUNE ARENA', '#0e2d65', '#155bc4', '#62dbc1'],
+  'harbour-arena': ['HARBOUR ARENA', '#111637', '#243998', '#739bf2'],
+  'vienna-indoor': ['VIENNA HALL', '#1748aa', '#1b6fde', '#b2dbff'],
+  'rotterdam-indoor': ['ROTTERDAM HALL', '#102529', '#086068', '#27e7e4'],
+  'pacific-arena': ['PACIFIC ARENA', '#16459e', '#2773c1', '#94def7'],
   'roman-clay': ['ROMAN FORUM', '#262837', '#565f76', '#e5dbc3'],
   'coastal-clay': ['COASTAL TERRACE', '#0d3526', '#237250', '#fbdfa2'],
   'metal-clay': ['STEEL COURT', '#069ca8', '#174860', '#122c3e'],
+  'garden-clay': ['GARDEN CLUB', '#152b53', '#396592', '#e6e5cc'],
+  'canopy-clay': ['CABLE CANOPY', '#17223a', '#334d70', '#d19e8f'],
 } as const;
 
 // Each ribbon sits in the same 512 x 112 atlas slot, above the speed glyphs.
@@ -48,6 +54,12 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'park-arena': (x, i) => 489 - i * 8 + 12 * Math.cos(x / 40 + i * .15) - 22 * Math.max(0, 1 - Math.abs(x % 128 - 64) / 21),
   'diamond-stadium': (x, i) => 475 + (i - 2) * 17 * (1 - Math.abs(x % 128 - 64) / 32),
   'dune-arena': (x, i) => 449 + i * 6 + 41 * Math.sin(x / 63 + i * .38) ** 2,
+  'harbour-arena': (x, i) => 481 + 7 * i - 45 * Math.abs(Math.cos(x / 48)) ** (1 + i * .7),
+  'vienna-indoor': (x, i) => 438 + i * 8 + 42 * Math.abs(1 - ((x + 8 * i) % 96) / 48),
+  'rotterdam-indoor': (x, i) => 493 - i * 6 - 36 * Math.max(0, 1 - (x % 128) / 95),
+  'pacific-arena': (x, i) => 460 + 8 * i + 17 * Math.sin(x / 43) - 12 * Math.sin(x / 21.5 + i * .37),
+  'garden-clay': (x, i) => 501 - i * 8 - 36 * Math.sin((x + i * 3) * Math.PI / 64) ** 4,
+  'canopy-clay': (x, i) => 507 - 7 * i - 49 * (1 - (Math.abs(x % 128 - 64) / 64) ** .5),
 };
 
 export function bindCourtDisplay(group: THREE.Object3D) {
@@ -273,6 +285,11 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       trim.beam(at(-1.34, .78), at(1.34, .78), .30, 1.22, frame, true);
       for (const s of [-1, 1]) trim.beam(at(s, 0), at(s, .18), .32, .11, frame);
       fixed.add(at(0, .78, .164), [-d, 0, d], 2.51, 1.06, -1, pixels);
+      if (style === 'garden-clay') {
+        // The glass press cabins sit directly on the rear walk.
+        fixed.add([0, 16.68, k * 43.74], [-k, 0, 0], 6.43, 2.74, -1, pixels);
+        continue;
+      }
       // Each press box carries the same live readout, above the last row.
       const h = coast ? 14.18 : 25.15, z = coast ? 41.19 : 55.05, w = coast ? 5.36 : 8.61;
       const height = w * .426;
@@ -314,6 +331,20 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         // Single seating tier, with a fixed screen at the rear of the walk.
         trim.block(0, 15.16, k * 42.58, 7.72, 3.58, .54, 0x17324b);
         fixed.add([0, 15.16, k * 42.28], [-k, 0, 0], 7.28, 3.12, -1, pixels);
+        continue;
+      }
+      if (style === 'vienna-indoor') {
+        hanging.add([0, 20.38, k * 42.31], [-k, 0, 0], 13.5, 5.76, -1, pixels);
+        continue;
+      }
+      if (style === 'rotterdam-indoor') {
+        // One rendering pass for all four faces of the centre-hung cube.
+        hanging.add([0, 19.72, k * 4.12], [k, 0, 0], 7.83, 3.34, -1, pixels);
+        hanging.add([k * 4.12, 19.72, 0], [0, 0, -k], 7.83, 3.34, -1, pixels);
+        continue;
+      }
+      if (style === 'pacific-arena') {
+        fixed.add([0, 25, k * 55.87], [-k, 0, 0], 7.55, 3.22, -1, pixels);
         continue;
       }
       if (usesLowerDeck(style)) {

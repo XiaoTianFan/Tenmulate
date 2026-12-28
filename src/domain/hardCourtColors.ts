@@ -22,6 +22,9 @@ export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?:
   if (arena === 'london-indoor') return { court: '#3b3b64', runoff: '#526eb4' };
   if (arena === 'basel-indoor') return { court: '#324e70', runoff: '#478dc5' };
   if (arena === 'paris-indoor') return { court: '#36836b', runoff: '#515359' };
+  if (arena === 'harbour-arena') return { court: '#326293', runoff: '#327dc8' };
+  if (arena === 'vienna-indoor') return { court: '#325e98', runoff: '#85828c' };
+  if (arena === 'rotterdam-indoor') return { court: '#55817a', runoff: '#586373' };
   if (arena === 'desert-arena') return { court: '#4d4a7b', runoff: '#647a64' };
   if (arena === 'petal-stadium') return { court: '#4f4f72', runoff: '#829952' };
   if (arena === 'river-arena') return { court: '#285087', runoff: '#567552' };
@@ -32,6 +35,7 @@ export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?:
   if (arena === 'park-arena') return { court: '#414f82', runoff: '#718442' };
   if (arena === 'diamond-stadium') return { court: '#1a4691', runoff: '#2185ba' };
   if (arena === 'dune-arena') return { court: '#2d699e', runoff: '#267dbb' };
+  if (arena === 'pacific-arena') return { court: '#244e82', runoff: '#178bd0' };
   if (hall === 'air-hall') return { court: '#183756', runoff: '#215181' };
   if (hall === 'paris') return { court: '#488873', runoff: '#52525a' };
   if (venue === 'hard-open-arena') return { court: '#23668d', runoff: '#4c775b' };

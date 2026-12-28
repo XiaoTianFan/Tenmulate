@@ -12,12 +12,12 @@ const steel = 0x838c96;
 const white = 0xd3d5d5;
 const upperWorks = /^(Tier_2_|Concourse_edge_|Concrete_entry_|Curved_external_|External_facade_|Hospitality_window_|Mid-tier_|Recessed_dark_|Upper_hospitality_)/;
 
-export type StandStyle = 'maple-arena' | 'park-arena' | 'dune-arena';
+export type StandStyle = keyof typeof standsProfile;
 export type UpperDeck = Readonly<{ style: StandStyle; seats: readonly SeatPlacement[] }>;
 export type Band = (trim: VenueTrim, depth: number, y: number, w: number, h: number, color: number) => void;
 
 export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | 'oasis-arena' {
-  return style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena';
+  return style === 'oasis-arena' || (style !== undefined && Object.hasOwn(standsProfile, style));
 }
 
 /** Strip the shared high bowl before compact seat supports or quality
@@ -53,7 +53,7 @@ export function cornerFrame(sx: number, sz: number, x: number, z: number, normal
     [sx * x - nz * u + nx * d, h, sz * z + nx * u + nz * d];
 }
 
-export function cornerBoard(style: StandStyle, s: number) {
+export function cornerBoard(style: 'maple-arena' | 'park-arena' | 'dune-arena', s: number) {
   if (style === 'maple-arena') {
     return { at: cornerFrame(s, s, 17.74, 50.77, .38), width: 6.25, y: 22.92 };
   }
@@ -74,9 +74,7 @@ function standFrame(x: number, z: number, nx: number, nz: number,
 // Octagonal outer wall, with the same side and end tangents as the
 // spectator stands. Galleries and stairs fill the intervening corners.
 export function galleryFrames(style: StandStyle) {
-  const x = style === 'maple-arena' ? 36 : 35;
-  const z = x + 9;
-  const cut = style === 'maple-arena' ? 20.4 : style === 'park-arena' ? 15.5 : 21;
+  const { x, z, cut } = standsProfile[style];
   const frames: StandFrame[] = [];
   for (const s of signs) {
     frames.push(standFrame(x * s, 0, s, 0, 2 * (z - cut), 0, 0));
@@ -91,16 +89,19 @@ export function galleryFrames(style: StandStyle) {
  * corners. Project the outer edge along each radius so no seams open up
  * between curved seating and the straight upper stands. */
 function promenade(trim: VenueTrim, style: StandStyle) {
-  const x = style === 'maple-arena' ? 41 : 40;
-  const z = x + 9, cut = style === 'maple-arena' ? 22 : style === 'park-arena' ? 17 : 22.6;
+  const profile = standsProfile[style];
+  const x = profile.x + 5, z = profile.z + 5, cut = profile.cut + (style === 'park-arena' ? 1.5 : 1.6);
+  const venue = style === 'garden-clay' ? 'clay-sunset-arena' : 'hard-open-arena';
+  const master = bowls[venue]!;
+  const h = style === 'garden-clay' ? 11.46 : 11.84;
   const project = (u: number, v: number, y: number): Point => {
     const scale = Math.max(Math.abs(u) / x, Math.abs(v) / z, (Math.abs(u) + Math.abs(v)) / (x + z - cut));
     return [u / scale, y, v / scale];
   };
-  ring(bowl, 'hard-open-arena', 16.4, ([a, b], [c, d]) => {
-    const u = project(a, b, 11.84), v = project(c, d, 11.84);
-    trim.sheet([a, 11.84, b], u, v, [c, 11.84, d], 0xaba8a0, steel);
-    trim.sheet(u, v, project(c, d, 11.44), project(a, b, 11.44), 0xa9b0b1, 0xa9b0b1);
+  ring(master, venue, master.tiers[0].rows * master.depth, ([a, b], [c, d]) => {
+    const u = project(a, b, h), v = project(c, d, h);
+    trim.sheet([a, h, b], u, v, [c, h, d], 0xaba8a0, steel);
+    trim.sheet(u, v, project(c, d, h - .4), project(a, b, h - .4), 0xa9b0b1, 0xa9b0b1);
   });
   for (const { at, span } of galleryFrames(style)) {
     const w = span / 2 + 1.32;
@@ -121,6 +122,13 @@ export function stands(style: StandStyle): StandFrame[] {
       for (const k of signs) frames.push(standFrame(25.8 * s, 34.8 * k, s * Math.SQRT1_2, k * Math.SQRT1_2, 23, 2, 18));
     } else if (style === 'park-arena') {
       frames.push(standFrame(35 * s, 0, s, 0, 57, 5, 18), standFrame(0, 44 * s, 0, s, 39, 4, 15));
+    } else if (style === 'garden-clay' || style === 'vienna-indoor' || style === 'rotterdam-indoor') {
+      // Sideline stands only. The ends carry the club terrace or stage sets.
+      const { x, z, cut } = standsProfile[style];
+      frames.push(standFrame(x * s, 0, s, 0, 2 * (z - cut), 6, style === 'rotterdam-indoor' ? 17 : 15));
+    } else if (style === 'pacific-arena') {
+      frames.push(standFrame(35 * s, 0, s, 0, 51, 5, 16), standFrame(0, 44 * s, 0, s, 33, 3, 17));
+      for (const k of signs) frames.push(standFrame(26 * s, 35 * k, s * Math.SQRT1_2, k * Math.SQRT1_2, 23, 2, 18));
     } else {
       frames.push(standFrame(35 * s, 0, s, 0, 33, 3, 16), standFrame(0, 44 * s, 0, s, 26, 2, 20));
     }
@@ -131,9 +139,13 @@ export function stands(style: StandStyle): StandFrame[] {
 // A single definition drives tread geometry, the seat transforms and
 // spectator positions. Do not index the new stands into the old seat map.
 export const standsProfile = {
-  'maple-arena': { rows: 18, base: 17.78, rise: .52, tread: .81, inset: 2.1, fascia: 0x20304b, deck: 0x9cabb8 },
-  'park-arena': { rows: 16, base: 16.91, rise: .49, tread: .84, inset: 1.7, fascia: 0x202744, deck: 0xbfb8ae },
-  'dune-arena': { rows: 11, base: 15.34, rise: .58, tread: .82, inset: .62, fascia: 0x172f74, deck: 0xe0d7c4 },
+  'maple-arena': { x: 36, z: 45, cut: 20.4, rows: 18, base: 17.78, rise: .52, tread: .81, inset: 2.1, fascia: 0x20304b, deck: 0x9cabb8 },
+  'park-arena': { x: 35, z: 44, cut: 15.5, rows: 16, base: 16.91, rise: .49, tread: .84, inset: 1.7, fascia: 0x202744, deck: 0xbfb8ae },
+  'dune-arena': { x: 35, z: 44, cut: 21, rows: 11, base: 15.34, rise: .58, tread: .82, inset: .62, fascia: 0x172f74, deck: 0xe0d7c4 },
+  'vienna-indoor': { x: 35, z: 44, cut: 14, rows: 16, base: 15.7, rise: .58, tread: .84, inset: .66, fascia: 0x133072, deck: 0x263e65 },
+  'rotterdam-indoor': { x: 35, z: 44, cut: 11, rows: 19, base: 16.35, rise: .55, tread: .81, inset: 1.42, fascia: 0x0d3337, deck: 0x232d31 },
+  'pacific-arena': { x: 35, z: 44, cut: 18, rows: 14, base: 14.42, rise: .57, tread: .82, inset: .63, fascia: 0x1846a2, deck: 0xe1d2bd },
+  'garden-clay': { x: 33.2, z: 44.2, cut: 14.2, rows: 11, base: 14.26, rise: .51, tread: .82, inset: .64, fascia: 0x1a3152, deck: 0xb7bdc1 },
 };
 
 function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact: boolean, seats: SeatPlacement[]) {
@@ -154,7 +166,7 @@ function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact
       }
     }
   };
-  if (style !== 'dune-arena') {
+  if (maple || style === 'park-arena') {
     // Two rows sit inside the shaded suite balcony in front of the glazing.
     for (let i = 0; i < 2; i++) {
       const y = 14.02 + i * .21, d = -.84 + i * .89;
@@ -222,11 +234,14 @@ export function fitDeckSeats(root: THREE.Group, seats: readonly SeatPlacement[],
   const shells: THREE.InstancedMesh[] = [];
   root.traverse(n => {
     if (n instanceof THREE.InstancedMesh && n.instanceMatrix.count > n.count
-      && /Moulded polypropylene/.test(n.material.name)) shells.push(n);
+      && /Moulded polypropylene|Laminated ash seating/.test(n.material.name)) shells.push(n);
   });
   if (!shells.length) return;
   const scale = new THREE.Vector3(), matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3();
-  const offset = compact ? .015 : .032;
+  const material = shells[0].material;
+  const clay = !Array.isArray(material) && material.name.startsWith('Laminated ash seating');
+  const offset = compact ? .015 : clay ? .0427 : .032;
+  const pan = compact ? .655 : clay ? .635 : .645;
   const axis = new THREE.Vector3(0, 1, 0);
   // Read the exported scale even for a shell used only in the upper tier.
   const frames = shells.map(mesh => {
@@ -238,7 +253,7 @@ export function fitDeckSeats(root: THREE.Group, seats: readonly SeatPlacement[],
     const { mesh, size, inverse } = frames[i % frames.length];
     if (mesh.count >= mesh.instanceMatrix.count) throw new Error('Upper stand exceeds shell capacity');
     const [x, y, z, yaw] = seats[i];
-    pos.set(x - offset * Math.sin(yaw), y + (compact ? .655 : .645), z - offset * Math.cos(yaw));
+    pos.set(x - offset * Math.sin(yaw), y + pan, z - offset * Math.cos(yaw));
     matrix.compose(pos, q.setFromAxisAngle(axis, yaw), size).premultiply(inverse);
     mesh.setMatrixAt(mesh.count++, matrix);
   }

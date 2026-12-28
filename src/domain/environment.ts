@@ -64,12 +64,15 @@ export const isPracticeHall = (id: unknown): id is PracticeHall => practiceHalls
 
 /** Circuit venues reuse a registered playing surface and lower seat map.
  * The environment venue determines sky, weather, lighting and acoustics. */
-export const clayArenaStyles = ['roman-clay', 'coastal-clay', 'metal-clay'] as const;
-const indoorArenaStyles = ['indoor-finals', 'london-indoor', 'basel-indoor', 'paris-indoor'] as const;
+export const clayArenaStyles = ['roman-clay', 'coastal-clay', 'metal-clay', 'garden-clay', 'canopy-clay'] as const;
+const indoorArenaStyles = [
+  'indoor-finals', 'london-indoor', 'basel-indoor', 'paris-indoor',
+  'harbour-arena', 'vienna-indoor', 'rotterdam-indoor',
+] as const;
 export const arenaStyles = [
   ...indoorArenaStyles, 'desert-arena', 'petal-stadium', 'river-arena',
   'island-arena', 'canopy-arena', 'oasis-arena', 'maple-arena', 'park-arena',
-  'diamond-stadium', 'dune-arena', ...clayArenaStyles,
+  'diamond-stadium', 'dune-arena', 'pacific-arena', ...clayArenaStyles,
 ] as const;
 export type ClayArenaStyle = typeof clayArenaStyles[number];
 export type IndoorArenaStyle = typeof indoorArenaStyles[number];

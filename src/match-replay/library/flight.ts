@@ -9,7 +9,7 @@ import { annotation, elapsed, netProfile, observed, fromFilm } from './measure';
 
 export function suggestedCourt(m: Match): CourtId {
   const year = Number(m.key.slice(0,4));
-  if (m.event === 'Tour Finals' || m.event === 'Masters Cup') {
+  if (['Tour Finals', 'Nitto ATP Finals', 'Masters Cup'].includes(m.event)) {
     if (year >= 2021) return 'indoor-finals';
     if (year >= 2009) return 'london-indoor';
     if (year >= 2005) return 'petal-stadium';
@@ -19,6 +19,16 @@ export function suggestedCourt(m: Match): CourtId {
   if (m.event === 'Rome Masters') return 'roman-clay';
   if (m.event === 'Madrid Masters' && m.surface === 'Clay' && year !== 2012) return 'metal-clay';
   if (m.event === 'Miami Masters') return year < 2019 ? 'island-arena' : 'canopy-arena';
+  // Sydney's roof opened in 2020. Opening rounds were split across cities,
+  // and the 2021 ATP Cup was staged in Melbourne.
+  if ((/^ATP Cup$/i.test(m.event) && (year === 2022 || (year === 2020 && ['QF','SF','F'].includes(m.round)))) ||
+      (m.event === 'United Cup' && year === 2024 && m.round === 'QF' &&
+        [m.a, m.b].includes(6) && [m.a, m.b].includes(12))) return 'harbour-arena';
+  if (m.event === 'Rotterdam') return 'rotterdam-indoor';
+  if (m.event === 'Vienna' || m.event === 'Erste Bank Open') return 'vienna-indoor';
+  if (m.event === 'Acapulco' && year >= 2014 && year <= 2021) return 'pacific-arena';
+  if (m.event === 'Barcelona' && m.surface === 'Clay') return 'garden-clay';
+  if (['Hamburg Masters','Hamburg'].includes(m.event) && m.surface === 'Clay') return 'canopy-clay';
   if (m.event === 'Basel') return 'basel-indoor';
   if ((m.event === 'Paris Masters' || m.event === 'Paris') && year < 2025) return 'paris-indoor';
   if (m.event === 'Canada Masters') {
@@ -26,18 +36,18 @@ export function suggestedCourt(m: Match): CourtId {
     const toronto = year < 2020 ? year % 2 === 0 : year % 2 === 1;
     return toronto ? 'maple-arena' : 'park-arena';
   }
-  if (m.event === 'Beijing' && year >= 2011) return 'diamond-stadium';
+  if ((m.event === 'Beijing' || m.event === 'China Open') && year >= 2011) return 'diamond-stadium';
   if (m.event === 'Doha') return 'dune-arena';
   if (m.event === 'Dubai') return 'oasis-arena';
-  if (m.event === 'Shanghai Masters') return 'petal-stadium';
+  if (m.event === 'Shanghai Masters' || m.event === 'Rolex Shanghai Masters') return 'petal-stadium';
   if (m.event === 'Cincinnati Masters' && year !== 2020) return 'river-arena';
   if (m.event === 'Wimbledon') return 'grass-center-court';
-  if (m.event === 'Roland Garros') return 'clay-sunset-arena';
+  if (m.event === 'Roland Garros' || m.event === 'Paris Olympics') return 'clay-sunset-arena';
   if (m.event === 'Australian Open') return 'hard-open-arena';
   if (m.surface === 'Grass') return 'grass-center-court';
   if (m.surface === 'Clay') return 'clay-sunset-arena';
   if (m.surface === 'Indoor hard' || m.surface === 'Carpet' ||
-    ['Basel','Rotterdam','Paris Masters','Paris','Vienna','London','Stockholm','Metz','Marseille'].includes(m.event)) return 'london-indoor';
+    ['Paris Masters','Paris','London','Stockholm','Metz','Marseille'].includes(m.event)) return 'london-indoor';
   return 'hard-open-arena';
 }
 

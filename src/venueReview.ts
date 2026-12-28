@@ -61,6 +61,7 @@ function lightingForVenue(id: EnvironmentConfiguration['venue'], preset?: string
 }
 const clockChoice = parameters.get('timeOfDay');
 if (clockChoice && hasOption(clock, clockChoice)) clock.value = clockChoice;
+else if (initial.lighting === 'night') clock.value = '22';
 let environment: EnvironmentConfiguration = {
   ...initial, timeOfDay: Number(clock.value),
   lighting: lightingForVenue(initial.venue, parameters.get('lighting') ?? initial.lighting),
@@ -99,6 +100,20 @@ const initialCamera = parameters.get('camera') ?? 'player';
 let cameraPreset = Object.hasOwn(views, initialCamera) ? initialCamera : 'player';
 function cameraView(name: string): CameraConfiguration {
   const style = environment.arenaStyle;
+  if (style === 'harbour-arena' && name === 'roof')
+    return { ...views.player!, behindBaseline: 4, pitch: 51, fov: 113 };
+  if (style === 'rotterdam-indoor' && name === 'roof')
+    return { ...views.player!, lateral: 6.85, behindBaseline: 6.6, yaw: -21, pitch: 37, fov: 116 };
+  if (style === 'vienna-indoor' && name === 'roof')
+    return { ...views.player!, behindBaseline: 5.8, pitch: 28, fov: 116 };
+  if (style === 'garden-clay' || style === 'pacific-arena') {
+    if (name === 'overview') return { eyeHeight: 79, behindBaseline: 59, lateral: 55, yaw: -38, pitch: -38, fov: 93 };
+    if (name === 'roof') return { eyeHeight: 96, behindBaseline: 53, lateral: 51, yaw: -38, pitch: -45, fov: 94 };
+  }
+  if (style === 'canopy-clay') {
+    if (name === 'roof') return { eyeHeight: 144, behindBaseline: 48, lateral: 41, yaw: -34, pitch: -58, fov: 89 };
+    if (name === 'overview') return { eyeHeight: 91, behindBaseline: 71, lateral: 69, yaw: -40, pitch: -41, fov: 94 };
+  }
   if (style === 'canopy-arena' && name === 'roof') {
     // Frame the tops of the four masts and the entire perimeter truss.
     return { eyeHeight: 163, behindBaseline: 92, lateral: 67, yaw: -33, pitch: -49, fov: 91 };

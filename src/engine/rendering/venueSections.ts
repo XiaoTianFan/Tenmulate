@@ -1,7 +1,8 @@
 import { isIndoorArenaStyle, type ArenaStyle, type VenueId } from '../../domain/environment';
 
 export function suspendedBoards(style: ArenaStyle) {
-  return isIndoorArenaStyle(style) || style === 'petal-stadium';
+  return style !== 'vienna-indoor' && style !== 'rotterdam-indoor'
+    && (isIndoorArenaStyle(style) || style === 'petal-stadium');
 }
 
 // Section dimensions in metres. Match the registered Blender masters, in
@@ -35,9 +36,12 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
   'park-arena': [42, 62, 0, 24],
   'diamond-stadium': [44, 52, 0, 29],
   'dune-arena': [38, 56, 0, 21],
+  'pacific-arena': [44, 60, 0, 25],
   // Inset the four corners inside the swept edges of the oval aperture.
   'petal-stadium': [24, 32, 0, 31],
   'metal-clay': [44, 66, 0, 26],
+  'garden-clay': [42, 60, 0, 22],
+  'canopy-clay': [34, 44, 0, 24],
   'grass-center-court': [57.6, 64.4, 0, 19.8],
 };
 

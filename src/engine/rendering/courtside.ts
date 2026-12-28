@@ -21,6 +21,9 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'london-indoor') return { ...hard, paint: 0xc4ccdd, trim: 0x74b6d9, cushion: 0x072f55 };
   if (arenaStyle === 'basel-indoor') return { ...hard, paint: 0xf5f5ef, trim: 0xb2c0cb, cushion: 0x182958 };
   if (arenaStyle === 'paris-indoor') return { ...hard, paint: 0x172026, trim: 0x6d8582, cushion: 0x162b29 };
+  if (arenaStyle === 'harbour-arena') return { ...hard, paint: 0x232748, trim: 0x4167e2, cushion: 0x433f91 };
+  if (arenaStyle === 'vienna-indoor') return { ...hard, paint: 0xf4f7fa, trim: 0x2466b6, cushion: 0x0e2361 };
+  if (arenaStyle === 'rotterdam-indoor') return { ...hard, paint: 0xe8efe8, trim: 0x12b8b5, cushion: 0x173f40 };
   if (arenaStyle === 'desert-arena') return { ...hard, paint: 0x214135, trim: 0x627b63, cushion: 0x294838 };
   if (arenaStyle === 'petal-stadium') return { ...hard, paint: 0x205135, trim: 0xf4f2e1, cushion: 0x1c4034 };
   if (arenaStyle === 'river-arena') return { ...hard, paint: 0xf1f0e9, trim: 0x183867, cushion: 0x224a86 };
@@ -31,9 +34,12 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'park-arena') return { ...hard, paint: 0x152951, trim: 0xb66537, cushion: 0x243b5f };
   if (arenaStyle === 'diamond-stadium') return { ...hard, paint: 0xe1e5eb, trim: 0x214ca0, cushion: 0x833140 };
   if (arenaStyle === 'dune-arena') return { ...hard, paint: 0xf1f3eb, trim: 0x3173ab, cushion: 0x19549a };
+  if (arenaStyle === 'pacific-arena') return { ...hard, paint: 0xe9eef6, trim: 0x2562ba, cushion: 0xd06b24 };
   if (arenaStyle === 'roman-clay') return { ...clay, paint: 0x424857, trim: 0xd8dbd3, cushion: 0x252d3c };
   if (arenaStyle === 'coastal-clay') return { ...clay, paint: 0x155639, trim: 0xb6bdab, cushion: 0x22593e };
   if (arenaStyle === 'metal-clay') return { ...clay, paint: 0x28323b, trim: 0xe8e9df, cushion: 0x2479a2 };
+  if (arenaStyle === 'garden-clay') return { ...clay, paint: 0x1b345d, trim: 0x658aaa, cushion: 0x335789 };
+  if (arenaStyle === 'canopy-clay') return { ...clay, paint: 0xe8e6dd, trim: 0xa73836, cushion: 0x192943 };
   switch (venue) {
     case 'hard-open-arena': return hard;
     case 'clay-sunset-arena': return clay;

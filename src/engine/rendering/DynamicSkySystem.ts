@@ -11,6 +11,9 @@ const indoorWash = {
   'london-indoor': { fog: 0x050a19, distance: 99, upper: 0x859bc5, lower: 0x444764 },
   'basel-indoor': { fog: 0x0a0a11, distance: 92, upper: 0x9297a6, lower: 0x555461 },
   'paris-indoor': { fog: 0x090b14, distance: 103, upper: 0xa5b6c0, lower: 0x454454 },
+  'harbour-arena': { fog: 0x6b849a, distance: 152, upper: 0xe1ebf7, lower: 0x8f92a6 },
+  'vienna-indoor': { fog: 0x090e2d, distance: 106, upper: 0xa2baf8, lower: 0x475581 },
+  'rotterdam-indoor': { fog: 0x050c11, distance: 99, upper: 0xa0bcba, lower: 0x655863 },
 } satisfies Record<IndoorArenaStyle, { fog: number; distance: number; upper: number; lower: number }>;
 
 export class DynamicSkySystem {

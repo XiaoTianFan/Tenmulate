@@ -12,6 +12,11 @@ import { buildUpperDeck, lowerDeck, usesLowerDeck, type UpperDeck } from './uppe
 import { mapleRoof, parkRoof } from './summerStadiums';
 import { diamondRoof } from './diamondStadium';
 import { duneRoof } from './duneArena';
+import { harbourRoof } from './harbourArena';
+import { viennaRoof, rotterdamRoof } from './tourHalls';
+import { pacificRoof } from './pacificArena';
+import { gardenRoof } from './gardenClub';
+import { cableRoof } from './cableCanopy';
 import { bowls, halls } from './venueSections';
 import { VenueTrim } from './venueTrim';
 import { detailBowl } from './bowlDetails';
@@ -30,6 +35,8 @@ const circuitRig = {
   'island-arena': islandRoof, 'canopy-arena': canopyRoof, 'oasis-arena': oasisRoof,
   'maple-arena': mapleRoof, 'park-arena': parkRoof, 'diamond-stadium': diamondRoof, 'dune-arena': duneRoof,
   'roman-clay': romanRoof, 'coastal-clay': coastalRoof, 'metal-clay': metalRoof,
+  'harbour-arena': harbourRoof, 'vienna-indoor': viennaRoof, 'rotterdam-indoor': rotterdamRoof,
+  'pacific-arena': pacificRoof, 'garden-clay': gardenRoof, 'canopy-clay': cableRoof,
 } satisfies Record<ArenaStyle, typeof finalsRoof>;
 
 /** Add only profiles belonging to a registered Blender assembly. */
@@ -49,8 +56,8 @@ export function detailArchitecture(
     if (usesLowerDeck(style) && style !== 'oasis-arena') upperDeck = buildUpperDeck(root, style, performance);
     if (performance) supportSeats(root, trim, bowl.tiers[0].base);
     else partitionSeatInstances(root);
-    detailBowl(trim, section, venue, performance, roof);
-    if (venue !== 'hard-open-arena' && style !== 'coastal-clay') addGalleryGlazing(root, venue, fixtures);
+    detailBowl(trim, section, venue, performance, roof, style === 'canopy-clay');
+    if (venue !== 'hard-open-arena' && style !== 'coastal-clay' && style !== 'garden-clay') addGalleryGlazing(root, venue, fixtures);
     if (style && !isClayArenaStyle(style)) dressArena(root, trim, style, performance, fixtures);
     installDisplays(root, venue, trim, roof, style);
     if (!style && venue === 'clay-sunset-arena') {
@@ -65,10 +72,16 @@ export function detailArchitecture(
   installLuminaires(root, roof, venue, fixtures, rig && (panel => rig(roof, performance, panel)));
   trim.install(root);
   const canopy = roof.install(root, true);
+  if (canopy && style === 'harbour-arena' && canopy.material instanceof THREE.MeshStandardMaterial) {
+    // Fabric admits diffuse skylight in this enclosed arena. Brighten
+    // neutral panels without a transmissive surface or a second pass.
+    canopy.material.color.setScalar(2.45);
+  }
   // Opaque overhangs interrupt direct daylight as the sun crosses the
   // court. Keep the silhouettes in the existing static shadow cache.
   if (canopy && (style === 'metal-clay' || style === 'river-arena' || style === 'island-arena'
     || style === 'canopy-arena' || style === 'oasis-arena' || style === 'diamond-stadium'
-    || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena')) canopy.castShadow = true;
+    || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
+    || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay')) canopy.castShadow = true;
   return upperDeck;
 }

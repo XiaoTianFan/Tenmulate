@@ -26,6 +26,9 @@ const arenaNames: Record<ArenaStyle, string> = {
   'london-indoor': 'London Arena · Hard',
   'basel-indoor': 'Basel Hall · Hard',
   'paris-indoor': 'Paris Arena · Hard',
+  'harbour-arena': 'Harbour Arena · Hard',
+  'vienna-indoor': 'Vienna Hall · Hard',
+  'rotterdam-indoor': 'Rotterdam Hall · Hard',
   'desert-arena': 'Desert Arena · Hard',
   'petal-stadium': 'Petal Stadium · Hard',
   'river-arena': 'River Arena · Hard',
@@ -36,9 +39,12 @@ const arenaNames: Record<ArenaStyle, string> = {
   'park-arena': 'Park Arena · Hard',
   'diamond-stadium': 'Diamond Stadium · Hard',
   'dune-arena': 'Dune Arena · Hard',
+  'pacific-arena': 'Pacific Arena · Hard',
   'roman-clay': 'Roman Forum · Clay',
   'coastal-clay': 'Coastal Terrace · Clay',
   'metal-clay': 'Steel Court · Clay',
+  'garden-clay': 'Garden Club · Clay',
+  'canopy-clay': 'Cable Canopy · Clay',
 };
 export const courtLabel = (id: CourtId) => isPracticeHall(id) ? hallNames[id] : isArenaStyle(id) ? arenaNames[id] : VENUE_LABELS[id];
 export const courtMaterial = (env: EnvironmentConfiguration) => SCENE_DEFINITIONS[env.venue].defaultSurface;
@@ -61,7 +67,8 @@ export function switchCourt(id: CourtId, previous?: EnvironmentConfiguration): E
   const venue = isPracticeHall(id) ? 'timber-hall' : isArenaStyle(id) ? arenaVenue(id) : id;
   const outdoor = isOutdoorVenue(venue);
   const sameSetting = previous && isOutdoorVenue(previous.venue) === outdoor;
-  const lighting = isIndoorArenaStyle(id) ? 'indoor-bright' : isArenaStyle(id) ? 'day' : SCENE_DEFINITIONS[venue].defaultLighting;
+  const lighting = isIndoorArenaStyle(id) ? 'indoor-bright' : id === 'pacific-arena' ? 'night'
+    : isArenaStyle(id) ? 'day' : SCENE_DEFINITIONS[venue].defaultLighting;
   const { hardCourtStyle: _style, arenaStyle: _arena, ...rest } = previous ?? { ...DEFAULT_ENVIRONMENT, audience: 'empty' };
   return {
     ...rest,

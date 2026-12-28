@@ -33,12 +33,12 @@ export function palm(trim: VenueTrim, compact: boolean, x: number, z: number, y:
 /** Low-poly street trees in the same static draw as the paved approaches.
  * The silhouettes remain irregular when viewed along a straight path. */
 export function treeRow(trim: VenueTrim, compact: boolean, x: number, z: number,
-  dx: number, dz: number, count: number) {
+  dx: number, dz: number, count: number, scale = 1) {
   const facets = compact ? 5 : 7;
   for (let i = 0; i < count; i++) {
     const a = i * 2.4 + x - z;
     const u = x + i * dx, v = z + i * dz;
-    const h = 5.1 + .84 * Math.cos(a), r = h * .36;
+    const h = (5.1 + .84 * Math.cos(a)) * scale, r = h * .36;
     trim.block(u, .91, v, .27, 2.8, .28, 0x584d3d);
     const edge = (j: number, radius: number, y: number): Point => {
       const t = a + j * 2 * Math.PI / facets;
@@ -52,5 +52,26 @@ export function treeRow(trim: VenueTrim, compact: boolean, x: number, z: number,
       trim.sheet(lower(j), middle(j), middle(j + 1), lower(j + 1), 0x435e46, leaf);
       trim.sheet(middle(j), top(j), top(j + 1), middle(j + 1), leaf, 0x435e46);
     }
+  }
+}
+
+/** Training courts just beyond the club gates. At this distance only
+ * the painted boundaries, opaque windscreens and net tape read. */
+export function clubCourts(trim: VenueTrim, x: number, z: number, rows: number, clay: number, fence: number) {
+  trim.block(x, -.29, z, 19.6 * rows + 1.1, .33, 37.25, clay);
+  for (const s of [-1, 1]) {
+    trim.block(x, 1.07, z + 18.51 * s, 19.6 * rows + 1.17, 2.41, .13, fence);
+    trim.block(x + (9.8 * rows + .5) * s, .57, z, .13, 1.4, 37.15, fence);
+  }
+  for (let i = 0; i < rows; i++) {
+    const u = x + (i + .5 - rows / 2) * 19.6;
+    for (const s of [-1, 1]) {
+      for (const d of [4.115, 5.485]) trim.block(u + s * d, -.054, z, .102, .02, 23.77, 0xeadacc);
+      trim.block(u, -.059, z + 11.885 * s, 11.03, .03, .131, 0xeadacc);
+      trim.block(u, -.06, z + 6.4 * s, 8.23, .03, .114, 0xeadacc);
+    }
+    trim.block(u, -.05, z, .102, .025, 12.8, 0xeadacc);
+    trim.block(u, .35, z, 12.79, 1, .125, fence);
+    trim.block(u, .86, z, 12.81, .069, .14, 0xe9e8de);
   }
 }

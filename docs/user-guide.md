@@ -1193,8 +1193,12 @@ reading. The [indoor courts](images/indoor-courts.jpg) use hall lighting.
 Tour courts include indoor finals halls, a desert arena, riverside stands,
 a petal roof, a coastal terrace, a forum, a steel-roof clay court, two eras
 of the Miami tournament, indoor galleries, two alternating Canadian stops,
-a diamond-shaped roof and two Gulf hard courts. These are stylized venues.
-The event and year determine the default, with a surface-based fallback.
+a diamond-shaped roof and two Gulf hard courts. Further settings cover
+Sydney under the roof, the halls in Vienna and Rotterdam, Acapulco’s former
+hard court, Barcelona’s club grounds and Hamburg’s cable canopy. These are
+stylized venues. Match study uses the event and year to suggest a court.
+For events that move between cities, the round can matter too. You can
+override the suggestion. Other matches use a court with a similar surface.
 
 Two indoor practice halls are available in practice setup, drills, the editor
 and Match Replay. You can save the venue with your practice session.

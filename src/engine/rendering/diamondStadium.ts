@@ -20,26 +20,6 @@ export function diamondBank(sx: number, sz: number): Point {
   return [23.42 * sx, 28.61, 16.24 * sz];
 }
 
-/** Different colours above and below the gallery, while retaining
- * the four existing seat moulds and their shared compact shaders. */
-export function tintDiamondSeats(mesh: THREE.InstancedMesh, color: number) {
-  if (!(mesh.material instanceof THREE.MeshStandardMaterial)) return;
-  const palette = [0x649cb1, 0x4385a4, 0x5b99a9, 0x3784a6];
-  const shade = Number(mesh.material.name.slice(-1)) - 1;
-  const bottom = new THREE.Color(shade === 3 ? 0x6c252b : color);
-  const top = new THREE.Color(palette[shade]);
-  const matrix = new THREE.Matrix4(), p = new THREE.Vector3();
-  mesh.material.color.setHex(0xffffff);
-  mesh.updateWorldMatrix(true, false);
-  for (let i = 0; i < mesh.count; i++) {
-    mesh.getMatrixAt(i, matrix);
-    const y = p.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld).y;
-    mesh.setColorAt(i, y < bowl.tiers[1].base ? bottom : top);
-  }
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  mesh.userData.seatColourByDeck = true;
-}
-
 // Sample the sixteen frame ends at their physical joints. Interpolate
 // along each chord so the glazed facade, columns and roof share a seam.
 function outer(i: number, h: number, setback = 0): Point {

@@ -108,7 +108,7 @@ flight and court-end camera are generated locally.
 
 ## Venues and audience
 
-The seventeen touring styles are original procedural variations on the base
+The touring styles are original procedural variations on the base
 geometry. Their distinct stands, canopies, foreground vegetation, galleries,
 lights and backdrops are built at runtime. Proportions are approximate.
 The designs use no licensed tournament artwork, sponsor graphics or venue scans.
@@ -116,6 +116,14 @@ Architectural references include the [Toronto stands](https://canada.constructco
 [Montréal stadium](https://provencherroy.ca/en/projects/stade-iga),
 [Beijing roof](https://cadg.com.cn/en/works/653/) and
 [Doha grounds](https://visitqatar.com/intl-en/things-to-do/adventure-sports/sports-venues/khalifa-international-tennis-and-squash-complex).
+
+Additional references include [Sydney’s roof and stands](https://www.arup.com/en-us/projects/ken-rosewall-arena-sydney/),
+[Vienna’s Hall D](https://www.stadthalle.com/en-gb/rental/hall-d),
+[Rotterdam’s arena seating](https://portal.ahoy.nl/files/files/rotterdam_ahoy_venueguide-arena-en.pdf#page=9),
+[the former Acapulco stadium](https://www.indoinnovations.com/images/Partner-Brands/Euro-Seating/Stadium_2018.pdf#page=13),
+[Barcelona’s club grounds](https://www.rctb1899.es/sites/default/files/noticia/adjunt/carta-socios-venta-entradas-godo-2026_esp-1.pdf#page=3)
+and [Hamburg’s cable canopy](https://www.wernersobek.com/projects/rothenbaum-stadium/).
+Each scene uses custom meshes. References are linked for context only.
 
 Practice Hall 1 adapts the project's original comparison-render scene.
 `src/engine/rendering/parisHall.ts` builds the curtain folds, overhead structure,
