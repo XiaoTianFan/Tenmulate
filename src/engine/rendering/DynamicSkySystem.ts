@@ -18,6 +18,11 @@ const indoorWash = {
   'riverbank-arena': { fog: 0x809ab4, distance: 166, upper: 0xe6e9f3, lower: 0xa39da6 },
   'steppe-indoor': { fog: 0x101226, distance: 104, upper: 0xb8c2ee, lower: 0x868592 },
   'arch-indoor': { fog: 0x03081a, distance: 112, upper: 0x7193cb, lower: 0x545163 },
+  'nordic-indoor': { fog: 0x19221b, distance: 113, upper: 0xfff3dd, lower: 0x857b60 },
+  'nordic-charcoal': { fog: 0x19221b, distance: 113, upper: 0xfff3dd, lower: 0x857b60 },
+  'bluff-indoor': { fog: 0x1e2f3a, distance: 123, upper: 0xe8edf8, lower: 0x918d83 },
+  'valley-indoor': { fog: 0x09141c, distance: 113, upper: 0x7196ab, lower: 0x474039 },
+  'pavilion-indoor': { fog: 0x12121c, distance: 105, upper: 0xb2b8ce, lower: 0x735843 },
 } satisfies Record<IndoorArenaStyle, { fog: number; distance: number; upper: number; lower: number }>;
 
 export class DynamicSkySystem {

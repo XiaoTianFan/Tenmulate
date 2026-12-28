@@ -14,6 +14,7 @@ function cover(venue: VenueId, x: number, y: number, z: number, style?: ArenaSty
   // rows below the balcony see sustained shade from their own stand.
   if (style === 'maple-arena' || style === 'park-arena') return y > 14 && y < 14.3 ? .71 : 0;
   if (style === 'dune-arena' || style === 'pacific-arena' || style === 'capital-hard'
+    || style === 'adriatic-clay' || style === 'bavarian-clay' || style === 'pacific-bowl'
     || style === 'metropolitan-open' || style === 'club-grass' || style === 'hill-grass') return 0;
   if (style === 'lagoon-arena') {
     // The strip of white shade covers one 105° sector of the round bowl.

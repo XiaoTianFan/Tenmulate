@@ -16,8 +16,12 @@ export type StandStyle = keyof typeof standsProfile;
 export type UpperDeck = Readonly<{ style: StandStyle; seats: readonly SeatPlacement[] }>;
 export type Band = (trim: VenueTrim, depth: number, y: number, w: number, h: number, color: number) => void;
 
-export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | 'oasis-arena' | 'riverbank-arena' | 'steppe-indoor' {
-  return style === 'oasis-arena' || style === 'riverbank-arena' || style === 'steppe-indoor' || hasUpperDeck(style);
+type SingleTier = 'oasis-arena' | 'riverbank-arena' | 'steppe-indoor' | 'nordic-indoor' | 'nordic-charcoal'
+  | 'bluff-indoor' | 'bavarian-clay' | 'adriatic-clay';
+export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | SingleTier {
+  return style === 'oasis-arena' || style === 'riverbank-arena' || style === 'steppe-indoor'
+    || style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
+    || style === 'bavarian-clay' || style === 'adriatic-clay' || hasUpperDeck(style);
 }
 
 export function hasUpperDeck(style?: ArenaStyle): style is StandStyle {
@@ -128,12 +132,13 @@ function promenade(trim: VenueTrim, style: StandStyle) {
 export function stands(style: StandStyle): StandFrame[] {
   // On the newer courts the stair stringers meet at the actual corners
   // of the gallery. The London pavilion takes the place of the west tier.
-  const bays = style === 'metropolitan-open' || style === 'metropolitan-hard'
+  const bays = style === 'metropolitan-open' || style === 'metropolitan-hard' || style === 'valley-indoor'
     ? [[3, 21], [2, 20], [2, 17]]
-    : (style === 'capital-hard' || style === 'bay-stadium' || style === 'bay-blue' || style === 'arch-indoor')
+    : (style === 'capital-hard' || style === 'bay-stadium' || style === 'bay-blue' || style === 'arch-indoor'
+      || style === 'pavilion-indoor')
       ? [[4, 18], [3, 15], [2, 18]]
     : style === 'lagoon-arena' || style === 'lotus-stadium' ? [[4, 16], [2, 20], [2, 20]]
-    : style === 'iberian-indoor' ? [[5, 17], [4, 13], [2, 14]]
+    : style === 'iberian-indoor' || style === 'pacific-bowl' ? [[5, 17], [4, 13], [2, 14]]
     : style === 'westphalia-grass' ? [[4, 17], [2, 18], [1, 22]]
     : style === 'hill-grass' ? [[5, 16], [2, 21], [1, 16]]
     : style === 'club-grass' ? [[5, 15], [3, 15], [1, 16]] : undefined;
@@ -141,6 +146,7 @@ export function stands(style: StandStyle): StandFrame[] {
     return galleryFrames(style)
       .filter(({ at, side, end }) => style !== 'club-grass' || end || side && at(0, 0)[0] > 0)
       .filter(({ at, side, end }) => style !== 'hill-grass' || side || end && at(0, 0)[2] < 0)
+      .filter(({ at, side }) => style !== 'pavilion-indoor' || !side || at(0, 0)[0] < 0)
       .map(frame => {
         const [sections, count] = bays[frame.side ? 0 : frame.end ? 1 : 2];
         return { ...frame, span: frame.span - 1.24, bays: sections, count, splayed: true };
@@ -191,6 +197,9 @@ export const standsProfile = {
   'bay-blue': bay,
   'lotus-stadium': { x: 35, z: 44, cut: 20.5, rows: 14, base: 14.65, rise: .58, tread: .8, inset: .72, fascia: 0x627181, deck: 0xc0c4c4 },
   'arch-indoor': { x: 36, z: 45, cut: 17, rows: 18, base: 19.85, rise: .59, tread: .82, inset: 2.31, fascia: 0x152041, deck: 0x243252 },
+  'pavilion-indoor': { x: 35, z: 44, cut: 18, rows: 16, base: 15.9, rise: .57, tread: .82, inset: 1.5, fascia: 0x593225, deck: 0x655646 },
+  'valley-indoor': { x: 36, z: 45, cut: 22.5, rows: 18, base: 18.8, rise: .62, tread: .82, inset: 2.05, fascia: 0x234454, deck: 0x738286 },
+  'pacific-bowl': { x: 35, z: 44, cut: 14, rows: 16, base: 16.7, rise: .59, tread: .82, inset: 1.35, fascia: 0x203a6d, deck: 0xc1c1ba },
 };
 
 function terrace(batch: VenueTrim, frame: StandFrame, style: StandStyle, compact: boolean, seats: SeatPlacement[]) {

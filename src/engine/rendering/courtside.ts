@@ -45,6 +45,12 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'riverbank-arena') return { ...hard, paint: 0x15468a, trim: 0x3079d0, cushion: 0x192639 };
   if (arenaStyle === 'steppe-indoor') return { ...hard, paint: 0x162657, trim: 0xb4d1ee, cushion: 0x29336e };
   if (arenaStyle === 'arch-indoor') return { ...hard, paint: 0x0e191e, trim: 0x2b8471, cushion: 0x1e2c31 };
+  if (arenaStyle === 'nordic-indoor' || arenaStyle === 'nordic-charcoal')
+    return { ...hard, paint: 0x12392a, trim: 0x79bfab, cushion: 0x785333 };
+  if (arenaStyle === 'pavilion-indoor') return { ...hard, paint: 0x234481, trim: 0x9acfe2, cushion: 0x373677 };
+  if (arenaStyle === 'valley-indoor') return { ...hard, paint: 0x142b47, trim: 0x5da3ad, cushion: 0x1a3f45 };
+  if (arenaStyle === 'bluff-indoor') return { ...hard, paint: 0x233762, trim: 0xb7d0de, cushion: 0x384676 };
+  if (arenaStyle === 'pacific-bowl') return { ...hard, paint: 0xe0e4ea, trim: 0x294986, cushion: 0x1f337a };
   if (arenaStyle === 'lagoon-arena') return { ...hard, paint: 0x177949, trim: 0xe9f3d9, cushion: 0x286958 };
   if (arenaStyle === 'bay-stadium') return { ...hard, paint: 0x9c2731, trim: 0xe6dfd3, cushion: 0x602734 };
   if (arenaStyle === 'bay-blue') return { ...hard, paint: 0x1a469b, trim: 0xe3edfb, cushion: 0x26558e };
@@ -54,6 +60,8 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'metal-clay') return { ...clay, paint: 0x28323b, trim: 0xe8e9df, cushion: 0x2479a2 };
   if (arenaStyle === 'blue-clay') return { ...clay, paint: 0x314578, trim: 0xf2f0e6, cushion: 0xdbb738 };
   if (arenaStyle === 'garden-clay') return { ...clay, paint: 0x1b345d, trim: 0x658aaa, cushion: 0x335789 };
+  if (arenaStyle === 'bavarian-clay') return { ...clay, paint: 0x172954, trim: 0xe4e2dc, cushion: 0x334479 };
+  if (arenaStyle === 'adriatic-clay') return { ...clay, paint: 0xe4e8ed, trim: 0x1c5eb7, cushion: 0x326eac };
   if (arenaStyle === 'canopy-clay') return { ...clay, paint: 0xe8e6dd, trim: 0xa73836, cushion: 0x192943 };
   switch (venue) {
     case 'hard-open-arena': return hard;

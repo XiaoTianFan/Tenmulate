@@ -3,6 +3,8 @@ import { isIndoorArenaStyle, type ArenaStyle, type VenueId } from '../../domain/
 export function suspendedBoards(style: ArenaStyle) {
   return style !== 'vienna-indoor' && style !== 'rotterdam-indoor' && style !== 'iberian-indoor'
     && style !== 'riverbank-arena' && style !== 'steppe-indoor' && style !== 'arch-indoor'
+    && style !== 'bluff-indoor' && style !== 'nordic-indoor' && style !== 'nordic-charcoal'
+    && style !== 'pavilion-indoor' && style !== 'valley-indoor'
     && (isIndoorArenaStyle(style) || style === 'petal-stadium');
 }
 
@@ -38,6 +40,7 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
   'diamond-stadium': [44, 52, 0, 29],
   'dune-arena': [38, 56, 0, 21],
   'pacific-arena': [44, 60, 0, 25],
+  'pacific-bowl': [54, 68, 0, 30],
   'metropolitan-open': [56, 74, 0, 35],
   'metropolitan-hard': [72, 72, 0, 42],
   'capital-hard': [48, 64, 0, 23],
@@ -50,6 +53,8 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
   'metal-clay': [44, 66, 0, 26],
   'blue-clay': [44, 66, 0, 26],
   'garden-clay': [42, 60, 0, 22],
+  'bavarian-clay': [48, 66, 0, 23],
+  'adriatic-clay': [50, 68, 0, 24],
   'canopy-clay': [34, 44, 0, 24],
   'grass-center-court': [57.6, 64.4, 0, 19.8],
   // The canopy trims 7.2 m off each corner of the central opening.

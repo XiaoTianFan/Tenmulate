@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { isClayArenaStyle, isGrassArenaStyle, type ArenaStyle, type VenueId } from '../../domain/environment';
 import { VenueTrim, type Point } from './venueTrim';
 import { suspendedBoards } from './venueSections';
+import { pacificSign } from './pacificBowl';
 import { cornerBoard, cornerFrame, standsProfile, usesLowerDeck } from './upperDeck';
 
 const label = /^Section_(\d\d)$/;
@@ -44,6 +45,14 @@ const circuitSigns = {
   'riverbank-arena': ['RIVERBANK', '#101931', '#1e3254', '#76b2e7'],
   'steppe-indoor': ['STEPPE HALL', '#101852', '#28487e', '#66b2d0'],
   'arch-indoor': ['ARCH ARENA', '#081716', '#10332b', '#74c3b7'],
+  'nordic-indoor': ['NORDIC HALL', '#0c3226', '#126047', '#9ee9ce'],
+  'nordic-charcoal': ['NORDIC HALL', '#102d22', '#255337', '#a2ecd3'],
+  'valley-indoor': ['VALLEY ARENA', '#14273c', '#245875', '#71c4bf'],
+  'pavilion-indoor': ['PAVILION HALL', '#21336e', '#394d94', '#bfddff'],
+  'bluff-indoor': ['BLUFF CLUB', '#11264a', '#243a62', '#87bbe9'],
+  'pacific-bowl': ['PACIFIC BOWL', '#101d62', '#294594', '#c3d9f8'],
+  'adriatic-clay': ['ADRIATIC BAY', '#103a7c', '#1469ba', '#80deed'],
+  'bavarian-clay': ['BAVARIAN PARK', '#151e45', '#283667', '#ccdeed'],
   'lagoon-arena': ['LAGOON ARENA', '#04662e', '#0d984c', '#ccdc33'],
   'bay-stadium': ['BAY STADIUM', '#aa2331', '#ba3537', '#f8bb80'],
   'bay-blue': ['BAY STADIUM', '#124a9c', '#2073ba', '#a2c2ef'],
@@ -86,6 +95,14 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'riverbank-arena': (x, i) => 494 - i * 6 - 41 * Math.sin(x * Math.PI / 256 + .16 * i) ** 2,
   'steppe-indoor': (x, i) => 467 + 7 * i + 14 * Math.cos(x / 14 + i * .62),
   'arch-indoor': (x, i) => 501 - i * 7 - 48 * Math.sin(x * Math.PI / 128) ** 4,
+  'nordic-indoor': (x, i) => 475 + 7 * i - 32 * Math.cos(x / 47 + .08 * i) ** 2,
+  'nordic-charcoal': (x, i) => 475 + 7 * i - 32 * Math.cos(x / 47 + .08 * i) ** 2,
+  'valley-indoor': (x, i) => 450 + 8 * i + 22 * Math.abs(Math.sin(x / 24 + .22 * i)),
+  'pavilion-indoor': (x, i) => 503 - 6 * i - 35 * Math.abs(Math.sin(x * Math.PI / 80 + .09 * i)),
+  'bluff-indoor': (x, i) => 458 + 8 * i + 15 * Math.cos(.034 * x + .4 * i),
+  'pacific-bowl': (x, i) => 490 - 7 * i - 20 * Math.sin(x / 56) - 8 * Math.cos(x / 17 + .41 * i),
+  'adriatic-clay': (x, i) => 452 + 6 * i + 22 * Math.sin(x / 23 + Math.sin(x / 67 + .27 * i)),
+  'bavarian-clay': (x, i) => 497 - i * 8 - 28 * Math.abs(x / 40 - Math.round(x / 80) * 2),
   'lagoon-arena': (x, i) => 480 + i * 5 - 34 * Math.cos(x / 48 + .26 * i) + 8 * Math.cos(x / 23),
   'bay-stadium': (x, i) => 502 - i * 7 - 46 * (1 - ((x % 256 - 128) / 128) ** 2),
   'bay-blue': (x, i) => 493 - i * 8 - 31 * Math.cos(x / 40 + i * .19),
@@ -97,6 +114,9 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
 const endBoards = {
   'riverbank-arena': [13.98, 40.85, 6.76],
   'steppe-indoor': [15.47, 43.29, 8.94],
+  'nordic-indoor': [16.15, 43.9, 7.16],
+  'nordic-charcoal': [16.15, 43.9, 7.16],
+  'pavilion-indoor': [27.6, 59.4, 9.5],
   'lagoon-arena': [24.37, 55.59, 8.56],
   'bay-stadium': [25.36, 56.12, 10.24],
   'bay-blue': [25.36, 56.12, 10.24],
@@ -326,6 +346,10 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       trim.beam(at(-1.34, .78), at(1.34, .78), .30, 1.22, frame, true);
       for (const s of [-1, 1]) trim.beam(at(s, 0), at(s, .18), .32, .11, frame);
       fixed.add(at(0, .78, .164), [-d, 0, d], 2.51, 1.06, -1, pixels);
+      if (style === 'adriatic-clay' || style === 'bavarian-clay') {
+        fixed.add([0, 14.55, k * 42.1], [-k, 0, 0], 6.37, 2.71, -1, pixels);
+        continue;
+      }
       if (style === 'garden-clay') {
         // The glass press cabins sit directly on the rear walk.
         fixed.add([0, 16.68, k * 43.74], [-k, 0, 0], 6.43, 2.74, -1, pixels);
@@ -379,6 +403,12 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         hanging.add([0, 20.38, k * 42.31], [-k, 0, 0], 13.5, 5.76, -1, pixels);
         continue;
       }
+      if (style === 'valley-indoor' || style === 'bluff-indoor') {
+        const [h, d, w] = style === 'valley-indoor' ? [24.72, 5.03, 9.15] : [17.9, 3.06, 5.47];
+        hanging.add([0, h, k * d], [k, 0, 0], w, w * .426, -1, pixels);
+        hanging.add([k * d, h, 0], [0, 0, -k], w, w * .426, -1, pixels);
+        continue;
+      }
       if (style === 'rotterdam-indoor') {
         // One rendering pass for all four faces of the centre-hung cube.
         hanging.add([0, 19.72, k * 4.12], [k, 0, 0], 7.83, 3.34, -1, pixels);
@@ -391,6 +421,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         continue;
       }
       if (style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'bay-stadium'
+        || style === 'nordic-charcoal' || style === 'nordic-indoor' || style === 'pavilion-indoor'
         || style === 'bay-blue' || style === 'lagoon-arena' || style === 'lotus-stadium') {
         const [h, z, w] = endBoards[style];
         fixed.add([0, h, k * z], [-k, 0, 0], w, w * .426, -1, pixels);
@@ -398,6 +429,11 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       }
       if (style === 'pacific-arena') {
         fixed.add([0, 25, k * 55.87], [-k, 0, 0], 7.55, 3.22, -1, pixels);
+        continue;
+      }
+      if (style === 'pacific-bowl') {
+        const t = k * Math.SQRT1_2;
+        fixed.add(pacificSign(k)(0, 28.76), [-t, 0, t], 9.68, 4.13, -1, pixels);
         continue;
       }
       if (style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || style === 'iberian-indoor') {
