@@ -1,4 +1,4 @@
-import type { PracticeHall } from '../../domain/environment';
+import type { ArenaStyle, PracticeHall } from '../../domain/environment';
 import { installAirHall } from './airHall';
 import { installParisHall } from './parisHall';
 import { venueHardCourtColors, type HardCourtColors } from '../../domain/hardCourtColors';
@@ -13,6 +13,7 @@ import { dressCourtFixtures } from './courtFixtures';
 import { aimVenueFixture } from './venueLighting';
 import { detailArchitecture } from './venueArchitecture';
 import { bowls } from './venueSections';
+import { usesLowerDeck, type UpperDeck } from './upperDeck';
 import { FixtureUniforms } from './venueLuminaires';
 
 export const AUTHORED_VENUES = {
@@ -137,13 +138,20 @@ export class VenueAssetManager {
   renderedVariant: VenueVariant | null = null;
   private readyState: VenueAssetState | null = null;
   audienceManifest: AudienceManifest | undefined;
+  upperDeck: UpperDeck | undefined;
+  // Keep the registered lower rows and replace upper spectator positions
+  // only when a custom upper gallery replaces the physical stand.
+  get audienceCeiling() {
+    return this.arenaStyle === 'coastal-clay' || usesLowerDeck(this.arenaStyle)
+      ? bowls[this.venueId]?.tiers[1].base : undefined;
+  }
 
   /** The committed model remains drawable while a quality replacement loads. */
   get hasAsset(): boolean { return this.asset !== null; }
 
   constructor(private readonly changed: () => void, readonly venueId: AuthoredVenueId = 'hard-open-arena',
-    private readonly hall?: PracticeHall) {
-    this.group.name = this.hall === 'paris' ? 'paris-practice' : this.hall ?? `blender-${venueId}`;
+    private readonly hall?: PracticeHall, private readonly arenaStyle?: ArenaStyle) {
+    this.group.name = this.hall === 'paris' ? 'paris-practice' : this.hall ?? this.arenaStyle ?? `blender-${venueId}`;
     this.group.visible = false;
   }
 
@@ -204,11 +212,13 @@ export class VenueAssetManager {
     this.renderedVariant = null;
     this.readyState = null;
     this.audienceManifest = undefined;
+    this.upperDeck = undefined;
     this.roofTransmission = 0;
   }
 
   applySurface(surface: SurfaceId, bundle: SceneMaterialBundle, wetness: number, colors?: HardCourtColors): void {
     const originalColors = venueHardCourtColors(this.venueId, this.hall);
+    const palette = colors ?? (this.arenaStyle ? venueHardCourtColors(this.venueId, undefined, this.arenaStyle) : undefined);
     for (const [mesh, original] of this.surfaces) {
       const nativeSurface = surface === AUTHORED_VENUES[this.venueId].surface;
       mesh.material = nativeSurface ? original
@@ -217,7 +227,7 @@ export class VenueAssetManager {
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         if (!(material instanceof THREE.MeshStandardMaterial)) continue;
         if (nativeSurface) material.roughness = THREE.MathUtils.lerp(surface === 'clay' ? .98 : .9, surface === 'clay' ? .72 : .4, wetness);
-        if (surface === 'hard') setHardCourtPigment(material, originalColors[role], colors?.[role]);
+        if (surface === 'hard') setHardCourtPigment(material, originalColors[role], palette?.[role]);
       }
     }
   }
@@ -315,7 +325,7 @@ export class VenueAssetManager {
         // Dense roof fabric participates in the architectural shadow pass.
         // Excluding it leaves high-contrast truss stripes across the playing area.
         // Derive shade from the authored fabric before changing the view.
-        if (object.userData.roofMembrane === true) {
+        if (!this.arenaStyle && object.userData.roofMembrane === true) {
           object.castShadow = true;
           // Compact exports drop KHR_materials_transmission to avoid a
           // second scene render. Keep the same diffuse shade on the court.
@@ -339,12 +349,13 @@ export class VenueAssetManager {
         }
       });
       installFilteredNet(parsed);
+      let upperDeck: UpperDeck | undefined;
       if (this.hall) preparePracticeCourt(parsed);
       if (this.hall === 'paris') installParisHall(parsed, variant === 'performance');
       else if (this.hall === 'air-hall') installAirHall(parsed, variant === 'performance', this.luminaires);
       else {
-        dressCourtFixtures(parsed, this.venueId);
-        detailArchitecture(parsed, this.venueId, variant === 'performance', this.luminaires);
+        dressCourtFixtures(parsed, this.venueId, this.arenaStyle);
+        upperDeck = detailArchitecture(parsed, this.venueId, variant === 'performance', this.luminaires, this.arenaStyle);
       }
       const fixtures: THREE.Object3D[] = [];
       parsed.traverse(object => { if (object.userData.role === 'venue-light') fixtures.push(object); });
@@ -370,6 +381,7 @@ export class VenueAssetManager {
       this.setRoofRefraction(this.roofRefraction);
       for (const [mesh, material] of surfaces) this.surfaces.set(mesh, material);
       this.audienceManifest = this.hall ? undefined : catalog.audience;
+      this.upperDeck = upperDeck;
       this.setRoofVisible(this.roofVisible);
       this.group.add(parsed);
       // The arena has fixed court registration. Camera movement, fixture

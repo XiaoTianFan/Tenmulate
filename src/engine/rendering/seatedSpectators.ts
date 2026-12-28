@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AudienceOccupancy, VenueId } from '../../domain/environment';
+import type { ArenaStyle, AudienceOccupancy, VenueId } from '../../domain/environment';
 import { roofOpenings } from './venueSections';
 
 export type SeatPlacement = readonly [number, number, number, number];
@@ -7,8 +7,12 @@ export const seatCoordinateLimit = 150;
 
 // Angular obstruction of the sky towards the nearest soffit. Evaluate
 // at seated head height once, including the offset clay roof opening.
-function cover(venue: VenueId, x: number, y: number, z: number) {
-  const opening = roofOpenings[venue];
+function cover(venue: VenueId, x: number, y: number, z: number, style?: ArenaStyle) {
+  // Open bleachers have no overhanging canopy. Only the two low gallery
+  // rows below the balcony see sustained shade from their own stand.
+  if (style === 'maple-arena' || style === 'park-arena') return y > 14 && y < 14.3 ? .71 : 0;
+  if (style === 'dune-arena') return 0;
+  const opening = roofOpenings[style === 'diamond-stadium' ? style : venue];
   if (!opening) return 0;
   const [width, depth, centre, height] = opening;
   const overhang = Math.max(Math.abs(x) - width * .5, Math.abs(z - centre) - depth * .5);
@@ -149,7 +153,7 @@ function seatedGeometry(distant: boolean): THREE.BufferGeometry {
 }
 
 export function spectatorSection(venue: VenueId, material: THREE.Material, seats: readonly SeatPlacement[],
-  poses: Uint8Array, indices: readonly number[], distant: boolean): THREE.InstancedMesh {
+  poses: Uint8Array, indices: readonly number[], distant: boolean, arenaStyle?: ArenaStyle): THREE.InstancedMesh {
   const colours = venue === 'hard-open-arena' ? summer : venue === 'grass-center-court' ? garden : terrace;
   const pale = venue === 'clay-sunset-arena';
   const limit = pale ? 10 : 4.2;
@@ -168,7 +172,7 @@ export function spectatorSection(venue: VenueId, material: THREE.Material, seats
   const position = new THREE.Vector3();
   indices.forEach((id, i) => {
     const [x, y, z, yaw] = seats[id]!;
-    shade[i] = 255 * cover(venue, x, y, z);
+    shade[i] = 255 * cover(venue, x, y, z, arenaStyle);
     const rig = frames[poses[id]!]!;
     const h = seatHash(id + 0x30000);
     const style = seatHash(id + 0x40000);

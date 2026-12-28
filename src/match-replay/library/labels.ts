@@ -1,0 +1,78 @@
+import { getLocale } from '../../i18n/locale';
+import { strokes, type Stroke, type Point } from './chart';
+import type { Match } from './catalog';
+
+export const say = (en: string, zh: string) => getLocale() === 'zh-CN' ? zh : en;
+export type Labels = Record<string, [string,string]>;
+export const label = (labels: Labels, value: string) => labels[value] ? say(...labels[value]) : value;
+export const widths: Labels = { W:['Wide','外角'], BW:['Body / wide','追身偏外'], B:['Body','追身'], BC:['Body / T','追身偏内'], C:['T','内角'] };
+export const serveDepths: Labels = { CTL:['Near line','贴线'], NCTL:['Off line','不贴线'] };
+export const returnDepths: Labels = { D:['Deep','深区'], ND:['Not deep','非深区'] };
+export const kinds: Labels = {
+  serve:['Serve','发球'], f:['Forehand','正手'], b:['Backhand','反手'], r:['FH slice','正手切削'], s:['BH slice','反手切削'],
+  v:['FH volley','正手截击'], z:['BH volley','反手截击'], o:['Overhead','高压'], p:['BH overhead','反手高压'],
+  u:['FH drop shot','正手放短'], y:['BH drop shot','反手放短'], l:['FH lob','正手挑高'], m:['BH lob','反手挑高'],
+  h:['FH half volley','正手半截击'], i:['BH half volley','反手半截击'], j:['FH drive volley','正手凌空抽击'],
+  k:['BH drive volley','反手凌空抽击'], t:['Trick shot','非常规击球'], q:['Unknown stroke','击球类型不详'],
+};
+export const types: Labels = {
+  forehand:['All forehands','全部正手'], backhand:['All backhands','全部反手'], slice:['Slices','切削'],
+  volley:['Volleys','截击'], drop:['Drop shots','放短'], lob:['Lobs','挑高'], smash:['Smashes','高压'], ...kinds,
+};
+export const depthBands: Labels = { short:['Service box','发球区内'],mid:['Mid court','中场'],deep:['Deep','底线深区'],long:['Long','出底线'] };
+export const orientations: Labels = { '1':['Left','左侧'],'2':['Centre','中路'],'3':['Right','右侧'] };
+export const directions: Labels = { cross:['Crosscourt','斜线'], line:['Down the line','直线'], centre:['Through centre','中路'] };
+export const serviceKinds: Labels = { Flat:['Flat','平击'],Slice:['Slice','侧旋'],Kick:['Kick','上旋'],Pronated:['Pronated','内旋'] };
+export const results: Labels = {
+  error:['Error · unclassified','失误 · 类型未明'],
+  fhWinner:['Forehand winner','正手制胜分'], bhWinner:['Backhand winner','反手制胜分'], winner:['Winner','制胜分'],
+  ace:['Ace','Ace 球'], unreturned:['Unreturned serve','接发未能回球'], double:['Double fault','双误'],
+  forced:['Forced error','受迫失误'], unforced:['Unforced error','非受迫失误'], gap:['Uncharted','缺失'],
+};
+export const targets: Labels = {
+  '1':['To FH corner (R)','右手球员正手位'], '2':['Middle','中路'], '3':['To BH corner (R)','右手球员反手位'],
+};
+export const serves: Labels = { '4':['Wide','外角'], '5':['Body','追身'], '6':['T','内角'] };
+export const depths: Labels = { '7':['Short','浅区'], '8':['Mid depth','中深区'], '9':['Deep','深区'] };
+export const misses: Labels = {
+  n:['Net','下网'], d:['Long','过长'], w:['Wide','出边线'], x:['Long and wide','边线与底线出界'], g:['Foot fault','脚误'], e:['Unspecified','未知'],
+};
+export const sources: Labels = {
+  clips:['Broadcast excerpts','转播片段'], video:['Has video','有录像来源'], broadcast:['Full broadcast','全场录像'], condensed:['Condensed','精剪'],
+  highlights:['Highlights','集锦'], chart:['Chart only','仅逐拍记录'],
+};
+export const modes: Labels = {
+  matches:['Matches','比赛'], games:['Games','局'], points:['Points','分'], shots:['Shots','拍'],
+};
+export const cueNames: Labels = {
+  frames:['Contact frames','触拍帧对齐'], anchor:['Reviewed clip','已复核片段'], score:['Score aligned','比分对齐'], clock:['Clock estimate','时间推算'],
+};
+export const rounds: Labels = {
+  F:['Final','决赛'], SF:['Semifinal','半决赛'], QF:['Quarterfinal','四分之一决赛'], RR:['Round robin','小组赛'],
+  R16:['Round of 16','十六强'], R32:['Round of 32','三十二强'], R64:['Round of 64','六十四强'], R128:['Round of 128','首轮'], BR:['Bronze match','铜牌赛'],
+};
+export const courts: Labels = { Grass:['Grass','草地'], Clay:['Clay','红土'], Hard:['Hard','硬地'], 'Indoor hard':['Indoor hard','室内硬地'], Carpet:['Carpet','地毯'] };
+export const tournament = (event:string) => getLocale() === 'zh-CN' ? ({
+  Wimbledon:'温网', 'Roland Garros':'法网', 'US Open':'美网', 'Australian Open':'澳网', 'Tour Finals':'年终总决赛',
+  'Indian Wells Masters':'印第安维尔斯', 'Monte Carlo Masters':'蒙特卡洛', 'Rome Masters':'罗马', 'Madrid Masters':'马德里',
+  'Cincinnati Masters':'辛辛那提', 'Shanghai Masters':'上海', 'Miami Masters':'迈阿密', 'Paris Masters':'巴黎大师赛',
+  'Masters Cup':'大师杯', 'Canada Masters':'加拿大', Olympics:'奥运会', 'Davis Cup Finals':'戴维斯杯决赛', 'Laver Cup':'拉沃尔杯',
+} as Record<string,string>)[event] ?? event : event;
+export const eventName = (m: Match) => `${m.key.slice(0,4)} · ${tournament(m.event)} · ${label(rounds,m.round)}${m.excerpt?say(" · Selections"," · 选分"):""}`;
+export const fmt = (n: number) => n.toLocaleString('en-US');
+export const quantity = (value: number, unit: keyof typeof modes) => say(
+  fmt(value) + ' ' + (value === 1 ? ({ matches:'match', points:'point', games:'game', shots:'shot' } as Record<string,string>)[unit] : unit),
+  fmt(value) + (unit === 'matches' ? ' 场比赛' : ' ' + modes[unit][1]));
+export function endLabel(p: Point) {
+  if (p.end !== 'winner') return label(results,p.end);
+  const s = strokes(p).at(-1)!;
+  if (s.kind==='q') return label(results,p.end);
+  const type = label(kinds,s.kind);
+  return say(type + ' winner', type + '制胜分');
+}
+export function strokeLabel(p: Point, s: Stroke) {
+  const a = label(kinds,s.kind);
+  if (s.i === p.length - 1) return p.end === 'winner' || !s.i ? endLabel(p)
+    : [a, label(misses,s.miss) || label(results,p.end)].join(' · ');
+  return [a, label(s.i ? targets : serves,s.target), label(depths,s.depth), s.approach && say('Approach','上网')].filter(Boolean).join(' · ');
+}

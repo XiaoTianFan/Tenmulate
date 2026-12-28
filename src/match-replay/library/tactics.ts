@@ -1,0 +1,76 @@
+import type { Catalog } from './catalog';
+import { gameNumber, strokes, videoUrl } from './chart';
+import { pointId, type Found } from './search';
+
+type PatternRow = {
+  kind:string; target:string; reply:string; count:number; total:number;
+  won:number; first:[number,number]; lastPoint:number; matches:Set<number>;
+};
+function scorecard(id:number) {
+  return { id,total:0, won:0, served:0,hold:0,returning:0,converted:0,pressure:0,saved:0,attacking:0,
+    errors:0, examples:0, examplesWon:0, hits:0, patterns:new Map<string,PatternRow>() };
+}
+// A player may hit several qualifying shots in a point. Win rates and counts
+// of shots therefore have different denominators. Parse each point only once.
+export function summarize(rows: Found[]) {
+  const totals=new Map<number,ReturnType<typeof scorecard>>();
+  for (const [r,{p,hits}] of rows.entries()) {
+    const {a,b}=p.chart.m;
+    const ss=strokes(p);
+    const seen=new Set<number>();
+    for (const id of [a,b]) {
+      const line=totals.get(id)??scorecard(id);
+      const win=Number(p.winner===id);
+      line.total++; line.won+=win;
+      if (id===p.server) {
+        line.served++;line.hold+=win;
+        if(p.pressure==='break'){line.pressure++; line.saved+=win;}
+      } else {line.returning++;line.converted+=win;}
+      if (win && (p.end==='winner'||p.end==='ace')) line.attacking++;
+      if (!win && (p.end==='unforced'||p.end==='double')) line.errors++;
+      totals.set(id,line);
+    }
+    let j=0;
+    for (const s of ss) {
+      if(hits && s.i!==hits[j]) continue;
+      j++;
+      const line=totals.get(s.actor)!;
+      const win=Number(p.winner===s.actor);
+      line.hits++;
+      if(!seen.has(s.actor)){line.examples++;line.examplesWon+=win;seen.add(s.actor);}
+      const next=ss[s.i+1];
+      const reply=next ? next.kind : '';
+      const k=s.kind+':'+s.target+':'+reply;
+      const e:PatternRow=line.patterns.get(k)??{kind:s.kind,target:s.target,reply,count:0,
+        total:0,won:0,first:[r,s.i],lastPoint:-1,matches:new Set()};
+      e.count++;
+      if(e.lastPoint!==r){e.won+=win;e.total++;e.lastPoint=r;e.matches.add(p.chart.i);}
+      line.patterns.set(k,e);
+    }
+  }
+  return [...totals.values()].map(({patterns,...line})=>({...line,
+    top:[...patterns.values()].sort((a,b)=>b.total-a.total || b.count-a.count).slice(0,6),
+  })).sort((a,b)=>b.examples-a.examples || b.total-a.total);
+}
+
+function cell(v:string|number|undefined) {
+  const s=String(v??'');
+  return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';
+}
+// Use compact deep links. The current query can contain dozens of predicates,
+// which would swamp a point list if repeated in every record.
+export function pointList(c:Catalog, rows:Found[], url:string) {
+  const header=['edition','match','set','game','point','score_before_server_first','server','winner','finish',
+    'shots_including_serve','matching_shots_1_based','sequence','source','source_from_s','source_to_s',
+    'method','watch','charted_by','credit','license'];
+  const lines=[header.join(',')];
+  for (const {p,hits,alternate} of rows) {
+    const m=p.chart.m, cue=alternate?p.row[12]:p.row[6];
+    const link=url+'?study=1&match='+m.key+'&pane=points&point='+pointId(p)+(hits?'&hit='+(hits[0]+1):'');
+    lines.push([c.edition,m.key,p.game[0],gameNumber(p.game),p.n,p.row[2].replace('-', ' – '),
+      c.players[p.server],c.players[p.winner],p.end,p.length,hits?.map(i=>i+1).join(' ')??'all',p.row[4],
+      cue?videoUrl(m,cue):'',cue?cue[0]/100:'',cue?cue[1]/100:'',cue?.[2],link,m.by,
+      'Tennis Abstract / Match Charting Project & sources at https://tenmulate-study-data.vercel.app/',c.sources.license].map(cell).join(','));
+  }
+  return '\uFEFF'+lines.join('\r\n')+'\r\n';
+}

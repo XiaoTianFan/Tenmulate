@@ -62,11 +62,30 @@ export const practiceHalls = ['paris', 'air-hall'] as const;
 export type PracticeHall = typeof practiceHalls[number];
 export const isPracticeHall = (id: unknown): id is PracticeHall => practiceHalls.some(hall => id === hall);
 
+/** Circuit venues reuse a registered playing surface and lower seat map.
+ * The environment venue determines sky, weather, lighting and acoustics. */
+export const clayArenaStyles = ['roman-clay', 'coastal-clay', 'metal-clay'] as const;
+const indoorArenaStyles = ['indoor-finals', 'london-indoor', 'basel-indoor', 'paris-indoor'] as const;
+export const arenaStyles = [
+  ...indoorArenaStyles, 'desert-arena', 'petal-stadium', 'river-arena',
+  'island-arena', 'canopy-arena', 'oasis-arena', 'maple-arena', 'park-arena',
+  'diamond-stadium', 'dune-arena', ...clayArenaStyles,
+] as const;
+export type ClayArenaStyle = typeof clayArenaStyles[number];
+export type IndoorArenaStyle = typeof indoorArenaStyles[number];
+export type ArenaStyle = typeof arenaStyles[number];
+export const isArenaStyle = (id: unknown): id is ArenaStyle => arenaStyles.some(style => id === style);
+export const isIndoorArenaStyle = (id: unknown): id is IndoorArenaStyle => indoorArenaStyles.some(style => id === style);
+export const isClayArenaStyle = (id: unknown): id is ClayArenaStyle => clayArenaStyles.some(style => id === style);
+export const arenaModel = (style: ArenaStyle) => isClayArenaStyle(style) ? 'clay-sunset-arena' : 'hard-open-arena';
+export const arenaVenue = (style: ArenaStyle): VenueId => isIndoorArenaStyle(style) ? 'timber-hall' : arenaModel(style);
+
 export type EnvironmentConfiguration = Readonly<{
   audience: AudienceOccupancy;
   venue: VenueId;
   /** A fabric practice enclosure using the registered indoor hard court. */
   hardCourtStyle?: PracticeHall;
+  arenaStyle?: ArenaStyle;
   /** Optional appearance only. Ignored while the active surface is clay or grass. */
   hardCourtColors?: HardCourtColors;
   lighting: LightingPreset;
@@ -117,7 +136,10 @@ export const normalizeEnvironmentConfiguration = (value: unknown): EnvironmentCo
   const colors = normalizeHardCourtColors(candidate.hardCourtColors);
   const hall = candidate.venue === 'timber-hall' && isPracticeHall(candidate.hardCourtStyle)
     ? candidate.hardCourtStyle : undefined;
+  const style = !hall && isArenaStyle(candidate.arenaStyle) && candidate.venue === arenaVenue(candidate.arenaStyle)
+    ? candidate.arenaStyle : undefined;
   return {
+    ...(style ? { arenaStyle: style } : {}),
     ...(colors ? { hardCourtColors: colors } : {}),
     audience: hall ? 'empty' : normalizeAudienceOccupancy(candidate.audience),
     ...(hall ? { hardCourtStyle: hall } : {}),

@@ -1,0 +1,196 @@
+import { useMemo, useEffect, useRef, type ReactNode } from 'react';
+import { ArrowUpRight, Play, Download, X } from 'lucide-react';
+import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
+import { t } from '../../i18n/locale';
+import { studyOrigin, type Catalog } from './catalog';
+import { movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
+import { suggestedCourt } from './flight';
+import { pointList, summarize } from './tactics';
+import { targets, serves, rounds, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
+import { download, studyFile } from './studyFile';
+import { type Found, type byPair } from './search';
+
+export function Overlay({ children, close }: { children:ReactNode; close:()=>void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  },[]);
+  return <dialog className="tour-overlay" ref={dialog} onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close();}}>
+    <div className="tour-overlay-inner">{children}</div>
+  </dialog>;
+}
+function Title({ title,close }: { title:string;close:()=>void }) {
+  return <header><h2>{title}</h2><button onClick={close} aria-label={say('Close','关闭')}><X/></button></header>;
+}
+const External = ({ href, children }: { href:string;children:ReactNode }) =>
+  <a href={href} target="_blank" rel="noopener noreferrer">{children} <ArrowUpRight size={15}/></a>;
+
+export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }) {
+  const m = p?.chart.m, cue = p?.row[6], total = c.totals;
+  const event = p?.row[8];
+  const video = m && videoUrl(m,cue), movie=m && movieFor(m,cue);
+  const film=p?.row[13], trace=p?.row[9], marks=p?.row[10], service=p?.row[11], alt=p?.row[12];
+  return <div className="tour-panel"><Title title={say('Sources & methods','来源与方法')} close={close}/>
+    <section>
+      {p && m && <>
+        <h3>{eventName(m)}</h3>
+        {m.excerpt && <p>{m.sparse ? say('Only documented examples. Numbers index the selections.',
+          '只收录有依据的片段，序号为选分编号。') : m.constructed==='broadcast' ?
+          say('The score log covers this match. Replay follows the available highlights.',
+            '逐分比分覆盖全场，回放仅包含已核对的集锦片段。') : say('Scores cover the match. Replay is limited to individually documented points, often aces and double faults.',
+          '含逐分比分。仅回放拍数和结果可核实的分，多为 Ace 和双误。')}
+          </p>}
+        <p>{c.players[m.a]} × {c.players[m.b]}<br/>{say('Charted by ','逐拍记录 ')}{m.by} · <External href={recordUrl(m)}>{say('Original record','查看记录')}</External>
+          {m.crossCheck&&<> · <External href={m.crossCheck}>{say('Score check','比分核对')}</External></>}
+        </p>
+        <div className="tour-pairs">
+          <span>{say('Playable points','可回放分数')}</span><strong>{m.sparse ? m.ready : m.ready+' / '+m.points}</strong>
+          <span>{say('Source windows','录像定位')}</span><strong>{m.cues}</strong>
+          <span>{say('Recorded serves with speed','有测速的发球')}</span><strong>{m.speeds}</strong>
+          {!!m.frames && <><span>{say('Timed points','逐帧计时的分')}</span><strong>{m.frames}</strong></>}
+          {!!m.positions && <><span>{say('Points with tracking','有坐标的分')}</span><strong>{m.positions}</strong></>}
+          {m.venue && <><span>{say('Recorded court','记录场地')}</span><strong>{m.venue}</strong></>}
+        </div>
+        {m.constructed==='broadcast' && <p>{say('Video review. Close calls keep their timing without a guessed stroke label. Scores can include points missing from the recording.','转播复核。动作不清时仅保留计时，比分可包含画面剪掉的分。')}</p>}
+        {m.constructed==='broadcast' && m.speedSource==='mph' && <p>
+          {say('Courtside radar · mph converted to km/h. Unchanged readings omitted.','场边测速牌 · 英里/时换算为公里/时。未刷新的读数不计入。')}
+          {!!p.row[5] && <strong> {Math.round(p.row[5]/1.609344)} mph · {p.row[5]} km/h</strong>}
+        </p>}
+        {m.annotation && <p>
+          <External href={c.sources[m.annotation]}>{m.annotation==='lim'?'Gerald Lim · CC0 1.0':'Robert Seidl · CC BY 4.0'}</External><br/>
+          {say('Manually charted broadcast estimates at 0.25 m resolution. ','转播人工标注，按 0.25 米取整。')}
+          {m.annotation==='lim'?say('Contact and landing locations, plus broadcast serve speeds.','击球与落点坐标，测速来自转播。'):
+            say('Player positions, serve locations and approximate intervals. The positions describe stances, not ball contacts.','双方站位、发球落点与估算回击时间。站位和触球点分开记录。')}
+        </p>}
+        {event && <><h3>{say('Tournament record · Point ','赛事记录 · 第 ')}{p.n}{say('',' 分')}</h3>
+          <div className="tour-pairs">
+            {!!p.row[5] && <><span>{say('Serve','发球')}</span><strong>{p.row[5]} km/h</strong></>}
+            {event[0] && <><span>{say('Serve width','发球横向落点')}</span><strong>{label(widths,event[0])}</strong></>}
+            {event[1] && <><span>{say('Serve depth','发球深度')}</span><strong>{label(serveDepths,event[1])}</strong></>}
+            {event[2] && <><span>{say('Return depth','接发落点')}</span><strong>{label(returnDepths,event[2])}</strong></>}
+            {event[3]!=null && <><span>{c.players[m.a]}</span><strong>{event[3].toFixed(1)} m</strong></>}
+            {event[4]!=null && <><span>{c.players[m.b]}</span><strong>{event[4].toFixed(1)} m</strong></>}
+          </div></>}
+        {(trace || marks || service) && <div className="tour-pairs">
+          {service?.[1] && <><span>{say('Serve type','发球类型')}</span><strong>{label(serviceKinds,service[1])}</strong></>}
+          {!!service?.[0] && <><span>{say('Rotation','转速')}</span><strong>{fmt(service[0])} rpm</strong></>}
+          {trace && m.videoFps && <>
+            <span>{say('Source frames','原片帧号')}</span><strong>{trace[0]}–{trace[1]-1} · {+(m.videoFps[0]/m.videoFps[1]).toFixed(2)} fps</strong>
+            <span>{say('Contact / bounce frames','触拍帧数 / 落地帧数')}</span><strong>{trace[2].length} / {trace[3].filter(t=>t!=null).length}</strong>
+          </>}
+          {film && <>
+            <span>{say('Est. stances / bounces','估算站位 / 落点')}</span>
+            <strong>{film.filter(h=>h?.[0]!=null).length} / {film.filter(h=>h?.[2]!=null).length}</strong>
+          </>}
+          {marks && <>
+            <span>{say('Contacts / net / bounces','击球 / 过网 / 落地坐标')}</span>
+            <strong>{marks.length} / {marks.filter(h=>h[3]!=null).length} / {marks.filter(h=>h[5]!=null).length}</strong>
+          </>}
+        </div>}
+        {video && movie && <p><External href={video}>{movie.title}</External><br/>{movie.channel} · {label(sources,movie.sourceType)}
+          <br/>{cue ? label(cueNames,cue[2])+' · '+(cue[0]/100).toFixed(1)+'–'+(cue[1]/100).toFixed(1)+' s' : say('No timestamp for this point.','本分暂无录像时间码。')}</p>}
+        {alt && <p><External href={videoUrl(m,alt)!}>{movieFor(m,alt)?.title}</External>
+          <br/>{label(cueNames,alt[2])} · {(alt[0]/100).toFixed(1)}–{(alt[1]/100).toFixed(1)} s</p>}
+        {[m.video,m.frameVideo,m.alternateVideo,...(m.otherVideos??[])].map(ref=>ref && ref!==movie && (!alt || ref!==movieFor(m,alt)) ?
+          <p key={ref.id+'-'+(ref.page??0)}><External href={videoUrl({...m,video:ref})!}>{ref.title}</External><br/>
+            {ref.channel} · {label(sources,ref.sourceType)} · {say('No timestamp','暂无定位')}</p> : null)}
+        <button className="tour-primary" onClick={()=>download(m.key+'.tour.json',JSON.stringify(studyFile(c,p.chart),null,2))}>
+          <Download size={16}/>{say('Download match JSON','下载本场 JSON')}</button>
+        <p>{say('Contains every charted point, shot codes, video cues and statistics. Reopen in the library using Upload JSON.','含已有逐分记录、击球编码、录像时间码和统计。可从上传 JSON 入口回到本场。')}</p>
+      </>}
+      <h3>{say('Coverage','覆盖情况')} · {c.date}</h3>
+      <p>{quantity(total.matches,'matches')} · {quantity(total.ready,'points')} · {quantity(total.shots,'shots')}<br/>
+        {!!total.selections && <>{say('Selections','选分')} · {quantity(total.selections,'matches')} · {quantity(total.selectedPoints,'points')}<br/></>}
+        {say('Matched video sources','匹配录像')} {total.videos} · {say('Points with timestamps','有时间码的分')} {fmt(total.cues)}
+        {!!total.timedShots && <><br/>{say('Frame-timed contacts','逐帧计时的击球')} {fmt(total.timedShots)} · {say('Tracked contacts','有坐标的击球')} {fmt(total.contacts)}</>}</p>
+      <p>{say('The player uses recorded contact, crossing and bounce marks or film timing when available. Other paths, rhythm, viewpoints and venues are modelled. Filters for tracked positions exclude estimates.',
+        '回放优先使用已记录的触拍、过网及落地坐标，或原片计时。其余轨迹、节奏、镜头和场馆为模拟。追踪坐标筛选不含估算值。')}</p>
+      {p?.row[14]&&<p>{say('This point includes manual annotations. Filter them separately from tracking.','本分含人工标注，可与追踪数据分开筛选。')}</p>}
+      {film && <p>{say('Film estimates use court lines and contact frames. The camera uses the hitter’s approximate position. A bounce needs a change in direction and at least five samples. Rounded to 0.5 m, unsuitable for line calls.',
+        '录像估算依据场线和触拍帧。视角参考击球人站位，落点须有轨迹转折及至少五帧支持。按半米取整，不能用来判线。')}</p>}
+      {marks && <p>{say('Positions rounded to 10 cm, heights to 5 cm. Clearance compares the ball centre with a model of the tape. Left and right face upcourt from the hitter.',
+        '平面坐标取整至 10 厘米，高度至 5 厘米。净高为球心相对估算网带的高度，左右按击球者面朝对场区分。')}</p>}
+      <p>{say('Video links may cover only part of a match. Score or clock matches are approximate. Gaps are excluded from playback. A short point includes its live serve and counts a terminal miss.',
+        '录像可能只覆盖部分比赛。比分与时钟定位为近似值。回放跳过缺失的分。拍数计入有效发球与末拍失误。')}</p>
+      <p>{say('Free for noncommercial study. Adapted from Jeff Sackmann, Tennis Abstract and Match Charting Project contributors.','仅供非商业学习。改编自 Jeff Sackmann、Tennis Abstract 及 Match Charting Project 志愿者的记录。')}</p>
+      {c.sources.spotting && <p><External href={c.sources.spotting}>Hong et al. · ECCV 2022</External> · <External href={c.sources.tracking}>CourtVision</External></p>}
+      <p><External href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</External> · <External href={studyOrigin}>{say('Data, source log & credits','数据、来源日志及署名')}</External></p>
+    </section>
+  </div>;
+}
+type Pair = NonNullable<ReturnType<typeof byPair>>;
+export function History({c,pair,watch,close}:{c:Catalog; pair:Pair; watch:(id:number)=>void; close:()=>void}) {
+  return <div className="tour-panel">
+    <Title title={shortName(c.players[pair.a])+' '+pair.wins+' – '+pair.losses+' '+shortName(c.players[pair.b])} close={close}/>
+    <section>
+      <p>{quantity(pair.meetings.length,'matches')} · {fmt(pair.playable)} {say('playable','场可回放')}<br/>
+        {say('All meetings on file, including retirements. Scores list the winner first. Play opens the available points.','全部已开赛交手，含退赛。胜方在前，点击播放已有的逐拍记录。')}</p>
+      {pair.meetings.map(([winner,,year,event,round,,score,id],i)=><div key={i} className="tour-meeting">
+        <div><span>{year} · {tournament(event)} · {label(rounds,round)}</span>
+          <div><b>{shortName(c.players[winner])}</b> {score}{id!=null&&c.matches[id].excerpt&&say(' · Selections',' · 选分')}</div></div>
+        {id==null?<small>{say('Score only','仅赛果')}</small>:<button
+          aria-label={say('Play match','回放比赛')+' '+eventName(c.matches[id])} onClick={()=>watch(id)}><Play size={16}/></button>}
+      </div>)}
+    </section>
+  </div>;
+}
+export function CourtPanel({ p,c,view,setView,value,set,close }: { p:Point;c:Catalog;view:string;setView:(v:string)=>void;
+  value: CourtId | null;set:(court:CourtId|null)=>void;close:()=>void }) {
+  const suggested = suggestedCourt(p.chart.m);
+  return <div className="tour-panel">
+    <Title title={say('Court','场馆')} close={close}/>
+    <section>
+      <label className="tour-follow">{say('Follow across points','跨分跟随视角')}
+        <select value={view} onChange={e=>setView(e.target.value)}>
+          <option value="hitter">{say('Hitter of the selected shot','所选拍的击球人')}</option>
+          <option value="server">{say('Server','发球人')}</option>
+          <option value="receiver">{say('Returner','接发人')}</option>
+          {[p.chart.m.a,p.chart.m.b].map(id=><option key={id} value={slug(c.players[id])}>{c.players[id]}</option>)}
+          <option value="3d">3D</option>
+        </select>
+      </label>
+      <div className="tour-courts">
+      <button aria-pressed={!value} onClick={()=>{set(null);close();}}>{say('By event','跟随赛事')} · {t(courtLabel(suggested))}</button>
+      {courtIds.map(v=><button aria-pressed={v===value} key={v} onClick={()=>{set(v);close();}}>{t(courtLabel(v))}</button>)}
+      </div>
+    </section>
+  </div>;
+}
+
+export function Numbers({ c,rows,close,example,charts }: { charts:()=>void; c:Catalog; rows:Found[]; close:()=>void; example:(row:number,hit:number)=>void }) {
+  const tally=useMemo(()=>summarize(rows),[rows]);
+  const hits=tally.reduce((n,item)=>n+item.hits,0);
+  const ratio = (n:number,d:number) => d ? `${(100*n/d).toFixed(1)}%   ${fmt(n)}/${fmt(d)}` : '—';
+  return <div className="tour-panel">
+    <Title title={say('Filtered stats','筛选统计')} close={close}/>
+    <section>
+      {rows.some(r=>r.p.chart.m.excerpt) && <p>{say('Includes selected examples. Rates describe the list only.','含选分，胜率只反映当前样本。')}
+        {rows.some(r=>!r.p.chart.m.excerpt)&&<button onClick={charts}>{say('Exclude selections','排除选分')}</button>}</p>}
+      <p>{quantity(rows.length,'points')} · {quantity(hits,'shots')}<br/>{say('Each point counts once per pattern. Tap a sequence to play an example.','每种组合按不重复的分计算胜率。点选组合观看实例。')}</p>
+      <button disabled={!rows.length} onClick={()=>download('points-'+c.edition+'.csv',pointList(c,rows,location.origin+location.pathname),'text/csv;charset=utf-8')}>
+        <Download size={16}/>{say('Point list · CSV','逐分清单 · CSV')}</button>
+      {tally.map(s=><div key={s.id}>
+        <h3>{c.players[s.id]}</h3><div className="tour-pairs">
+          <span>{say('Points won','得分率')}</span><strong>{ratio(s.won,s.total)}</strong>
+          <span>{say('On serve','发球得分')}</span><strong>{ratio(s.hold,s.served)}</strong>
+          <span>{say('On return','接发得分')}</span><strong>{ratio(s.converted,s.returning)}</strong>
+          <span>{say('Break points saved','挽救破发点')}</span><strong>{ratio(s.saved,s.pressure)}</strong>
+          <span>{say('Winners incl. aces','制胜分（含 Ace）')}</span><strong>{s.attacking}</strong>
+          <span>{say('Unforced incl. doubles','非受迫失误（含双误）')}</span><strong>{s.errors}</strong>
+          {s.examples!==s.total&&<><span>{say('As matched hitter','作为命中筛选的击球人')}</span><strong>{ratio(s.examplesWon,s.examples)}</strong></>}
+        </div>
+        {!!s.hits&&<div className="tour-sequences">
+          <div><b>{say('Stroke → reply','击球 → 对手回球')}</b><span>{quantity(s.hits,'shots')}</span></div>
+          {s.top.map((v,i)=><button key={i} onClick={()=>example(...v.first)}>
+            <span>{[label(types,v.kind), label(v.kind==='serve'?serves:targets,v.target)].filter(Boolean).join(' · ')}
+              {' → '}{v.reply?label(types,v.reply):say('End','结束')}
+              <small>{quantity(v.count,'shots')} · {quantity(v.matches.size,'matches')}</small></span>
+            <strong>{ratio(v.won,v.total)}</strong><Play size={14}/>
+          </button>)}
+        </div>}
+        </div>)}
+    </section>
+  </div>;
+}

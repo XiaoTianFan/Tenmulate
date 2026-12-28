@@ -1,0 +1,254 @@
+/** Version the index and point shards together so an update cannot pair
+ * scores from one release with players from another. No footage is hosted. */
+export const studyOrigin = 'https://tenmulate-study-data.vercel.app';
+export type Cue = [number, number, 'anchor' | 'score' | 'clock' | 'frames', number?];
+/** Source frame numbers. Segment end is exclusive. 0 = serving from the near end. */
+export type FrameTrace = [number, number, number[], (number | null)[], 0 | 1];
+/** From the serving end facing +Z, +X left. Horizontal units 0.1m, vertical 0.05m.
+ * Contact X Z height, crossing X height, first bounce X Z. Null = unreported. */
+export type Marks = [number, number, number, number|null, number|null, number|null, number|null];
+/** Image-based half-metre estimates. Hitter X, player depth where feet
+ * are visible, bounce X/Z and the number of frames supporting a bounce.
+ * Player position is distinct from the ball contact. */
+export type FilmEstimate = [number|null,number|null,number|null,number|null,number];
+/** Separately hand-charted locations (0.25 m), recorded in the same
+ * server-facing axes. Contact, bounce, hitter, receiver, ms to next shot. */
+export type Annotation = [
+  number|null, number|null, number|null, number|null, number|null, number|null, number|null, number|null, number|null,
+];
+export type Service = [number|null, 'Slice'|'Flat'|'Kick'|'Pronated'|null, boolean];
+/** Tournament fields in A/B order. Feed rally counts often omit the terminal error. */
+export type EventPoint = [
+  'W'|'BW'|'B'|'BC'|'C'|null, 'CTL'|'NCTL'|null, 'D'|'ND'|null,
+  number|null, number|null, number|null, number|null,
+];
+export type Row = [0 | 1, 0 | 1, string, 0 | 1 | 2, string, number?, (Cue | null)?, (string | null)?,
+  (EventPoint|null)?, (FrameTrace|null)?, (Marks[]|null)?, (Service|null)?, (Cue|null)?, ((FilmEstimate|null)[]|null)?, ((Annotation|null)[]|null)?];
+export type Game = [number, number, number, 0 | 1, 0 | 1 | 2, Row[]];
+export type Movie = { provider?: 'archive' | 'bilibili'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips' };
+export type Match = {
+  key: string; a: number; b: number; winner: 0 | 1; event: string; round: string; surface: string; result: string;
+  by: string; part: number; points: number; ready: number; games: number; shots: number; speeds: number; cues: number;
+  tracking?: string; venue?: string; positions?: number; spins?: number; serveTypes?: number;
+  frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
+  excerpt?: boolean; sparse?: boolean; citation?: string; crossCheck?: string;
+  annotation?: 'seidl' | 'lim'; manual?: number; intervals?: number;
+  archived?: boolean; originalKey?: string; slam?: string; video?: Movie; placement?: number; returnDepth?: number; distance?: number;
+};
+/** Winner, other player, year, event, round, surface, winner-first score and optional chart. */
+export type Meeting = [number, number, string, string, string, string, string, number|null];
+export type Catalog = {
+  schema: 'court-study/1'; edition: string; date: string; totals: Record<string, number>;
+  sources: Record<string, string>; parts: number; players: string[]; searchNames?: string[]; matches: Match[];
+  history?: Meeting[]; rivalries: [number, number, number, number, number][];
+};
+type Shard = { edition: string; schema: string; matches: Record<number, Game[]> };
+const check: (valid: unknown) => asserts valid = valid => { if (!valid) throw new Error('Incomplete study data'); };
+const count = (value: number, max: number) => Number.isSafeInteger(value) && value >= 0 && value <= max;
+export const chartKey = /^\d{8}-M-[\w.-]{3,154}$/;
+const videoKey = /^[-_A-Za-z0-9]{11}$/;
+const archiveKey = /^[A-Za-z0-9][A-Za-z0-9._-]{2,192}$/;
+export function validVideo(v:Movie) {
+  if (v.page!==undefined && (v.provider!=='bilibili' || !count(v.page,9999) || !v.page)) return false;
+  return typeof v.id==='string' && (v.provider==='bilibili'
+    ? /^BV[A-Za-z0-9]{10}$/.test(v.id)
+    : v.provider==='archive'
+    ? archiveKey.test(v.id) && !v.id.includes('..')
+    : v.provider===undefined && videoKey.test(v.id)) && v.seconds>0 && Number.isFinite(v.seconds);
+}
+
+export function validateIndex(c: Catalog) {
+  check(c?.schema === 'court-study/1' && /^[a-f0-9]{10}$/.test(c.edition) && count(c.parts, 512));
+  check(Array.isArray(c.players) && c.players.length >= 2 && c.players.every(p => typeof p === 'string' && p.length < 96));
+  check(c.matches.length > 0 && c.matches.length <= 10000 && new Set(c.matches.map(m => m.key)).size === c.matches.length);
+  for (const m of c.matches) {
+    check(chartKey.test(m.key) && m.a !== m.b && c.players[m.a] && c.players[m.b] && count(m.part, c.parts - 1));
+    check(count(m.winner, 1) && count(m.points, 5000) && count(m.ready, m.points) && m.ready > 0 && count(m.cues, m.ready));
+    check([m.event, m.round, m.by, m.surface, m.result].every(x => typeof x === 'string'));
+    for (const v of [m.video, m.frameVideo, m.alternateVideo]) if (v) check(validVideo(v));
+    if (m.otherVideos) check(Array.isArray(m.otherVideos) && m.otherVideos.length<=7 &&
+      !!m.video && !!m.alternateVideo && m.otherVideos.every(validVideo));
+    if (m.constructed==='broadcast') check(m.video);
+    if (m.constructed==='event') check(m.excerpt && m.citation);
+    if (m.sparse) check(m.excerpt);
+    for (const link of [m.citation, m.crossCheck]) if (link != null) {
+      const url=new URL(link);
+      check(url.protocol==='https:' && !url.port && !url.username && !url.password && !url.search && !url.hash &&
+        ['www.tennis-x.com','www.oasport.it','github.com','www.theguardian.com','theworldoftennis.com'].includes(url.hostname));
+    }
+    if (m.videoFps) check(m.video && count(m.videoFps[0],120000) && count(m.videoFps[1],10000) &&
+      m.videoFps[1] > 0 && m.videoFps[0]/m.videoFps[1] >= 20 && m.videoFps[0]/m.videoFps[1] <= 120);
+    if (m.tracking) check(/^atp_(australian_open|roland_garros)_\d{4}(?:SM|MS)\d{3}$/.test(m.tracking));
+  }
+  check(c.totals.matches === c.matches.length && Array.isArray(c.rivalries) && c.sources.license === 'CC BY-NC-SA 4.0');
+  if (c.history) {
+    check(c.history.length===c.totals.meetings);
+    const linked=new Set<number>();
+    for (const [a,b,year,event,round,court,score,i] of c.history) {
+      check(a!==b && c.players[a] && c.players[b] && /^\d{4}$/.test(year) &&
+        [event,round,court,score].every(v=>typeof v==='string'));
+      if(i===null)continue;
+      const m=c.matches[i];
+      check(m && !linked.has(i) && (m.winner?m.b:m.a)===a && (m.winner?m.a:m.b)===b);
+      linked.add(i);
+    }
+    check(linked.size===c.matches.length);
+  }
+  return c;
+}
+
+/** Independent source clocks, including multi-part highlights. Slot 0 is the primary feed. */
+export function recording(m:Match, slot?:number) {
+  if (slot===undefined) return m.video;
+  if (!count(slot,8) || !slot) return;
+  return slot===1 ? m.alternateVideo : m.otherVideos?.[slot-2];
+}
+
+export function validateGames(m: Match, games: Game[]) {
+  check(games?.length === m.games);
+  const lastEnd = new Map<number,number>();
+  let stances=0, filmBounces=0, manual=0, intervals=0, shots=0, speeds=0;
+  let total = 0, ready = 0, cues = 0, frameEnd = 0, timed = 0, located = 0;
+  for (const g of games) {
+    check(g.length === 6 && count(g[0], 9) && count(g[1], 200) && count(g[2], 200) && count(g[3], 1) && count(g[4], 2));
+    for (const r of g[5]) {
+      check(count(r[0], 1) && count(r[1], 1) && /^(\d+|AD)-(\d+|AD)$/.test(r[2]) && count(r[3], 2));
+      check(typeof r[4] === 'string' && (!r[4] || /^[0456][0-9a-z@#*+;!^=-]{1,511}\??$/.test(r[4])));
+      check(!r[5] || count(r[5], 300));
+      const detail = r[8];
+      if (detail) {
+        const [width,serve,reply,a,b,rally,time] = detail;
+        check(detail.length === 7 && !!m.slam && (!width || ['W','BW','B','BC','C'].includes(width)));
+        check((!serve || serve === 'CTL' || serve === 'NCTL') && (!reply || reply === 'D' || reply === 'ND'));
+        check([a,b].every(v=>v===null || Number.isFinite(v) && v > 0 && v < 250));
+        check((rally===null || count(rally,600)) && (time===null || count(time,172800)));
+      }
+      const cue = r[6], trace = r[9], marks = r[10], serve = r[11];
+      if (cue) {
+        const secondary = cue[2] === 'frames' && !!m.frameVideo;
+        const movie = secondary ? m.frameVideo : recording(m,cue[3]);
+        check(cue.length===3 || cue.length===4 && !!cue[3] && cue[2]!=='frames');
+        check(movie && count(cue[0],cue[1]-1) && count(cue[1],100 * movie.seconds + 1) &&
+          (secondary || cue[0] >= (lastEnd.get(cue[3]??0)??0)) && ['anchor','clock','score','frames'].includes(cue[2]));
+        if (!secondary) lastEnd.set(cue[3]??0,cue[1]);
+        cues++;
+      }
+      if (r[12]) {
+        const [a,b,source,other] = r[12];
+        const ref=recording(m,other);
+        check(cue && !cue[3] && ref && count(a,b-1) && count(b,ref.seconds*100+1) && ['anchor','clock','score'].includes(source));
+        if(other) {
+          check(a>=(lastEnd.get(other)??0));
+          lastEnd.set(other,b);
+        } else check(other===undefined && trace);
+      }
+      check(!!trace === (cue?.[2] === 'frames'));
+      if (r[13]) {
+        const estimates=r[13];
+        check(trace && estimates.length===trace[2].length);
+        estimates.forEach((e,i)=>{
+          if (!e) return;
+          const [x,z,u,v,seen]=e;
+          check(e.length===5 && (x!=null || u!=null));
+          check(x===null || count(Math.abs(x),14));
+          check(z===null || x!==null && count(Math.abs(z),35) && (i%2?z>0:z<0));
+          if(x!=null)stances++;
+          if(u!=null) {
+            check(trace[3][i]!=null && count(Math.abs(u),13) && v!=null && count(Math.abs(v),34) && (i%2?v<0:v>0));
+            check(count(seen,8) && seen>=5);
+            filmBounces++;
+          } else check(v==null && seen===0);
+        });
+      }
+      if (r[14]) {
+        const records=r[14];
+        const n=1+(r[4].match(/[fbsrvzopuylmhijktq]/g)?.length??0);
+        check(m.annotation && r[4] && records.length===n && records.some(Boolean));
+        manual++;
+        records.forEach((t,i)=>{
+          if(!t)return;
+          check(t.length===9 && t.some(v=>v!=null));
+          const side=i%2?1:-1;
+          for(const k of [0,2,4,6]){
+            const u=t[k],v=t[k+1];
+            check(u===null&&v===null || u!=null&&v!=null && count(Math.abs(u),32) &&
+              count(Math.abs(v),76) && v*side*([0,4].includes(k)?1:-1)>0);
+          }
+          if(t[8]!==null){check(i<n-1 && count(t[8],6000) && t[8]>=150);intervals++;}
+        });
+      }
+      if (trace || marks) {
+        const n = 1 + (r[4].match(/[fbsrvzopuylmhijktq]/g)?.length ?? 0);
+        check(r[4]);
+        if (trace) {
+          const [lo,hi,hits,bounces,far] = trace;
+          check(cue && m.videoFps && count(lo,hi-1) && lo >= frameEnd && count(hi,18_000_000) && count(far,1));
+          const seconds = m.videoFps[1] / m.videoFps[0];
+          check(Math.abs(lo*seconds*100-cue[0]) < 1 && Math.abs(hi*seconds*100-cue[1]) < 1);
+          check(hits.length===n && bounces.length===n);
+          hits.forEach((h,i)=>{
+            const b=bounces[i], limit=hits[i+1] ?? hi;
+            check(count(h,limit-1) && h>=lo && (!i || (h-hits[i-1])*seconds>=.15 && (h-hits[i-1])*seconds<=6));
+            check(b===null || count(b,limit-1) && b>h);
+          });
+          frameEnd=hi;timed++;
+        }
+        if (marks) {
+          check(m.tracking && marks.length===n);
+          for (const values of marks) {
+            const [x,z,h,u,v,a,b]=values;
+            check(values.length===7 && count(Math.abs(x),130) && count(Math.abs(z),220) && count(h,104) && h>0);
+            check((u===null && v===null) || (u!=null && v!=null && count(Math.abs(u),110) && count(v,380)));
+            check((a===null && b===null) || (a!=null && b!=null && count(Math.abs(a),125) && count(Math.abs(b),220)));
+          }
+          located++;
+        }
+      }
+      if (serve) check(m.tracking && (serve[0]===null || count(serve[0],6000)) &&
+        (serve[1]===null || ['Flat','Slice','Kick','Pronated'].includes(serve[1])) && typeof serve[2]==='boolean');
+      if(r[5]) speeds++;
+      if (r[4]) { ready++; shots+=1+(r[4].match(/[fbsrvzopuylmhijktq]/g)?.length??0); }
+      total++;
+    }
+  }
+  check(manual===(m.manual??0) && intervals===(m.intervals??0));
+  check(shots===m.shots && speeds===m.speeds);
+  check(stances===(m.stances??0) && filmBounces===(m.filmBounces??0));
+  check(timed===(m.frames??0) && located===(m.positions??0));
+  check(total === m.points && ready === m.ready && cues === m.cues);
+  return games;
+}
+
+async function read<T>(path: string, signal: AbortSignal) {
+  const response = await fetch(studyOrigin + path, { credentials: 'omit', referrerPolicy: 'no-referrer', signal,
+    cache: path === '/series.json' ? 'no-cache' : 'default' });
+  if (!response.ok) throw new Error('Study data unavailable');
+  return await response.json() as T;
+}
+export const loadCatalog = async (signal: AbortSignal) => validateIndex(await read<Catalog>('/series.json', signal));
+
+// Four readers bound network concurrency. Cache only complete, checked shards.
+// A failed or interrupted search must not poison future searches or look complete.
+export function makeReader(c: Catalog) {
+  const cache = new Map<number, Shard>();
+  return async (indices: number[], signal: AbortSignal, progress?: (done: number, total: number) => void) => {
+    const parts = [...new Set(indices.map(i => c.matches[i].part))].filter(id => !cache.has(id));
+    const total = parts.length;
+    let done = 0;
+    async function worker() {
+      while (parts.length) {
+        signal.throwIfAborted();
+        const part = parts.shift()!;
+        const data = await read<Shard>(`/v1-${c.edition}/${part}.json`, signal);
+        check(data.edition === c.edition && data.schema === c.schema);
+        c.matches.forEach((m, i) => { if (m.part === part) validateGames(m, data.matches[i]); });
+        cache.set(part, data);
+        progress?.(++done, total);
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, total) }, worker));
+    signal.throwIfAborted();
+    return indices.map(i => ({ i, m: c.matches[i], games: cache.get(c.matches[i].part)!.matches[i] }));
+  };
+}
+export type Chart = Awaited<ReturnType<ReturnType<typeof makeReader>>>[number];

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { COURT } from '../../domain/court';
-import type { VenueId } from '../../domain/environment';
+import type { ArenaStyle, VenueId } from '../../domain/environment';
 import { CourtOcclusion } from './courtOcclusion';
 import { addCourtside, courtsideLayout } from './courtside';
 import { FixtureBatch } from './fixtureBatch';
@@ -103,10 +103,10 @@ function dressLowBoards(batch: FixtureBatch, mesh: THREE.Mesh) {
 }
 
 /** Refit the loaded assemblies before venue transforms are frozen. */
-export function dressCourtFixtures(root: THREE.Group, venue: VenueId): void {
+export function dressCourtFixtures(root: THREE.Group, venue: VenueId, arenaStyle?: ArenaStyle): void {
   root.updateWorldMatrix(true, true);
   const contact = new CourtOcclusion(), details = new FixtureBatch();
-  const layout = courtsideLayout(venue), indoor = layout.style === 'hall';
+  const layout = courtsideLayout(venue, arenaStyle), indoor = layout.style === 'hall';
   let hasFrames = false, hasSeats = false, hasPosts = false, hasBoards = false;
   const markings: THREE.Mesh[] = [];
   const painted = new Set<string>();

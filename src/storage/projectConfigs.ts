@@ -1,7 +1,7 @@
 import type { CameraPositionPresetV1, PerspectivePresetV1, PracticePreferencesV1 } from './appStorage.ts';
 import { SHOT_CAMERA_RANGES } from '../domain/cameraRanges.ts';
 import { normalizeHardCourtColors } from '../domain/hardCourtColors.ts';
-import { isPracticeHall, VENUE_IDS } from '../domain/environment.ts';
+import { arenaVenue, isArenaStyle, isPracticeHall, VENUE_IDS } from '../domain/environment.ts';
 
 export const PROJECT_CONFIGS_ENDPOINT = '/__tenmulate/project/configs';
 export const PRACTICE_CATEGORIES = ['Quick Rally', 'Return Practice', 'Serve & Volley', 'Net & Overhead'] as const;
@@ -38,6 +38,8 @@ export function validatePracticeConfig(value: unknown): PracticePreferencesV1 {
   if (Number(zone.minX) >= Number(zone.maxX) || Number(zone.minZ) >= Number(zone.maxZ)) throw new Error('Invalid return landing zone.');
   const environment = fields(v.environment, ['lightDirection', 'lightIntensity', 'timeOfDay', 'weatherIntensity', 'windDirection', 'windSpeedMps']);
   if (!VENUE_IDS.includes(environment.venue as typeof VENUE_IDS[number]) || !['empty','half','full'].includes(String(environment.audience))
+    || environment.arenaStyle !== undefined && (!isArenaStyle(environment.arenaStyle)
+      || environment.venue !== arenaVenue(environment.arenaStyle) || environment.hardCourtStyle !== undefined)
     || environment.hardCourtColors !== undefined && !normalizeHardCourtColors(environment.hardCourtColors)
     || environment.hardCourtStyle !== undefined && (!isPracticeHall(environment.hardCourtStyle) || environment.venue !== 'timber-hall' || environment.audience !== 'empty')
     || !['day','golden-hour','night','indoor-neutral','indoor-warm','indoor-bright'].includes(String(environment.lighting))

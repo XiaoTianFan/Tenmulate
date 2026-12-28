@@ -2,6 +2,7 @@ import type { ViewShot } from '../../collaboration/match/view.mjs';
 import { cameraLookAtCourtPoint, wrapCameraAngle } from '../domain/camera';
 import { airHallOrbitLimit } from '../domain/airHall';
 import { COURT } from '../domain/court';
+import { isArenaStyle } from '../domain/environment';
 import type { CameraConfiguration } from '../engine/rendering/TennisScene';
 import { halls } from '../engine/rendering/venueSections';
 import type { ReplayCourtId } from './replayEnvironment';
@@ -46,7 +47,7 @@ export function orbitCamera(o: Orbit, aspect: number, venue: ReplayCourtId = 'ti
   const x = -Math.sin(a) * Math.cos(p), z = -Math.cos(a) * Math.cos(p);
   const paris = venue === 'paris';
   const dome = venue === 'air-hall';
-  const hall = !paris && !dome && halls[venue];
+  const hall = !paris && !dome && !isArenaStyle(venue) && halls[venue];
   // Keep the lens below the first lights and roof beams. At a high
   // elevation the outdoor limit would put the lens above an indoor roof.
   const ceiling = paris ? 9.17 : dome ? 11.8 : hall ? Math.min(hall.lens - .35, hall.eave - .55) : 13.05;

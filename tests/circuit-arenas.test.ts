@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { arenaModel, arenaStyles, clayArenaStyles, isClayArenaStyle, normalizeEnvironmentConfiguration } from '../src/domain/environment';
+import { courtId, courtMaterial, switchCourt } from '../src/domain/venueSelection';
+import { venueHardCourtColors } from '../src/domain/hardCourtColors';
+import { DEFAULT_PREFERENCES } from '../src/storage/appStorage';
+import { validatePracticeConfig } from '../src/storage/projectConfigs';
+import { disposeVenue, VenueAssetManager } from '../src/engine/rendering/VenueAssetManager';
+import { bowls } from '../src/engine/rendering/venueSections';
+import { detailArchitecture } from '../src/engine/rendering/venueArchitecture';
+import { FixtureUniforms } from '../src/engine/rendering/venueLuminaires';
+import { orderCompactSeats } from '../src/engine/rendering/seatSectors';
+import { cornerBoard } from '../src/engine/rendering/upperDeck';
+
+describe.each(arenaStyles)('%s', style => {
+  const finals = style === 'indoor-finals';
+  const indoor = finals || style === 'london-indoor' || style === 'basel-indoor' || style === 'paris-indoor';
+  const clay = isClayArenaStyle(style);
+  const model = arenaModel(style);
+
+  it('retains its own lights, colors and audience across practice and replay settings', () => {
+    const env = switchCourt(style);
+    expect(env.audience).toBe('full');
+    expect(env.lighting).toBe(indoor ? 'indoor-bright' : 'day');
+    expect(courtMaterial(env)).toBe(clay ? 'clay' : 'hard');
+    if (clay) {
+      expect(env.venue).toBe('clay-sunset-arena');
+      expect(venueHardCourtColors(env.venue, undefined, style)).toEqual(venueHardCourtColors(env.venue));
+      expect(switchCourt('clay-sunset-arena', env).arenaStyle).toBeUndefined();
+    } else expect(venueHardCourtColors(env.venue, undefined, style)).not.toEqual(venueHardCourtColors(env.venue));
+    const restored = validatePracticeConfig({ ...DEFAULT_PREFERENCES, environment: env });
+    expect(courtId(normalizeEnvironmentConfiguration(restored.environment))).toBe(style);
+    expect(switchCourt('paris', env).arenaStyle).toBeUndefined();
+    expect(switchCourt('hard-open-arena', env).arenaStyle).toBeUndefined();
+    const bad = { ...env, venue: 'clay-stadium' };
+    expect(normalizeEnvironmentConfiguration(bad).arenaStyle).toBeUndefined();
+    expect(() => validatePracticeConfig({ ...restored, environment: bad })).toThrow('Invalid environment');
+  });
+
+  it.each([false, true])('keeps the active roof rig registered and both playing ends clear (compact %s)', compact => {
+    const root = new THREE.Group();
+    const oldRoof = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    oldRoof.userData.arenaPart = 'roof';
+    root.add(oldRoof);
+    const terraces = new THREE.Object3D();
+    terraces.name = 'Tier_1_precast_terraces';
+    root.add(terraces);
+    const fixtures = new FixtureUniforms();
+    const upper = detailArchitecture(root, model, compact, fixtures, style);
+    expect(oldRoof.visible).toBe(false);
+    expect(oldRoof.userData.arenaPart).toBeUndefined();
+    expect(root.getObjectByName('Blue LED ribbons and aisle lights') !== undefined).toBe(finals);
+    const keys = root.children.filter(o => o.userData.role === 'venue-light');
+    expect(keys).toHaveLength(4);
+    expect(keys.reduce((sum, o) => sum.add(o.position), new THREE.Vector3()).toArray()).toEqual([0, expect.any(Number), 0]);
+    const roof = root.getObjectByName('Canopy hardware') as THREE.Mesh;
+    const lights = root.getObjectByName('Luminaire scatter') as THREE.Mesh;
+    for (const part of [roof, lights]) {
+      expect(part.userData.arenaPart).toBe('roof');
+      expect(part.geometry.index!.count / 3).toBeLessThan(16_000);
+      part.geometry.computeBoundingBox();
+      expect(part.geometry.boundingBox!.min.y).toBeGreaterThan(15);
+    }
+    const overhead = new THREE.Raycaster(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0));
+    expect(overhead.intersectObject(roof).length > 0).toBe(indoor);
+    if (style === 'metal-clay' || style === 'river-arena' || style === 'basel-indoor' || style === 'paris-indoor'
+      || style === 'island-arena' || style === 'canopy-arena' || style === 'oasis-arena'
+      || style === 'maple-arena' || style === 'park-arena' || style === 'diamond-stadium' || style === 'dune-arena') {
+      expect(roof.castShadow).toBe(!indoor);
+      expect(roof.geometry.index!.array).toBeInstanceOf(Uint16Array);
+      expect((root.getObjectByName('Stand hardware') as THREE.Mesh).geometry.index!.array).toBeInstanceOf(Uint16Array);
+      const height = (x: number, z: number) => {
+        overhead.ray.origin.set(x, 0, z);
+        return overhead.intersectObject(roof)[0]?.point.y;
+      };
+      for (const x of [-9, 9]) for (const z of [-19, 19]) expect(height(x, z) !== undefined).toBe(indoor);
+      if (style === 'metal-clay') {
+        for (const [x, z] of [[24.4, 1.5], [-24.4, 1.5], [1.5, 35.7], [1.5, -35.7]]) expect(height(x, z)).toBeGreaterThan(27);
+        expect(height(-60, 4)).toBeGreaterThan(30);
+        expect(height(60, 4)).toBeUndefined();
+      } else if (style === 'river-arena') {
+        expect(height(6, 45)).toBeGreaterThan(30);
+        expect(height(6, -45)).toBeUndefined();
+        expect(lights.geometry.boundingBox!.min.y).toBeGreaterThan(35);
+      } else if (style === 'basel-indoor') {
+        expect(height(1, 1)).toBeLessThan(21);
+        for (const x of [-39, 39]) expect(height(x, 1)).toBeGreaterThan(24);
+        expect(root.getObjectByName('Press box windows')?.userData.arenaPart).toBe('roof');
+      } else if (style === 'paris-indoor') {
+        expect(height(1, 1)).toBeGreaterThan(31);
+        expect(root.getObjectByName('Octagonal catwalk lights')?.userData.arenaPart).toBe('roof');
+      } else if (style === 'island-arena') {
+        for (const x of [-48, 48]) expect(height(x, 5)).toBeGreaterThan(27);
+        expect(height(36, 1)).toBeUndefined();
+      } else if (style === 'canopy-arena') {
+        for (const [x, z] of [[30, 2], [-30, 2], [0, 42], [0, -42]]) expect(height(x, z)).toBeGreaterThan(35);
+        expect(roof.geometry.boundingBox!.max.y).toBeGreaterThan(60);
+      } else if (style === 'oasis-arena') {
+        expect(height(-25, 7)).toBeGreaterThan(16);
+        expect(height(25, 7)).toBeUndefined();
+        expect(height(31, 7)).toBeGreaterThan(16);
+        expect(height(-5, 42)).toBeUndefined();
+      } else if (style === 'diamond-stadium') {
+        expect(root.getObjectByName('Double blue club ribbons')?.visible).toBe(true);
+        for (const side of [-1, 1]) {
+          expect(height(side * 21.95, 25.95)).toBeUndefined();
+          expect(height(side * 26, .62)).toBeGreaterThan(29);
+          expect(height(.37, side * 29)).toBeGreaterThan(29);
+        }
+        expect(roof.geometry.boundingBox!.max.y).toBeGreaterThan(39);
+      } else if (style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena') {
+        expect(upper?.style).toBe(style);
+        const capacity = { 'maple-arena': 7520, 'park-arena': 5400, 'dune-arena': 1936 };
+        const target = { 'maple-arena': 36, 'park-arena': 33, 'dune-arena': 30 };
+        expect(upper?.seats.length).toBe(capacity[style]);
+        expect(lights.geometry.boundingBox!.getCenter(new THREE.Vector3()).y).toBeCloseTo(target[style], 0);
+        const tiers = root.getObjectByName('Upper stand terraces') as THREE.Mesh;
+        expect(tiers.castShadow).toBe(true);
+        expect(tiers.geometry.index!.array).toBeInstanceOf(Uint16Array);
+        expect(tiers.geometry.index!.count / 3).toBeLessThan(14_000);
+        const lamps = root.getObjectByName('Gallery and skyline lamps') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+        const brightness = (level: number) => {
+          fixtures.fixtureLevel.value = level;
+          lamps.onBeforeRender({} as THREE.WebGLRenderer, new THREE.Scene(), new THREE.Camera(),
+            lamps.geometry, lamps.material, new THREE.Group());
+          return lamps.material.color.r;
+        };
+        expect(brightness(1)).toBeGreaterThan(brightness(0));
+        // The diagonally mounted video walls face the run-off, above the
+        // promenade. No floodlight should hang over the playing surface.
+        for (const s of [-1, 1]) {
+          const { at, y } = cornerBoard(style, s);
+          const a = new THREE.Vector3(...at(0, y)), b = new THREE.Vector3(...at(1, y));
+          const normal = b.sub(a).cross(new THREE.Vector3(0, 1, 0));
+          expect(normal.dot(a)).toBeLessThan(-30);
+          expect(height(0, s * 34)).toBeUndefined();
+        }
+      }
+      const p = lights.geometry.getAttribute('position');
+      const position = new THREE.Vector3();
+      for (const key of keys) {
+        let distance = Infinity;
+        for (let i = 0; i < p.count; i++) distance = Math.min(distance, position.fromBufferAttribute(p, i).distanceTo(key.position));
+        expect(distance).toBeLessThan(.55);
+      }
+    }
+    if (style === 'london-indoor' || style === 'petal-stadium') {
+      const halo = root.getObjectByName(indoor ? 'Suspended blue halos' : 'Gallery perimeter light');
+      expect(halo?.userData.arenaPart).toBe('roof');
+      for (let i = 0; i < 8; i++) {
+        const a = (i + .5) * Math.PI / 4 + .34;
+        const covered = (r: number) => {
+          overhead.ray.origin.set(54 * r * Math.cos(a), 32, 64 * r * Math.sin(a));
+          return overhead.intersectObject(roof).length > 0;
+        };
+        expect(covered(.19)).toBe(indoor);
+        expect(covered(.49)).toBe(true);
+      }
+    }
+    for (const mesh of root.children) {
+      if (!(mesh instanceof THREE.Mesh) || !mesh.visible) continue;
+      const p = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        const x = Math.abs(p.getX(i)), h = p.getY(i), z = Math.abs(p.getZ(i));
+        if (!Number.isFinite(x + h + z) || (x < 10.7 && z < 19.9 && h < 13.1)) throw Error('Invalid court clearance');
+        const b = bowls[model]!;
+        if (h < 2 && Math.abs(x - b.x) < 1.4 && Math.abs(z - b.access.z) < .97) throw Error('Blocked player entry');
+      }
+    }
+    disposeVenue(root);
+  });
+});
+
+it.each([...clayArenaStyles, 'oasis-arena'] as const)('%s keeps the audience and seat shells on the same decks', style => {
+  const root = new THREE.Group();
+  const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 4);
+  const hard = style === 'oasis-arena';
+  const singleTier = hard || style === 'coastal-clay';
+  seats.material.name = hard ? 'Moulded polypropylene • blue 1' : 'Laminated ash seating • 1';
+  const rows = [14.15, 2.47, 22.4, 11.44];
+  rows.forEach((y, i) => seats.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, y + .65, i)));
+  const west = new THREE.Mesh(new THREE.BoxGeometry());
+  west.name = 'Tier_2_precast_terraces';
+  const east = new THREE.Object3D();
+  east.name = 'Tier_1_precast_terraces';
+  root.add(seats, west, east);
+  const model = arenaModel(style);
+  const manager = new VenueAssetManager(() => {}, model, undefined, style);
+  detailArchitecture(root, model, false, new FixtureUniforms(), style);
+  const expected = rows.filter(y => y < (manager.audienceCeiling ?? Infinity));
+  expect(expected.length).toBe(singleTier ? 2 : 4);
+  expect(seats.count).toBe(expected.length);
+  for (const [i, y] of expected.entries()) {
+    const matrix = new THREE.Matrix4();
+    seats.getMatrixAt(i, matrix);
+    expect(matrix.elements[13]).toBeCloseTo(y + .65, 5);
+    expect(matrix.elements[14]).toBe(rows.indexOf(y));
+  }
+  expect(west.visible).toBe(!singleTier);
+  expect(!!root.getObjectByName('Terraced hillside')).toBe(style === 'coastal-clay');
+  expect(!!root.getObjectByName('Courtside planters')).toBe(!singleTier);
+  manager.dispose();
+  disposeVenue(root);
+});
+
+it.each(['maple-arena', 'park-arena', 'dune-arena'] as const)(
+  '%s registers each replacement seat once in either render mode', style => {
+    for (const compact of [false, true]) {
+      const root = new THREE.Group();
+      const tiers = new THREE.Object3D();
+      tiers.name = 'Tier_1_precast_terraces';
+      const old = new THREE.Mesh(new THREE.BoxGeometry());
+      old.name = 'Tier_2_precast_terraces';
+      root.add(tiers, old);
+      const matrix = new THREE.Matrix4();
+      for (let color = 1; color <= 4; color++) {
+        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 2048);
+        mesh.material.name = 'Moulded polypropylene • blue ' + color;
+        mesh.setMatrixAt(0, matrix.makeTranslation(color, 3.3, 25));
+        for (let i = 1; i < mesh.count; i++) mesh.setMatrixAt(i, matrix.makeTranslation(i, 14.5, 45));
+        root.add(mesh);
+      }
+      const deck = detailArchitecture(root, 'hard-open-arena', compact, new FixtureUniforms(), style)!;
+      expect(old.visible).toBe(false);
+      // Compare in the actual instance buffer precision. Several even
+      // seat spacings end exactly halfway between two millimetre marks.
+      const index = (x: number, y: number, z: number) => [x, y, z].map(Math.fround).join(':');
+      const offset = compact ? .015 : .032;
+      const occupants = new Set(deck.seats.map(([x, y, z, yaw]) =>
+        index(x - offset * Math.sin(yaw), y + (compact ? .655 : .645), z - offset * Math.cos(yaw))));
+      expect(occupants.size).toBe(deck.seats.length);
+      let lower = 0;
+      root.traverse(mesh => {
+        if (!(mesh instanceof THREE.InstancedMesh)) return;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          const { elements: m } = matrix;
+          if (m[13] < 13.8) { lower++; continue; }
+          if (m[12] * m[8] + m[14] * m[10] >= 0 || !occupants.delete(index(m[12], m[13], m[14]))) {
+            throw Error('Unregistered stand seat');
+          }
+        }
+      });
+      expect(lower).toBe(4);
+      expect(occupants.size).toBe(0);
+      disposeVenue(root);
+    }
+  },
+);
+
+it('keeps the red lower deck and blue upper deck distinct after compact seat ordering', () => {
+  const root = new THREE.Group();
+  const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 4);
+  seats.material.name = 'Moulded polypropylene • blue 2';
+  const lower = new THREE.Object3D();
+  lower.name = 'Tier_1_precast_terraces';
+  root.add(seats, lower);
+  const matrix = new THREE.Matrix4(), color = new THREE.Color();
+  const points = [[34, 15.2, -40], [-14, 3.4, 0], [36, 15.2, 42], [0, 3.4, 23]];
+  points.forEach(([x, y, z], i) => seats.setMatrixAt(i, matrix.makeTranslation(x, y, z)));
+  detailArchitecture(root, 'hard-open-arena', true, new FixtureUniforms(), 'diamond-stadium');
+  orderCompactSeats(seats);
+  expect(seats.count).toBe(4);
+  for (let i = 0; i < seats.count; i++) {
+    seats.getMatrixAt(i, matrix);
+    seats.getColorAt(i, color);
+    expect(color.r > color.b).toBe(matrix.elements[13] < 13.8);
+  }
+  disposeVenue(root);
+});

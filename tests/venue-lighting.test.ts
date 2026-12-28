@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Sky } from 'three/addons/objects/Sky.js';
-import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, VENUE_IDS, isOutdoorVenue, type VenueId } from '../src/domain/environment';
+import { switchCourt } from '../src/domain/venueSelection';
+import { arenaStyles, DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, VENUE_IDS, isOutdoorVenue, type VenueId } from '../src/domain/environment';
 import { aimVenueFixture, configureVenueFixtures, resolveVenueLighting } from '../src/engine/rendering/venueLighting';
 import { DynamicSkySystem } from '../src/engine/rendering/DynamicSkySystem';
 import { WeatherSystem } from '../src/engine/rendering/WeatherSystem';
@@ -215,8 +216,35 @@ it('emits rain only through open roof sections and clears the draw in halls', ()
   expect(opening.z - opening.y * .5).toBeGreaterThanOrEqual(1.5);
   expect(opening.z + opening.y * .5).toBeLessThanOrEqual(31);
   expect(weather.rain.geometry.drawRange.count).toBeGreaterThan(0);
+  weather.apply({ ...rain, venue: 'clay-sunset-arena', arenaStyle: 'metal-clay' });
+  expect(opening.z).toBe(0);
+  expect(opening.x).toBeLessThan(46);
+  expect(opening.y).toBeGreaterThan(47);
+  expect(opening.y).toBeLessThan(68);
   weather.apply({ ...rain, venue: 'timber-hall' });
   expect(weather.rain.visible).toBe(false);
   expect(weather.rain.geometry.drawRange.count).toBe(0);
   weather.dispose();
+});
+
+it('centres rain over both baselines on circuit courts and keeps closed arenas dry', () => {
+  const system = new WeatherSystem(new THREE.Scene());
+  try {
+    for (const style of arenaStyles) {
+      const environment = switchCourt(style);
+      system.apply({ ...environment, weather: 'rain', weatherIntensity: 1 });
+      const outdoor = isOutdoorVenue(environment.venue);
+      expect(system.rain.visible).toBe(outdoor);
+      if (!outdoor) continue;
+      const opening = (system.rain.material as THREE.ShaderMaterial).uniforms.opening!.value as THREE.Vector4;
+      expect(opening.z).toBe(0);
+      expect(opening.x).toBeGreaterThan(20);
+      expect(opening.y).toBeGreaterThan(30);
+      if (style === 'petal-stadium') {
+        expect(Math.hypot(opening.x / 108, opening.y / 128)).toBeLessThan(.35);
+      }
+    }
+  } finally {
+    system.dispose();
+  }
 });

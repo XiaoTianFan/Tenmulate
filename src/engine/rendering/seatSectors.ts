@@ -4,6 +4,29 @@ import type { VenueTrim } from './venueTrim';
 
 const sectorCount = 8;
 
+/** The authored shells are instanced by colour across both tiers. Cull
+ * the missing deck before compact supports or quality sectors are built. */
+export function retainLowerSeats(mesh: THREE.InstancedMesh, ceiling: number) {
+  const matrix = new THREE.Matrix4(), p = new THREE.Vector3(), rgb = new THREE.Color();
+  let cursor = 0;
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    if (p.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld).y >= ceiling) continue;
+    if (i !== cursor) {
+      mesh.setMatrixAt(cursor, matrix);
+      if (mesh.instanceColor) {
+        mesh.getColorAt(i, rgb);
+        mesh.setColorAt(cursor, rgb);
+      }
+    }
+    cursor++;
+  }
+  mesh.count = cursor;
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.boundingBox = mesh.boundingSphere = null;
+}
+
 /** A four-triangle seat costs less than splitting its colour into many
  * draws. Order these static cards from the far baseline around both sides
  * to the near one. A shorter instance count can then omit the rear stands
@@ -22,11 +45,19 @@ export function orderCompactSeats(mesh: THREE.InstancedMesh) {
     bin.ids.push(i);
   }
   const original = mesh.instanceMatrix.array.slice();
+  // A stadium may tint the two decks independently. Keep that static
+  // colour paired with its seat when sorting compact instances.
+  const colors = mesh.instanceColor?.array.slice();
+  const rgb = new THREE.Color();
   let cursor = 0;
   for (const bin of bins) {
-    for (const i of bin.ids) mesh.setMatrixAt(cursor++, matrix.fromArray(original, 16 * i));
+    for (const i of bin.ids) {
+      if (colors) mesh.setColorAt(cursor, rgb.fromArray(colors, 3 * i));
+      mesh.setMatrixAt(cursor++, matrix.fromArray(original, 16 * i));
+    }
     bin.end = cursor;
   }
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.instanceMatrix.needsUpdate = true;
   return bins.filter(bin => bin.ids.length).map(({ bounds, end }) => ({ bounds, end }));
 }

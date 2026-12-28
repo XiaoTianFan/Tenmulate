@@ -1,5 +1,17 @@
 import * as THREE from 'three';
-import type { VenueId } from '../../domain/environment';
+import { isClayArenaStyle, type ArenaStyle, type VenueId } from '../../domain/environment';
+import { dressArena, finalsRoof, desertRoof } from './circuitArenas';
+import { londonRoof, petalRoof } from './tourArenas';
+import { dressClayArena, romanRoof, coastalRoof } from './clayArenas';
+import { metalRoof } from './steelCourt';
+import { riverRoof } from './riverArena';
+import { baselRoof, parisRoof } from './indoorGalleries';
+import { islandRoof, canopyRoof } from './tropicalStadiums';
+import { oasisRoof } from './oasisArena';
+import { buildUpperDeck, lowerDeck, usesLowerDeck, type UpperDeck } from './upperDeck';
+import { mapleRoof, parkRoof } from './summerStadiums';
+import { diamondRoof } from './diamondStadium';
+import { duneRoof } from './duneArena';
 import { bowls, halls } from './venueSections';
 import { VenueTrim } from './venueTrim';
 import { detailBowl } from './bowlDetails';
@@ -11,27 +23,52 @@ import { installLuminaires, type FixtureUniforms } from './venueLuminaires';
 import { addGalleryGlazing } from './standMaterials';
 import { partitionSeatInstances, supportSeats } from './seatSectors';
 
+const circuitRig = {
+  'indoor-finals': finalsRoof, 'desert-arena': desertRoof, 'river-arena': riverRoof,
+  'london-indoor': londonRoof, 'petal-stadium': petalRoof,
+  'basel-indoor': baselRoof, 'paris-indoor': parisRoof,
+  'island-arena': islandRoof, 'canopy-arena': canopyRoof, 'oasis-arena': oasisRoof,
+  'maple-arena': mapleRoof, 'park-arena': parkRoof, 'diamond-stadium': diamondRoof, 'dune-arena': duneRoof,
+  'roman-clay': romanRoof, 'coastal-clay': coastalRoof, 'metal-clay': metalRoof,
+} satisfies Record<ArenaStyle, typeof finalsRoof>;
+
 /** Add only profiles belonging to a registered Blender assembly. */
 export function detailArchitecture(
-  root: THREE.Group, venue: VenueId, performance: boolean, fixtures: FixtureUniforms,
+  root: THREE.Group, venue: VenueId, performance: boolean, fixtures: FixtureUniforms, style?: ArenaStyle,
 ) {
+  let upperDeck: UpperDeck | undefined;
   const trim = new VenueTrim();
   const roof = new VenueTrim();
   const bowl = bowls[venue];
   const hall = halls[venue];
   if (bowl && root.getObjectByName('Tier_1_precast_terraces')) {
+    // Trim the seat matrices before building the performance supports or
+    // partitioning the detailed seats into frustum-cullable sectors.
+    const section = isClayArenaStyle(style) ? dressClayArena(root, trim, style, performance)
+      : usesLowerDeck(style) ? lowerDeck(root) : bowl;
+    if (usesLowerDeck(style) && style !== 'oasis-arena') upperDeck = buildUpperDeck(root, style, performance);
     if (performance) supportSeats(root, trim, bowl.tiers[0].base);
     else partitionSeatInstances(root);
-    detailBowl(trim, bowl, venue, performance, roof);
-    if (venue !== 'hard-open-arena') addGalleryGlazing(root, venue, fixtures);
-    installDisplays(root, venue, trim, roof);
-    if (venue === 'clay-sunset-arena') installClayGallery(root, trim, fixtures);
-    installPennants(root, venue, roof);
+    detailBowl(trim, section, venue, performance, roof);
+    if (venue !== 'hard-open-arena' && style !== 'coastal-clay') addGalleryGlazing(root, venue, fixtures);
+    if (style && !isClayArenaStyle(style)) dressArena(root, trim, style, performance, fixtures);
+    installDisplays(root, venue, trim, roof, style);
+    if (!style && venue === 'clay-sunset-arena') {
+      installClayGallery(root, trim, fixtures);
+      installPennants(root, venue, roof);
+    }
   } else if (hall && root.getObjectByName('Primary_roof_portal_ribs')) {
     if (performance) supportSeats(root, trim);
     detailHall(trim, roof, hall, venue, performance);
   }
-  installLuminaires(root, roof, venue, fixtures);
+  const rig = style && circuitRig[style];
+  installLuminaires(root, roof, venue, fixtures, rig && (panel => rig(roof, performance, panel)));
   trim.install(root);
-  roof.install(root, true);
+  const canopy = roof.install(root, true);
+  // Opaque overhangs interrupt direct daylight as the sun crosses the
+  // court. Keep the silhouettes in the existing static shadow cache.
+  if (canopy && (style === 'metal-clay' || style === 'river-arena' || style === 'island-arena'
+    || style === 'canopy-arena' || style === 'oasis-arena' || style === 'diamond-stadium'
+    || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena')) canopy.castShadow = true;
+  return upperDeck;
 }

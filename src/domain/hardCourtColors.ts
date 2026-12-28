@@ -1,4 +1,4 @@
-import type { PracticeHall } from './environment.ts';
+import type { ArenaStyle, PracticeHall } from './environment.ts';
 
 /** Display-referred sRGB. The renderer converts these to scene-linear reflectance. */
 export type HardCourtColors = Readonly<{ court: string; runoff: string }>;
@@ -17,7 +17,21 @@ export function normalizeHardCourtColors(value: unknown): HardCourtColors | unde
 
 /** Nominal albedo of the existing slabs. Leaving a channel at its venue
  * default bypasses tinting entirely, even when the other one is custom. */
-export function venueHardCourtColors(venue: string, hall?: PracticeHall): HardCourtColors {
+export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?: ArenaStyle): HardCourtColors {
+  if (arena === 'indoor-finals') return { court: '#354969', runoff: '#156ac2' };
+  if (arena === 'london-indoor') return { court: '#3b3b64', runoff: '#526eb4' };
+  if (arena === 'basel-indoor') return { court: '#324e70', runoff: '#478dc5' };
+  if (arena === 'paris-indoor') return { court: '#36836b', runoff: '#515359' };
+  if (arena === 'desert-arena') return { court: '#4d4a7b', runoff: '#647a64' };
+  if (arena === 'petal-stadium') return { court: '#4f4f72', runoff: '#829952' };
+  if (arena === 'river-arena') return { court: '#285087', runoff: '#567552' };
+  if (arena === 'island-arena') return { court: '#61488c', runoff: '#517952' };
+  if (arena === 'canopy-arena') return { court: '#155c9c', runoff: '#328cad' };
+  if (arena === 'oasis-arena') return { court: '#245294', runoff: '#418253' };
+  if (arena === 'maple-arena') return { court: '#37588c', runoff: '#497b5c' };
+  if (arena === 'park-arena') return { court: '#414f82', runoff: '#718442' };
+  if (arena === 'diamond-stadium') return { court: '#1a4691', runoff: '#2185ba' };
+  if (arena === 'dune-arena') return { court: '#2d699e', runoff: '#267dbb' };
   if (hall === 'air-hall') return { court: '#183756', runoff: '#215181' };
   if (hall === 'paris') return { court: '#488873', runoff: '#52525a' };
   if (venue === 'hard-open-arena') return { court: '#23668d', runoff: '#4c775b' };

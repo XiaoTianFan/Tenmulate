@@ -16,7 +16,7 @@ import { CAMERA_EYE_HEIGHT_MAX, CAMERA_EYE_HEIGHT_MIN, DEFAULT_RALLY_OPPONENT_PO
 import { CourtColorShortcut } from './CourtColorShortcut';
 import { HardCourtControls } from './HardCourtControls';
 import { courtIds, courtLabel, type CourtId } from '../domain/venueSelection';
-import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, isPracticeHall, isOutdoorVenue, windVelocityFromEnvironment, type AudienceOccupancy, type EnvironmentConfiguration, type LightingPreset, type VenueId, type WeatherCondition } from '../domain/environment';
+import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, arenaVenue, isArenaStyle, isIndoorArenaStyle, isPracticeHall, isOutdoorVenue, windVelocityFromEnvironment, type AudienceOccupancy, type EnvironmentConfiguration, type LightingPreset, type VenueId, type WeatherCondition } from '../domain/environment';
 import { RETURN_SERVE_PATTERN, RETURN_SERVE_PLACEMENT_LABELS, returnReceiverSideForCameraPreset, returnServerPosition, type ReturnReceiverSide } from '../domain/returnPractice';
 import type { CameraConfiguration, QualityMode, SceneMetrics } from '../engine/rendering/TennisScene';
 import type { CompiledRepetition, CompiledSession } from '../engine/session/compileSession';
@@ -146,6 +146,7 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
   const [opponentPosition, setOpponentPosition] = useState<CourtPoint>(initialPreferences.opponentPosition ?? initialPractice.opponent);
   const [venue, setVenue] = useState<VenueId>(initialPreferences.environment.venue);
   const [hardCourtColors, setHardCourtColors] = useState(initialPreferences.environment.hardCourtColors);
+  const [arenaStyle, setArenaStyle] = useState(initialPreferences.environment.arenaStyle);
   const [hall, setHall] = useState(initialPreferences.environment.hardCourtStyle);
   const [audience, setAudience] = useState<AudienceOccupancy>(initialPreferences.environment.audience ?? DEFAULT_ENVIRONMENT.audience);
   const [lighting, setLighting] = useState<LightingPreset>(initialPreferences.environment.lighting);
@@ -199,9 +200,9 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
   const activePractice = PRACTICE_PRESETS.find((preset) => preset.id === practicePreset) ?? PRACTICE_PRESETS[0]!;
   const drill = DRILL_BY_CATEGORY.get(sessionCategory) ?? DRILL_BY_CATEGORY.get('Quick Rally')!;
   const environment = useMemo<EnvironmentConfiguration>(() => ({
-    venue, ...(hardCourtColors ? { hardCourtColors } : {}), ...(hall ? { hardCourtStyle: hall } : {}), audience: hall ? 'empty' : audience,
+    venue, ...(arenaStyle ? { arenaStyle } : {}), ...(hardCourtColors ? { hardCourtColors } : {}), ...(hall ? { hardCourtStyle: hall } : {}), audience: hall ? 'empty' : audience,
     lighting, lightDirection, lightIntensity, timeOfDay, weather, weatherIntensity, windDirection, windSpeedMps,
-  }), [hardCourtColors, hall, audience, lightDirection, lightIntensity, lighting, timeOfDay, venue, weather, weatherIntensity, windDirection, windSpeedMps]);
+  }), [hardCourtColors, hall, arenaStyle, audience, lightDirection, lightIntensity, lighting, timeOfDay, venue, weather, weatherIntensity, windDirection, windSpeedMps]);
   // Only wind changes the flight. An audience or lighting change must
   // leave the compiled preview, its movement clock and audio cursor intact.
   const windVelocity = useMemo(() => windVelocityFromEnvironment({ windDirection, windSpeedMps }),
@@ -430,6 +431,7 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
     setPitch(value.camera.pitch);
     setFov(value.camera.fov);
     setVenue(value.environment.venue);
+    setArenaStyle(value.environment.arenaStyle);
     setHall(value.environment.hardCourtStyle);
     setHardCourtColors(value.environment.hardCourtColors);
     setAudience(value.environment.audience);
@@ -545,9 +547,10 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
 
   const changeVenue = (choice: CourtId) => {
     setHall(isPracticeHall(choice) ? choice : undefined);
-    const next = isPracticeHall(choice) ? 'timber-hall' : choice;
+    setArenaStyle(isArenaStyle(choice) ? choice : undefined);
+    const next = isPracticeHall(choice) ? 'timber-hall' : isArenaStyle(choice) ? arenaVenue(choice) : choice;
     const definition = SCENE_DEFINITIONS[next];
-    const preset = definition.defaultLighting;
+    const preset = isIndoorArenaStyle(choice) ? 'indoor-bright' : isArenaStyle(choice) ? 'day' : definition.defaultLighting;
     setVenue(next);
     setSurface(definition.defaultSurface);
     setLighting(preset);
@@ -637,7 +640,7 @@ export function SetupScreen({ route, cameraPositionPresets = DEFAULT_CAMERA_POSI
 
           <SetupSection title={t("Opponent")} subtitle={t("Position and delivery")} open><button type="button" className="configuration-action" onClick={() => setOverview(true)}><UserRound size={16} /><span>{t("Place opponent on court")}</span><small>{opponentPosition.x.toFixed(1)}, {opponentPosition.z.toFixed(1)} {t("m")}</small></button><label className="select-field"><span>{t("Hand")}</span><select value={opponentHand} onChange={(event) => setOpponentHand(event.target.value as 'left' | 'right')}><option value="right">{t("Right-handed")}</option><option value="left">{t("Left-handed")}</option></select></label></SetupSection>
           <SetupSection title={t("Venue")} subtitle={t("Court, light, weather")}>
-            <label className="select-field"><span>{t("Venue")}</span><select value={hall ?? venue} onChange={(event) => changeVenue(event.target.value as CourtId)}>
+            <label className="select-field"><span>{t("Venue")}</span><select value={arenaStyle ?? hall ?? venue} onChange={(event) => changeVenue(event.target.value as CourtId)}>
               {courtIds.map(id => <option key={id} value={id}>{t(courtLabel(id))}</option>)}
             </select></label>
             <label className="select-field"><span>{t("Audience")}</span><select value={hall ? 'empty' : audience} disabled={!!hall} onChange={event => setAudience(event.target.value as AudienceOccupancy)}><option value="empty">{t("Empty")}</option><option value="half">{t("Half seated")}</option><option value="full">{t("Fully seated")}</option></select></label>

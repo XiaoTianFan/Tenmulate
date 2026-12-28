@@ -20,7 +20,7 @@ function cornerPoint(b: Bowl, depth: number, corner: number, t: number): Plan {
 
 // Use the same rounded or chamfered plan as the authored seating. Split
 // only the two exposed runs above the grass court's access pockets.
-function ring(b: Bowl, venue: VenueId, depth: number, draw: (a: Plan, c: Plan) => void) {
+export function ring(b: Bowl, venue: VenueId, depth: number, draw: (a: Plan, c: Plan) => void) {
   const grass = venue === 'grass-center-court';
   const count = venue === 'clay-sunset-arena' ? 1 : grass ? 8 : 16;
   for (let i = 0; i < 4; i++) {
@@ -278,7 +278,7 @@ function terraceEntries(trim: VenueTrim, b: Bowl, venue: VenueId) {
 
 // The hard arena distributes its 32 aisles by equal perimeter distance.
 // The other bowls keep straight aisles aligned with the court axes.
-function radialPoint(b: Bowl, depth: number, t: number): Plan {
+export function radialPoint(b: Bowl, depth: number, t: number): Plan {
   const arc = (b.corner + depth) * Math.PI / 2;
   const end = 2 * (b.x - b.corner), side = 2 * (b.z - b.corner);
   let d = t * (4 * arc + 2 * end + 2 * side);
@@ -387,7 +387,7 @@ export function detailBowl(trim: VenueTrim, b: Bowl, venue: VenueId, performance
   });
   access(trim, b, venue);
   if (hard) {
-    mezzanine(trim, b);
+    if (b.tiers.length > 1) mezzanine(trim, b);
     // Close the daylight gap between the rear tread (11.39 m) and the
     // continuous concourse (11.80 m), including the rounded corners.
     ring(b, venue, lower.rows * b.depth, (a, c) => {
@@ -400,7 +400,7 @@ export function detailBowl(trim: VenueTrim, b: Bowl, venue: VenueId, performance
       pavilion(trim);
       gardenDecks(trim, b);
       gardenRoof(roof, b, performance);
-    } else clayGallery(trim, b);
+    } else if (b.tiers.length > 1) clayGallery(trim, b);
   }
   // The compact GLBs omit the round-tube rail meshes. Four-sided
   // continuous sections recover their silhouette at a fraction of the cost.

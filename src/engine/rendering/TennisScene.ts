@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { capturePixelRatio } from '../capture/CourtCapture';
 import { cameraRotationRadians } from '../../domain/camera';
 import { COURT, type SurfaceId } from '../../domain/court';
-import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, isOutdoorVenue, type EnvironmentConfiguration } from '../../domain/environment';
+import { arenaModel, arenaStyles, DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, isArenaStyle, isClayArenaStyle, isOutdoorVenue, type ArenaStyle, type EnvironmentConfiguration } from '../../domain/environment';
 import type { FlightSample, ResolvedTrajectory } from '../trajectory/physics';
 import { aimDirectionToCourtPoint, sampleTrajectoryAt } from '../trajectory/physics';
 import { samplePathSegment, trajectoryGeometry, trajectoryPath, type PathSample } from './trajectoryPath';
@@ -181,7 +181,7 @@ export class TennisScene {
     if (changed) this.configureShadows();
   }
   private readonly fallbackBallMachine: THREE.Object3D | undefined;
-  private readonly authoredArenas: Readonly<Record<AuthoredVenueId | 'paris-practice' | 'air-hall', VenueAssetManager>>;
+  private readonly authoredArenas: Readonly<Record<AuthoredVenueId | 'paris-practice' | 'air-hall' | ArenaStyle, VenueAssetManager>>;
   private readonly audience = new AudienceSystem();
   private surface: SurfaceId = 'hard';
   private venueReview = false;
@@ -313,13 +313,14 @@ export class TennisScene {
     const court = createCourt('hard');
     this.setCourtSurface = court.setSurface;
     this.materialBundle = court.materialBundle;
-    this.authoredArenas = Object.fromEntries([...Object.keys(AUTHORED_VENUES), 'paris-practice', 'air-hall'].map(id => {
+    this.authoredArenas = Object.fromEntries([...Object.keys(AUTHORED_VENUES), 'paris-practice', 'air-hall', ...arenaStyles].map(id => {
       const hall = id === 'paris-practice' ? 'paris' : id === 'air-hall' ? id : undefined;
+      const style = isArenaStyle(id) ? id : undefined;
       const manager = new VenueAssetManager(() => this.syncArenaPresentation(),
-        hall ? 'timber-hall' : id as AuthoredVenueId, hall);
+        style ? arenaModel(style) : hall ? 'timber-hall' : id as AuthoredVenueId, hall, style);
       this.scene.add(manager.group);
       return [id, manager];
-    })) as Record<AuthoredVenueId | 'paris-practice' | 'air-hall', VenueAssetManager>;
+    })) as Record<AuthoredVenueId | 'paris-practice' | 'air-hall' | ArenaStyle, VenueAssetManager>;
     this.scene.add(court.group);
     this.landingZoneControl = new LandingZoneControl(this.camera, canvas, { sharedCursor: true });
     this.scene.add(this.landingZoneControl.root);
@@ -400,7 +401,7 @@ export class TennisScene {
       this.replayStartup.cancel();
       this.nearPlayer?.hide();
       this.ball.scale.setScalar(this.highContrastBall ? 1.24 : 1);
-    } else if (!read.orbit) {
+    } else if (!read.orbit || read.ballOnly) {
       this.nearPlayer?.hide();
     } else if (!this.nearPlayer) {
       // Allocate the second skeleton and mixer only on entering 3D.
@@ -442,6 +443,7 @@ export class TennisScene {
   private replayAssets(): 'loading' | 'ready' | 'error' {
     const venue = this.activeAuthoredArena?.state.status;
     if (this.contextLost || !this.replay || venue === 'error') return 'error';
+    if (this.replay.ballOnly) return venue === 'ready' && this.audience.state.status !== 'loading' ? 'ready' : 'loading';
     const near = this.replay.orbit ? this.nearPlayer?.state : 'ready';
     if (near === 'error' || this.canvas.dataset.opponentAsset === 'error') return 'error';
     if (near !== 'ready' || this.canvas.dataset.opponentAsset !== 'ready') return 'loading';
@@ -489,16 +491,16 @@ export class TennisScene {
   }
 
   private renderReplay(frame: ReplayFrame | null): void {
-    const nearToss = frame ? this.nearPlayer?.draw(frame) : undefined;
-    if (!frame) this.nearPlayer?.hide();
+    const nearToss = frame && !this.replay?.ballOnly ? this.nearPlayer?.draw(frame) : undefined;
+    if (!frame || this.replay?.ballOnly) this.nearPlayer?.hide();
     if (frame && frame.camera !== this.cameraConfiguration) {
       this.cameraConfiguration = frame.camera;
       this.applyCamera();
     }
-    const motion = frame?.motion;
+    const motion = this.replay?.ballOnly ? null : frame?.motion;
     let ball = nearToss ?? frame?.ball;
     this.opponent.group.visible = !!motion;
-    if (motion) {
+    if (motion && frame) {
       this.opponent.sampleReplayMotion(motion, frame.impact, this.elapsed, receivingFocus(motion, this.elapsed, frame.sourceZ < 0 && ball ? ball : undefined));
       if (frame.serviceCue === 'far') ball = this.opponent.serviceBall(motion) ?? ball;
     }
@@ -736,8 +738,11 @@ export class TennisScene {
     this.canvas.dataset.authoredVenue = ready ? this.environmentKey : '';
     this.canvas.dataset.venueSource = ready ? 'blender' : arena?.state.status === 'error' ? 'error' : 'loading';
     this.canvas.dataset.venueVariant = arena?.renderedVariant ?? arena?.variant ?? 'quality';
-    this.audience.apply(this.environmentConfiguration.venue, ready ? arena.audienceManifest : undefined,
-      this.environmentConfiguration.hardCourtStyle ? 'empty' : this.environmentConfiguration.audience, arena?.renderedVariant ?? arena?.variant ?? 'quality');
+    // Seat coordinates follow the physical bowl, including in its indoor configuration.
+    this.audience.setStandTint(this.environmentConfiguration.arenaStyle);
+    this.audience.apply(arena?.venueId ?? this.environmentConfiguration.venue, ready ? arena.audienceManifest : undefined,
+      this.environmentConfiguration.hardCourtStyle ? 'empty' : this.environmentConfiguration.audience,
+      arena?.renderedVariant ?? arena?.variant ?? 'quality', arena?.audienceCeiling, arena?.upperDeck);
     // Never label a freshly loaded court with the previous stand's count
     // while its seat manifest is still in flight between metrics frames.
     this.canvas.dataset.audience = this.audience.state.status;
@@ -745,8 +750,8 @@ export class TennisScene {
     // Fabric casts one continuous shade, with a bounded diffuse-light allowance.
     // Reset on every asset/venue/cutaway transition; hard and fallback stay intact.
     const { venue, timeOfDay, lightDirection } = this.environmentConfiguration;
-    this.courtDisplay = ready && isOutdoorVenue(venue) ? bindCourtDisplay(arena.group) : undefined;
-    this.pennantTime = ready && venue === 'clay-sunset-arena'
+    this.courtDisplay = ready && isOutdoorVenue(arena.venueId) ? bindCourtDisplay(arena.group) : undefined;
+    this.pennantTime = ready && venue === 'clay-sunset-arena' && !this.environmentConfiguration.arenaStyle
       ? bindPennants(arena.group, this.environmentConfiguration) : undefined;
     const layout = [this.environmentKey, timeOfDay, lightDirection, ready, arena?.renderedVariant, this.reviewRoofVisible, this.courtOverview].join('/');
     if (this.shadowLayout !== layout) {
@@ -754,7 +759,7 @@ export class TennisScene {
       this.sun.shadow.needsUpdate = true;
     }
     const lighting = resolveVenueLighting(this.environmentConfiguration);
-    const covered = this.reviewRoofVisible && !this.courtOverview;
+    const covered = this.reviewRoofVisible && !this.courtOverview && !isClayArenaStyle(this.environmentConfiguration.arenaStyle);
     this.audience.setDaylight(covered ? lighting.daylight * (1 - .75 * lighting.fixtureScale) : 0);
     this.shadows.setLighting(this.sun, lighting.fixtureScale);
     this.nearPlayer?.light(this.sun, lighting.fixtureScale);
@@ -777,7 +782,8 @@ export class TennisScene {
   }
 
   private get environmentKey() {
-    const { venue, hardCourtStyle } = this.environmentConfiguration;
+    const { venue, hardCourtStyle, arenaStyle } = this.environmentConfiguration;
+    if (arenaStyle) return arenaStyle;
     if (venue !== 'timber-hall' || !hardCourtStyle) return venue;
     return hardCourtStyle === 'paris' ? 'paris-practice' : hardCourtStyle;
   }
@@ -1223,7 +1229,8 @@ export class TennisScene {
     }
     this.profiler?.mark('balls');
     if (this.courtDisplay) {
-      const speed = this.session ? lastLaunchSpeed(this.session, this.elapsed, practiceRepetition)
+      // A reconstructed flight never supplies a measured radar value.
+      const speed = this.replay ? replayFrame?.radarKph : this.session ? lastLaunchSpeed(this.session, this.elapsed, practiceRepetition)
         : this.trajectory && this.previewEvent && this.elapsed >= this.previewEvent.contactTime
           ? this.trajectory.resolved.launchSpeedKmh : undefined;
       this.courtDisplay(this.shotPreviewPending || this.motionPreview ? undefined : speed);

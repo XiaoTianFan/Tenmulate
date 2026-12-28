@@ -532,10 +532,35 @@ from TV transport. Screen mirroring remains a device/receiver function.
 
 ## Match replay, free camera and video export
 
-An ordinary visit starts in `ReplayEntry` with two actions. No player, renderer
+The optional tour view under `src/match-replay/library` uses a versioned
+public index and edition-pinned point shards. Only an explicit library
+selection or `?study=1` mounts the reader. Changing the query aborts stale
+requests. Failed shards block the result rather than returning partial counts.
+The URL records a selection and a point identifier. Personal matches, files
+and local video identities stay outside this URL and the public reader.
+The tour reader has no upload endpoint and cannot drive the recording API.
+
+A chart preserves point order and gaps. Search separates score, serve,
+point, single-stroke and immediate-reply constraints. Two source clocks may
+reference the same point. The selected recording determines the outgoing
+link, and a second reference never doubles a result. Regular charts and
+selected samples have distinct coverage rules. Game and match ranges group
+the qualifying points. The shot queue traverses individual hits in order.
+
+The timeline joins successive contacts and uses the same `ReplayCourt` as
+personal projects. Both rigs stay hidden. The court-end transform mirrors
+both horizontal axes. Tracked locations, manual chart marks, video estimates
+and contact times are independent optional layers. Missing fields are
+modelled during playback only. A `tenmulate-tour/1` download includes the
+original code, available evidence, provenance and explicit gaps. The local
+picker recognizes the chart key, ignores embedded URLs and offers a link to
+the public entry. A personal recording still requires the reviewed match
+exchange and checked recording identity.
+
+An ordinary visit starts in `ReplayEntry` with three actions. No player, renderer
 or example is mounted. A user choosing the example triggers a dynamic import.
 Its chunk is excluded from service worker precache and can be cached after
-that first explicit use. A failed import or transfer offers the two actions
+that first explicit use. A failed import or transfer offers the entry options
 again. A valid YM handoff still takes priority. Closing a match returns to
 the empty state. Local imports, the opt-in demo, agent jobs and YM transfers
 use the same reconstruction and movie renderer. The example's ID or recording

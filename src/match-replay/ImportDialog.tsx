@@ -90,19 +90,31 @@ export function ImportDialog({ close, accept, current, append, dropped, video, i
   const [cues, setCues] = useState<File>();
   const [movie, setMovie] = useState<File | undefined>(video);
   const [checked, setChecked] = useState<Checked>();
+  const [study,setStudy] = useState<string>();
   const [scanning, setScanning] = useState(!!dropped);
   const select = (next?: File) => {
     if (next === file) return;
     setChecked(undefined); setCues(undefined); setReason(''); setError(undefined);
-    setFile(next); setScanning(!!next);
+    setStudy(undefined); setFile(next); setScanning(!!next);
   };
   useEffect(() => {
     if (!file) return;
     const controller = new AbortController();
     void importMatch({ file, source: { kind: 'local' } }, controller.signal).then(result => {
       if (controller.signal.aborted) return;
-      if ('error' in result) setError(result.error);
-      else {
+      if ('error' in result) {
+        // A chart download can open the public library. Never follow a URL
+        // from a file, send local data or silently replace a personal match.
+        if (file.size <= 4 * 1024 * 1024) {
+          void file.text().then(raw => {
+            if (controller.signal.aborted) return;
+            const item = JSON.parse(raw);
+            if (item?.schema === 'tenmulate-tour/1' && typeof item.chartKey === 'string' &&
+              /^\d{8}-M-[\w.-]{3,154}$/.test(item.chartKey)) setStudy(item.chartKey);
+          }).catch(() => {});
+        }
+        setError(result.error);
+      } else {
         if (result.cues) setCues(undefined);
         setChecked(result);
       }
@@ -204,10 +216,12 @@ export function ImportDialog({ close, accept, current, append, dropped, video, i
         <button type="button" disabled={reading} onClick={follow}><FolderOpen size={17}/>{t('Follow a review folder')}</button>
       </div>}
       {reason && <strong role="alert">{reason}</strong>}
-      {error && <strong role="alert">{error === 'size' ? t('Choose a match up to 64 MiB, legacy replay up to 48 MiB or analysis up to 32 MiB.') :
+      {study && <a className="secondary-button" href={'/match-replay?study=1&match='+encodeURIComponent(study)} target="_blank" rel="noopener noreferrer">
+        {t('Open published chart in Tour library')}</a>}
+      {!study && error && <strong role="alert">{error === 'size' ? t('Choose a match up to 64 MiB, legacy replay up to 48 MiB or analysis up to 32 MiB.') :
         error === 'format' || error === 'version' ? t('Choose one match.json from match-export and optionally its video. Legacy replay and analysis files also work.') :
           t(messages[error], { size: __MATCH_ANALYSIS_MIB__ })}</strong>}
-      {error && ['package', 'sidecar', 'project', 'report', 'format', 'version'].includes(error) && <AgentHelp/>}
+      {!study && error && ['package', 'sidecar', 'project', 'report', 'format', 'version'].includes(error) && <AgentHelp/>}
       <small>{t('Files stay on this device. Add the matching video for a synced preview.')}</small>
     </div>
   </Modal>;

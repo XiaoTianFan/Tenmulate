@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
+import { arenaModel, arenaStyles, isArenaStyle } from '../src/domain/environment';
 import { bindCourtDisplay, installDisplays } from '../src/engine/rendering/venueDisplays';
 import { disposeVenue } from '../src/engine/rendering/VenueAssetManager';
 import { VenueTrim } from '../src/engine/rendering/venueTrim';
@@ -23,28 +24,40 @@ it('shows the last actual launch at either end of a rally, including after a bac
   }
 });
 
-it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court'] as const)(
+it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaStyles] as const)(
   'updates both ends of %s without re-uploading art or affecting section signs', venue => {
     const noop = () => undefined;
     const ctx = { createLinearGradient: () => ({ addColorStop: noop }), save: noop, restore: noop, fillRect: noop,
-      translate: noop, rotate: noop, beginPath: noop, arc: noop, stroke: noop, clip: noop, fillText: noop };
+      translate: noop, rotate: noop, beginPath: noop, moveTo: noop, lineTo: noop, arc: noop, stroke: noop, clip: noop, fillText: noop };
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
     const root = new THREE.Group();
     const sign = new THREE.Mesh(new THREE.BoxGeometry(.8, .2, .1));
     sign.name = 'Section_01';
     sign.position.z = 40;
     root.add(sign);
-    installDisplays(root, venue, new VenueTrim(), new VenueTrim());
+    const style = isArenaStyle(venue) ? venue : undefined;
+    installDisplays(root, isArenaStyle(venue) ? arenaModel(venue) : venue, new VenueTrim(), new VenueTrim(), style);
     const set = bindCourtDisplay(root)!;
     const hanging = root.getObjectByName('Hanging court displays');
     const fixed = root.getObjectByName('Fixed court signs') as THREE.Mesh;
+    if (style === 'canopy-arena') {
+      // One face in each corner, all reading the same live speed atlas.
+      expect((hanging as THREE.Mesh).geometry.index!.count).toBe(4 * 5 * 6);
+    }
+    if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena') {
+      expect(hanging).toBeUndefined();
+      expect(fixed.geometry.getAttribute('position').count).toBe(4 * 5 * 4 + 10 * 4);
+    }
     const mesh = (hanging ?? fixed) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
     const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;
     const map = mesh.material.map!;
     const idle = Array.from(uv.array), version = map.version;
     const sections = () => Array.from(fixed.geometry.getAttribute('uv').array.slice(0, 8));
     const signs = sections();
+    const fixedUV = fixed.geometry.getAttribute('uv') as THREE.BufferAttribute;
+    const fixedIdle = Array.from(fixedUV.array);
     set(157.86);
+    if (style) expect(Array.from(fixedUV.array)).not.toEqual(fixedIdle);
     const update = uv.version;
     expect(update).toBeGreaterThan(0);
     expect(Array.from(uv.array)).not.toEqual(idle);
@@ -56,6 +69,7 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court'] as const)
     expect(uv.version).toBe(update + 1);
     expect(sections()).toEqual(signs);
     set(undefined);
+    expect(Array.from(fixedUV.array)).toEqual(fixedIdle);
     expect(Array.from(uv.array)).toEqual(idle);
     expect(map.version).toBe(version);
     disposeVenue(root);

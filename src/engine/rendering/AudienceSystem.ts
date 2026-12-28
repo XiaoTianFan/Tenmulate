@@ -1,11 +1,20 @@
 import * as THREE from 'three';
-import type { AudienceOccupancy, VenueId } from '../../domain/environment';
+import type { ArenaStyle, AudienceOccupancy, VenueId } from '../../domain/environment';
 import type { AudienceManifest, VenueVariant } from './VenueAssetManager';
+import type { UpperDeck } from './upperDeck';
 import { occupiedSeatIndices, seatCoordinateLimit, spectatorPoses, spectatorSection, type SeatPlacement } from './seatedSpectators';
 
 export { occupiedSeatIndices, seatHash, type SeatPlacement } from './seatedSpectators';
 export type AudienceState = Readonly<{ status: 'empty' | 'loading' | 'ready' | 'error'; count: number; message?: string }>;
 const sectionsPerTier = 12;
+const standTint: Record<ArenaStyle, number> = {
+  'indoor-finals': 0x284ac0, 'london-indoor': 0x182543, 'petal-stadium': 0xbcc9e3,
+  'desert-arena': 0xffffff, 'river-arena': 0xc6d6f5, 'metal-clay': 0x91acbd,
+  'roman-clay': 0xb8cbee, 'coastal-clay': 0xe2e8eb,
+  'basel-indoor': 0x4f4b54, 'paris-indoor': 0x394358, 'island-arena': 0xfff6e5,
+  'canopy-arena': 0xb4d8e8, 'oasis-arena': 0xffeccc,
+  'maple-arena': 0xe0ecfa, 'park-arena': 0xf4e6dc, 'diamond-stadium': 0xbdccdf, 'dune-arena': 0xf3e6d7,
+};
 
 export function validateSeatPlacements(value: unknown, expectedCount: number): asserts value is { seats: SeatPlacement[] } {
   const data = value as { version?: number; stride?: number; count?: number; seats?: unknown[] } | null;
@@ -32,6 +41,8 @@ export class AudienceSystem {
   private time = { value: 0 };
   private motion = { value: 1 };
   private daylight = { value: 0 };
+  private readonly wash = new THREE.Color();
+  private shadeStyle?: ArenaStyle;
   private reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   private variant: VenueVariant = 'quality';
 
@@ -41,18 +52,26 @@ export class AudienceSystem {
     this.daylight.value = amount;
   }
 
+  setStandTint(style?: ArenaStyle): void {
+    this.shadeStyle = style;
+    this.wash.setHex(style ? standTint[style] : 0xffffff);
+    this.material?.color.copy(this.wash);
+  }
+
   releaseTextureUploads(): void {
     for (const texture of this.textures) texture.dispose();
   }
 
-  apply(venue: VenueId, descriptor: AudienceManifest | undefined, occupancy: AudienceOccupancy, variant: VenueVariant): void {
+  apply(venue: VenueId, descriptor: AudienceManifest | undefined, occupancy: AudienceOccupancy, variant: VenueVariant,
+    ceiling?: number, deck?: UpperDeck): void {
     this.occupancy = occupancy;
     this.variant = variant;
     if (occupancy === 'empty' || !descriptor) {
       if (this.key) this.clear();
       return;
     }
-    const key = `${venue}:${descriptor.sha256}:${variant}`;
+    const shade = deck?.style ?? (this.shadeStyle === 'diamond-stadium' ? this.shadeStyle : '');
+    const key = `${venue}:${descriptor.sha256}:${variant}:${ceiling ?? 0}:${shade}`;
     if (key === this.key) {
       if (this.state.status === 'ready' && this.state.count !== occupiedCount(this.seats.length, occupancy)) this.rebuild(venue);
       return;
@@ -60,7 +79,7 @@ export class AudienceSystem {
     this.clear();
     this.key = key;
     this.state = { status: 'loading', count: 0 };
-    void this.load(venue, descriptor, variant);
+    void this.load(venue, descriptor, variant, ceiling, deck);
   }
 
   update(elapsed: number): void {
@@ -70,7 +89,7 @@ export class AudienceSystem {
 
   retry(): void { if (this.state.status === 'error') this.key = ''; }
 
-  private async load(venue: VenueId, descriptor: AudienceManifest, variant: VenueVariant): Promise<void> {
+  private async load(venue: VenueId, descriptor: AudienceManifest, variant: VenueVariant, ceiling?: number, deck?: UpperDeck): Promise<void> {
     const generation = ++this.generation;
     const controller = new AbortController();
     this.controller = controller;
@@ -94,8 +113,9 @@ export class AudienceSystem {
         bitmaps.push(await createImageBitmap(await image.blob(), { imageOrientation: 'flipY' }));
       }
       if (generation !== this.generation) { bitmaps.forEach(b => b.close()); return; }
-      this.seats = data.seats;
-      this.poses = spectatorPoses(data.seats);
+      this.seats = ceiling === undefined ? data.seats : data.seats.filter(([, y]) => y < ceiling);
+      if (deck) this.seats = this.seats.concat(deck.seats);
+      this.poses = spectatorPoses(this.seats);
       this.textures = bitmaps.map(bitmap => {
         const texture = new THREE.Texture(bitmap);
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -108,6 +128,7 @@ export class AudienceSystem {
       const material = new THREE.MeshLambertMaterial({
         map: this.textures[0], side: THREE.DoubleSide, alphaToCoverage: true,
       });
+      material.color.copy(this.wash);
       material.forceSinglePass = true;
       material.onBeforeCompile = shader => {
         shader.uniforms.audienceTime = this.time;
@@ -218,7 +239,7 @@ export class AudienceSystem {
     }
     for (const [key, indices] of chunks) {
       const distant = this.variant === 'performance' && key >= sectionsPerTier;
-      const mesh = spectatorSection(venue, this.material, this.seats, this.poses, indices, distant);
+      const mesh = spectatorSection(venue, this.material, this.seats, this.poses, indices, distant, this.shadeStyle);
       mesh.name = `spectator-chunk-${key}`;
       this.group.add(mesh);
     }

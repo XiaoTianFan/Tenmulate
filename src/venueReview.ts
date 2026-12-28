@@ -1,6 +1,6 @@
 import { TennisScene, type CameraConfiguration, type QualityMode } from './engine/rendering/TennisScene';
-import { courtId, courtLabel } from './domain/venueSelection';
-import { DEFAULT_ENVIRONMENT, SCENE_DEFINITIONS, normalizeAudienceOccupancy, normalizeVenueId, type EnvironmentConfiguration, type LightingPreset } from './domain/environment';
+import { courtId, courtLabel, switchCourt } from './domain/venueSelection';
+import { arenaStyles, isArenaStyle, isIndoorArenaStyle, isPracticeHall, SCENE_DEFINITIONS, normalizeAudienceOccupancy, normalizeVenueId, type EnvironmentConfiguration, type LightingPreset } from './domain/environment';
 import { bindVenueGestures, reviewCamera } from './engine/rendering/venueGestures';
 import { getLocale, message, t } from './i18n/locale';
 import { normalizeHardCourtColors, type HardCourtColors } from './domain/hardCourtColors';
@@ -38,9 +38,10 @@ registerPwa();
 const initialQuality: QualityMode = parameters.get('quality') === 'performance' ? 'performance'
   : parameters.get('quality') === 'quality' ? 'quality' : 'auto';
 const paris = 'paris-practice';
-const hallFor = (id: string | null) => id === paris || id === 'paris' ? 'paris' : id === 'air-hall' ? id : undefined;
-const initialHall = hallFor(parameters.get('venue'));
-const initialVenue = initialHall ? 'timber-hall' : normalizeVenueId(parameters.get('venue'));
+for (const id of arenaStyles) venue.add(new Option(t(courtLabel(id)), id));
+const reviewCourt = (id: string | null) => switchCourt(
+  id === paris ? 'paris' : isArenaStyle(id) || isPracticeHall(id) ? id : normalizeVenueId(id));
+const initial = reviewCourt(parameters.get('venue'));
 const hasOption = (field: HTMLSelectElement, value: string) =>
   Array.from(field.options).some(option => option.value === value);
 
@@ -61,11 +62,10 @@ function lightingForVenue(id: EnvironmentConfiguration['venue'], preset?: string
 const clockChoice = parameters.get('timeOfDay');
 if (clockChoice && hasOption(clock, clockChoice)) clock.value = clockChoice;
 let environment: EnvironmentConfiguration = {
-  ...DEFAULT_ENVIRONMENT, venue: initialVenue, timeOfDay: Number(clock.value),
-  lighting: lightingForVenue(initialVenue, parameters.get('lighting')),
+  ...initial, timeOfDay: Number(clock.value),
+  lighting: lightingForVenue(initial.venue, parameters.get('lighting') ?? initial.lighting),
   hardCourtColors: normalizeHardCourtColors({ court: parameters.get('court'), runoff: parameters.get('runoff') }),
-  hardCourtStyle: initialHall,
-  audience: initialHall ? 'empty' : normalizeAudienceOccupancy(parameters.get('audience')),
+  audience: initial.hardCourtStyle ? 'empty' : normalizeAudienceOccupancy(parameters.get('audience')),
 };
 const scene = new TennisScene(canvas, metrics => {
   const source = canvas.dataset.venueSource === 'blender'
@@ -98,6 +98,32 @@ const views: Record<string, CameraConfiguration> = {
 const initialCamera = parameters.get('camera') ?? 'player';
 let cameraPreset = Object.hasOwn(views, initialCamera) ? initialCamera : 'player';
 function cameraView(name: string): CameraConfiguration {
+  const style = environment.arenaStyle;
+  if (style === 'canopy-arena' && name === 'roof') {
+    // Frame the tops of the four masts and the entire perimeter truss.
+    return { eyeHeight: 163, behindBaseline: 92, lateral: 67, yaw: -33, pitch: -49, fov: 91 };
+  }
+  if (style === 'oasis-arena') {
+    if (name === 'roof') return { eyeHeight: 72, behindBaseline: 49, lateral: 49, yaw: -39, pitch: -42, fov: 90 };
+    if (name === 'overview') return { eyeHeight: 60, behindBaseline: 46, lateral: 42, yaw: -36, pitch: -38, fov: 88 };
+  }
+  if (style === 'dune-arena') {
+    if (name === 'roof') return { eyeHeight: 83, behindBaseline: 55, lateral: 48, yaw: -36, pitch: -41, fov: 92 };
+    if (name === 'overview') return { eyeHeight: 73, behindBaseline: 52, lateral: 49, yaw: -37, pitch: -38, fov: 93 };
+  }
+  if (isIndoorArenaStyle(environment.arenaStyle) && name === 'roof')
+    return { ...views.player!, pitch: 41, fov: 104 };
+  if (environment.arenaStyle === 'petal-stadium' && name === 'roof')
+    return { eyeHeight: 170, behindBaseline: 30, lateral: 24, yaw: -30, pitch: -71, fov: 89 };
+  if (style === 'diamond-stadium' && name === 'roof')
+    return { eyeHeight: 149, behindBaseline: 63, lateral: 46, yaw: -32, pitch: -57, fov: 93 };
+  if (style === 'metal-clay' || style === 'river-arena' || style === 'island-arena' || style === 'canopy-arena'
+    || style === 'maple-arena' || style === 'park-arena' || style === 'diamond-stadium') {
+    if (name === 'overview') return { eyeHeight: 87, behindBaseline: 74, lateral: 68, yaw: -40, pitch: -41, fov: 93 };
+    if (name === 'roof') return environment.arenaStyle === 'metal-clay'
+      ? { eyeHeight: 148, behindBaseline: 65, lateral: 51, yaw: -38, pitch: -58, fov: 91 }
+      : { eyeHeight: 98, behindBaseline: 70, lateral: 68, yaw: -40, pitch: -43, fov: 94 };
+  }
   const indoor = SCENE_DEFINITIONS[environment.venue].setting === 'indoor';
   if (environment.hardCourtStyle && name === 'overview')
     return { eyeHeight: 24, lateral: 0, behindBaseline: -11.885, yaw: 0, pitch: -90, fov: 112 };
@@ -180,15 +206,13 @@ function updateReviewIdentity() {
   document.querySelector('h1')!.textContent = t('{0} / venue study', { 0: name });
   canvas.setAttribute('aria-label', t('{0} scene review', { 0: name }));
 }
-venue.value = initialHall === 'paris' ? paris : courtId(environment);
+venue.value = initial.hardCourtStyle === 'paris' ? paris : courtId(environment);
 updateReviewIdentity();
 venue.addEventListener('change', () => {
-  const practice = hallFor(venue.value);
-  const id = practice ? 'timber-hall' : normalizeVenueId(venue.value);
+  const { venue: id, arenaStyle, hardCourtStyle, lighting } = reviewCourt(venue.value);
   status.textContent = t('Loading arena…');
-  environment = { ...environment, venue: id, lighting: lightingForVenue(id),
-    hardCourtStyle: practice,
-    audience: practice ? 'empty' : normalizeAudienceOccupancy(occupancy.value) };
+  environment = { ...environment, venue: id, lighting: lightingForVenue(id, lighting), arenaStyle, hardCourtStyle,
+    audience: hardCourtStyle ? 'empty' : normalizeAudienceOccupancy(occupancy.value) };
   rememberReviewChoice('lighting', '');
   rememberReviewChoice('venue', venue.value);
   scene.setSurface(SCENE_DEFINITIONS[id].defaultSurface);
