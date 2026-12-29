@@ -31,6 +31,8 @@ export type Match = {
   by: string; part: number; points: number; ready: number; games: number; shots: number; speeds: number; cues: number;
   tracking?: string; venue?: string; positions?: number; spins?: number; serveTypes?: number;
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
+  /** 1-based points whose sequence was derived from the tournament rally count. */
+  counted?: number[];
   bestOf?: 3 | 5; decidingSides?: Record<number, 'deuce'|'ad'>;
   /** Selection numbers immediately preceded by a reviewed, consecutive point. */
   follows?: number[];
@@ -72,7 +74,10 @@ export function validateIndex(c: Catalog) {
     if (m.otherVideos) check(Array.isArray(m.otherVideos) && m.otherVideos.length<=7 &&
       !!m.video && !!m.alternateVideo && m.otherVideos.every(validVideo));
     if (m.constructed==='broadcast') check(m.video);
-    if (m.constructed==='event') check(m.excerpt && m.citation);
+    if (m.counted !== undefined) check(!!m.slam && !m.sparse && Array.isArray(m.counted) &&
+      m.counted.length>0 && m.counted.length<=m.ready &&
+      m.counted.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.counted![i-1])));
+    if (m.constructed==='event') check(m.citation && (m.excerpt || (m.counted && m.ready===m.points)));
     if (m.sparse) check(m.excerpt);
     if (m.follows) check(m.sparse && Array.isArray(m.follows) && m.follows.length<m.points &&
       m.follows.every((n,i)=>count(n,m.points) && n>1 && (!i || n>m.follows![i-1])));
@@ -123,6 +128,7 @@ export function validateGames(m: Match, games: Game[]) {
   check(games?.length === m.games);
   const lastEnd = new Map<number,number>();
   let stances=0, filmBounces=0, manual=0, intervals=0, shots=0, speeds=0;
+  const counted = new Set(m.counted);
   let total = 0, ready = 0, cues = 0, frameEnd = 0, timed = 0, located = 0;
   for (const g of games) {
     check(g.length === 6 && count(g[0], 9) && count(g[1], 200) && count(g[2], 200) && count(g[3], 1) && count(g[4], 2));
@@ -137,6 +143,15 @@ export function validateGames(m: Match, games: Game[]) {
         check((!serve || serve === 'CTL' || serve === 'NCTL') && (!reply || reply === 'D' || reply === 'ND'));
         check([a,b].every(v=>v===null || Number.isFinite(v) && v > 0 && v < 250));
         check((rally===null || count(rally,600)) && (time===null || count(time,172800)));
+      }
+      if (counted.has(total+1)) {
+        // Successful strokes exclude the final miss. Even counts give the
+        // returner the point, including zero for a double fault.
+        const made = detail?.[5], code = r[4];
+        check(!!m.slam && made!=null && !r[9] && !r[10] && !r[13] && !r[14]);
+        check(/^[0456](?:q*[fbq]?[*]|q*@|q+e[?]|#)$/.test(code));
+        const attempted = 1+(code.match(/[fbq]/g)?.length??0);
+        check(made===attempted-Number(!/[*#]$/.test(code)) && r[1]===(made%2?r[0]:1-r[0]));
       }
       const cue = r[6], trace = r[9], marks = r[10], serve = r[11];
       if (cue) {

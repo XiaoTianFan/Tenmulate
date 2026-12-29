@@ -17,6 +17,17 @@ export type Point = {
   server: number; winner: number; side: 'ad' | 'deuce' | 'unknown';
   pressure: 'break' | 'hold' | 'even' | 'normal' | 'breaker' | 'decider';
 };
+/** Point-level evidence takes precedence over the match's primary source.
+ * A recording link alone does not imply frame-level timing. */
+export function evidence({ chart:{m}, row, n, length }: Point) {
+  if (!length) return 'score';
+  if (row[10]) return 'tracked';
+  if (row[14]) return 'manual';
+  if (row[9]) return 'timed';
+  if (m.counted?.includes(n)) return 'counted';
+  if (m.constructed==='event') return 'event';
+  return 'chart';
+}
 export function* points(chart: Chart): Generator<Point> {
   let n = 0;
   const noAd = shortSets(chart.m);

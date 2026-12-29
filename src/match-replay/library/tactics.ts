@@ -1,5 +1,5 @@
 import type { Catalog } from './catalog';
-import { gameNumber, opportunity, setsAt, strokes, videoUrl } from './chart';
+import { evidence, gameNumber, opportunity, setsAt, strokes, videoUrl } from './chart';
 import { pointId, type Found } from './search';
 
 type PatternRow = {
@@ -73,7 +73,7 @@ export function pointList(c:Catalog, rows:Found[], url:string) {
     'shots_including_serve','matching_shots_1_based','sequence','source','source_from_s','source_to_s',
     'method','watch','charted_by','credit','license','sets_before_server_first','games_before_server_first',
     'set_point_for','match_point_for','previous_point','previous_winner','previous_finish','previous_shots',
-    'previous_subject','previous_consecutive_wins','watch_previous'];
+    'previous_subject','previous_consecutive_wins','watch_previous','shot_record','unknown_strokes'];
   const lines=[header.join(',')];
   for (const {p,hits,alternate,context} of rows) {
     const m=p.chart.m, cue=alternate?p.row[12]:p.row[6];
@@ -88,7 +88,8 @@ export function pointList(c:Catalog, rows:Found[], url:string) {
       sets[s]+' – '+sets[r],p.game[1+s]+' – '+p.game[1+r],
       chance?c.players[chance.player]:'',chance?.match?c.players[chance.player]:'',
       prev?.n,prev&&c.players[prev.winner],prev?.end,prev?.length,
-      context&&c.players[context.subject],context?.run,prev?url+'?study=1&match='+m.key+'&pane=points&point='+pointId(prev):''].map(cell).join(','));
+      context&&c.players[context.subject],context?.run,prev?url+'?study=1&match='+m.key+'&pane=points&point='+pointId(prev):'',
+      evidence(p),p.row[4].match(/q/g)?.length??0].map(cell).join(','));
   }
   return '\uFEFF'+lines.join('\r\n')+'\r\n';
 }

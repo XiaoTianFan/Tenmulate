@@ -1,13 +1,13 @@
 import { adjacent, matchContext, type PointContext } from './betweenPoints';
 import { clearance, depthOf, elapsed, shotLane } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
-import { gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
+import { evidence, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
 export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
   'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
-  'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue',
+  'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue','evidence',
 ] as const;
 export type Key = typeof filterKeys[number];
 export type Filter = Partial<Record<Key, string>>;
@@ -51,12 +51,13 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
   const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor, q.afterPlayer].filter(Boolean).map(group => ids(group, c));
   // Keep serve-only and highlight samples out of broad tactical queries by default.
   // A statistics drill-down must preserve the exact population shown in the panel.
-  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && !matchOnly(q.sequence ? {...q,sequence:undefined} : q) &&
+  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && q.evidence!=='counted' && !matchOnly(q.sequence ? {...q,sequence:undefined} : q) &&
     !(a.length===1 && b.length===1));
   const pair = (x: number, y: number) => (!a.length || a.includes(x)) && (!b.length || b.includes(y));
   return c.matches.flatMap((m, i) => {
     if(q.sequence && (!drill || m.a!==drill.actor && m.b!==drill.actor))return [];
     if (includeSelection && !any(q.match, m.key)) return [];
+    if (q.evidence==='counted' && !m.counted) return [];
     if (m.excerpt ? chartsOnly : q.coverage==='selected') return [];
     if (!(pair(m.a,m.b) || pair(m.b,m.a)) || other.some(arr => !arr.includes(m.a) && !arr.includes(m.b))) return [];
     if (champs.length && !champs.includes(player(m, m.winner))) return [];
@@ -240,6 +241,12 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
       const alternate = !!row[12] && !satisfies(row[6]) && satisfies(row[12]);
       if (q.cue && !alternate && !satisfies(row[6])) continue;
       if (q.positions && !row[10] || !any(q.spin,row[11]?.[1]??'') || !inRange(row[11]?.[0],q.minSpin,q.maxSpin))continue;
+      if (q.evidence) {
+        const basis=evidence(p);
+        if (q.evidence==='identified' ? row[4].includes('q') :
+          q.evidence==='unknown' ? !row[4].includes('q') :
+          q.evidence==='excludeCounts' ? basis==='counted' : basis!==q.evidence) continue;
+      }
       if (q.outcome && !outcome(p,q.outcome)) continue;
       let hits: number[] | undefined, ss: Stroke[] | undefined;
       if (q.return || q.third || q.fourth || q.miss || q.depth || scope) {
