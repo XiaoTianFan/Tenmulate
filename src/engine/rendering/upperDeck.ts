@@ -17,10 +17,12 @@ export type UpperDeck = Readonly<{ style: StandStyle; seats: readonly SeatPlacem
 export type Band = (trim: VenueTrim, depth: number, y: number, w: number, h: number, color: number) => void;
 
 type SingleTier = 'oasis-arena' | 'riverbank-arena' | 'steppe-indoor' | 'nordic-indoor' | 'nordic-charcoal'
+  | 'marseille-indoor' | 'metz-indoor' | 'cologne-indoor'
   | 'bluff-indoor' | 'bavarian-clay' | 'adriatic-clay' | 'hill-clay' | 'riviera-clay'
   | 'lake-indoor' | 'lake-clay' | 'neva-indoor' | 'milan-indoor';
 export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | SingleTier {
   return style === 'oasis-arena' || style === 'riverbank-arena' || style === 'steppe-indoor'
+    || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
     || style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
     || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor' || style === 'milan-indoor'
     || style === 'hill-clay' || style === 'riviera-clay'
@@ -136,7 +138,7 @@ export function stands(style: StandStyle): StandFrame[] {
   // On the newer courts the stair stringers meet at the actual corners
   // of the gallery. The London pavilion takes the place of the west tier.
   const bays = style === 'metropolitan-open' || style === 'metropolitan-hard' || style === 'valley-indoor'
-    || style === 'exhibition-black'
+    || style === 'exhibition-black' || style === 'sofia-indoor' || style === 'malaga-indoor'
     ? [[3, 21], [2, 20], [2, 17]]
     : style === 'classic-clay' ? [[4, 22], [3, 18], [1, 24]]
     : style === 'seville-04' || style === 'seville-11' ? [[4, 21], [3, 21], [1, 18]]
@@ -192,6 +194,8 @@ export const standsProfile = {
   'seville-04': temporaryEnds,
   'seville-11': { ...temporaryEnds, rows: 15, fascia: 0x165442 },
   'antwerp-indoor': { x: 34.6, z: 43.6, cut: 19.1, rows: 6, base: 14.02, rise: .58, tread: .81, inset: .81, fascia: 0x1c3156, deck: 0x464f60 },
+  'sofia-indoor': { x: 34.4, z: 44, cut: 19.2, rows: 17, base: 15.46, rise: .585, tread: .785, inset: .93, fascia: 0x20344f, deck: 0x757d86 },
+  'malaga-indoor': { x: 35.8, z: 45, cut: 22, rows: 13, base: 17.64, rise: .64, tread: .82, inset: 1.3, fascia: 0x0a3f38, deck: 0x56656c },
   'classic-clay': { x: 33.4, z: 44.4, cut: 12.5, rows: 18, base: 14.51, rise: .575, tread: .82, inset: 1.03, fascia: 0x4b7067, deck: 0xb2afa5 },
   'houston-hard': { x: 35, z: 44, cut: 17.2, rows: 9, base: 14.3, rise: .5, tread: .81, inset: .67, fascia: 0x153e34, deck: 0x828b84 },
   'maple-arena': { x: 36, z: 45, cut: 20.4, rows: 18, base: 17.78, rise: .52, tread: .81, inset: 2.1, fascia: 0x20304b, deck: 0x9cabb8 },

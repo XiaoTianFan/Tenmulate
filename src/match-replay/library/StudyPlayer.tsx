@@ -85,6 +85,8 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
   const venue=court ?? suggestedCourt(m);
   const env=useMemo(()=>{
     const env=switchCourt(venue);
+    if(!court && venue==='marseille-indoor' && m.key.startsWith('2021'))
+      return {...env,audience:'empty' as const};
     if(!court && m.event==='Australian Open' && venue==='hard-open-arena') return {...env,hardCourtColors:{court:'#15539b',runoff:'#378cc3'}};
     if(!court && m.event==='US Open' && Number(m.key.slice(0,4)) < 2005)
       return {...env,hardCourtColors:{court:'#467864',runoff:'#508562'}};

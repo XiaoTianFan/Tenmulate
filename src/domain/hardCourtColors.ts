@@ -45,6 +45,11 @@ export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?:
   if (arena === 'exhibition-black') return { court: '#242426', runoff: '#242425' };
   if (arena === 'neva-indoor') return { court: '#32486d', runoff: '#345079' };
   if (arena === 'antwerp-indoor') return { court: '#1e3658', runoff: '#4386d5' };
+  if (arena === 'marseille-indoor') return { court: '#2a4c91', runoff: '#72828a' };
+  if (arena === 'metz-indoor') return { court: '#315a97', runoff: '#b36a34' };
+  if (arena === 'sofia-indoor') return { court: '#184688', runoff: '#235eac' };
+  if (arena === 'cologne-indoor') return { court: '#254880', runoff: '#595c63' };
+  if (arena === 'malaga-indoor') return { court: '#12468d', runoff: '#163f80' };
   if (arena === 'milan-indoor') return { court: '#344561', runoff: '#2864a8' };
   if (arena === 'lake-indoor') return { court: '#547f62', runoff: '#517c5f' };
   if (arena === 'melbourne-green') return { court: '#618c48', runoff: '#60844c' };

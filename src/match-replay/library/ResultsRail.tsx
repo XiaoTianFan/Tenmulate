@@ -1,4 +1,4 @@
-import { ArrowRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Filter, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, Grid3X3, ChartNoAxesCombined, ChevronLeft, ChevronRight, Filter, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog } from './catalog';
 import { gameNumber, player, shortName, slug, strokes, versus } from './chart';
@@ -7,10 +7,10 @@ import { byPair, groups, ids, type Filter as Query, type Found, type Pane } from
 
 const pageSize=60;
 const upper = (v:number) => String(v).padStart(2,'0');
-export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab,select,exit,filters,source,stats,history,hide }: {
+export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab,select,exit,filters,source,stats,history,rivalries,hide }: {
   c:Catalog; blind:boolean; rows:Found[];indices:number[];query:Query;pane:Pane;row:number;hit:number;
   change:(q:Query, pane?:Pane)=>void; tab:(mode:Pane)=>void;select:(i:number,hit?:number)=>void;
-  exit:()=>void;filters:()=>void;source:()=>void;stats:()=>void;history:()=>void;hide:()=>void;
+  exit:()=>void;filters:()=>void;source:()=>void;stats:()=>void;history:()=>void;rivalries:()=>void;hide:()=>void;
 }) {
   const [input,setInput]=useState('');
   const [page,setPage]=useState(0);
@@ -110,6 +110,7 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
         else tab(mode);
       }}>{label(modes,mode)}</button>)}</nav>
     <div className="tour-scope">
+      <div className="tour-rival-entry">
       <select aria-label={say('Player or rivalry','球员或交手组合')} value={pair?query.players+'~'+query.opponents:one?query.players:options.length||opp.length?'multi':''}
         onChange={e=>choosePlayers(e.target.value)}>
         <option value="">{say('All players','全部球员')}</option>
@@ -121,6 +122,10 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
             {shortName(c.players[a])} × {shortName(c.players[b])} · {n||say("Results only","仅战绩")}</option>;
         })}</optgroup>
       </select>
+      <button onClick={rivalries} aria-haspopup="dialog" aria-label={say('Head to head','交手索引')} title={say('Head to head','交手索引')}>
+        <Grid3X3 size={16}/>{say('H2H','交手')}
+      </button>
+      </div>
       {pane==='matches'?<label className="tour-find"><Search size={16}/><input value={input} type="search" placeholder={say('Player, tournament or year','球员、赛事或年份')}
         onChange={e=>{setInput(e.target.value);setPage(0);}}/></label>:
         <select aria-label={say('Select match','选择比赛')} value={query.match??''} onChange={e=>withMatch(e.target.value||undefined)}>

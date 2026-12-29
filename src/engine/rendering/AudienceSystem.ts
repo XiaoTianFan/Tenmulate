@@ -29,6 +29,8 @@ const standTint: Record<ArenaStyle, number> = {
   'lake-indoor': 0xb5a294, 'lake-clay': 0xb4a097,
   'classic-clay': 0xfff5e9, 'melbourne-green': 0xe3eaf1, 'houston-hard': 0xf6ede1,
   'antwerp-indoor': 0xa3b9d7, 'seville-04': 0xe7cbad, 'seville-11': 0xdcc3ac,
+  'marseille-indoor': 0xc4c4cb, 'metz-indoor': 0xa8b4f3, 'sofia-indoor': 0xb9bee7,
+  'cologne-indoor': 0x899cbd, 'malaga-indoor': 0x9bb5c1,
   'hill-clay': 0xfaf3e8, 'riviera-clay': 0xfff6ef,
 };
 

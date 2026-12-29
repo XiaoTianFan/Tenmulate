@@ -497,3 +497,50 @@
   .tour-strokes header button { flex-shrink: 0; }
   .tour .tour-choice-line { font-size: .96em; }
 }
+
+/* The same head-to-head picker uses an opponent list on narrow screens. */
+.tour-rival-entry { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
+.tour .tour-rival-entry button { padding-inline: 9px; gap: 6px; color: var(--accent); }
+.tour .tour-overlay:has(.tour-rivalries) { width: min(990px,96vw); }
+.tour-rivalries { font-size: clamp(14px,1vw,16px); }
+.tour-rivalries > header { flex-shrink: 0; }
+.tour-rival-controls,.tour-rivalries footer { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 10px var(--edge); }
+.tour-rival-controls > div { display: flex; gap: 4px; }
+.tour-rival-controls select { width: 255px; }
+.tour .tour-rivalries section { padding: 0 var(--edge) 10px; }
+.tour-rivalries table { width: 100%; table-layout: fixed; border-spacing: 2px; border-collapse: separate; color: var(--secondary); }
+.tour-rivalries thead { position: sticky; z-index: 1; top: 0; background: #0a1015; }
+.tour-rivalries th { font-size: .89em; text-align: center; height: 28px; font-weight: 630; }
+.tour-rivalries th:first-child { width: 124px; text-align: left; }
+.tour-rivalries th[data-active=true] { color: var(--accent); }
+.tour-rivalries abbr { text-decoration: none; }
+.tour-rivalries td { text-align: center; padding: 0; }
+.tour .tour-rivalries td button { width: 100%; min-height: clamp(27px,3.85dvh,37px); padding: 1px; border-color: transparent; font-size: .88em; color: #edf8ff; }
+.tour .tour-rivalries td button[aria-pressed=true] { background-color: var(--accent); color: #091004; }
+.tour .tour-rivalries td button:hover { border-color: var(--accent); }
+.tour-rival-list { display: none; }
+.tour-rivalries footer { border-top: 1px solid var(--line); background: #101c25; }
+.tour-rival-brief > div { display: flex; gap: 12px; align-items: center; }
+.tour-rival-brief b { font-size: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tour-rival-brief strong { font-size: 1.25em; color: var(--accent); white-space: nowrap; }
+.tour-rival-brief small { line-height: 1.35; display: block; color: #b7cad7; font-size: .9em; margin-top: 5px; }
+.tour .tour-rival-brief button { flex-shrink: 0; min-height: 31px; padding: 5px 8px; background: none; border: 1px solid var(--line); }
+@media (max-width: 909px), (max-height: 605px) {
+  .tour .tour-overlay:has(.tour-rivalries) { width: min(516px,96vw); }
+  .tour-rivalries table { display: none; }
+  .tour-rival-list { display: grid; gap: 4px; }
+  .tour .tour-rival-list button { display: grid; grid-template-columns: minmax(0,1fr) auto auto; min-height: 42px; text-align: left; border-color: var(--line); }
+  .tour .tour-rival-list button:not([aria-pressed=true]) b { color: #88cbff; }
+  .tour-rival-controls,.tour-rivalries footer { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .tour-rival-controls select { width: 100%; }
+  .tour .tour-rival-controls button { flex: 1; padding: 4px; font-size: .93em; }
+  .tour-rival-brief > div { justify-content: space-between; gap: 7px; }
+  .tour-rival-brief b { font-size: 1.02em; }
+}
+@media (max-height: 480px) {
+  .tour .tour-rivalries > header { padding-block: 2px; }
+  .tour-rivalries .tour-rival-controls { grid-template-columns: 32% minmax(0,1fr); padding-block: 4px; }
+  .tour .tour-rivalries footer { grid-template-columns: minmax(0,1fr) auto; padding-block: 4px; }
+  .tour .tour-rivalries footer > button { padding-inline: 6px; }
+  .tour .tour-rival-brief b,.tour .tour-rival-brief strong { font-size: .98em; }
+}

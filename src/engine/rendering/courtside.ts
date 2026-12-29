@@ -60,6 +60,11 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'exhibition-black') return { ...hard, paint: 0x19191b, trim: 0xa5acb4, cushion: 0x2b2c33 };
   if (arenaStyle === 'neva-indoor') return { ...hard, paint: 0x1b4284, trim: 0xd2dce6, cushion: 0x2867ba };
   if (arenaStyle === 'antwerp-indoor') return { ...hard, paint: 0x142f63, trim: 0xf5f6f7, cushion: 0xe7edf1 };
+  if (arenaStyle === 'marseille-indoor') return { ...hard, paint: 0xe7e9ec, trim: 0x253450, cushion: 0x536489 };
+  if (arenaStyle === 'metz-indoor') return { ...hard, paint: 0xf4f5f8, trim: 0x26368c, cushion: 0x365ea7 };
+  if (arenaStyle === 'sofia-indoor') return { ...hard, paint: 0x273c6c, trim: 0xd3dee7, cushion: 0x5384af };
+  if (arenaStyle === 'cologne-indoor') return { ...hard, paint: 0x1c212e, trim: 0x729cd3, cushion: 0x445164 };
+  if (arenaStyle === 'malaga-indoor') return { ...hard, paint: 0x111c24, trim: 0x50cc96, cushion: 0x083d33 };
   if (arenaStyle === 'milan-indoor') return { ...hard, paint: 0x111423, trim: 0x35a4df, cushion: 0x2676d3 };
   if (arenaStyle === 'lake-indoor' || arenaStyle === 'lake-clay') {
     return { ...(arenaStyle === 'lake-clay' ? clay : hard), paint: 0x154536, trim: 0xe7e2d9, cushion: 0x214b39 };

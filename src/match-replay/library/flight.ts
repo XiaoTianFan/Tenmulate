@@ -33,6 +33,14 @@ export function suggestedCourt(m: Match): CourtId {
   if (m.event === 'Stuttgart' && year === 2007 && m.surface === 'Clay') return 'hill-clay';
   if (m.event === 'Nice' && m.surface === 'Clay') return 'riviera-clay';
   if (m.event === 'Antwerp' && year === 2019) return 'antwerp-indoor';
+  if (m.event === 'Marseille' && (year === 2020 || year === 2021)) return 'marseille-indoor';
+  if (m.event === 'Metz' && year === 2022) return 'metz-indoor';
+  if (m.event === 'Sofia' && year === 2022) return 'sofia-indoor';
+  if (m.event === 'Cologne 2' && year === 2020) return 'cologne-indoor';
+  // Málaga hosted the knockout rounds. Group matches used four other cities.
+  if (year === 2023 && /^Davis Cup Finals(?: |$)/.test(m.event) &&
+      (['QF', 'SF', 'F'].includes(m.round) || /^Davis Cup Finals (QF|SF|F)\b/.test(m.event)))
+    return 'malaga-indoor';
   if (m.event.startsWith('Indian Wells')) return 'desert-arena';
   if (m.event === 'Monte Carlo Masters') return 'coastal-clay';
   if (m.event === 'Rome Masters') return 'roman-clay';

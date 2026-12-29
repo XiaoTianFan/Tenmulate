@@ -169,6 +169,19 @@ Club and hall references include [Antwerp’s indoor arena](https://www.lotto-ar
 and [the setting in Nice](https://nice-weekend.com/tennis-open-de-nice-cote-dazur/).
 The two Hill Club surfaces share grounds, media cabin construction and light towers.
 
+Indoor references include [the Marseille hall plan](https://palais-des-sports.marseille.fr/sites/default/files/2025-02/dimensions_psm.pdf)
+and [the screen installer’s gallery](https://tav.fr/10-ans-que-nous-partageons-lexperience-open-13-a-marseille/).
+The Metz model draws on the [arena’s tennis layout](https://www.arenes-de-metz.com/pro/la-destination/organisateurs/manifestations-sportives/)
+and [photos of the 2022 stands](https://www.tennis.de/content/dam/tennis/lv/stb/verband/presse---medien/TI_01_2023_1010.pdf.coredownload.pdf#page=49).
+Its ochre surround is an estimate based on earlier event photographs.
+Cologne uses a temporary rig with [80 lamps](https://glp.de/en/news/news-stories/highlander-wash-for-atp-doppelpack-in-cologne-s-lanxess-arena).
+Sofia’s [long steel spans](https://www.horizontivanov.com/en/projects/new-sports-hall-in-sofia/?pid=96)
+and [seating](https://eheim-moebel.de/wp-content/uploads/2020/10/eheim-spots-arena-2020-04-14-lr.pdf#page=59)
+informed its two-tier model. Málaga combines a [reinforced space frame](https://www.malagadeporteyeventos.com/wp-content/uploads/2009/02/cuelgue-peso-estructura.pdf)
+with [the green gallery treatment seen in 2023](https://cramborental.com/en/news/sports/davis-cup/).
+These layouts approximate each hall around the same regulation court.
+The models use original geometry and neutral signs. No reference images ship with them.
+
 Practice Hall 1 adapts the project's original comparison-render scene.
 `src/engine/rendering/parisHall.ts` builds the curtain folds, overhead structure,
 fixtures and court equipment procedurally. It uses the shared regulation court,
