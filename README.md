@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v93
+`replay` · **active** · v94
 
-Session `aea6e12259e3` · Until `2026-12-29 16:53:11` UTC
+Session `aea6e12259e3` · Until `2026-12-29 20:05:20` UTC
 
-Tour study. Expanding verified film selections, Davis Cup 2023 and Arena Trier. Existing filters live.
+Tour study. Verified film selections live for 410 matches. Expanding the source log and timed point navigation across additional broadcasts.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
