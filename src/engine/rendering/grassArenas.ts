@@ -8,6 +8,7 @@ import type { LampPanel } from './venueLuminaires';
 import { bowls } from './venueSections';
 import type { Point, VenueTrim } from './venueTrim';
 import { club, clubBank } from './londonClub';
+import { eastbourneGallery, parkLights } from './openGrandstands';
 import { hillBank, hillClub } from './hillClub';
 
 export { clubRoof } from './londonClub';
@@ -30,8 +31,10 @@ function westphaliaBank(sx: number, sz: number): Point {
 export function dressGrassArena(root: THREE.Group, trim: VenueTrim, style: GrassArenaStyle, compact: boolean) {
   const london = style === 'club-grass';
   const hill = style === 'hill-grass';
-  const paint = hill ? 0x252829 : london ? blue : green;
-  const seats = hill ? [0xe1e1d8, 0xd4d5c9, 0xd3d6cd, 0x8c9871]
+  const eastbourne = style === 'eastbourne-grass';
+  const paint = eastbourne ? 0x1f3b6c : hill ? 0x252829 : london ? blue : green;
+  const seats = eastbourne ? [0x345785, 0x2a588e, 0x315b89, 0x255594]
+    : hill ? [0xe1e1d8, 0xd4d5c9, 0xd3d6cd, 0x8c9871]
     : london ? [0x1b5db1, 0x1553ad, 0x194997, 0x1b6cbc] : [0x155140, 0x12553b, 0x183c36, 0x204d3d];
   root.traverse(mesh => {
     if (mesh.userData.role === 'venue-light') delete mesh.userData.role;
@@ -50,33 +53,34 @@ export function dressGrassArena(root: THREE.Group, trim: VenueTrim, style: Grass
       mat.color.setHex(paint);
     } else if (mesh.userData.surfaceRole) {
       // Preserve the native mowing lanes under the local wear treatment.
-      if (hill) mat.color.setRGB(1.07, .78, .86);
+      if (eastbourne) mat.color.setRGB(1.07, .99, .9);
+      else if (hill) mat.color.setRGB(1.07, .78, .86);
       else if (london) mat.color.setRGB(1.12, 1.03, .93);
       else mat.color.setRGB(.97, 1.015, 1.04);
-    } else if (mesh.name.startsWith('Tier_1_riser_faces')) mat.color.setHex(hill ? 0x43484b : london ? 0x234873 : 0x244b40);
+    } else if (mesh.name.startsWith('Tier_1_riser_faces')) mat.color.setHex(hill ? 0x43484b : london || eastbourne ? 0x234873 : 0x244b40);
     else if (mesh.name.startsWith('Tier_1_court-normal')) mat.color.setHex(0xc4c7bf);
-    else if (mesh.name.startsWith('Oak_pavilion_')) mat.color.setHex(london ? 0x59616b : 0x354f46);
+    else if (mesh.name.startsWith('Oak_pavilion_')) mat.color.setHex(eastbourne ? 0x4f6282 : london ? 0x59616b : 0x354f46);
   });
   for (const sx of signs) for (const sz of signs) {
     const key = new THREE.Object3D();
     key.name = 'Court light bank';
     key.userData.role = 'venue-light';
-    key.userData.intensity = hill ? 10200 : london ? 9150 : 3030;
-    key.position.fromArray(hill ? hillBank(sx, sz) : london ? clubBank(sx, sz) : westphaliaBank(sx, sz));
+    key.userData.intensity = eastbourne ? 9620 : hill ? 10200 : london ? 9150 : 3030;
+    key.position.fromArray(eastbourne ? parkLights.bank(sx, sz) : hill ? hillBank(sx, sz) : london ? clubBank(sx, sz) : westphaliaBank(sx, sz));
     root.add(key);
   }
   // Replace the long balcony and close the two exposed parapet seams.
   ring(bowl, 'grass-center-court', 8.91, ([x, z], [u, v]) => {
     trim.beam([x, 5.02, z], [u, 5.02, v], .19, .69, paint);
-    trim.beam([x, 5.41, z], [u, 5.41, v], .22, .075, london || hill ? silver : 0x567e66);
+    trim.beam([x, 5.41, z], [u, 5.41, v], .22, .075, london || hill || eastbourne ? silver : 0x567e66);
   });
   for (const s of signs) {
     const z = 21.94 * s;
     trim.block(0, 3.04, z, 12.84, .22, .33, paint);
-    trim.block(0, 3.19, z, 12.84, .088, .38, london || hill ? silver : 0x54715e);
+    trim.block(0, 3.19, z, 12.84, .088, .38, london || hill || eastbourne ? silver : 0x54715e);
     trim.block(0, 3.78, z, 12.74, .07, .07, iron);
     for (let i = -5; i <= 5; i++) trim.block(i * 1.26, 3.47, z, .071, .61, .068, iron);
-    if (!london && !hill) for (let i = -4; i <= 4; i++) {
+    if (!london && !hill && !eastbourne) for (let i = -4; i <= 4; i++) {
       const x = i * 1.42;
       trim.block(x, 3.26, z - s * .16, .87, .17, .24, green);
       for (let n = -2; n <= 2; n++) {
@@ -85,7 +89,8 @@ export function dressGrassArena(root: THREE.Group, trim: VenueTrim, style: Grass
       }
     }
   }
-  if (hill) hillClub(trim, compact);
+  if (eastbourne) eastbourneGallery(trim, compact);
+  else if (hill) hillClub(trim, compact);
   else if (london) club(trim, compact);
   else westphalia(trim, compact);
   return { ...bowl, tiers: bowl.tiers.slice(0, 1) };

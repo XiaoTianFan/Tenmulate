@@ -40,17 +40,21 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
     const set = bindCourtDisplay(root)!;
     const hanging = root.getObjectByName('Hanging court displays');
     const fixed = root.getObjectByName('Fixed court signs') as THREE.Mesh;
-    if (style === 'melbourne-green' || style === 'sofia-indoor') {
+    if (style === 'melbourne-green' || style === 'sofia-indoor' || style === 'belgrade-indoor') {
       expect((hanging as THREE.Mesh).geometry.index!.count).toBe(2 * 5 * 6);
     }
     if (style === 'canopy-arena' || style === 'rotterdam-indoor' || style === 'arch-indoor'
       || style === 'exhibition-black' || style === 'milan-indoor' || style === 'malaga-indoor'
-      || style === 'valley-indoor' || style === 'bluff-indoor') {
+      || style === 'valley-indoor' || style === 'bluff-indoor' || style === 'birmingham-indoor') {
       // Four faces, all reading the same live speed atlas.
       expect((hanging as THREE.Mesh).geometry.index!.count).toBe(4 * 5 * 6);
     }
     if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
       || style === 'classic-clay' || style === 'houston-hard'
+      || style === 'buenos-aires-clay' || style === 'estoril-clay'
+      || style === 'sydney-open' || style === 'adelaide-hard' || style === 'los-angeles-hard'
+      || style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay'
+      || style === 'nis-indoor' || style === 'glasgow-indoor'
       || style === 'antwerp-indoor' || style === 'seville-04' || style === 'seville-11'
       || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
       || style === 'hill-clay' || style === 'riviera-clay'
@@ -63,7 +67,9 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
       || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || style === 'iberian-indoor') {
       expect(hanging).toBeUndefined();
       const ribbons = isClayArenaStyle(style) || isGrassArenaStyle(style) ? 12 : 10;
-      expect(fixed.geometry.getAttribute('position').count).toBe(4 * 5 * 4 + ribbons * 4);
+      // Open Sydney also retains the upper concourse's section sign.
+      const sections = style === 'sydney-open' ? 1 : 0;
+      expect(fixed.geometry.getAttribute('position').count).toBe(4 * 5 * 4 + (ribbons + sections) * 4);
     }
     const mesh = (hanging ?? fixed) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
     const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;

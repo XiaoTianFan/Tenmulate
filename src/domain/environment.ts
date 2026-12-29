@@ -67,15 +67,17 @@ export const isPracticeHall = (id: unknown): id is PracticeHall => practiceHalls
 export const clayArenaStyles = [
   'roman-clay', 'coastal-clay', 'metal-clay', 'blue-clay', 'garden-clay', 'canopy-clay', 'bavarian-clay', 'adriatic-clay',
   'classic-clay', 'lake-clay', 'seville-04', 'seville-11', 'hill-clay', 'riviera-clay',
+  'madrid-ring', 'valencia-ring', 'benidorm-clay', 'buenos-aires-clay', 'estoril-clay',
 ] as const;
-export const grassArenaStyles = ['westphalia-grass', 'club-grass', 'hill-grass'] as const;
+export const grassArenaStyles = ['westphalia-grass', 'club-grass', 'hill-grass', 'eastbourne-grass'] as const;
 const indoorHardArenaStyles = [
   'indoor-finals', 'london-indoor', 'basel-indoor', 'paris-indoor',
   'harbour-arena', 'vienna-indoor', 'rotterdam-indoor', 'iberian-indoor',
-  'riverbank-arena', 'steppe-indoor', 'arch-indoor',
+  'riverbank-arena', 'adelaide-hard', 'steppe-indoor', 'arch-indoor',
   'nordic-charcoal', 'nordic-indoor', 'pavilion-indoor', 'valley-indoor', 'bluff-indoor',
   'exhibition-black', 'neva-indoor', 'milan-indoor', 'lake-indoor', 'antwerp-indoor',
   'marseille-indoor', 'metz-indoor', 'sofia-indoor', 'cologne-indoor', 'malaga-indoor',
+  'belgrade-indoor', 'nis-indoor', 'glasgow-indoor', 'birmingham-indoor',
 ] as const;
 // The temporary roofs in the open stadium cover the entire playing area.
 // Use the covered clay lighting and weather model beneath both of them.
@@ -85,7 +87,7 @@ export const arenaStyles = [
   'island-arena', 'canopy-arena', 'oasis-arena', 'maple-arena', 'park-arena',
   'diamond-stadium', 'dune-arena', 'pacific-arena', 'metropolitan-open', 'metropolitan-hard', 'capital-hard',
   'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'pacific-bowl',
-  'melbourne-green', 'houston-hard',
+  'melbourne-green', 'houston-hard', 'los-angeles-hard', 'sydney-open',
   ...clayArenaStyles, ...grassArenaStyles,
 ] as const;
 export type ClayArenaStyle = typeof clayArenaStyles[number];

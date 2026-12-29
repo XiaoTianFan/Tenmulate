@@ -27,6 +27,10 @@ import { antwerpRoof } from './antwerpHall';
 import { marseilleRoof, metzRoof } from './frenchHalls';
 import { cologneRoof } from './cologneHall';
 import { sofiaRoof, malagaRoof } from './internationalHalls';
+import { belgradeRoof, nisRoof } from './serbianArenas';
+import { glasgowRoof, birminghamRoof } from './teamHalls';
+import { plazaRoof } from './iberianRings';
+import { benidormRoof } from './benidormClay';
 import { sevilleRig } from './sevilleClay';
 import { riverbankRoof } from './riverbankArena';
 import { lagoonRoof } from './lagoonArena';
@@ -51,6 +55,9 @@ import { installPennants } from './venuePennants';
 import { installClayGallery } from './clayGallery';
 import { installLuminaires, type FixtureUniforms } from './venueLuminaires';
 import { addGalleryGlazing } from './standMaterials';
+import { jamorLights, vilasLights } from './openClayClubs';
+import { campusLights, parkLights } from './openGrandstands';
+import { adelaideRoof, sydneyRoof } from './australianCourts';
 import { partitionSeatInstances, supportSeats } from './seatSectors';
 
 const circuitRig = {
@@ -74,9 +81,15 @@ const circuitRig = {
   'exhibition-black': exhibitionBlackRoof, 'neva-indoor': nevaRoof, 'milan-indoor': milanRoof,
   'lake-indoor': lakeRoof, 'lake-clay': lakeRoof,
   'classic-clay': classicRim, 'melbourne-green': melbourneRoof, 'houston-hard': houstonRig,
+  'buenos-aires-clay': vilasLights.rig, 'estoril-clay': jamorLights.rig,
+  'los-angeles-hard': campusLights.rig, 'eastbourne-grass': parkLights.rig,
+  'sydney-open': sydneyRoof, 'adelaide-hard': adelaideRoof,
   'hill-clay': hillRoof, 'riviera-clay': rivieraMasts, 'antwerp-indoor': antwerpRoof,
   'marseille-indoor': marseilleRoof, 'metz-indoor': metzRoof, 'cologne-indoor': cologneRoof,
   'sofia-indoor': sofiaRoof, 'malaga-indoor': malagaRoof,
+  'belgrade-indoor': belgradeRoof, 'nis-indoor': nisRoof,
+  'glasgow-indoor': glasgowRoof, 'birmingham-indoor': birminghamRoof,
+  'madrid-ring': plazaRoof('madrid-ring'), 'valencia-ring': plazaRoof('valencia-ring'), 'benidorm-clay': benidormRoof,
   'seville-04': sevilleRig('seville-04'), 'seville-11': sevilleRig('seville-11'),
 } satisfies Record<ArenaStyle, typeof finalsRoof>;
 
@@ -116,13 +129,14 @@ export function detailArchitecture(
   installLuminaires(root, roof, venue, fixtures, rig && (panel => rig(roof, performance, panel)));
   trim.install(root);
   const canopy = roof.install(root, true);
-  if (canopy && (style === 'harbour-arena' || style === 'riverbank-arena'
+  if (canopy && (style === 'adelaide-hard' || style === 'harbour-arena' || style === 'riverbank-arena'
     || style === 'seville-04' || style === 'seville-11') && canopy.material instanceof THREE.MeshStandardMaterial) {
     // Fabric admits diffuse skylight over these courts. Brighten
     // neutral panels without a transmissive surface or a second pass.
     canopy.material.color.setScalar(2.45);
   }
   if (canopy && (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
+    || style === 'nis-indoor' || style === 'glasgow-indoor'
     || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
     || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor' || style === 'antwerp-indoor')
     && canopy.material instanceof THREE.MeshStandardMaterial) {
@@ -144,7 +158,9 @@ export function detailArchitecture(
     || style === 'lagoon-arena' || style === 'bay-stadium' || style === 'bay-blue' || style === 'lotus-stadium'
     || style === 'pacific-bowl' || style === 'adriatic-clay' || style === 'bavarian-clay'
     || style === 'classic-clay' || style === 'melbourne-green' || style === 'houston-hard'
-    || style === 'hill-clay' || style === 'riviera-clay'
+    || style === 'hill-clay' || style === 'riviera-clay' || style === 'buenos-aires-clay' || style === 'estoril-clay'
+    || style === 'los-angeles-hard' || style === 'sydney-open'
+    || style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay'
     || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || isGrassArenaStyle(style)
     || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay')) canopy.castShadow = true;
   return upperDeck;

@@ -15,6 +15,7 @@ const indoorWash = {
   'vienna-indoor': { fog: 0x090e2d, distance: 106, upper: 0xa2baf8, lower: 0x475581 },
   'rotterdam-indoor': { fog: 0x050c11, distance: 99, upper: 0xa0bcba, lower: 0x655863 },
   'iberian-indoor': { fog: 0x5c5364, distance: 132, upper: 0xe6e5ef, lower: 0x937587 },
+  'adelaide-hard': { fog: 0x8a9eba, distance: 165, upper: 0xe4edf5, lower: 0x959baa },
   'riverbank-arena': { fog: 0x809ab4, distance: 166, upper: 0xe6e9f3, lower: 0xa39da6 },
   'steppe-indoor': { fog: 0x101226, distance: 104, upper: 0xb8c2ee, lower: 0x868592 },
   'arch-indoor': { fog: 0x03081a, distance: 112, upper: 0x7193cb, lower: 0x545163 },
@@ -34,6 +35,10 @@ const indoorWash = {
   'sofia-indoor': { fog: 0x15162a, distance: 133, upper: 0xd9e8ff, lower: 0x6b7796 },
   'cologne-indoor': { fog: 0x060920, distance: 113, upper: 0xe0ebfb, lower: 0x66738a },
   'malaga-indoor': { fog: 0x0c151e, distance: 126, upper: 0xdaeefa, lower: 0x687f88 },
+  'belgrade-indoor': { fog: 0x251e24, distance: 134, upper: 0xf7f5ed, lower: 0x927d74 },
+  'nis-indoor': { fog: 0x242438, distance: 128, upper: 0xf0efff, lower: 0x848293 },
+  'glasgow-indoor': { fog: 0x162338, distance: 126, upper: 0xe7f2ff, lower: 0x6f838c },
+  'birmingham-indoor': { fog: 0x251d1a, distance: 126, upper: 0xffefdf, lower: 0x887870 },
   'seville-04': { fog: 0xa7a39e, distance: 223, upper: 0xf3e9dd, lower: 0xa28670 },
   'seville-11': { fog: 0xa5aba7, distance: 220, upper: 0xebecee, lower: 0x917868 },
 } satisfies Record<IndoorArenaStyle, { fog: number; distance: number; upper: number; lower: number }>;
@@ -173,7 +178,7 @@ export class DynamicSkySystem {
       this.hemisphere.groundColor.setHex(warm ? 0x826f57 : 0x717578);
       if (isIndoorArenaStyle(configuration.arenaStyle)) {
         const wash = indoorWash[configuration.arenaStyle];
-        const openSides = configuration.arenaStyle === 'riverbank-arena'
+        const openSides = configuration.arenaStyle === 'riverbank-arena' || configuration.arenaStyle === 'adelaide-hard'
           || configuration.arenaStyle === 'seville-04' || configuration.arenaStyle === 'seville-11';
         this.scene.background = new THREE.Color(openSides ? 0xb4c9dc : 0x050920);
         this.scene.fog = new THREE.Fog(wash.fog, 28, wash.distance);

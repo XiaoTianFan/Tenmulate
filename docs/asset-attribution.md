@@ -180,6 +180,37 @@ and [seating](https://eheim-moebel.de/wp-content/uploads/2020/10/eheim-spots-are
 informed its two-tier model. Málaga combines a [reinforced space frame](https://www.malagadeporteyeventos.com/wp-content/uploads/2009/02/cuelgue-peso-estructura.pdf)
 with [the green gallery treatment seen in 2023](https://cramborental.com/en/news/sports/davis-cup/).
 These layouts approximate each hall around the same regulation court.
+
+The two open Spanish rings use concentric galleries and radial seating.
+Madrid’s [larger ring](https://www.las-ventas.com/informacion-general.html)
+has a double arcade. Valencia’s [lighter iron columns](https://arquitectosdevalencia.es/arquitectura/plaza-de-toros/)
+overlook a [temporary clay court](https://www.rfet.es/es/noticia/espectacular-transformacion-de-la-plaza-de-toros-de-valencia-para-acoger-la-copa-davis).
+The shared lower tennis bowl determines the transition to each upper ring.
+Benidorm uses scaffold stands with a [25 m commentary platform](https://www.rtve.es/deportes/20090306/cien-escalones-para-comentar-la-davis/244846.shtml).
+Seat counts, stair widths, skyline and temporary structures are approximate.
+
+Belgrade’s [two-way roof](https://dnec.com/wp-content/uploads/2013/10/DNEC-Company-Profile-pojedinacne-strane.pdf#page=37)
+uses seven curved spans. Niš has a [circular concrete and cable roof](https://arhitektonskivodic.istorijanisa.rs/en/the-cair-sports-hall/)
+widened to clear the tennis stands. Glasgow combines a [converted athletics hall](https://www.srm.com/projects/emirates-arena/)
+with [blue and yellow seating](https://www.clarin.com/deportes/tenis/estadio-jugaran-Argentina-Gran-Bretana_0_BksfQaE3.html).
+Birmingham, Alabama uses the [earlier tennis layout](https://commons.wikimedia.org/wiki/File:Birmingham%E2%80%93Jefferson_Convention_Complex,_Legacy_Arena_tennis.jpg)
+with a hanging four-sided display. Surface colors and lighting are estimates.
+
+The Buenos Aires layout draws on the [club’s concrete stadium](https://www.baltc.net/el-estadio-mas-grande-de-latinoamerica/)
+and [central court](https://www.baltc.net/court-central-guillermo-vilas/).
+Estoril evokes the [earlier Jamor site](https://imovel.patrimoniocultural.gov.pt/detalhes.php?code=6393798)
+with green boxes and white railings. Los Angeles pairs a high sideline
+stand with the adjacent [campus courts](https://uclabruins.com/news/2013/04/17/facilities-los-angeles-tennis-center).
+Eastbourne uses the low [Devonshire Park setting](https://www.geograph.org.uk/photo/5011157)
+and free-standing galleries. The press rooms, surrounding streets, landscaping,
+signs, light masts and pavilion details are illustrative.
+
+The older [open Sydney stadium](https://www.bvn.com.au/project/sydney-2000-olympic-and-paralympic-games-tennis-centre/)
+uses [24 radial bays](https://www.arup.com/globalassets/downloads/arup-journal/the-arup-journal-2001-issue-2.pdf#page=32)
+with a partial cantilever roof. Adelaide’s [Memorial Drive canopy](https://www.makmax.com.au/project/memorial-drive-tennis-centre-canopy/)
+has four corner supports and an open perimeter. Both roofs are scaled to
+the existing hard-court bowl. The canopy uses diffuse covered-court lighting.
+
 The models use original geometry and neutral signs. No reference images ship with them.
 
 Practice Hall 1 adapts the project's original comparison-render scene.

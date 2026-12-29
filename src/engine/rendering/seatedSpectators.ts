@@ -13,14 +13,25 @@ function cover(venue: VenueId, x: number, y: number, z: number, style?: ArenaSty
   // Open bleachers have no overhanging canopy. Only the two low gallery
   // rows below the balcony see sustained shade from their own stand.
   if (style === 'maple-arena' || style === 'park-arena') return y > 14 && y < 14.3 ? .71 : 0;
+  if (style === 'madrid-ring' || style === 'valencia-ring') {
+    // The circular eaves cover both gallery levels but leave the
+    // temporary lower bleachers in direct sun.
+    return y > 13 ? .69 : .22 * THREE.MathUtils.smoothstep(Math.hypot(x, z), 40, 47);
+  }
   if (style === 'seville-04' || style === 'seville-11') {
     const roof = stadiumCovers[style];
     const inset = Math.min(roof.x - Math.abs(x), roof.z - Math.abs(z));
     return THREE.MathUtils.lerp(roof.extension ? .29 : 0, .5, THREE.MathUtils.smoothstep(inset, -7, 7));
   }
+  if (style === 'sydney-open') {
+    const radial = Math.hypot(x / 35.16, z / 44.16);
+    return .64 * THREE.MathUtils.smoothstep(radial, .89, 1.13);
+  }
+  if (style === 'buenos-aires-clay' || style === 'estoril-clay' || style === 'los-angeles-hard'
+    || style === 'eastbourne-grass') return 0;
   if (style === 'dune-arena' || style === 'pacific-arena' || style === 'capital-hard'
     || style === 'hill-clay' || style === 'riviera-clay'
-    || style === 'classic-clay' || style === 'houston-hard'
+    || style === 'classic-clay' || style === 'houston-hard' || style === 'benidorm-clay'
     || style === 'adriatic-clay' || style === 'bavarian-clay' || style === 'pacific-bowl'
     || style === 'metropolitan-open' || style === 'club-grass' || style === 'hill-grass') return 0;
   if (style === 'lagoon-arena') {
