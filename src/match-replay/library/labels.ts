@@ -36,6 +36,7 @@ export const afterPoints:Labels={
   longWin:['Won in 9+ shots','九拍以上得分'], longLoss:['Lost in 9+ shots','九拍以上丢分'],
 };
 export const results: Labels = {
+  challenge:['Call upheld · point awarded','挑战判罚 · 维持原判'],
   error:['Error · unclassified','失误 · 类型未明'],
   fhWinner:['Forehand winner','正手制胜分'], bhWinner:['Backhand winner','反手制胜分'], winner:['Winner','制胜分'],
   ace:['Ace','Ace 球'], unreturned:['Unreturned serve','接发未能回球'], double:['Double fault','双误'],

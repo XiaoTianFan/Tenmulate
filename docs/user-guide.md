@@ -903,6 +903,10 @@ history list the winner first. Retirements count and walkovers are excluded.
   first serve has its own field. **Forehand winner** means a forehand drive.
   To include slices or volleys, choose **Winner**, **Last shot** and
   **All forehands**. The hitter of an error is the player who lost the point.
+- **Call upheld · point awarded** records a point decided by stopping play
+  for an unsuccessful challenge. The sequence ends at the shot ruled in.
+  It counts towards points won. Winners and errors exclude these decisions.
+  In **Sources & methods**, individual stadium radar readings are labelled.
 - **Between points** finds responses within a single game, including a
   tiebreak. Select **Missed match point**, then choose the player who held
   that chance. Leave **Same player now** open to compare outcomes. For
