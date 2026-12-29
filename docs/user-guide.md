@@ -842,6 +842,14 @@ an event or year and choose a match. Click the head-to-head score to see
 all recorded meetings, including results with no replay. Scores in this
 history list the winner first. Retirements count and walkovers are excluded.
 
+- Choose **H2H** beside the player selector to browse the whole collection.
+  Rows set your viewpoint and columns pick the opponent. Click a cell or use
+  the arrow keys. On a phone, choose a player and tap an opponent. The
+  **Matches** and **Points** counts include selections. **With footage**
+  counts playable points with a recording timestamp, once per point.
+  Blank diagonal cells and dots have no meeting in this archive. Opening a
+  pairing starts a new search from the chosen player's end. The swap button
+  reverses the viewpoint and the order of the win totals.
 - Click the set and game above the scoreboard to open **Match map**. Each
   cell shows the game number and playable points. A blue line marks a game
   with a link to the recording. Empty cells preserve the original order,
@@ -1248,7 +1256,9 @@ Melbourne through 2007 has a green court. Before 2019 the Paris clay event
 uses an open stadium, and the 2003 and 2004 year-end events use an outdoor
 court in Houston. The two team finals in Seville use different covered
 clay settings for 2004 and 2011. Other stops include Antwerp's indoor
-court, Nice and Stuttgart's earlier clay venue.
+court, Nice and Stuttgart's earlier clay venue. The 2022 matches in
+Metz and Sofia have their own halls. Cologne in 2020 and Marseille in
+2021 open with empty stands. The 2023 team knockout rounds use Málaga.
 For events that move between cities, the round can matter too. You can
 override the suggestion. Other matches use a court with a similar surface.
 

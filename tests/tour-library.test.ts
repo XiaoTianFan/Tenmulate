@@ -6,6 +6,7 @@ import { compare, situation, withChoice } from '../src/match-replay/library/choi
 import { pointList, summarize } from '../src/match-replay/library/tactics';
 import { groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
+import { rivalryIndex, rivalryQuery } from '../src/match-replay/library/rivalries';
 import { studyFile } from '../src/match-replay/library/studyFile';
 
 const sample: Match = {
@@ -29,6 +30,21 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+describe('Tour head-to-head index',()=>{
+  it('orients the result, combines reversed match rows and counts timestamped points once',()=>{
+    const c:Catalog={...catalog,rivalries:[[0,1,1,2,2],[1,2,0,1,0]],
+      matches:[sample,{...sample,a:1,b:0,ready:3,cues:1,excerpt:true,alternateVideo:sample.video}]};
+    const grid=rivalryIndex(c), reverse=grid[1].get(0)!;
+    expect(reverse).toEqual({player:1,opponent:0,wins:2,losses:1,points:8,footage:3,matches:2,selections:1,withFootage:2});
+    expect(grid[0].get(1)).toMatchObject({wins:1,losses:2,footage:3,points:8});
+    expect(grid[1].get(2)).toMatchObject({matches:0,losses:1});
+    expect(grid[0].has(2)).toBe(false);
+    expect(rivalryQuery(c,reverse,'matches')).toEqual({players:'c-d',opponents:'a-b'});
+    const footage=rivalryQuery(c,reverse,'footage');
+    expect(filterMatches(c,footage)).toEqual([0,1]);
+    expect(search(c,[chart],footage).map(i=>i.p.n)).toEqual([1,2]);
+  });
+});
 describe('Match map',()=>{
   it('groups the whole chart by set and game, ignoring gaps and repeat hits in playable counts',()=>{
     const filtered=search(catalog,[chart],{shot:'f'});
@@ -383,6 +399,16 @@ describe('Chart-based court',()=>{
     expect(venue(2011,'Davis Cup WG F ESP vs ARG')).toBe('seville-11');
     expect(venue(2011,'Davis Cup Finals')).not.toBe('seville-11');
     expect(venue(2019,'Antwerp')).toBe('antwerp-indoor');
+    expect(venue(2008,'Marseille')).not.toBe('marseille-indoor');
+    expect(venue(2020,'Marseille')).toBe('marseille-indoor');
+    expect(venue(2021,'Marseille')).toBe('marseille-indoor');
+    expect(venue(2022,'Metz')).toBe('metz-indoor');
+    expect(venue(2022,'Sofia')).toBe('sofia-indoor');
+    expect(venue(2020,'Cologne 2')).toBe('cologne-indoor');
+    const cup=(round:string,event='Davis Cup Finals')=>suggestedCourt({...sample,event,round,key:'20231125'+sample.key.slice(8)});
+    expect(cup('SF')).toBe('malaga-indoor');
+    expect(cup('RR','Davis Cup Finals SF: ITA vs SRB')).toBe('malaga-indoor');
+    expect(cup('RR')).not.toBe('malaga-indoor');
     expect(venue(2007,'Australian Open')).toBe('melbourne-green');
     expect(venue(2008,'Australian Open')).toBe('hard-open-arena');
     expect(venue(2018,'Roland Garros')).toBe('classic-clay');

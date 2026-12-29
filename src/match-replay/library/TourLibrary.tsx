@@ -4,8 +4,10 @@ import { AppHeader, type AppRoute } from '../../components/AppHeader';
 import { useLocale } from '../../i18n/locale';
 import type { CourtId } from '../../domain/venueSelection';
 import { loadCatalog, makeReader, type Catalog, type Chart } from './catalog';
-import { byPair, filterMatches, pointId, readLink, search, studyUrl, type Filter, type Pane, type Found, usesStroke } from './search';
+import { byPair, ids, filterMatches, pointId, readLink, search, studyUrl, type Filter, type Pane, type Found, usesStroke } from './search';
 import { slug, type Point } from './chart';
+import { RivalryPicker } from './RivalryPicker';
+import { rivalryQuery } from './rivalries';
 import { GameNavigator } from './GameNavigator';
 import { say } from './labels';
 import { FiltersPanel } from './FiltersPanel';
@@ -15,7 +17,7 @@ import { ChoicePanel, CourtPanel, History, Numbers, Overlay, Sources } from './S
 import './study.css';
 
 type Props = { onRoute: (route:AppRoute)=>void; exit: ()=>void };
-type Panel = 'map' | 'choices' | 'history' | 'court' | 'filters' | 'source' | 'stats';
+type Panel = 'rivalries' | 'map' | 'choices' | 'history' | 'court' | 'filters' | 'source' | 'stats';
 function defaultEnd(q: Filter) {
   if(q.sequence)return 'hitter';
   const first=[q.actor,q.winner,q.server].find(v=>v&&!v.includes(','));
@@ -47,6 +49,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   const pending=page?.query!==q||page?.failed;
   const [progress,loaded]=useState('');
   const anchor=useRef(link.point);
+  const browseOnLoad=useRef(false);
   const initialMode=useRef(link.pane);
   const [initialHit,setInitialHit]=useState(link.hit);
   const indices=useMemo(()=>filterMatches(c,q),[c,q]);
@@ -71,7 +74,8 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
       const hit=saved?initialHit:initialMode.current==='shots'?first?.hits?.[0]??0:0;
       // Never show another match while a specific shared point is unresolved.
       if(anchor.current&&where<0)notify(say('Saved point unavailable. Showing matching results.','所存分数已不可用，现显示筛选结果。'));
-      setPage({query:q,rows});select(initial,hit,false,initialMode.current==='shots');
+      setPage({query:q,rows});select(initial,hit,false,initialMode.current==='shots',browseOnLoad.current);
+      browseOnLoad.current=false;
     };
     loaded('');
     void load().catch(()=>{if(!job.signal.aborted)setPage({query:q,rows:[],failed:true});});
@@ -122,7 +126,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           }
           tab(mode);
         }}
-        exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} history={()=>open('history')} filters={()=>open('filters')} stats={()=>open('stats')} source={()=>open('source')} hide={()=>show(false)}/>
+        exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} rivalries={()=>open('rivalries')} history={()=>open('history')} filters={()=>open('filters')} stats={()=>open('stats')} source={()=>open('source')} hide={()=>show(false)}/>
       {p?<StudyPlayer c={c} blind={read} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
         court={court} configure={()=>open('court')} showList={()=>show(true)} stats={()=>open('stats')} map={()=>open('map')}
         choices={hit=>{focus(hit);open('choices');}} sources={()=>open('source')} share={share} expanded={expanded} expand={()=>expand(v=>!v)}/>:
@@ -134,7 +138,16 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         </div>}
     </>}
     {panel && <Overlay close={close}>
-      {panel==='map'&&p?<GameNavigator c={c} p={p} rows={rows} q={q} blind={read} close={close}
+      {panel==='rivalries'?<RivalryPicker c={c} close={close} blind={read}
+          first={pair?.a??ids(q.players,c).find(i=>i>=0)??p?.chart.m.a??0}
+          second={pair?.b??p?.chart.m.b??-1}
+          watch={(selection,mode)=>{
+            const query=rivalryQuery(c,selection,mode);
+            browseOnLoad.current=mode==='matches';
+            change(query,mode==='matches'?'matches':'points');
+            setView(slug(c.players[selection.player]));
+          }}/>:
+        panel==='map'&&p?<GameNavigator c={c} p={p} rows={rows} q={q} blind={read} close={close}
           watch={(query,at)=>{change(query,'points',false,at);setView(view);}}/>:
         panel==='history'&&pair?<History c={c} pair={pair} close={close} watch={i=>
         change({players:q.players,opponents:q.opponents,match:c.matches[i].key},'points')}/>:
