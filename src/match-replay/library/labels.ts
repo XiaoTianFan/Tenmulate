@@ -25,6 +25,16 @@ export const depthBands: Labels = { short:['Service box','发球区内'],mid:['M
 export const orientations: Labels = { '1':['Left','左侧'],'2':['Centre','中路'],'3':['Right','右侧'] };
 export const directions: Labels = { cross:['Crosscourt','斜线'], line:['Down the line','直线'], centre:['Through centre','中路'] };
 export const serviceKinds: Labels = { Flat:['Flat','平击'],Slice:['Slice','侧旋'],Kick:['Kick','上旋'],Pronated:['Pronated','内旋'] };
+export const afterPoints:Labels={
+  won:['Won a point','得分'], lost:['Lost a point','丢分'], wonRun:['Won 2+ in a row','连得至少两分'],lostRun:['Lost 2+ in a row','连丢至少两分'],
+  matchMissed:['Missed match point','错过赛点'], matchSaved:['Saved match point','挽救赛点'],
+  setMissed:['Missed set point','错过盘点'], setSaved:['Saved set point','挽救盘点'],
+  breakMissed:['Missed break point','错过破发点'], breakSaved:['Saved break point','化解破发点'],
+  winner:['Hit a winner','打出制胜分'], miss:['Made a shot error','击球失误'],
+  unforced:['Made an unforced error','非受迫失误'], forced:['Made a forced error','受迫失误'],
+  ace:['Served an ace','发出 Ace'],double:['Double faulted','双误'],
+  longWin:['Won in 9+ shots','九拍以上得分'], longLoss:['Lost in 9+ shots','九拍以上丢分'],
+};
 export const results: Labels = {
   error:['Error · unclassified','失误 · 类型未明'],
   fhWinner:['Forehand winner','正手制胜分'], bhWinner:['Backhand winner','反手制胜分'], winner:['Winner','制胜分'],

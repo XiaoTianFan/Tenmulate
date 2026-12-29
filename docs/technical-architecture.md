@@ -546,6 +546,15 @@ are offsets within one point. The sequence link intersects the result's hit
 indices with a specific hitter, stroke, target and reply. Patterns deduplicate
 point outcomes while retaining every occurrence for the shot queue.
 
+Cross-point filters walk the original game once before applying current
+point predicates. They check the point score in the same player's order,
+service rotation and both shot records. Sparse selections also require
+the response number in the match's reviewed `follows` list. A gap or
+boundary resets the run. The queue counts only responses. Playing the
+preceding point temporarily changes the court and recording link, and
+keeps the response in the result list and shared URL. Match JSON records
+the preceding point number when the same checks pass.
+
 The comparison panel builds a new query from the active stroke's actor,
 phase (serve, return, third, fourth, or fifth and later), previous stroke
 family and direction if known. Serve and return also match service side

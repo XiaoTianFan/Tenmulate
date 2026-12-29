@@ -20,6 +20,7 @@ type Props = { onRoute: (route:AppRoute)=>void; exit: ()=>void };
 type Panel = 'rivalries' | 'map' | 'choices' | 'history' | 'court' | 'filters' | 'source' | 'stats';
 function defaultEnd(q: Filter) {
   if(q.sequence)return 'hitter';
+  if(q.after&&!q.actor)return 'subject';
   const first=[q.actor,q.winner,q.server].find(v=>v&&!v.includes(','));
   if(first)return first;
   if(usesStroke(q) || q.outcome || q.third || q.fourth || q.return)return 'hitter';
@@ -36,7 +37,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
     if(open&&pane==='shots')tab('points');
     setRead(open);
   };
-  const [view,setView]=useState(()=>link.view || defaultEnd(link.q));
+  const [view,setView]=useState(()=>(link.view==='subject'&&!link.q.after?'':link.view) || defaultEnd(link.q));
   const [activeStroke,track]=useState(0);
   const [pivot,focus]=useState(0);
   const [panel,open]=useState<Panel>();
@@ -52,11 +53,12 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   const browseOnLoad=useRef(false);
   const initialMode=useRef(link.pane);
   const [initialHit,setInitialHit]=useState(link.hit);
+  const initialContext=useRef(link.context);
   const indices=useMemo(()=>filterMatches(c,q),[c,q]);
   const scope=useMemo(()=>filterMatches(c,q,false),[c,q]);
   const pair=useMemo(()=>byPair(c,q),[c,q]);
-  const select=useCallback((row:number,hit=0,play=false,lead=false,keepList=false)=>{
-    put(last=>({row,hit,play,lead,nonce:last.nonce+1}));track(hit);if(!keepList)show(false);
+  const select=useCallback((row:number,hit=0,play=false,lead=false,keepList=false,context=false,resume?:number)=>{
+    put(last=>({row,hit,play,lead,context,backTo:context?resume??(last.row===row?last.hit:undefined):undefined,nonce:last.nonce+1}));track(hit);if(!keepList)show(false);
   },[]);
   useEffect(()=>{
     const job=new AbortController();
@@ -69,37 +71,44 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
       const where=anchor.current?rows.findIndex(({p})=>pointId(p)===anchor.current):-1;
       const initial=where>=0?where:!Object.keys(q).length&&rows[4]?.p.chart.i===0?4:0;
       const first=rows[initial];
-      const saved=where>=0&&initialHit>=0&&initialHit<first.p.length&&
-        (initialMode.current!=='shots'||!first.hits||first.hits.includes(initialHit));
-      const hit=saved?initialHit:initialMode.current==='shots'?first?.hits?.[0]??0:0;
+      const context=!!(initialContext.current&&where>=0&&first?.context);
+      const source=context?first.context!.previous:first?.p;
+      const saved=where>=0&&initialHit>=0&&initialHit<source.length&&(context||
+        initialMode.current!=='shots'||!first.hits||first.hits.includes(initialHit));
+      const hit=saved?initialHit:context?0:initialMode.current==='shots'?first?.hits?.[0]??0:0;
       // Never show another match while a specific shared point is unresolved.
       if(anchor.current&&where<0)notify(say('Saved point unavailable. Showing matching results.','所存分数已不可用，现显示筛选结果。'));
-      setPage({query:q,rows});select(initial,hit,false,initialMode.current==='shots',browseOnLoad.current);
+      const resume=context && link.backTo>=0 && link.backTo<first.p.length &&
+        (!first.hits || first.hits.includes(link.backTo)) ? link.backTo : first?.hits?.[0]??0;
+      setPage({query:q,rows});
+      select(initial,hit,false,!context&&initialMode.current==='shots',browseOnLoad.current,context,resume);
       browseOnLoad.current=false;
     };
     loaded('');
     void load().catch(()=>{if(!job.signal.aborted)setPage({query:q,rows:[],failed:true});});
     return()=>job.abort();
-  },[reader,indices,q,retry,select,initialHit]);
-  const rows=page?.rows??[],p=rows[cursor.row]?.p;
+  },[reader,indices,q,retry,select,initialHit,link.backTo]);
+  const rows=page?.rows??[],current=rows[cursor.row];
+  const context=!!(cursor.context&&current?.context);
+  const p=context?current.context!.previous:current?.p;
   const choices=useMemo(()=>q.match?scope:[...new Set(rows.map(r=>r.p.chart.i))],[q.match,rows,scope]);
   useEffect(()=>{
-    if (!pending) history.replaceState(history.state,'',studyUrl(q,pane,p,pane==='shots'?cursor.hit:activeStroke,view));
-  },[pending,q,pane,p,activeStroke,view,cursor]);
+    if (!pending) history.replaceState(history.state,'',studyUrl(q,pane,current?.p,!context&&pane==='shots'?cursor.hit:activeStroke,view,context,cursor.backTo));
+  },[pending,q,pane,current,activeStroke,view,cursor,context]);
   useEffect(()=>{
     if(!toast)return;
     const id=setTimeout(()=>notify(''),4000);
     return()=>clearTimeout(id);
   },[toast]);
   const share=async (hit:number)=>{
-    const path=studyUrl(q,pane,p,hit,view);
+    const path=studyUrl(q,pane,current?.p,hit,view,context,cursor.backTo);
     history.replaceState(history.state,'',path);
     try{await navigator.clipboard.writeText(location.href);notify(say('Link copied','已复制链接'));}
     catch{notify(say('Copy the link in the address bar','请复制地址栏中的链接'));}
   };
   function change(query:Filter, mode?:Pane, leavePrediction=false, at?:Point) {
     const current=Object.fromEntries(Object.entries(query).filter(([,v])=>!!v));
-    anchor.current=at?pointId(at):'';setInitialHit(-1);
+    anchor.current=at?pointId(at):'';setInitialHit(-1);initialContext.current=false;
     initialMode.current=mode??(current.sequence||usesStroke(current)?'shots':'points');
     if(leavePrediction)setRead(false);
     else if(read&&initialMode.current==='shots')initialMode.current='points';
@@ -117,8 +126,9 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         <button onClick={()=>{setPage(undefined);reload(retry+1);}}><RotateCcw size={17}/>{say('Retry','重试')}</button></>:
         <span role="status">{say('Opening tour library…','正在打开巡回赛片库…')} {progress}</span>}
     </div>:<>
-      <ResultsRail c={c} blind={read} rows={rows} indices={choices} query={q} pane={pane} row={cursor.row} hit={pane==='shots'?cursor.hit:activeStroke} change={change} tab={mode=>{
-          if(mode==='shots'&&p&&pane!=='shots'){
+      <ResultsRail c={c} blind={read} rows={rows} indices={choices} query={q} pane={pane} row={cursor.row} hit={context?(current?.hits?.[0]??0):pane==='shots'?cursor.hit:activeStroke} change={change} tab={mode=>{
+          if (context) select(cursor.row,mode==='shots'?current.hits?.[0]??0:0,false,mode==='shots',true);
+          else if(mode==='shots'&&p&&pane!=='shots'){
             const hits=rows[cursor.row].hits;
             const target=hits&&!hits.includes(activeStroke)?hits[0]:activeStroke;
             // Changing tabs is a browse action. Keep the mobile results open until a row is picked.
@@ -127,7 +137,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           tab(mode);
         }}
         exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} rivalries={()=>open('rivalries')} history={()=>open('history')} filters={()=>open('filters')} stats={()=>open('stats')} source={()=>open('source')} hide={()=>show(false)}/>
-      {p?<StudyPlayer c={c} blind={read} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
+      {p?<StudyPlayer c={c} blind={read} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} after={q.after} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
         court={court} configure={()=>open('court')} showList={()=>show(true)} stats={()=>open('stats')} map={()=>open('map')}
         choices={hit=>{focus(hit);open('choices');}} sources={()=>open('source')} share={share} expanded={expanded} expand={()=>expand(v=>!v)}/>:
         <div className="tour-empty">
@@ -148,7 +158,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
             setView(slug(c.players[selection.player]));
           }}/>:
         panel==='map'&&p?<GameNavigator c={c} p={p} rows={rows} q={q} blind={read} close={close}
-          watch={(query,at)=>{change(query,'points',false,at);setView(view);}}/>:
+          watch={(query,at)=>{change(query,'points',false,at);setView(view==='subject'&&current.context&&!query.after?slug(c.players[current.context.subject]):view);}}/>:
         panel==='history'&&pair?<History c={c} pair={pair} close={close} watch={i=>
         change({players:q.players,opponents:q.opponents,match:c.matches[i].key},'points')}/>:
         panel==='filters'?<FiltersPanel c={c} q={q} apply={v=>change(v)} close={close}/>:
@@ -156,7 +166,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           watch={query=>{change(query,'shots',true);setView('hitter');}}/>:
         panel==='stats'?<Numbers rows={rows} c={c} close={close}
           watch={sequence=>{change({...q,sequence},'shots');setView('hitter');}} charts={()=>change({...q,coverage:'charts',match:undefined},pane)} example={(i,h)=>{close();setView('hitter');select(i,h,true,true);}}/>:
-        panel==='court' && p ?<CourtPanel p={p} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}
+        panel==='court' && p ?<CourtPanel p={p} context={!!q.after} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}
     </Overlay>}
     {toast&&<span role="status" className="tour-toast">{toast}</span>}
   </main>;

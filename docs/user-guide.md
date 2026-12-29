@@ -892,6 +892,18 @@ history list the winner first. Retirements count and walkovers are excluded.
   first serve has its own field. **Forehand winner** means a forehand drive.
   To include slices or volleys, choose **Winner**, **Last shot** and
   **All forehands**. The hitter of an error is the player who lost the point.
+- **Between points** finds responses within a single game, including a
+  tiebreak. Select **Missed match point**, then choose the player who held
+  that chance. Leave **Same player now** open to compare outcomes. For
+  back-to-back errors choose **Consecutive errors**. Forced, unforced and
+  unclassified shot errors count. A double fault has its own option.
+  The other filters apply to the response. The results and statistics count
+  each response once, even when multiple shots qualify. The player follows
+  the chosen subject across points unless you change the view.
+  Use **Play** with the two point numbers on court to watch the lead-in
+  and the result together in continuous playback. In a selection, a pair
+  needs explicit adjacency review. Gaps, score-only points and game
+  boundaries interrupt the sequence. CSV exports include both links.
 - In **Shot sequence**, choose an incoming stroke, your shot, the opponent's
   reply and your follow-up. Set directions for each one. **Incoming** measures
   the time between the previous contact and this one. **To reply** measures
