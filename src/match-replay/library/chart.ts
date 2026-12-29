@@ -11,7 +11,7 @@ export function finish(s: string, length = shotCount(s)) {
   if (length === 1) return s.endsWith('*') ? 'ace' : s.endsWith('#') ? 'unreturned' : 'double';
   return s.endsWith('*') ? 'winner' : s.endsWith('#') ? 'forced' : 'unforced';
 }
-export type Finish = ReturnType<typeof finish> | 'challenge';
+export type Finish = ReturnType<typeof finish> | 'challenge' | 'unresolved';
 export type Point = {
   chart: Chart; game: Game; row: Row; n: number; within: number; length: number; end: Finish;
   server: number; winner: number; side: 'ad' | 'deuce' | 'unknown';
@@ -42,12 +42,18 @@ export function* points(chart: Chart): Generator<Point> {
       // Selected points can skip part of a game. Recover the side from the score.
       const odd = (score:string) => game[3] ? Number(score) % 2 : +(score==='15'||score==='40');
       const ad = chart.m.sparse ? odd(s)!==odd(r) : within%2;
-      yield { chart, game, row, n, length, end: chart.m.challenges?.includes(n) ? 'challenge' : finish(row[4], length), within, pressure,
+      yield { chart, game, row, n, length, end: chart.m.unresolved?.includes(n) ? 'unresolved' :
+        chart.m.challenges?.includes(n) ? 'challenge' : finish(row[4], length), within, pressure,
         side: pressure === 'decider' ? chart.m.decidingSides?.[n] ?? 'unknown' : ad ? 'ad' : 'deuce',
         server: player(chart.m, row[0]), winner: player(chart.m, row[1]) };
       within++;
     }
   }
+}
+/** The event credits a player for a net point. It doesn't time the approach. */
+export function netPlayer(p: Point) {
+  const credit=p.row[15];
+  return credit ? player(p.chart.m,credit-1) : undefined;
 }
 export const shortSets = (m: Match) => /^Next ?Gen Finals$/.test(m.event) && m.key.startsWith('2021');
 export type Opportunity = { player: number; match: boolean };

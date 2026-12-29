@@ -23,7 +23,9 @@ export type EventPoint = [
   number|null, number|null, number|null, number|null,
 ];
 export type Row = [0 | 1, 0 | 1, string, 0 | 1 | 2, string, number?, (Cue | null)?, (string | null)?,
-  (EventPoint|null)?, (FrameTrace|null)?, (Marks[]|null)?, (Service|null)?, (Cue|null)?, ((FilmEstimate|null)[]|null)?, ((Annotation|null)[]|null)?];
+  (EventPoint|null)?, (FrameTrace|null)?, (Marks[]|null)?, (Service|null)?, (Cue|null)?, ((FilmEstimate|null)[]|null)?, ((Annotation|null)[]|null)?,
+  // Tournament net credit. 0 = neither credited, 1 = A, 2 = B. Missing = no report.
+  (0|1|2|null)?];
 export type Game = [number, number, number, 0 | 1, 0 | 1 | 2, Row[]];
 export type Movie = { provider?: 'archive' | 'bilibili'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips' };
 export type Match = {
@@ -35,6 +37,9 @@ export type Match = {
   counted?: number[];
   /** A failed challenge ended play on the final, in-bounds shot. */
   challenges?: number[];
+  /** Winner known, play ends at the last supported contact. */
+  unresolved?: number[];
+  netRecords?: number;
   /** Override tournament speed provenance for individual stadium radar readings. */
   radarMph?: Record<number, number>;
   bestOf?: 3 | 5; decidingSides?: Record<number, 'deuce'|'ad'>;
@@ -81,6 +86,10 @@ export function validateIndex(c: Catalog) {
     if (m.challenges !== undefined) check(Array.isArray(m.challenges) &&
       m.challenges.length>0 && m.challenges.length<=m.ready &&
       m.challenges.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.challenges![i-1])));
+    if (m.unresolved !== undefined) check(Array.isArray(m.unresolved) &&
+      m.unresolved.length>0 && m.unresolved.length<=m.ready &&
+      m.unresolved.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.unresolved![i-1]) && !m.challenges?.includes(n)));
+    if (m.netRecords!==undefined) check(!!m.slam && count(m.netRecords,m.points) && m.netRecords>0);
     if (m.radarMph !== undefined) {
       check(m.radarMph && typeof m.radarMph==='object' && !Array.isArray(m.radarMph));
       for (const [index,mph] of Object.entries(m.radarMph))
@@ -139,7 +148,7 @@ export function recording(m:Match, slot?:number) {
 export function validateGames(m: Match, games: Game[]) {
   check(games?.length === m.games);
   const lastEnd = new Map<number,number>();
-  let stances=0, filmBounces=0, manual=0, intervals=0, shots=0, speeds=0;
+  let netRecords=0, stances=0, filmBounces=0, manual=0, intervals=0, shots=0, speeds=0;
   const counted = new Set(m.counted);
   let total = 0, ready = 0, cues = 0, frameEnd = 0, timed = 0, located = 0;
   for (const g of games) {
@@ -156,7 +165,13 @@ export function validateGames(m: Match, games: Game[]) {
         check([a,b].every(v=>v===null || Number.isFinite(v) && v > 0 && v < 250));
         check((rally===null || count(rally,600)) && (time===null || count(time,172800)));
       }
-      if (m.challenges?.includes(total+1)) {
+      if (r[15]!=null) {
+        check(!!m.slam && count(r[15],2));
+        netRecords++;
+      }
+      const unresolved=m.unresolved?.includes(total+1);
+      if (unresolved || m.challenges?.includes(total+1)) {
+        if (unresolved) check(r[9] && !m.challenges?.includes(total+1));
         const replies = r[4].match(/[fbsrvzopuylmhijktq]/g)?.length ?? 0;
         check(!counted.has(total+1) && r[4] && !/[@#*?nwxdge]/.test(r[4]) && (r[0]+replies)%2===r[1]);
       }
@@ -259,6 +274,7 @@ export function validateGames(m: Match, games: Game[]) {
       total++;
     }
   }
+  check(netRecords===(m.netRecords??0));
   check(manual===(m.manual??0) && intervals===(m.intervals??0));
   check(shots===m.shots && speeds===m.speeds);
   check(stances===(m.stances??0) && filmBounces===(m.filmBounces??0));

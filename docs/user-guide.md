@@ -864,6 +864,18 @@ history list the winner first. Retirements count and walkovers are excluded.
   three different filters. Point scores show the server first before the
   point. The court scoreboard keeps the players in a stable order and marks
   the server with a dot.
+- Under **Tournament tracking**, **Net point** uses tournament credit for
+  the whole point. Combine **Player at net** with **Lost at net** to find
+  points where a specific player came forward and lost. Add a winning
+  stroke filter to narrow this to, for example, backhand winners. A volley
+  filter by itself cannot find an approach that forced an error before
+  the volley. **No net credit** excludes unreported points. **Filtered stats**
+  gives separate denominators for net points and points against a net player.
+  The view follows the credited player unless a hitter takes priority. Under
+  **Court**, choose either player, the server, the returner or 3D at any time.
+- **Finish unclear** preserves the point winner and known contacts without
+  guessing how the point ended. These points are excluded from direct
+  winners, misses and the **Won on this shot** filter.
 - **Serving situation** selects the whole game, including the opening
   point. Choose **Serving for the match** to see a player serve with a
   chance to close, including attempts broken back. Choose **Serving to

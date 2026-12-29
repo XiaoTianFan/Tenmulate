@@ -3,7 +3,7 @@ import { ArrowUpRight, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
 import { t } from '../../i18n/locale';
 import { type makeReader, studyOrigin, type Catalog } from './catalog';
-import { evidence, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
+import { evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
 import { combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
@@ -37,6 +37,8 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
     <section>
       {p && m && <>
         <h3>{eventName(m)}</h3>
+        {p.end==='unresolved' && <p>{say('The winner of this point is known. The last action is unclear. Replay ends at the last confirmed contact.',
+          '得分方已知，收尾未判明。回放截至最后可确认的触球。')}</p>}
         {p.end==='challenge' && <p>{say('The in call stood. The sequence ends at the reviewed shot. Later contacts do not count.',
           '挑战失败，维持界内判罚。回放截至被挑战的那一拍，判停后的触球不计入。')}</p>}
         {m.radarMph?.[p.n] && <p>{say('Courtside radar','场边测速牌')} · {m.radarMph[p.n]} mph · {p.row[5]} km/h</p>}
@@ -71,6 +73,10 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
           {m.annotation==='lim'?say('Contact and landing locations, plus broadcast serve speeds.','击球与落点坐标，测速来自转播。'):
             say('Player positions, serve locations and approximate intervals. The positions describe stances, not ball contacts.','双方站位、发球落点与估算回击时间。站位和触球点分开记录。')}
         </p>}
+        {p.row[15]!=null && <div className="tour-pairs">
+          <span>{say('Net point','上网分')}</span>
+          <strong>{p.row[15] ? c.players[netPlayer(p)!] : say('No net credit','本分未标上网')}</strong>
+        </div>}
         {event && <><h3>{say('Tournament record · Point ','赛事记录 · 第 ')}{p.n}{say('',' 分')}</h3>
           <div className="tour-pairs">
             {!!p.row[5] && <><span>{say('Serve','发球')}</span><strong>{p.row[5]} km/h</strong></>}
@@ -152,6 +158,7 @@ export function CourtPanel({ p,c,view,setView,value,set,close,context }: { conte
       <label className="tour-follow">{say('Follow across points','跨分跟随视角')}
         <select value={view} onChange={e=>setView(e.target.value)}>
           {context&&<option value="subject">{say('Player from previous point filter','上一分筛选的球员')}</option>}
+          {(p.row[15] || view==='net') ? <option value="net">{say('Player at net · else server','上网球员 · 无标记跟随发球人')}</option> : null}
           <option value="hitter">{say('Hitter of the selected shot','所选拍的击球人')}</option>
           <option value="server">{say('Server','发球人')}</option>
           <option value="receiver">{say('Returner','接发人')}</option>
@@ -244,6 +251,11 @@ export function Numbers({ c,rows,close,example,charts,watch }: { watch:(key:stri
           <span>{say('Points won','得分率')}</span><strong>{ratio(s.won,s.total)}</strong>
           <span>{say('On serve','发球得分')}</span><strong>{ratio(s.hold,s.served)}</strong>
           <span>{say('On return','接发得分')}</span><strong>{ratio(s.converted,s.returning)}</strong>
+          {!!s.netKnown&&<>
+            <span>{say('Net points won','上网得分')}</span><strong>{ratio(s.netWon,s.atNet)}</strong>
+            <span>{say('Won against net player','对手上网时得分')}</span><strong>{ratio(s.vsNetWon,s.againstNet)}</strong>
+            <span>{say('Net records','有上网记录的分')}</span><strong>{fmt(s.netKnown)} / {fmt(s.total)}</strong>
+          </>}
           <span>{say('Break points saved','挽救破发点')}</span><strong>{ratio(s.saved,s.pressure)}</strong>
           {!!s.setChances&&<><span>{say('Set points converted','兑现盘点')}</span><strong>{ratio(s.setsClosed,s.setChances)}</strong></>}
           {!!s.setFaced&&<><span>{say('Set points saved','挽救盘点')}</span><strong>{ratio(s.setSaved,s.setFaced)}</strong></>}

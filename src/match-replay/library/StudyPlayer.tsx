@@ -8,7 +8,7 @@ import { OrbitControls } from '../OrbitControls';
 import type { ReplayRenderer } from '../guide';
 import type { ReplayFrame } from '../timeline';
 import type { Catalog } from './catalog';
-import { evidence, gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
+import { evidence, netPlayer, gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
 import { afterPoints, courts, cueNames, endLabel, label, stageName, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
 import { annotation, observed, elapsed, depthOf, fromFilm } from './measure';
@@ -82,7 +82,8 @@ export function StudyPlayer({ c,blind:predict,setBlind,paused,shots:shotMode,aft
   const anchor=found.hits?.includes(hit)?hit:found.hits?.[0]??hit;
   const decision=found.hits?.length||hit||lead ? anchor : Math.min(2,p.length-1);
   const follow=view==='hitter'?((blind?decision:anchor)%2===0?'server':'receiver'):view;
-  const end=follow==='subject'&&context ? context.subject : follow==='server' ? p.server : follow==='receiver' ? (p.server===m.a?m.b:m.a)
+  const end=follow==='net' ? netPlayer(selected.p)??selected.p.server :
+    follow==='subject'&&context ? context.subject : follow==='server' ? p.server : follow==='receiver' ? (p.server===m.a?m.b:m.a)
     : view===slug(c.players[m.b]) ? m.b : m.a;
   const near=orbit ? m.a : end;
   const seq=useMemo(()=>sequence(p,near),[p,near]);

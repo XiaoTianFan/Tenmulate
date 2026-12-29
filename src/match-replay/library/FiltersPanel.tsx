@@ -42,6 +42,7 @@ export function FiltersPanel({ c, q, apply, close }: {
   const set = (key: Key,v: string) => update(d => {
     const next = {...d,[key]: v || undefined};
     if (['players','opponents','surface','event','year','round','champion','source','coverage'].includes(key)) next.match = undefined;
+    if (key==='atNet' && v==='none') delete next.netPlayer;
     if (key==='after' && !v) { delete next.afterPlayer; delete next.response; }
     return next;
   });
@@ -180,7 +181,7 @@ export function FiltersPanel({ c, q, apply, close }: {
         </fieldset>
         <p>{say('Left and right face upcourt from the hitter. Net margin uses the ball centre. Tracked positions and film estimates come from different sources.','左右以击球人面向球网为准。过网余量按球心估算。追踪坐标与录像估算来自不同的比赛。')}</p>
       </details>
-      <details open={has('spin','minSpin','maxSpin','width','serveDepth','trackedReturn','moved','minRun','maxRun')}><summary>{say('Tournament tracking','赛事追踪数据')}</summary>
+      <details open={has('spin','minSpin','maxSpin','width','serveDepth','trackedReturn','atNet','netPlayer','moved','minRun','maxRun')}><summary>{say('Tournament tracking','赛事追踪数据')}</summary>
         <fieldset>
           {select('spin',say('Serve type','发球类型'),options(serviceKinds))}
           {select('width',say('Serve width','发球横向落点'),options(widths))}
@@ -188,10 +189,17 @@ export function FiltersPanel({ c, q, apply, close }: {
           {select('trackedReturn',say('Tracked return','接发落点'),options(returnDepths))}
           {numeric('minSpin',say('Min spin · rpm','最低转速 rpm'),6000)}
           {numeric('maxSpin',say('Max spin · rpm','最高转速 rpm'),6000)}
+          {select('atNet',say('Net point','上网分'),options({
+            yes:['Either player','任一方上网'],server:['Server','发球方上网'],receiver:['Receiver','接发方上网'],
+            winner:['Won at net','上网得分'],loser:['Lost at net','上网失分'],
+            serverWin:['Server won at net','发球方上网得分'],receiverWin:['Receiver won at net','接发方上网得分'],
+            none:['No net credit','本分未标上网'],
+          }))}
+          {draft.atNet!=='none' && multi('netPlayer',say('Player at net','上网球员'))}
           {select('moved',say('Distance run by','跑动距离归属'),options({total:['Both combined','双方合计'],server:['Server','发球方'],receiver:['Receiver','接发方'],winner:['Point winner','得分方'],loser:['Point loser','失分方']}))}
           {numeric('minRun',say('Min metres','最少米数'),500)}{numeric('maxRun',say('Max metres','最多米数'),500)}
         </fieldset>
-        <p>{say('Only recorded points qualify. Distance defaults to both players combined.','仅统计有赛事记录的分，跑动距离默认为双方合计。')}</p>
+        <p>{say('Net points use the tournament’s record for the whole point. Distance defaults to both players combined. Missing records are excluded.','上网按赛事逐分记录统计，跑动距离默认为双方合计。缺失记录不计入筛选。')}</p>
       </details>
     </section>
     {invalid && <p role="alert">{say('Minimum exceeds maximum.','最小值超过最大值。')}</p>}

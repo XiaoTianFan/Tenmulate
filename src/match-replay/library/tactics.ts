@@ -1,5 +1,5 @@
 import type { Catalog } from './catalog';
-import { evidence, gameNumber, opportunity, setsAt, strokes, videoUrl } from './chart';
+import { evidence, netPlayer, gameNumber, opportunity, setsAt, strokes, videoUrl } from './chart';
 import { pointId, type Found } from './search';
 
 type PatternRow = {
@@ -9,6 +9,7 @@ type PatternRow = {
 function scorecard(id:number) {
   return { id,total:0, won:0, responses:0,responsesWon:0, served:0,hold:0,returning:0,converted:0,pressure:0,saved:0,attacking:0,
     setChances:0, setsClosed:0, setFaced:0, setSaved:0, matchChances:0, matchesClosed:0, matchFaced:0, matchSaved:0,
+    netKnown:0, atNet:0, netWon:0, againstNet:0, vsNetWon:0,
     errors:0, examples:0, examplesWon:0, hits:0, patterns:new Map<string,PatternRow>() };
 }
 // A player may hit several qualifying shots in a point. Win rates and counts
@@ -23,6 +24,11 @@ export function summarize(rows: Found[]) {
       const line=totals.get(id)??scorecard(id);
       const win=Number(p.winner===id);
       line.total++; line.won+=win;
+      if (p.row[15]!=null) {
+        line.netKnown++;
+        if (netPlayer(p)===id) { line.atNet++; line.netWon+=win; }
+        else if (p.row[15]) { line.againstNet++; line.vsNetWon+=win; }
+      }
       if (context?.subject===id) { line.responses++; line.responsesWon+=win; }
       if (chance?.player===id) {
         line.setChances++; line.setsClosed+=win;
@@ -73,7 +79,7 @@ export function pointList(c:Catalog, rows:Found[], url:string) {
     'shots_including_serve','matching_shots_1_based','sequence','source','source_from_s','source_to_s',
     'method','watch','charted_by','credit','license','sets_before_server_first','games_before_server_first',
     'set_point_for','match_point_for','previous_point','previous_winner','previous_finish','previous_shots',
-    'previous_subject','previous_consecutive_wins','watch_previous','shot_record','unknown_strokes'];
+    'previous_subject','previous_consecutive_wins','watch_previous','shot_record','unknown_strokes','net_credit_recorded','player_at_net'];
   const lines=[header.join(',')];
   for (const {p,hits,alternate,context} of rows) {
     const m=p.chart.m, cue=alternate?p.row[12]:p.row[6];
@@ -89,7 +95,8 @@ export function pointList(c:Catalog, rows:Found[], url:string) {
       chance?c.players[chance.player]:'',chance?.match?c.players[chance.player]:'',
       prev?.n,prev&&c.players[prev.winner],prev?.end,prev?.length,
       context&&c.players[context.subject],context?.run,prev?url+'?study=1&match='+m.key+'&pane=points&point='+pointId(prev):'',
-      evidence(p),p.row[4].match(/q/g)?.length??0].map(cell).join(','));
+      evidence(p),p.row[4].match(/q/g)?.length??0,
+      p.row[15]==null?'':1,p.row[15]?c.players[netPlayer(p)!]:''].map(cell).join(','));
   }
   return '\uFEFF'+lines.join('\r\n')+'\r\n';
 }
