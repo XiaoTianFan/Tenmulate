@@ -137,7 +137,7 @@ export function History({c,pair,watch,close}:{c:Catalog; pair:Pair; watch:(id:nu
     </section>
   </div>;
 }
-export function CourtPanel({ p,c,view,setView,value,set,close }: { p:Point;c:Catalog;view:string;setView:(v:string)=>void;
+export function CourtPanel({ p,c,view,setView,value,set,close,context }: { context?:boolean;p:Point;c:Catalog;view:string;setView:(v:string)=>void;
   value: CourtId | null;set:(court:CourtId|null)=>void;close:()=>void }) {
   const suggested = suggestedCourt(p.chart.m);
   return <div className="tour-panel">
@@ -145,6 +145,7 @@ export function CourtPanel({ p,c,view,setView,value,set,close }: { p:Point;c:Cat
     <section>
       <label className="tour-follow">{say('Follow across points','跨分跟随视角')}
         <select value={view} onChange={e=>setView(e.target.value)}>
+          {context&&<option value="subject">{say('Player from previous point filter','上一分筛选的球员')}</option>}
           <option value="hitter">{say('Hitter of the selected shot','所选拍的击球人')}</option>
           <option value="server">{say('Server','发球人')}</option>
           <option value="receiver">{say('Returner','接发人')}</option>
@@ -232,6 +233,7 @@ export function Numbers({ c,rows,close,example,charts,watch }: { watch:(key:stri
         <Download size={16}/>{say('Point list · CSV','逐分清单 · CSV')}</button>
       {tally.map(s=><div key={s.id}>
         <h3>{c.players[s.id]}</h3><div className="tour-pairs">
+          {!!s.responses&&<><span>{say('After their selected action','该球员完成所选动作后得分')}</span><strong>{ratio(s.responsesWon,s.responses)}</strong></>}
           <span>{say('Points won','得分率')}</span><strong>{ratio(s.won,s.total)}</strong>
           <span>{say('On serve','发球得分')}</span><strong>{ratio(s.hold,s.served)}</strong>
           <span>{say('On return','接发得分')}</span><strong>{ratio(s.converted,s.returning)}</strong>

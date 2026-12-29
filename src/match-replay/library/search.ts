@@ -1,10 +1,11 @@
+import { adjacent, matchContext, type PointContext } from './betweenPoints';
 import { clearance, depthOf, elapsed, shotLane } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
 import { gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
 export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
-  'server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
+  'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
   'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue',
 ] as const;
@@ -30,6 +31,9 @@ export const patterns: [string,string,Filter][]=[
   ['Serving to stay in','非保不可的发球局',{closing:'stayMatch'}],
   ['Match point saved','挽救赛点',{chance:'matchSaved'}],
   ['Break point save','化解破发点',{pressure:'break',phase:'1',ending:'win'}],
+  ['After missing match point','错过赛点后',{after:'matchMissed'}],
+  ['Consecutive errors','连续击球失误',{after:'miss',response:'miss'}],
+  ['Bounce back after 2 losses','连丢两分后得分',{after:'lostRun',response:'won'}],
   ['Deep crosscourt','深区斜线',{landing:'deep',line:'cross',phase:'rally'}],
   ['Wide serve → BH return','外角发球后的反手接发',{phase:'2',incomingTarget:'4',shot:'backhand'}],
   ['Forehand from left (R)','左侧正手（右手反手位）',{phase:'rally',fromZone:'1',shot:'f'}],
@@ -44,7 +48,7 @@ export function ids(names: string | undefined, c: Catalog) {
 export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
   const a = ids(q.players, c), b = ids(q.opponents, c), champs = ids(q.champion, c);
   const drill=q.sequence ? sequenceFilter(c,q.sequence) : undefined;
-  const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor].filter(Boolean).map(group => ids(group, c));
+  const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor, q.afterPlayer].filter(Boolean).map(group => ids(group, c));
   // Keep serve-only and highlight samples out of broad tactical queries by default.
   // A statistics drill-down must preserve the exact population shown in the panel.
   const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && !matchOnly(q.sequence ? {...q,sequence:undefined} : q) &&
@@ -135,7 +139,7 @@ export function distance(p: Point, role: string = 'total') {
   const first = role === 'server' ? !p.row[0] : role === 'receiver' ? !!p.row[0] : role === 'winner' ? !p.row[1] : !!p.row[1];
   return first ? a : b;
 }
-export type Found = { p: Point; hits?: number[]; alternate?: boolean; leadIn?: boolean; followUp?: boolean };
+export type Found = { p: Point; context?: PointContext; hits?: number[]; alternate?: boolean; leadIn?: boolean; followUp?: boolean };
 export type Pairing = { kind:string; target:string; reply:string };
 // A blank direction is itself a category, never a wildcard. Preserve terminal
 // strokes separately from unknown replies (q) and from other shot families.
@@ -166,6 +170,8 @@ export function queueStep(rows: Found[], row:number, anchor:number, shots:boolea
 
 export function search(c: Catalog, data: Chart[], q: Filter) {
   const out: Found[] = [];
+  if (!q.after && (q.afterPlayer || q.response)) return out;
+  const subjects=ids(q.afterPlayer,c);
   const leaders = ids(q.chanceFor,c);
   const sv = ids(q.server,c), wp = ids(q.winner,c), wg = ids(q.gameWinner,c), actors = ids(q.actor,c);
   const from = numeric(q.min) ?? 1, to = numeric(q.max) ?? Infinity;
@@ -177,7 +183,17 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
   const followUp=!!(q.follow||q.followTarget);
   const fromRun = numeric(q.minRun) ?? 0, toRun = numeric(q.maxRun) ?? Infinity;
   for (const chart of data) {
+    let previous:Point|undefined, run=0;
     for (const p of points(chart)) {
+      let context:PointContext|undefined;
+      if (q.after) {
+        const before:Point|undefined=previous;
+        previous=p;
+        if (!before || !adjacent(before,p)) {run=1;continue;}
+        context=matchContext(before,p,run,q.after,subjects,q.response);
+        run=before.winner===p.winner ? run+1 : 1;
+        if (!context) continue;
+      }
       const { game, length, row, server, winner } = p;
       if (!length || length < from || length > to || !any(q.set,game[0]) || !any(q.game,gameNumber(game))) continue;
       if ((sv.length && !sv.includes(server)) || (wp.length && !wp.includes(winner))) continue;
@@ -251,6 +267,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         if(!hits.length)continue;
       }
       const item:Found={p,hits};
+      if(context)item.context=context;
       if(alternate)item.alternate=true;
       if(leadIn)item.leadIn=true;
       if(followUp)item.followUp=true;
@@ -292,12 +309,16 @@ export function readLink() {
   }
   const pane = params.get('pane') as Pane;
   return { q, pane: ['matches','games','points','shots'].includes(pane) ? pane : defaultPane(q),
-    point: params.get('point') ?? '', hit: /^\d{1,3}$/.test(params.get('hit') ?? '') ? Number(params.get('hit')) - 1 : -1, view: params.get('view') ?? '' };
+    context: params.get('context')==='1', backTo:/^\d{1,3}$/.test(params.get('resume')??'')?Number(params.get('resume'))-1:-1, point: params.get('point') ?? '', hit: /^\d{1,3}$/.test(params.get('hit') ?? '') ? Number(params.get('hit')) - 1 : -1, view: params.get('view') ?? '' };
 }
-export function studyUrl(q: Filter, pane: Pane, p?: Point, hit?: number, view?: string) {
+export function studyUrl(q: Filter, pane: Pane, p?: Point, hit?: number, view?: string, context=false, resume?:number) {
   const params = new URLSearchParams({ study: '1' });
   for (const k of filterKeys) if (q[k]) params.set(k, q[k]!);
   params.set('pane',pane);
+  if (context && q.after) {
+    params.set('context','1');
+    if(pane==='shots' && resume!=null && resume>=0) params.set('resume',String(resume+1));
+  }
   if (p) params.set('point',pointId(p));
   if (hit !== undefined && hit >= 0) params.set('hit', String(hit + 1));
   if (view) params.set('view',view);

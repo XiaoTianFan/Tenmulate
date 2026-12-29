@@ -2,7 +2,7 @@ import { ArrowRight, Grid3X3, ChartNoAxesCombined, ChevronLeft, ChevronRight, Fi
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog } from './catalog';
 import { gameNumber, player, shortName, slug, strokes, versus } from './chart';
-import { seriesLabel, endLabel, eventName, fmt, label, modes, quantity, say, sources, strokeLabel } from './labels';
+import { afterPoints, seriesLabel, endLabel, eventName, fmt, label, modes, quantity, say, sources, strokeLabel } from './labels';
 import { byPair, groups, ids, type Filter as Query, type Found, type Pane } from './search';
 
 const pageSize=60;
@@ -50,7 +50,7 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
   const choosePlayers=(v:string)=>{
     if(v==='multi')return filters();
     const [players,opponents]=v.split('~');
-    change({...query,players,opponents,match:undefined,sequence:undefined,set:undefined,game:undefined,actor:undefined,server:undefined,winner:undefined,champion:undefined,gameWinner:undefined,chanceFor:undefined},'matches');
+    change({...query,players,opponents,match:undefined,sequence:undefined,set:undefined,game:undefined,actor:undefined,server:undefined,winner:undefined,champion:undefined,gameWinner:undefined,chanceFor:undefined,afterPlayer:undefined},'matches');
   };
   const withMatch=(match?:string)=>change({...query,match,set:undefined,game:undefined},match?'points':'matches');
   const items=[];
@@ -132,6 +132,9 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
           <option value="">{say('All matching events','全部符合条件的比赛')}</option>
           {indices.map(i=><option key={c.matches[i].key} value={c.matches[i].key}>{eventName(c.matches[i])}{!pair?' · '+versus(c.matches[i],c):''}</option>)}
         </select>}
+      {query.after && <button className="tour-series" onClick={()=>change({...query,after:undefined,afterPlayer:undefined,response:undefined},pane)}
+        aria-label={say('Remove previous point filter','移除相邻分筛选')}>
+        <span>{say('After','上一分')} · {label(afterPoints,query.after)}</span><X size={15}/></button>}
       {query.sequence && <button className="tour-series" onClick={()=>change({...query,sequence:undefined},pane)}
         aria-label={say('Remove sequence','移除组合筛选')} title={seriesLabel(c,query.sequence)}>
         <span>{seriesLabel(c,query.sequence)}</span><X size={15}/></button>}

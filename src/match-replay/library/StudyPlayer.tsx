@@ -9,7 +9,7 @@ import type { ReplayRenderer } from '../guide';
 import type { ReplayFrame } from '../timeline';
 import type { Catalog } from './catalog';
 import { gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
-import { courts, cueNames, endLabel, label, stageName, say, strokeLabel, tournament } from './labels';
+import { afterPoints, courts, cueNames, endLabel, label, stageName, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
 import { annotation, observed, elapsed, depthOf, fromFilm } from './measure';
 import { depthBands, serviceKinds, serves, targets, kinds } from './labels';
@@ -63,21 +63,26 @@ function ShotFacts({p,i}:{p:Point;i:number}) {
   </div>;
 }
 
-export type Cursor = { row:number; hit:number; nonce:number; play:boolean; lead?:boolean };
+export type Cursor = { context?:boolean; backTo?:number; row:number; hit:number; nonce:number; play:boolean; lead?:boolean };
 type PlayerProps = {
   blind:boolean; setBlind:(v:boolean)=>void; paused:boolean;
-  c:Catalog; shots:boolean; results:Found[]; cursor:Cursor; select:(row:number, hit?:number, play?:boolean, lead?:boolean)=>void;
+  c:Catalog; shots:boolean; results:Found[]; cursor:Cursor; select:(row:number, hit?:number, play?:boolean, lead?:boolean, keepList?:boolean, context?:boolean)=>void; after?:string;
   track:(hit:number)=>void; view:string; setView:(v:string)=>void; court:CourtId|null; configure:()=>void; sources:()=>void; stats:()=>void; map:()=>void;
   choices:(i:number)=>void; showList:()=>void; share:(index:number)=>void; expanded:boolean; expand:()=>void;
 };
-export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,showList,share,expanded,expand }:PlayerProps) {
+export function StudyPlayer({ c,blind:predict,setBlind,paused,shots:shotMode,after,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,showList,share,expanded,expand }:PlayerProps) {
   const {row,hit,nonce,play,lead}=cursor;
-  const found=results[row], p=found.p, m=p.chart.m;
+  const selected=results[row], context=selected.context;
+  const before=!!cursor.context&&!!context;
+  const found:Found=before?{p:context.previous}:selected, p=found.p, m=p.chart.m;
+  const shots=!before&&shotMode, blind=predict&&!before;
+  const responseHit=shotMode?cursor.backTo??selected.hits?.[0]??0:0;
+  const returnToResult=useCallback((start:boolean)=>select(row,responseHit,start,shotMode),[row,responseHit,select,shotMode]);
   const orbit=view==='3d';
   const anchor=found.hits?.includes(hit)?hit:found.hits?.[0]??hit;
   const decision=found.hits?.length||hit||lead ? anchor : Math.min(2,p.length-1);
   const follow=view==='hitter'?((blind?decision:anchor)%2===0?'server':'receiver'):view;
-  const end=follow==='server' ? p.server : follow==='receiver' ? (p.server===m.a?m.b:m.a)
+  const end=follow==='subject'&&context ? context.subject : follow==='server' ? p.server : follow==='receiver' ? (p.server===m.a?m.b:m.a)
     : view===slug(c.players[m.b]) ? m.b : m.a;
   const near=orbit ? m.a : end;
   const seq=useMemo(()=>sequence(p,near),[p,near]);
@@ -112,8 +117,8 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
     : Math.max(0,seq.segments[anchor].start-.72) : 0;
   // Include the reply. The scrubber and stroke cards always retain the entire point.
   const playTo=shots?(seq.segments[anchor+(found.followUp?3:2)]?.start??seq.duration):seq.duration;
-  const previous=useMemo(()=>queueStep(results,row,anchor,shots,-1),[results,row,anchor,shots]);
-  const following=useMemo(()=>queueStep(results,row,anchor,shots,1),[results,row,anchor,shots]);
+  const previous=useMemo(()=>before?undefined:queueStep(results,row,anchor,shots,-1),[before,results,row,anchor,shots]);
+  const following=useMemo(()=>before ? {row,hit:responseHit} : queueStep(results,row,anchor,shots,1),[before,results,row,anchor,shots,responseHit]);
   const pivot=seq.segments[decision];
   const freeze=Math.max(0,pivot.start-.10);
   const waiting=hidden && time>=freeze-.005;
@@ -131,8 +136,8 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
     clock.current=t*1000; stamp.current=performance.now(); report(t);
   },[seq.duration]);
   const advance=useCallback((to:ReturnType<typeof queueStep>,start:boolean)=>{
-    if(to)select(to.row,to.hit,start,shots);
-  },[select,shots]);
+    if(to)select(to.row,to.hit,start,shotMode);
+  },[select,shotMode]);
   useLayoutEffect(()=>{
     const s=seq.segments[hit] ?? seq.segments[0];
     reveal(false); choose('');
@@ -173,6 +178,7 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
           request.current=requestAnimationFrame(tick);
           return;
         }
+        if (before) { returnToResult(true); return; }
         if (mode==='one') {
           if(blind){reveal(false);choose('');move(Math.max(0,freeze-1.55));}
           else move(playFrom);
@@ -187,7 +193,7 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
     const pause=()=>{if(document.hidden)run(false);};
     document.addEventListener('visibilitychange',pause);
     return ()=>{cancelAnimationFrame(request.current);document.removeEventListener('visibilitychange',pause);};
-  },[running,paused,ready,mode,playTo,playFrom,advance,following,rate,move,hidden,freeze,blind]);
+  },[running,paused,ready,mode,playTo,playFrom,advance,following,rate,move,hidden,freeze,blind,before,returnToResult]);
   useEffect(()=>{
     function key(e:KeyboardEvent) {
       if (document.querySelector('dialog[open]')||e.altKey||e.metaKey||e.ctrlKey||
@@ -201,7 +207,7 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
   },[toggle,active,jump,lastCard,expanded,expand]);
   const cue = found.alternate ? p.row[12] : p.row[6];
   const video=videoUrl(m,cue);
-  const loopText=mode==='queue'?say('Continue through selection','连续播放筛选结果'):mode==='one'?
+  const loopText=before?say('Continue to matching point','接续播放命中分'):mode==='queue'?say('Continue through selection','连续播放筛选结果'):mode==='one'?
     shots&&found.followUp?say('Loop this sequence','循环本组合'):shots?say('Repeat this shot and reply','循环本拍及回应'):say('Repeat this point','循环本分'):
     shots&&found.followUp?say('Stop after this sequence','本组合结束后暂停'):shots?say('Stop after the reply','回应后暂停'):say('Stop after this point','本分结束后暂停');
   const action=(fn:()=>void)=>()=>{run(false);fn();};
@@ -213,7 +219,7 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
         <p>{tournament(m.event)} {m.key.slice(0,4)} <i>/</i> {stageName(m.event,m.round)} <i>/</i> {label(courts,m.surface)}</p>
       </div>
       <button className="tour-stats-toggle" onClick={action(stats)} aria-label={say('Filtered stats','筛选统计')}><ChartNoAxesCombined size={19}/></button>
-      <button onClick={()=>{if(!blind)setView('hitter');setBlind(!blind);}} aria-pressed={blind}
+      <button disabled={before} onClick={()=>{if(!blind)setView('hitter');setBlind(!blind);}} aria-pressed={predict}
         aria-label={say('Predict the shot','预判落点')} title={say('Pause before contact, then reveal the shot','触拍前暂停，预判后揭晓')}>
         <EyeOff size={18}/><span>{say('Predict','预判')}</span></button>
       <button onClick={action(configure)} aria-label={say('Court','场馆')}><SlidersHorizontal size={19}/><span>{say('Court','场馆')}</span></button>
@@ -223,6 +229,12 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
         listener={lens} renderer={renderer} ballOnly onRigState={onState}/>
       {orbit && <OrbitControls camera={camera} lens={lens}/>}
       <Score c={c} p={p} open={action(map)}/>
+      {context&&after&&<button className="tour-context" aria-label={before?say('Return to matching point','返回命中分'):say('Play preceding point','连看上一分')}
+        title={label(afterPoints,after)} onClick={()=>before?returnToResult(false):select(row,0,true,false,false,true)}>
+        {before?<SkipForward size={15}/>:<Play size={15}/>}
+        <span>{before?say('Back to','返回')+' #'+selected.p.n:say('Play','连看')+' #'+context.previous.n+' → #'+selected.p.n}</span>
+        <b>{shortName(c.players[context.subject])} · {label(afterPoints,after)}</b>
+      </button>}
       <button className="tour-badge" onClick={action(sources)}><Route size={18}/>{p.row[14]?say('Manual record','人工标注'):p.row[10]?say('Tracked marks','含追踪坐标'):p.row[13]?say('Film estimates','录像估算'):p.row[9]?say('Frame timing','按录像计时'):say('Modelled flight','模拟球路')}</button>
       {plan&&!hidden&&<Overhead seq={seq} active={active} p={p}/>}
       {guide && !hidden && <ShotFacts p={p} i={active}/>}
@@ -272,8 +284,8 @@ export function StudyPlayer({ c,blind,setBlind,paused,shots,results,cursor,selec
         <select value={rate} aria-label={say('Playback speed','播放速度')} onChange={e=>setRate(+e.target.value)}>
           {[.25,.5,.75,1,1.25,1.5,2].map(r=><option key={r} value={r}>{r}×</option>)}</select>
         <button onClick={expand} aria-label={expanded?say('Exit focus','退出专注'):say('Focus','专注视图')}>{expanded?<Minimize size={18}/>:<Expand size={18}/>}</button>
-        <button title={loopText} aria-label={loopText} className={mode==='once'?'':'active'} onClick={()=>cycle(mode==='queue'?'one':mode==='one'?'once':'queue')}>
-          {mode==='one'?<Repeat1 size={19}/>:<Repeat size={19}/>}</button>
+        <button disabled={before} title={loopText} aria-label={loopText} className={mode==='once'?'':'active'} onClick={()=>cycle(mode==='queue'?'one':mode==='one'?'once':'queue')}>
+          {!before&&mode==='one'?<Repeat1 size={19}/>:<Repeat size={19}/>}</button>
       </div>
     </div>
     <div className="tour-strokes">

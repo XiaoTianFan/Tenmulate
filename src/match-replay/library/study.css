@@ -144,6 +144,18 @@
 .tour-score :is(b,span) { border-left: 1px solid #91a1ad9d; }
 .tour .tour-stage button.tour-badge { right: var(--edge); min-height: 32px; padding: 5px 10px; font-size: .88em; background: #03090df0; }
 .tour-badge svg { color: var(--accent); }
+.tour .tour-stage .tour-context {
+  position: absolute; left: var(--edge); bottom: var(--edge); background: #040b11eb; border-color: #96aaba9c;
+  color: var(--accent); font-size: .88em; padding: 6px 9px; gap: 5px; min-height: 33px;
+}
+.tour-context b { color: var(--text); margin-left: 4px; font-weight: 570; }
+.tour-stage:has(.replay-orbit-tools) .tour-context { bottom: 96px; }
+@media(max-width:1150px),(max-height:500px) {
+  .tour-context b { display: none; }
+}
+@media(max-height:500px) {
+  .tour-stage:has(.replay-orbit-tools) .tour-context { bottom: 6px; }
+}
 .tour-facts {
   position: absolute; bottom: var(--edge); right: var(--edge); pointer-events: none;
   display: flex; align-items: stretch; color: #dbe4eb; font-size: .82em;

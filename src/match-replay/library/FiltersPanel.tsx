@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronDown, RotateCcw, X } from 'lucide-react';
 import type { Catalog } from './catalog';
 import { shortName, slug } from './chart';
-import { seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
+import { afterPoints, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
 import { pattern, patterns, type Key, type Filter } from './search';
 
 type Option = [string,string];
@@ -42,6 +42,7 @@ export function FiltersPanel({ c, q, apply, close }: {
   const set = (key: Key,v: string) => update(d => {
     const next = {...d,[key]: v || undefined};
     if (['players','opponents','surface','event','year','round','champion','source','coverage'].includes(key)) next.match = undefined;
+    if (key==='after' && !v) { delete next.afterPlayer; delete next.response; }
     return next;
   });
   const select = (k: Key,title: string,opts: Option[]) => <label>{title}
@@ -109,6 +110,17 @@ export function FiltersPanel({ c, q, apply, close }: {
           {select('source',say('Match source','比赛来源'),options(sources))}
           {select('cue',say('Point footage','得分片段'),options({yes:['Any timestamp','有时间码'],...cueNames}))}
         </fieldset>
+      </details>
+      <details open={has('after')}><summary>{say('Between points','相邻分')}</summary>
+        <fieldset>
+          {select('after',say('Previous point','上一分'),options(afterPoints))}
+          {draft.after&&multi('afterPlayer',say('Player','上一分对应球员'))}
+          {draft.after&&select('response',say('Same player now','该球员本分表现'),options({
+            won:['Won the point','得分'],lost:['Lost the point','丢分'],winner:['Hit a winner','制胜分'],
+            miss:['Made a shot error','击球失误'],double:['Double faulted','双误'],
+          }))}
+        </fieldset>
+        <p>{say('Same game only. Results count the response. Shot errors exclude double faults.','限同一局的连续记录。只统计后一分。击球失误不含双误。')}</p>
       </details>
       <details open={has('side','attempt','serve','fault','minSpeed','maxSpeed','return','depth','third','fourth','miss')}><summary>{say('First four shots','前四拍')}</summary>
         <fieldset>

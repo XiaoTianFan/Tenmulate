@@ -30,6 +30,65 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+describe('Consecutive points',()=>{
+  // A serves for the match and misses the volley. B wins the following
+  // two points to break. The next game begins with an ace from B.
+  const m:Chart={...chart,m:{...sample,bestOf:3,result:'6-4 7-5'},games:[
+    [1,5,4,0,1,[[0,0,'40-0',1,'6*']]],
+    [2,5,3,0,2,[[0,1,'40-30',1,'6fffvn?'],[0,1,'40-40',1,'6bfn?'],[0,1,'40-AD',1,'4ffn@']]],
+    [2,5,4,0,2,[[1,1,'0-0',1,'4*'],[1,0,'15-0',2,'5bd@']]],
+  ]};
+  it('filters the response only, from a known previous subject',()=>{
+    const all=search(catalog,[m],{after:'matchMissed',afterPlayer:'a-b',response:'miss',max:'3'});
+    expect(all.map(r=>[r.context?.previous.n,r.context?.subject,r.p.n])).toEqual([[2,0,3]]);
+    expect(search(catalog,[m],{after:'matchSaved',afterPlayer:'a-b'})).toHaveLength(0);
+    expect(search(catalog,[m],{after:'matchSaved',response:'won',afterPlayer:'c-d'})).toHaveLength(1);
+    expect(search(catalog,[m],{after:'matchMissed',response:'won'})).toHaveLength(0);
+    expect(search(catalog,[m],{after:'miss',response:'miss'}).map(r=>r.p.n)).toEqual([3,4]);
+    expect(search(catalog,[m],{after:'lostRun'}).map(r=>r.p.n)).toEqual([4]);
+    expect(search(catalog,[m],{after:'wonRun',afterPlayer:'c-d',response:'won'}).map(r=>r.p.n)).toEqual([4]);
+    expect(search(catalog,[m],{after:'ace',afterPlayer:'c-d'}).map(r=>r.p.n)).toEqual([6]);
+    expect(search(catalog,[m],{response:'lost'})).toEqual([]);
+    expect(search(catalog,[m],{after:'unknown'})).toEqual([]);
+    expect(summarize(all).find(s=>s.id===0)).toMatchObject({total:1,responses:1,responsesWon:0});
+    expect(pointList(catalog,all,'https://example.invalid/')).toContain('point='+m.m.key+'.2');
+    expect(studyFile(catalog,m).points.map(r=>r.previousPoint)).toEqual([null,null,2,3,null,5]);
+  });
+  it('requires confirmed adjacency, score agreement and two playable rallies for highlights',()=>{
+    const cut={...m,m:{...m.m,sparse:true,excerpt:true}};
+    const included=(test:Chart)=>search(catalog,[test],{after:'lost'}).map(r=>r.p.n);
+    expect(included(cut)).toEqual([]);
+    const reviewed={...cut,m:{...cut.m,follows:[3,4,5]}};
+    expect(included(reviewed)).toEqual([3,4]);
+    const bad=structuredClone(reviewed);
+    bad.games[1][5][1][2]='30-40';
+    expect(included(bad)).toEqual([]);
+    const gap=structuredClone(m);
+    gap.games[1][5][1][4]='';
+    expect(included(gap)).toEqual([6]);
+    expect(search(catalog,[gap],{after:'wonRun'})).toHaveLength(0);
+  });
+  it('normalizes tiebreak server switches and rejects a wrong turn',()=>{
+    const tb:Chart={...m,games:[[2,6,6,1,0,[
+      [0,1,'0-0',1,'4f*'],[1,0,'1-0',1,'6b*'],[1,0,'1-1',2,'4b*'],
+      [0,1,'2-1',1,'4b*'],[0,0,'2-2',1,'4*'],[0,0,'3-2',1,'4*'],
+    ]]]};
+    expect(search(catalog,[tb],{after:'winner'}).map(r=>r.p.n)).toEqual([2,3,4,5]);
+    expect(search(catalog,[tb],{after:'ace'})).toHaveLength(0);
+  });
+  it('handles advantage back to deuce and stops on no-ad',()=>{
+    const deuce:Chart={...m,games:[[1,2,2,0,0,[
+      [1,1,'40-AD',1,'4*'],[1,0,'40-40',2,'5d@'],[1,1,'40-AD',1,'4*'],
+    ]]]};
+    expect(search(catalog,[deuce],{after:'breakSaved'}).map(r=>r.p.n)).toEqual([2]);
+    expect(search(catalog,[deuce],{after:'breakMissed',afterPlayer:'a-b',response:'won'})).toHaveLength(1);
+    expect(search(catalog,[deuce],{after:'double'})).toHaveLength(1);
+    expect(search(catalog,[deuce],{after:'miss'})).toHaveLength(0);
+    deuce.m={...m.m,event:'NextGen Finals',key:'20211109-M-Example-RR-A_B-C_D'};
+    expect(search(catalog,[deuce],{after:'double'})).toHaveLength(0);
+  });
+});
+
 describe('Tour head-to-head index',()=>{
   it('orients the result, combines reversed match rows and counts timestamped points once',()=>{
     const c:Catalog={...catalog,rivalries:[[0,1,1,2,2],[1,2,0,1,0]],

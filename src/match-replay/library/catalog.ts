@@ -32,6 +32,8 @@ export type Match = {
   tracking?: string; venue?: string; positions?: number; spins?: number; serveTypes?: number;
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
   bestOf?: 3 | 5; decidingSides?: Record<number, 'deuce'|'ad'>;
+  /** Selection numbers immediately preceded by a reviewed, consecutive point. */
+  follows?: number[];
   excerpt?: boolean; sparse?: boolean; citation?: string; crossCheck?: string;
   annotation?: 'seidl' | 'lim'; manual?: number; intervals?: number;
   archived?: boolean; originalKey?: string; slam?: string; video?: Movie; placement?: number; returnDepth?: number; distance?: number;
@@ -72,6 +74,8 @@ export function validateIndex(c: Catalog) {
     if (m.constructed==='broadcast') check(m.video);
     if (m.constructed==='event') check(m.excerpt && m.citation);
     if (m.sparse) check(m.excerpt);
+    if (m.follows) check(m.sparse && Array.isArray(m.follows) && m.follows.length<m.points &&
+      m.follows.every((n,i)=>count(n,m.points) && n>1 && (!i || n>m.follows![i-1])));
     if (m.bestOf !== undefined) check(m.bestOf === 3 || m.bestOf === 5);
     if (m.decidingSides !== undefined) {
       check(!!m.decidingSides && typeof m.decidingSides === 'object' && !Array.isArray(m.decidingSides));
