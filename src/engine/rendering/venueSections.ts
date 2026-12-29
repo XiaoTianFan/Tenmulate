@@ -10,7 +10,7 @@ export function suspendedBoards(style: ArenaStyle) {
     && style !== 'antwerp-indoor' && style !== 'seville-04' && style !== 'seville-11'
     && style !== 'marseille-indoor' && style !== 'metz-indoor' && style !== 'sofia-indoor'
     && style !== 'cologne-indoor' && style !== 'malaga-indoor'
-    && style !== 'belgrade-indoor' && style !== 'nis-indoor'
+    && style !== 'belgrade-indoor' && style !== 'nis-indoor' && style !== 'trier-indoor'
     && style !== 'glasgow-indoor' && style !== 'birmingham-indoor'
     && (isIndoorArenaStyle(style) || style === 'petal-stadium');
 }

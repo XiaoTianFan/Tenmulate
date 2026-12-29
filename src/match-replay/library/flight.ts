@@ -30,6 +30,7 @@ export function suggestedCourt(m: Match): CourtId {
     if (year === 2011) return 'seville-11';
   }
   if (/^Davis Cup (?:World Group|WG) R1/.test(m.event) && year === 2018 && m.surface === 'Hard') return 'riverbank-arena';
+  if (year === 2023 && /^Davis Cup QLS R1:? (?:GER vs SUI|SUI vs GER)$/.test(m.event)) return 'trier-indoor';
   // Match the actual tie. The provider sometimes orders the visiting nation first.
   const draw = /^Davis Cup (?:World Group|WG) (R1|QF|SF):? ([A-Z]{3}) vs ([A-Z]{3})$/.exec(m.event);
   if (draw) {

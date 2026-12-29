@@ -48,6 +48,7 @@ const arenaNames: Record<ArenaStyle, string> = {
   'malaga-indoor': 'Málaga Arena · Hard',
   'belgrade-indoor': 'Belgrade Arena · Hard',
   'nis-indoor': 'Niš Hall · Hard',
+  'trier-indoor': 'Arena Trier · Hard',
   'glasgow-indoor': 'Glasgow Hall · Hard',
   'birmingham-indoor': 'Birmingham AL · Hard',
   'milan-indoor': 'Milan Hall · Singles',

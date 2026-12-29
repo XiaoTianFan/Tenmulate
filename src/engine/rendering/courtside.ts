@@ -14,7 +14,7 @@ const grass = { style: 'grass', side: -1, oldSeat: 9.4, seat: 10.34, oldTower: 8
 const hall = { style: 'hall', side: 1, oldSeat: 9.33, seat: 10.67, oldTower: 8.35, tower: 10.62,
   paint: 0x273e47, trim: 0x668389, metal: 0x344147, cushion: 0xa37650 };
 
-type Layout = typeof hard;
+type Layout = typeof hard & { benchCanopy?: boolean };
 
 export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout {
   if (arenaStyle === 'indoor-finals') return { ...hard, paint: 0x1b224b, trim: 0x6083bf, cushion: 0x344569 };
@@ -72,6 +72,8 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'sofia-indoor') return { ...hard, paint: 0x273c6c, trim: 0xd3dee7, cushion: 0x5384af };
   if (arenaStyle === 'cologne-indoor') return { ...hard, paint: 0x1c212e, trim: 0x729cd3, cushion: 0x445164 };
   if (arenaStyle === 'malaga-indoor') return { ...hard, paint: 0x111c24, trim: 0x50cc96, cushion: 0x083d33 };
+  if (arenaStyle === 'trier-indoor')
+    return { ...hard, paint: 0x113c28, trim: 0xe6eadb, cushion: 0x113323, benchCanopy: false };
   if (arenaStyle === 'belgrade-indoor' || arenaStyle === 'nis-indoor')
     return { ...hard, paint: 0x144331, trim: 0xf6f5e8, cushion: 0x9b2934 };
   if (arenaStyle === 'glasgow-indoor' || arenaStyle === 'birmingham-indoor')
@@ -361,7 +363,7 @@ export function addCourtside(batch: FixtureBatch, contact: CourtOcclusion, layou
     if (style !== 'hall') serviceCamera(batch, contact, layout, sign);
     if (style === 'hard' || style === 'hall') {
       bench(batch, contact, layout, seats, sign * (style === 'hard' ? 3.8 : 4));
-      if (style === 'hard') playerShade(batch, contact, layout, sign * 3.8);
+      if (style === 'hard' && layout.benchCanopy !== false) playerShade(batch, contact, layout, sign * 3.8);
     } else {
       chair(batch, contact, layout, sign * (style === 'grass' ? 3.6 : 3.65));
       chair(batch, contact, layout, sign * (style === 'grass' ? 4.6 : 4.7));

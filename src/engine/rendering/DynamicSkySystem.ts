@@ -37,6 +37,7 @@ const indoorWash = {
   'malaga-indoor': { fog: 0x0c151e, distance: 126, upper: 0xdaeefa, lower: 0x687f88 },
   'belgrade-indoor': { fog: 0x251e24, distance: 134, upper: 0xf7f5ed, lower: 0x927d74 },
   'nis-indoor': { fog: 0x242438, distance: 128, upper: 0xf0efff, lower: 0x848293 },
+  'trier-indoor': { fog: 0x201f20, distance: 125, upper: 0xf7f3ed, lower: 0x827e75 },
   'glasgow-indoor': { fog: 0x162338, distance: 126, upper: 0xe7f2ff, lower: 0x6f838c },
   'birmingham-indoor': { fog: 0x251d1a, distance: 126, upper: 0xffefdf, lower: 0x887870 },
   'seville-04': { fog: 0xa7a39e, distance: 223, upper: 0xf3e9dd, lower: 0xa28670 },

@@ -52,6 +52,8 @@ export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?:
   if (arena === 'malaga-indoor') return { court: '#12468d', runoff: '#163f80' };
   if (arena === 'belgrade-indoor') return { court: '#3e6383', runoff: '#77aa4e' };
   if (arena === 'nis-indoor') return { court: '#325c98', runoff: '#618358' };
+  // The low banks in Trier brighten both floor paints at eye level.
+  if (arena === 'trier-indoor') return { court: '#405536', runoff: '#2a271f' };
   if (arena === 'glasgow-indoor') return { court: '#3177ac', runoff: '#2b6ba4' };
   if (arena === 'birmingham-indoor') return { court: '#35476e', runoff: '#858e54' };
   if (arena === 'milan-indoor') return { court: '#344561', runoff: '#2864a8' };

@@ -196,6 +196,13 @@ with [blue and yellow seating](https://www.clarin.com/deportes/tenis/estadio-jug
 Birmingham, Alabama uses the [earlier tennis layout](https://commons.wikimedia.org/wiki/File:Birmingham%E2%80%93Jefferson_Convention_Complex,_Legacy_Arena_tennis.jpg)
 with a hanging four-sided display. Surface colors and lighting are estimates.
 
+Arena Trier uses the [2023 Germany–Switzerland indoor hard court](https://www.itftennis.com/media/9235/2023-davis-cup-qualifiers-preview-notes.pdf#page=18)
+and the operator’s [hall plan](https://swtarena-trier.de/wp-content/uploads/MVG_Broschuere_Arena-1.pdf#page=5).
+The red control booth, folded partitions, dark curtains and green and
+charcoal surface are visual estimates from the match. The single tier
+uses the shared hard-court seat map, so its capacity differs from the
+[4,000 spectators at the tie](https://www.presseportal.de/pm/16996/5433003).
+
 The Buenos Aires layout draws on the [club’s concrete stadium](https://www.baltc.net/el-estadio-mas-grande-de-latinoamerica/)
 and [central court](https://www.baltc.net/court-central-guillermo-vilas/).
 Estoril evokes the [earlier Jamor site](https://imovel.patrimoniocultural.gov.pt/detalhes.php?code=6393798)

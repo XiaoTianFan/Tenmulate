@@ -49,6 +49,7 @@ const circuitSigns = {
   'benidorm-clay': ['BENIDORM', '#0c392c', '#195641', '#c8e3ca'],
   'belgrade-indoor': ['BELGRADE', '#123721', '#17522a', '#d9ddc9'],
   'nis-indoor': ['NIŠ', '#0f3727', '#174f33', '#afdbc3'],
+  'trier-indoor': ['TRIER', '#0c2e20', '#12402b', '#afd297'],
   'glasgow-indoor': ['GLASGOW', '#0b382c', '#104d34', '#b6d9d7'],
   'birmingham-indoor': ['BIRMINGHAM', '#103931', '#185345', '#dde4ba'],
   'melbourne-green': ['MELBOURNE', '#0b251b', '#16502e', '#bab583'],
@@ -130,6 +131,7 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'benidorm-clay': (x, i) => 447 + 5 * i + 26 * Math.abs((x % 148) / 74 - 1),
   'belgrade-indoor': (x, i) => 465 + 6 * i + 13 * Math.sin(x / 66 - i * .31),
   'nis-indoor': (x, i) => 488 - i * 7 + 22 * Math.cos(x / 57 + .12 * i),
+  'trier-indoor': (x, i) => 491 - i * 9 - 26 * Math.abs(Math.cos(x / 51 + .14 * i)),
   'glasgow-indoor': (x, i) => 484 - 7 * i + 12 * Math.sin(x / 84 + i * .47),
   'birmingham-indoor': (x, i) => 455 + i * 6 + 13 * Math.cos(x / 36 - .21 * i),
   'melbourne-green': (x, i) => 456 + 6 * i + 18 * Math.sin(x / 44 + i * .33),
@@ -178,6 +180,7 @@ const endBoards = {
   'valencia-ring': [16.18, 44.95, 8.26],
   'benidorm-clay': [27.68, 59.31, 8.85],
   'nis-indoor': [16.87, 40.62, 8.82],
+  'trier-indoor': [16.56, 42.12, 8.15],
   'glasgow-indoor': [22.71, 49.74, 9.64],
   'los-angeles-hard': [15.07, 44.03, 7.68],
   'sydney-open': [27.64, 59.52, 8.88],
@@ -530,7 +533,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         continue;
       }
       if (style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'bay-stadium'
-        || style === 'nis-indoor' || style === 'glasgow-indoor'
+        || style === 'nis-indoor' || style === 'trier-indoor' || style === 'glasgow-indoor'
         || style === 'houston-hard' || style === 'los-angeles-hard' || style === 'sydney-open' || style === 'adelaide-hard'
         || style === 'neva-indoor' || style === 'lake-indoor' || style === 'antwerp-indoor'
         || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'

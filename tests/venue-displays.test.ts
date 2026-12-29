@@ -54,7 +54,7 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
       || style === 'buenos-aires-clay' || style === 'estoril-clay'
       || style === 'sydney-open' || style === 'adelaide-hard' || style === 'los-angeles-hard'
       || style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay'
-      || style === 'nis-indoor' || style === 'glasgow-indoor'
+      || style === 'nis-indoor' || style === 'trier-indoor' || style === 'glasgow-indoor'
       || style === 'antwerp-indoor' || style === 'seville-04' || style === 'seville-11'
       || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
       || style === 'hill-clay' || style === 'riviera-clay'
