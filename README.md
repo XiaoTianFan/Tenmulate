@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v91
+`replay` · **active** · v92
 
-Session `aea6e12259e3` · Until `2026-12-29 08:52:08` UTC
+Session `aea6e12259e3` · Until `2026-12-29 13:04:47` UTC
 
-800 replays and the head to head index live. Verifying historical venues and expanding source timing.
+Rivalry study with consecutive-point context and historical venues. Extending recording coverage and timing checks.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
