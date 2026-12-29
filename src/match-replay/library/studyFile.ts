@@ -1,6 +1,6 @@
 import { adjacent } from './betweenPoints';
 import { studyOrigin, type Catalog, type Chart } from './catalog';
-import { evidence, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
+import { evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
 import { suggestedCourt } from './flight';
 import { observed, elapsed, fromFilm, annotation } from './measure';
 
@@ -32,6 +32,7 @@ export function studyFile(c: Catalog, chart: Chart) {
         serveWidth:r[8][0], serveDepth:r[8][1], returnDepth:r[8][2],
         metresRun:r[8].slice(3,5), rallyCount:r[8][5], matchClockSeconds:r[8][6],
       } : null,
+      netCredit:r[15]==null?null:{player:r[15]?name(netPlayer(p)!):null},
       finish:p.end, strokeCount:p.length || null, sequence:r[4] || null, hits,
       clip:trace?{startFrame:trace[0],endExclusive:trace[1],fps:m.videoFps,serverEnd:trace[4]?'far':'near'}:null,
       additionalSource:r[12]?{startSeconds:r[12][0]/100,endSeconds:r[12][1]/100,method:r[12][2],url:videoUrl(m,r[12])}:null,
@@ -46,6 +47,9 @@ export function studyFile(c: Catalog, chart: Chart) {
     return {
       player, points:tally(rows), onServe:tally(served), returning:tally(returned),
       firstServe:tally(served.filter(p=>p.serveAttempt===1)), secondServe:tally(served.filter(p=>p.serveAttempt===2)),
+      netReported:rows.filter(p=>p.netCredit!=null).length,
+      atNet:tally(rows.filter(p=>p.netCredit?.player===player)),
+      againstNet:tally(rows.filter(p=>p.netCredit?.player && p.netCredit.player!==player)),
       shortPoints:tally(rows.filter(p=>p.strokeCount && p.strokeCount<=4)),
       breakPointsSaved:tally(served.filter(p=>p.situation==='break'||p.situation==='decider')),
       setPointsSaved:tally(rows.filter(p=>p.setPointFor && p.setPointFor!==player)),
@@ -53,7 +57,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       setPointsConverted:tally(rows.filter(p=>p.setPointFor===player)),
       matchPointsConverted:tally(rows.filter(p=>p.matchPointFor===player)),
       breakPointsConverted:tally(returned.filter(p=>p.situation==='break'||p.situation==='decider')),
-      finishes:Object.fromEntries(['ace','winner','forced','unforced','unreturned','double','error','challenge'].map(k=>[k,
+      finishes:Object.fromEntries(['ace','winner','forced','unforced','unreturned','double','error','challenge','unresolved'].map(k=>[k,
         rows.filter(p=>p.finish===k && p.hits.at(-1)?.player===player).length])),
     };
   });
@@ -67,6 +71,8 @@ export function studyFile(c: Catalog, chart: Chart) {
       frameVideo:m.frameVideo?{...m.frameVideo,url:videoUrl(m,[0,1,'frames'])}:null,
       trackingId:m.tracking??null, courtName:m.venue??null, radarFile:m.slam ?? null, data:studyOrigin+'/v1-'+c.edition+'/index.json'},
     notes:[
+      ...(m.unresolved?['Unresolved = point winner known, finish unclear. The chart stops at the last supported contact. No winner or miss assigned.']:[]),
+      ...(m.netRecords?['netCredit is null for absent net records. A null player means neither player received net credit. It is a point-level event, independent of a volley or approach code.']:[]),
       ...(m.challenges?['Challenge = play stopped for an unsuccessful challenge. The last shot was ruled in. Later contacts are omitted. This is neither a winner nor an error.']:[]),
       ...(m.counted?['Counted sequences use the tournament rally count and result, plus one final attempt on an error. Only recorded stroke families are specified. Modelled paths and timings are illustrative.']:[]),
       ...(m.excerpt?['Selected rallies only. Shot totals and patterns are not representative of a match.',...(m.sparse?['Point numbers index the selections. Statistics cover only these examples.']:[])]:[]),

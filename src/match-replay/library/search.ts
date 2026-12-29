@@ -1,13 +1,13 @@
 import { adjacent, matchContext, type PointContext } from './betweenPoints';
 import { clearance, depthOf, elapsed, shotLane } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
-import { evidence, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
+import { evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
 export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
   'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
-  'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue','evidence',
+  'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue','evidence',
 ] as const;
 export type Key = typeof filterKeys[number];
 export type Filter = Partial<Record<Key, string>>;
@@ -27,6 +27,8 @@ export const patterns: [string,string,Filter][]=[
   ['Slice → forehand','切削后对手正手',{shot:'slice',reply:'f'}],
   ['Change direction','相持变线',{phase:'rally',change:'switch'}],
   ['Approach → volley','上网后截击',{position:'approach',follow:'volley'}],
+  ['Server wins at net','发球方上网得分',{atNet:'serverWin'}],
+  ['Receiver wins at net','接发方上网得分',{atNet:'receiverWin'}],
   ['Serving for the match','发球胜赛局',{closing:'forMatch'}],
   ['Serving to stay in','非保不可的发球局',{closing:'stayMatch'}],
   ['Match point saved','挽救赛点',{chance:'matchSaved'}],
@@ -48,7 +50,7 @@ export function ids(names: string | undefined, c: Catalog) {
 export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
   const a = ids(q.players, c), b = ids(q.opponents, c), champs = ids(q.champion, c);
   const drill=q.sequence ? sequenceFilter(c,q.sequence) : undefined;
-  const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor, q.afterPlayer].filter(Boolean).map(group => ids(group, c));
+  const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor, q.afterPlayer, q.netPlayer].filter(Boolean).map(group => ids(group, c));
   // Keep serve-only and highlight samples out of broad tactical queries by default.
   // A statistics drill-down must preserve the exact population shown in the panel.
   const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && q.evidence!=='counted' && !matchOnly(q.sequence ? {...q,sequence:undefined} : q) &&
@@ -71,6 +73,7 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if (q.film && !(q.film==='stance' ? m.stances : m.filmBounces)) return [];
     if ((q.cue === 'yes' && !m.cues) || (q.minSpeed || q.maxSpeed) && !m.speeds) return [];
     if ((q.width || q.serveDepth) && !m.placement || q.trackedReturn && !m.returnDepth) return [];
+    if ((q.atNet || q.netPlayer) && !m.netRecords) return [];
     if ((q.minRun || q.maxRun || q.moved) && !m.distance) return [];
     return [i];
   });
@@ -126,12 +129,30 @@ export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p
        (q.change==='repeat'?ss[s.i-2].target===s.target:ss[s.i-2].target!==s.target)))
     && (!p || measurementMatch(q,p,s.i))
     && (!q.ending || !!p && (q.ending==='win' ? p.winner===s.actor : q.ending==='lose' ? p.winner!==s.actor :
-        q.ending==='finish' ? p.end!=='challenge' && p.winner===s.actor && s.i===ss.length-1 :
+        q.ending==='finish' ? p.end!=='challenge' && p.end!=='unresolved' && p.winner===s.actor && s.i===ss.length-1 :
         q.ending==='force' ? s.i===ss.length-2 && p.winner===s.actor && p.end==='forced' :
         q.ending==='miss' && s.i===ss.length-1 && p.winner!==s.actor));
 }
 export const usesStroke = (q: Filter) => !!(q.incomingTarget || q.replyTarget || q.followTarget || q.arriveMin || q.arriveMax || q.film || q.annotated || q.actor || q.shot || q.target || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
   q.minNet || q.maxNet || q.minHeight || q.maxHeight || q.fromZone || q.toZone || q.landing || q.line || q.minTempo || q.maxTempo);
+// A named player and a role must refer to the same net credit.
+function netMatch(p:Point,role:string|undefined,players:number[]) {
+  if (p.row[15]==null) return false;
+  const id=netPlayer(p);
+  if (id==null) return !players.length && role==='none';
+  if (players.length && !players.includes(id)) return false;
+  const served=id===p.server, won=id===p.winner;
+  switch (role) {
+    case undefined: case 'yes': return true;
+    case 'server': return served;
+    case 'receiver': return !served;
+    case 'winner': return won;
+    case 'loser': return !won;
+    case 'serverWin': return served && won;
+    case 'receiverWin': return !served && won;
+    default: return false;
+  }
+}
 export function distance(p: Point, role: string = 'total') {
   const event = p.row[8];
   if (!event || event[3] == null || event[4] == null) return;
@@ -172,7 +193,7 @@ export function queueStep(rows: Found[], row:number, anchor:number, shots:boolea
 export function search(c: Catalog, data: Chart[], q: Filter) {
   const out: Found[] = [];
   if (!q.after && (q.afterPlayer || q.response)) return out;
-  const subjects=ids(q.afterPlayer,c);
+  const subjects=ids(q.afterPlayer,c), netPlayers=ids(q.netPlayer,c);
   const leaders = ids(q.chanceFor,c);
   const sv = ids(q.server,c), wp = ids(q.winner,c), wg = ids(q.gameWinner,c), actors = ids(q.actor,c);
   const from = numeric(q.min) ?? 1, to = numeric(q.max) ?? Infinity;
@@ -229,6 +250,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
       if ((q.minSpeed || q.maxSpeed) && (!row[5] || row[5] < low || row[5] > high)) continue;
       const feed = row[8];
       if (!any(q.width,feed?.[0] ?? '') || !any(q.serveDepth,feed?.[1] ?? '') || !any(q.trackedReturn,feed?.[2] ?? '')) continue;
+      if ((q.atNet || netPlayers.length) && !netMatch(p,q.atNet,netPlayers)) continue;
       if (q.minRun || q.maxRun || q.moved) {
         const metres = distance(p,q.moved);
         if (metres == null || metres < fromRun || metres > toRun) continue;

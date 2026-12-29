@@ -30,6 +30,63 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+it('keeps dense video evidence for a filmed bounce, separate from tracked shots',()=>{
+  const m:Match={...sample,videoFps:[25,1],frames:1,filmBounces:1,cues:1,speeds:0,points:1,games:1,shots:2,ready:1};
+  const g:Game=[1,0,0,0,0,[[0,1,'0-0',1,'6b*',0,[0,200,'frames'],null,null,
+    [0,50,[5,26],[18,null],0],null,null,null,[[null,null,1,12,13],null]]]];
+  const match={i:0,m,games:[g]};
+  expect(validateGames(m,[g])).toEqual([g]);
+  expect(search(catalog,[match],{film:'bounce'})).toHaveLength(1);
+  expect(search(catalog,[match],{evidence:'tracked'})).toHaveLength(0);
+  for(const bad of [4,14,7.5]){
+    const copy:Game=structuredClone(g);
+    copy[5][0][13]![0]![4]=bad;
+    expect(()=>validateGames(m,[copy])).toThrow();
+  }
+});
+it('distinguishes an unknown ending from a miss and a direct winner',()=>{
+  const m:Match={...sample,unresolved:[1],points:1,games:1,ready:1,shots:2,cues:1,speeds:0,videoFps:[25,1],frames:1};
+  const g:Game=[2,0,0,0,0,[[0,1,'0-15',1,'6b',0,[0,200,'frames'],null,null,[0,50,[4,23],[null,null],1]]]];
+  const c={...catalog,matches:[m]}, match={i:0,m,games:[g]};
+  expect(validateIndex(c)).toBe(c);
+  expect(validateGames(m,[g])).toEqual([g]);
+  expect(search(c,[match],{outcome:'unresolved',winner:'c-d'})).toHaveLength(1);
+  for (const q of [{outcome:'bhWinner'},{outcome:'unforced'},{ending:'finish'},{ending:'miss'}]) expect(search(c,[match],q)).toEqual([]);
+  expect(studyFile(c,match).statistics[1].finishes.unresolved).toBe(1);
+  expect(()=>validateIndex({...c,matches:[{...m,challenges:[1]}]})).toThrow();
+  expect(()=>validateGames(m,[[2,0,0,0,0,[[0,1,'0-15',1,'6b']]]])).toThrow();
+});
+it('binds the net role and named player, excluding gaps and unreported points',()=>{
+  const m:Match={...sample,netRecords:4,slam:'2024-wimbledon-1701'};
+  const c={...catalog,matches:[m]}, match={i:0,m,games:structuredClone(games)};
+  const pts=match.games.flatMap(g=>g[5]);
+  pts[0][15]=0;pts[1][15]=1;pts[2][15]=1;pts[5][15]=1;
+  expect(validateIndex(c)).toBe(c);
+  expect(validateGames(m,match.games)).toBe(match.games);
+  const pick=(q:Parameters<typeof search>[2])=>search(c,[match],q).map(r=>r.p.n);
+  expect(pick({atNet:'yes'})).toEqual([2,3,6]);
+  expect(pick({atNet:'none'})).toEqual([1]);
+  expect(pick({atNet:'winner',netPlayer:'a-b'})).toEqual([2,6]);
+  expect(pick({atNet:'loser',netPlayer:'a-b'})).toEqual([3]);
+  expect(pick({atNet:'serverWin'})).toEqual([2]);
+  expect(pick({atNet:'receiverWin'})).toEqual([6]);
+  expect(pick({netPlayer:'c-d',winner:'c-d'})).toEqual([]);
+  expect(pick({netPlayer:'c-d,a-b',atNet:'receiver'})).toEqual([6]);
+  expect(pick({atNet:'yes',shot:'volley'})).toEqual([3]);
+  expect(pick({atNet:'invented'})).toEqual([]);
+  expect(filterMatches(c,{netPlayer:'a-b'})).toEqual([0]);
+  expect(filterMatches(catalog,{atNet:'none'})).toEqual([]);
+  const rows=search(c,[match],{});
+  expect(summarize(rows).find(s=>s.id===0)).toMatchObject({atNet:3,netWon:2,netKnown:4});
+  expect(summarize(rows).find(s=>s.id===1)).toMatchObject({againstNet:3,vsNetWon:1,netKnown:4});
+  const file=studyFile(c,match);
+  expect(file.statistics[0].atNet).toEqual({won:2,total:3});
+  expect(file.points[0].netCredit).toEqual({player:null});
+  expect(file.points[3].netCredit).toBeNull();
+  expect(file.points[5].netCredit).toEqual({player:'A B'});
+  expect(pointList(c,rows,'https://example.org/')).toContain('net_credit_recorded,player_at_net');
+  expect(()=>validateGames({...m,netRecords:5},match.games)).toThrow();
+});
 it('keeps a point decided by a failed challenge separate from winners and misses',()=>{
   const m:Match={...sample,challenges:[1],radarMph:{1:123},points:1,games:1,ready:1,shots:2,cues:0};
   const g:Game=[4,0,1,0,0,[[0,1,'0-15',1,'4b39',198]]];

@@ -21,6 +21,7 @@ type Panel = 'rivalries' | 'map' | 'choices' | 'history' | 'court' | 'filters' |
 function defaultEnd(q: Filter) {
   if(q.sequence)return 'hitter';
   if(q.after&&!q.actor)return 'subject';
+  if (!q.actor && (q.netPlayer || q.atNet && q.atNet!=='none')) return 'net';
   const first=[q.actor,q.winner,q.server].find(v=>v&&!v.includes(','));
   if(first)return first;
   if(usesStroke(q) || q.outcome || q.third || q.fourth || q.return)return 'hitter';
