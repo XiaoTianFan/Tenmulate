@@ -32,7 +32,11 @@ import { antwerpBank, antwerpGallery } from './antwerpHall';
 import { marseilleBank, metzBank, frenchGallery } from './frenchHalls';
 import { cologneBank, cologneGallery } from './cologneHall';
 import { sofiaBank, malagaBank, internationalGallery } from './internationalHalls';
+import { belgradeBank, belgradeGallery, nisBank, nisGallery } from './serbianArenas';
+import { birminghamBank, glasgowBank, teamGallery } from './teamHalls';
 import { melbourneBank, melbourneGallery } from './melbournePark';
+import { adelaideBank, adelaideGallery, sydneyBank, sydneyGallery } from './australianCourts';
+import { campusGallery, campusLights } from './openGrandstands';
 import { houstonBank, houstonGallery } from './houstonClub';
 
 // Keep the lower bowl, access lanes, playing slab and net on their
@@ -87,12 +91,17 @@ const courtBanks: Record<HardArena, (sx: number, sz: number) => Point> = {
   'cologne-indoor': cologneBank,
   'sofia-indoor': sofiaBank,
   'malaga-indoor': malagaBank,
+  'belgrade-indoor': belgradeBank,
+  'nis-indoor': nisBank,
+  'glasgow-indoor': glasgowBank,
+  'birmingham-indoor': birminghamBank,
   'milan-indoor': milanBank,
   'lake-indoor': lakeBank,
   'pavilion-indoor': pavilionBank,
   'pacific-bowl': pacificBowlBank,
   'melbourne-green': melbourneBank,
   'houston-hard': houstonBank,
+  'los-angeles-hard': campusLights.bank, 'sydney-open': sydneyBank, 'adelaide-hard': adelaideBank,
 };
 const timberHall = {
   seats: [0xa06a2e, 0x985628, 0xa85c22, 0xb07a40], wall: 0x103d2c, step: 0x725b44,
@@ -102,6 +111,18 @@ const finishesByArena = {
   'melbourne-green': {
     seats: [0x195039, 0x1f5739, 0x2b5643, 0x145038], wall: 0x124222, step: 0xc7c7bf,
     glow: 0x171c1c, terrace: 0x8f9594, steel: 0xc7c5bb, intensity: 3850,
+  },
+  'los-angeles-hard': {
+    seats: [0x215896, 0x24467c, 0x28589b, 0x315797], wall: 0x193658, step: 0xd6d0bf,
+    glow: 0x161818, terrace: 0x9c9d93, steel: 0x8b9a9f, intensity: 12900,
+  },
+  'sydney-open': {
+    seats: [0x267465, 0x1e6158, 0x356e69, 0x2b5f5c], wall: 0x134c46, step: 0xcacac2,
+    glow: 0x161c1b, terrace: 0x898d8a, steel: 0xa9b8ba, intensity: 14300,
+  },
+  'adelaide-hard': {
+    seats: [0x145697, 0x1a63a6, 0x1669ab, 0x165498], wall: 0x132947, step: 0xbebdba,
+    glow: 0x121626, terrace: 0x808995, steel: 0x9ea7b5, intensity: 4660,
   },
   'houston-hard': {
     seats: [0x154237, 0x15382c, 0x244936, 0x244735], wall: 0x233d61, step: 0xe4e3d9,
@@ -138,6 +159,22 @@ const finishesByArena = {
   'malaga-indoor': {
     seats: [0x214372, 0x1c345a, 0x234061, 0x2d4d73], wall: 0x0b1014, step: 0x818e99,
     glow: 0x0c161f, terrace: 0x304353, steel: 0x8a9fa5, intensity: 3390,
+  },
+  'belgrade-indoor': {
+    seats: [0x9d2331, 0xb12c37, 0x9d3434, 0x902533], wall: 0x164631, step: 0xbfb395,
+    glow: 0x271b1d, terrace: 0x50494b, steel: 0xb1ada8, intensity: 2890,
+  },
+  'nis-indoor': {
+    seats: [0x254ea2, 0x164ca5, 0x28468f, 0x254791], wall: 0x133c31, step: 0xb1aba6,
+    glow: 0x18222b, terrace: 0x606372, steel: 0xb5beca, intensity: 1650,
+  },
+  'glasgow-indoor': {
+    seats: [0x1d386a, 0x264981, 0x284375, 0x294378], wall: 0x154536, step: 0x8e8a72,
+    glow: 0x10171c, terrace: 0x444854, steel: 0x91969e, intensity: 2140,
+  },
+  'birmingham-indoor': {
+    seats: [0x7f3337, 0x8a3b39, 0x6b3033, 0x773b36], wall: 0x123935, step: 0xc5ae90,
+    glow: 0x271e16, terrace: 0x594d43, steel: 0x9c9185, intensity: 3290,
   },
   'milan-indoor': {
     seats: [0x1e52a1, 0x244a98, 0x1a4388, 0x1e3d8b], wall: 0x10141b, step: 0x255199,
@@ -288,6 +325,7 @@ const finishesByArena = {
 function seatBands(mesh: THREE.InstancedMesh, style: HardArena, shade: number, color: number) {
   if (!(mesh.material instanceof THREE.MeshStandardMaterial)) return;
   const top = style === 'diamond-stadium' ? [0x649cb1, 0x4385a4, 0x5b99a9, 0x3784a6]
+    : style === 'sydney-open' ? [0x498291, 0x477c8e, 0x307589, 0x397e88]
     : style === 'harbour-arena' ? [0x124a82, 0x1b5898, 0x3a86bb, 0x164b88]
     : style === 'iberian-indoor' ? [0x252631, 0x302f37, 0x1e2331, 0x2e2632]
     : style === 'metropolitan-open' ? [0x1e4c97, 0x24578e, 0x2d5392, 0x2858aa]
@@ -297,6 +335,7 @@ function seatBands(mesh: THREE.InstancedMesh, style: HardArena, shade: number, c
     : style === 'pacific-bowl' ? [0xb3242f, 0xb73131, 0xbd4241, 0xa93432]
     : style === 'pavilion-indoor' ? [0x892931, 0x9b3537, 0x932929, 0x833631]
     : style === 'lotus-stadium' ? [0x27689a, 0x135689, 0x314b97, 0x224688]
+    : style === 'glasgow-indoor' ? [0xe2bd38, 0xf5ca52, 0xeab337, 0xe2b334]
     : [0xe9e6d8, 0xdadcdb, 0xe0e2e1, 0xe8e5da];
   const base = new THREE.Color(style === 'diamond-stadium' && shade === 3 ? 0x6c252b : color);
   const alternate = new THREE.Color(top[shade]);
@@ -326,6 +365,7 @@ function seatBands(mesh: THREE.InstancedMesh, style: HardArena, shade: number, c
       continue;
     }
     const accent = style === 'bay-stadium' ? y > 19.49
+      : style === 'glasgow-indoor' ? Math.abs(x) > 11 && Math.floor((Math.abs(z) + .38 * y) / 9.5) % 3 === 1
       : style === 'steppe-indoor' ? Math.abs(z) < 12 && Math.abs(x) > 15
       : style === 'lotus-stadium' ? x < -18 && Math.abs(z) < 9.3 && y > 8.9 && y < 17.41
       : style === 'pacific-arena'
@@ -366,8 +406,9 @@ function finishes(root: THREE.Group, style: HardArena) {
     const shade = /Moulded polypropylene .* (\d)$/.exec(surface.name);
     if (shade) {
       const index = Number(shade[1]) - 1;
-      if ((style === 'diamond-stadium' || style === 'harbour-arena' || style === 'pacific-arena'
+      if ((style === 'diamond-stadium' || style === 'sydney-open' || style === 'harbour-arena' || style === 'pacific-arena'
         || style === 'pacific-bowl' || style === 'pavilion-indoor'
+        || style === 'glasgow-indoor'
         || style === 'iberian-indoor' || style === 'metropolitan-open' || style === 'bay-stadium'
         || style === 'steppe-indoor' || style === 'lagoon-arena' || style === 'lotus-stadium')
         && mesh instanceof THREE.InstancedMesh) seatBands(mesh, style, index, paint.seats[index]);
@@ -448,6 +489,9 @@ export function dressArena(root: THREE.Group, trim: VenueTrim, style: HardArena,
   else if (style === 'oasis-arena') oasisGallery(trim, compact, band);
   else if (style === 'riverbank-arena') riverbankGallery(trim, compact, band);
   else if (style === 'melbourne-green') melbourneGallery(root, trim, compact, band);
+  else if (style === 'adelaide-hard') adelaideGallery(trim, compact, band);
+  else if (style === 'los-angeles-hard') campusGallery(trim, compact, band);
+  else if (style === 'sydney-open') sydneyGallery(trim, compact, band);
   else if (style === 'houston-hard') houstonGallery(root, trim, compact, band);
   else if (style === 'steppe-indoor') steppeGallery(root, trim, compact, band);
   else if (style === 'arch-indoor') archGallery(root, trim, compact, band);
@@ -461,6 +505,9 @@ export function dressArena(root: THREE.Group, trim: VenueTrim, style: HardArena,
   else if (style === 'marseille-indoor' || style === 'metz-indoor') frenchGallery(root, trim, compact, band, style);
   else if (style === 'cologne-indoor') cologneGallery(root, trim, compact, band);
   else if (style === 'sofia-indoor' || style === 'malaga-indoor') internationalGallery(root, trim, compact, band, style);
+  else if (style === 'belgrade-indoor') belgradeGallery(root, trim, compact, band);
+  else if (style === 'nis-indoor') nisGallery(root, trim, compact, band);
+  else if (style === 'glasgow-indoor' || style === 'birmingham-indoor') teamGallery(root, trim, compact, band, style);
   else if (style === 'milan-indoor') milanGallery(root, trim, compact, band);
   else if (style === 'lake-indoor') lakeGallery(root, trim, compact, band, false);
   else if (style === 'bay-stadium' || style === 'bay-blue') bayGallery(trim, compact, band, style === 'bay-blue');

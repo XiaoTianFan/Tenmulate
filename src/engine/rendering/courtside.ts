@@ -36,11 +36,18 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'dune-arena') return { ...hard, paint: 0xf1f3eb, trim: 0x3173ab, cushion: 0x19549a };
   if (arenaStyle === 'pacific-arena') return { ...hard, paint: 0xe9eef6, trim: 0x2562ba, cushion: 0xd06b24 };
   if (arenaStyle === 'melbourne-green') return { ...hard, paint: 0xe6e6db, trim: 0x1d3a5b, cushion: 0x174282 };
+  if (arenaStyle === 'sydney-open') return { ...hard, paint: 0x124e49, trim: 0xc7d4c9, cushion: 0x163c33 };
+  if (arenaStyle === 'adelaide-hard') return { ...hard, paint: 0x133963, trim: 0x448ab7, cushion: 0x183248 };
+  if (arenaStyle === 'los-angeles-hard') return { ...hard, paint: 0x1e416a, trim: 0xdabc66, cushion: 0x1c2b47 };
+  if (arenaStyle === 'buenos-aires-clay') return { ...clay, paint: 0x173368, trim: 0xe2e4dc, cushion: 0x1b325b };
+  if (arenaStyle === 'estoril-clay') return { ...clay, paint: 0x214139, trim: 0xdcddd9, cushion: 0xbc432d };
+  if (arenaStyle === 'eastbourne-grass') return { ...grass, paint: 0x203d6d, trim: 0xe2e2dc, cushion: 0x315387 };
   if (arenaStyle === 'houston-hard') return { ...hard, paint: 0x1f3d64, trim: 0xe1e4dc, cushion: 0x132d4b };
   if (arenaStyle === 'classic-clay') return { ...clay, paint: 0x19433f, trim: 0x6aada0, cushion: 0x1c4a40 };
   if (arenaStyle === 'hill-clay') return { ...clay, paint: 0x214778, trim: 0xf0eee8, cushion: 0xdadcdc };
   if (arenaStyle === 'riviera-clay') return { ...clay, paint: 0x2054a6, trim: 0xe6eafa, cushion: 0x2462ae };
-  if (arenaStyle === 'seville-04' || arenaStyle === 'seville-11')
+  if (arenaStyle === 'seville-04' || arenaStyle === 'seville-11'
+    || arenaStyle === 'madrid-ring' || arenaStyle === 'valencia-ring' || arenaStyle === 'benidorm-clay')
     return { ...clay, paint: 0x124634, trim: 0xf5f2df, cushion: 0xf0eddc };
   if (arenaStyle === 'metropolitan-open' || arenaStyle === 'metropolitan-hard')
     return { ...hard, paint: 0x172d51, trim: 0xd8e4eb, cushion: 0x1b345a };
@@ -65,6 +72,10 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'sofia-indoor') return { ...hard, paint: 0x273c6c, trim: 0xd3dee7, cushion: 0x5384af };
   if (arenaStyle === 'cologne-indoor') return { ...hard, paint: 0x1c212e, trim: 0x729cd3, cushion: 0x445164 };
   if (arenaStyle === 'malaga-indoor') return { ...hard, paint: 0x111c24, trim: 0x50cc96, cushion: 0x083d33 };
+  if (arenaStyle === 'belgrade-indoor' || arenaStyle === 'nis-indoor')
+    return { ...hard, paint: 0x144331, trim: 0xf6f5e8, cushion: 0x9b2934 };
+  if (arenaStyle === 'glasgow-indoor' || arenaStyle === 'birmingham-indoor')
+    return { ...hard, paint: 0x164737, trim: 0xf7f3dc, cushion: 0x1e385d };
   if (arenaStyle === 'milan-indoor') return { ...hard, paint: 0x111423, trim: 0x35a4df, cushion: 0x2676d3 };
   if (arenaStyle === 'lake-indoor' || arenaStyle === 'lake-clay') {
     return { ...(arenaStyle === 'lake-clay' ? clay : hard), paint: 0x154536, trim: 0xe7e2d9, cushion: 0x214b39 };

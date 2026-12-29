@@ -16,6 +16,9 @@ import { rivieraBank, rivieraClub } from './rivieraClub';
 import { sevilleBank, sevilleGallery } from './sevilleClay';
 import { lakeBank, lakeGallery } from './indoorCourts';
 import { classicBank, classicGallery } from './classicClay';
+import { plazaBank, plazaGallery } from './iberianRings';
+import { jamorGallery, jamorLights, vilasGallery, vilasLights } from './openClayClubs';
+import { benidormBank, benidormGallery } from './benidormClay';
 
 const bowl = bowls['clay-sunset-arena']!;
 const lower = bowl.tiers[0].rows * bowl.depth;
@@ -41,8 +44,15 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
   const classic = style === 'classic-clay';
   const hill = style === 'hill-clay', riviera = style === 'riviera-clay';
   const seville = style === 'seville-04' || style === 'seville-11';
-  const lowerOnly = coast || garden || bay || park || lake || classic || hill || riviera || seville;
+  const madrid = style === 'madrid-ring', valencia = style === 'valencia-ring', temporary = style === 'benidorm-clay';
+  const vilas = style === 'buenos-aires-clay', jamor = style === 'estoril-clay';
+  const lowerOnly = vilas || jamor || coast || garden || bay || park || lake || classic || hill || riviera || seville || madrid || valencia || temporary;
   const seats = coast ? [0x29714e, 0x34764e, 0x2a6b47, 0x307652]
+    : vilas ? [0x245383, 0x1e457b, 0x275392, 0x255183]
+    : jamor ? [0x155243, 0x13483c, 0x255548, 0x1b513b]
+    : madrid ? [0xb8b7af, 0xbbada1, 0xada39a, 0xa6978b]
+    : valencia ? [0xaa9b88, 0x999180, 0xbcb29c, 0xd5cbb2]
+    : temporary ? [0x14422e, 0x15503c, 0x143e2c, 0x29543e]
     : hill ? [0x214780, 0x265796, 0x1c4485, 0x1d4383]
     : riviera ? [0x9a332b, 0xab3b26, 0x9c3022, 0xbd3723]
     : seville ? [0x194334, 0x23553c, 0x214134, 0x244d38]
@@ -68,6 +78,11 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
     if (o.userData.surfaceRole) {
       // Preserve metre-scale skids, court dust, wetness and chalk.
       if (coast) mat.color.setRGB(.94, .94, .80);
+      else if (vilas) mat.color.setRGB(.99, .77, .56);
+      else if (jamor) mat.color.setRGB(1.09, .81, .62);
+      else if (madrid) mat.color.setRGB(.82, .73, .54);
+      else if (valencia) mat.color.setRGB(.91, .6, .51);
+      else if (temporary) mat.color.setRGB(1.08, .93, .75);
       else if (hill) mat.color.setRGB(.86, .94, .56);
       else if (riviera) mat.color.setRGB(.99, 1.16, .71);
       else if (seville) mat.color.setRGB(.98, .84, .68);
@@ -87,7 +102,8 @@ function finishes(root: THREE.Group, style: ClayArenaStyle) {
       mat.emissive.setHex(style === 'blue-clay' ? 0x002f4a : 0x003b42);
     } else if (o.userData.arenaPart === 'perimeterWall' || mat.name === 'Forest green court padding') {
       mat.color.setHex(coast ? 0x1e6845 : metal ? 0x213449 : garden ? 0x163668 : cable ? 0x192644
-        : classic ? 0x68aba0
+        : vilas ? 0x183568 : jamor ? 0x223c46
+        : classic ? 0x68aba0 : madrid || valencia || temporary ? 0x123f2a
         : hill ? 0x1d4082 : riviera ? 0x343c79 : seville ? 0x104331
         : lake ? 0x123c30 : bay ? 0x174c9f : park ? 0x19285c : 0x555868);
     } else if (o instanceof THREE.InstancedMesh && mat.name.startsWith('Laminated ash seating')) {
@@ -220,15 +236,21 @@ export function dressClayArena(root: THREE.Group, trim: VenueTrim, style: ClayAr
     key.name = 'Court light bank';
     key.userData.role = 'venue-light';
     key.userData.intensity = coast ? 8600 : metal ? 5900 : garden ? 9050 : cable ? 7700
+      : style === 'buenos-aires-clay' ? 12600 : style === 'estoril-clay' ? 8420
       : style === 'hill-clay' ? 13400 : style === 'riviera-clay' ? 9200
       : style === 'seville-04' ? 1860 : style === 'seville-11' ? 1610
       : style === 'classic-clay' ? 15700
+      : style === 'madrid-ring' ? 14700 : style === 'valencia-ring' ? 13000 : style === 'benidorm-clay' ? 17300
       : bay ? 11800 : park ? 8760 : style === 'lake-clay' ? 1930 : 13750;
     if (coast) key.position.set((mast - .35) * sx, 21.63, (mast + 10.65) * sz);
+    else if (style === 'buenos-aires-clay') key.position.fromArray(vilasLights.bank(sx, sz));
+    else if (style === 'estoril-clay') key.position.fromArray(jamorLights.bank(sx, sz));
     else if (style === 'hill-clay') key.position.fromArray(hillBank(sx, sz));
     else if (style === 'riviera-clay') key.position.fromArray(rivieraBank(sx, sz));
     else if (style === 'seville-04' || style === 'seville-11') key.position.fromArray(sevilleBank(sx, sz, style));
     else if (style === 'classic-clay') key.position.fromArray(classicBank(sx, sz));
+    else if (style === 'madrid-ring' || style === 'valencia-ring') key.position.fromArray(plazaBank(sx, sz, style));
+    else if (style === 'benidorm-clay') key.position.fromArray(benidormBank(sx, sz));
     else if (metal) key.position.fromArray(steelBank(sx, sz));
     else if (garden) key.position.fromArray(gardenBank(sx, sz));
     else if (cable) key.position.fromArray(cableBank(sx, sz));
@@ -238,10 +260,20 @@ export function dressClayArena(root: THREE.Group, trim: VenueTrim, style: ClayAr
     else key.position.set(43.6 * sx, 28.12, 26 * sz);
     root.add(key);
   }
+  if (style === 'buenos-aires-clay' || style === 'estoril-clay') {
+    if (style === 'buenos-aires-clay') vilasGallery(trim, compact, band);
+    else jamorGallery(trim, compact, band);
+    return { ...bowl, tiers: bowl.tiers.slice(0, 1) };
+  }
   if (style === 'hill-clay' || style === 'riviera-clay') {
     clubBleachers(trim, compact, band, style === 'hill-clay' ? 0x1e4485 : 0x334881);
     if (style === 'hill-clay') hillClay(trim, compact);
     else rivieraClub(trim, compact);
+    return { ...bowl, tiers: bowl.tiers.slice(0, 1) };
+  }
+  if (style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay') {
+    if (style === 'benidorm-clay') benidormGallery(trim, compact, band);
+    else plazaGallery(trim, compact, band, style);
     return { ...bowl, tiers: bowl.tiers.slice(0, 1) };
   }
   if (style === 'seville-04' || style === 'seville-11') {

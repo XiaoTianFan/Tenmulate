@@ -31,6 +31,11 @@ const standTint: Record<ArenaStyle, number> = {
   'antwerp-indoor': 0xa3b9d7, 'seville-04': 0xe7cbad, 'seville-11': 0xdcc3ac,
   'marseille-indoor': 0xc4c4cb, 'metz-indoor': 0xa8b4f3, 'sofia-indoor': 0xb9bee7,
   'cologne-indoor': 0x899cbd, 'malaga-indoor': 0x9bb5c1,
+  'belgrade-indoor': 0xd0c4bd, 'nis-indoor': 0xc7c9e6, 'glasgow-indoor': 0xaabbdb,
+  'birmingham-indoor': 0xd7b8a3, 'madrid-ring': 0xfff1e0, 'valencia-ring': 0xfff3e2,
+  'benidorm-clay': 0xfff0dc,
+  'buenos-aires-clay': 0xfef6ea, 'estoril-clay': 0xfbf5ee, 'eastbourne-grass': 0xfff6e7,
+  'los-angeles-hard': 0xf1f0de, 'sydney-open': 0xf5f1e4, 'adelaide-hard': 0xe7eef6,
   'hill-clay': 0xfaf3e8, 'riviera-clay': 0xfff6ef,
 };
 

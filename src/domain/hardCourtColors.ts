@@ -50,9 +50,16 @@ export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?:
   if (arena === 'sofia-indoor') return { court: '#184688', runoff: '#235eac' };
   if (arena === 'cologne-indoor') return { court: '#254880', runoff: '#595c63' };
   if (arena === 'malaga-indoor') return { court: '#12468d', runoff: '#163f80' };
+  if (arena === 'belgrade-indoor') return { court: '#3e6383', runoff: '#77aa4e' };
+  if (arena === 'nis-indoor') return { court: '#325c98', runoff: '#618358' };
+  if (arena === 'glasgow-indoor') return { court: '#3177ac', runoff: '#2b6ba4' };
+  if (arena === 'birmingham-indoor') return { court: '#35476e', runoff: '#858e54' };
   if (arena === 'milan-indoor') return { court: '#344561', runoff: '#2864a8' };
   if (arena === 'lake-indoor') return { court: '#547f62', runoff: '#517c5f' };
   if (arena === 'melbourne-green') return { court: '#618c48', runoff: '#60844c' };
+  if (arena === 'sydney-open') return { court: '#3b8777', runoff: '#3b7280' };
+  if (arena === 'adelaide-hard') return { court: '#275b8a', runoff: '#3383ba' };
+  if (arena === 'los-angeles-hard') return { court: '#365b96', runoff: '#40806d' };
   if (arena === 'houston-hard') return { court: '#71687a', runoff: '#766e7d' };
   if (arena === 'metropolitan-open') return { court: '#395581', runoff: '#6c8c60' };
   if (arena === 'metropolitan-hard') return { court: '#31558e', runoff: '#59815f' };

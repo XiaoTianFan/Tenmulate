@@ -104,7 +104,7 @@ const initialCamera = parameters.get('camera') ?? 'player';
 let cameraPreset = Object.hasOwn(views, initialCamera) ? initialCamera : 'player';
 function cameraView(name: string): CameraConfiguration {
   const style = environment.arenaStyle;
-  if ((style === 'harbour-arena' || style === 'riverbank-arena') && name === 'roof')
+  if ((style === 'harbour-arena' || style === 'riverbank-arena' || style === 'adelaide-hard') && name === 'roof')
     return { ...views.player!, behindBaseline: 4, pitch: 51, fov: 113 };
   if (style === 'arch-indoor' && name === 'roof')
     return { ...views.player!, lateral: 6.55, behindBaseline: 6.7, yaw: -19, pitch: 57, fov: 117 };
@@ -112,10 +112,12 @@ function cameraView(name: string): CameraConfiguration {
     return { ...views.player!, behindBaseline: 6.5, pitch: 48, fov: 116 };
   const lakeside = style === 'lake-indoor' || style === 'lake-clay';
   const compactHall = style === 'neva-indoor' || style === 'milan-indoor' || style === 'antwerp-indoor' || lakeside
+    || style === 'nis-indoor' || style === 'glasgow-indoor'
     || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor';
   if (compactHall && name === 'roof')
     return { ...views.player!, behindBaseline: 6, pitch: 48, fov: 114 };
   const wideHall = style === 'valley-indoor' || style === 'pavilion-indoor' || style === 'exhibition-black'
+    || style === 'belgrade-indoor' || style === 'birmingham-indoor'
     || style === 'malaga-indoor' || style === 'sofia-indoor';
   if (wideHall && name === 'roof')
     return { ...views.player!, behindBaseline: 6, lateral: -6, yaw: 20, pitch: 49, fov: 119 };
@@ -131,7 +133,8 @@ function cameraView(name: string): CameraConfiguration {
   if (wideHall || style === 'pacific-bowl') {
     if (name === 'overview') return { eyeHeight: 103, behindBaseline: 46, lateral: 52, yaw: -41, pitch: -53, fov: 103 };
   }
-  if ((style === 'bavarian-clay' || style === 'adriatic-clay' || style === 'hill-clay'
+  if ((style === 'buenos-aires-clay' || style === 'estoril-clay' || style === 'los-angeles-hard'
+    || style === 'bavarian-clay' || style === 'adriatic-clay' || style === 'hill-clay'
     || style === 'riviera-clay' || style === 'pacific-bowl') && name === 'roof')
     return { eyeHeight: 127, behindBaseline: 58, lateral: 55, yaw: -38, pitch: -51, fov: 97 };
   if (style === 'rotterdam-indoor' && name === 'roof')
@@ -146,7 +149,8 @@ function cameraView(name: string): CameraConfiguration {
       ? { eyeHeight: 152, behindBaseline: 53, lateral: 56, yaw: -40, pitch: -52, fov: 94 }
       : { eyeHeight: 171, behindBaseline: 61, lateral: 62, yaw: -40, pitch: -56, fov: 98 };
   }
-  if (style === 'classic-clay' || style === 'melbourne-green' || style === 'houston-hard') {
+  if (style === 'sydney-open' || style === 'classic-clay' || style === 'melbourne-green' || style === 'houston-hard'
+    || style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay') {
     if (name === 'overview') return { eyeHeight: 98, behindBaseline: 70, lateral: 61, yaw: -37, pitch: -41, fov: 96 };
     if (name === 'roof') return { eyeHeight: 139, behindBaseline: 55, lateral: 54, yaw: -39, pitch: -55, fov: 97 };
   }
@@ -154,7 +158,7 @@ function cameraView(name: string): CameraConfiguration {
     if (name === 'roof') return { eyeHeight: 204, behindBaseline: 104, lateral: 39, yaw: -19, pitch: -54, fov: 101 };
     if (name === 'overview') return { eyeHeight: 97, behindBaseline: 70, lateral: 58, yaw: -36, pitch: -40, fov: 94 };
   }
-  if (style === 'westphalia-grass' || style === 'club-grass' || style === 'hill-grass') {
+  if (style === 'eastbourne-grass' || style === 'westphalia-grass' || style === 'club-grass' || style === 'hill-grass') {
     if (style === 'hill-grass' && name === 'roof')
       return { eyeHeight: 129, behindBaseline: 49, lateral: 51, yaw: -40, pitch: -53, fov: 97 };
     if (name === 'overview') return { eyeHeight: 72, behindBaseline: 50, lateral: 55, yaw: -40, pitch: -40, fov: 96 };

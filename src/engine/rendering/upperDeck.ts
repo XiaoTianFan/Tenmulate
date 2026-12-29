@@ -3,6 +3,7 @@ import { arenaModel, isClayArenaStyle, isGrassArenaStyle, type ArenaStyle } from
 import { ring } from './bowlDetails';
 import type { SeatPlacement } from './seatedSpectators';
 import { retainLowerSeats } from './seatSectors';
+import { ringTerraces, type RingStyle } from './iberianRings';
 import { bowls } from './venueSections';
 import { VenueTrim, type Point } from './venueTrim';
 
@@ -13,15 +14,18 @@ const white = 0xd3d5d5;
 const upperWorks = /^(Tier_2_|Concourse_edge_|Concrete_entry_|Curved_external_|External_facade_|Hospitality_window_|Mid-tier_|Recessed_dark_|Upper_hospitality_)/;
 
 export type StandStyle = keyof typeof standsProfile;
-export type UpperDeck = Readonly<{ style: StandStyle; seats: readonly SeatPlacement[] }>;
+export type UpperDeck = Readonly<{ style: StandStyle | RingStyle; seats: readonly SeatPlacement[] }>;
 export type Band = (trim: VenueTrim, depth: number, y: number, w: number, h: number, color: number) => void;
 
-type SingleTier = 'oasis-arena' | 'riverbank-arena' | 'steppe-indoor' | 'nordic-indoor' | 'nordic-charcoal'
+type SingleTier = 'adelaide-hard' | 'buenos-aires-clay' | 'estoril-clay'
+  | 'oasis-arena' | 'riverbank-arena' | 'steppe-indoor' | 'nordic-indoor' | 'nordic-charcoal'
+  | 'nis-indoor'
   | 'marseille-indoor' | 'metz-indoor' | 'cologne-indoor'
   | 'bluff-indoor' | 'bavarian-clay' | 'adriatic-clay' | 'hill-clay' | 'riviera-clay'
   | 'lake-indoor' | 'lake-clay' | 'neva-indoor' | 'milan-indoor';
-export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | SingleTier {
-  return style === 'oasis-arena' || style === 'riverbank-arena' || style === 'steppe-indoor'
+export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | SingleTier | RingStyle {
+  return style === 'adelaide-hard' || style === 'buenos-aires-clay' || style === 'estoril-clay'
+    || style === 'oasis-arena' || style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'nis-indoor'
     || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
     || style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
     || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor' || style === 'milan-indoor'
@@ -29,8 +33,9 @@ export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | SingleT
     || style === 'bavarian-clay' || style === 'adriatic-clay' || hasUpperDeck(style);
 }
 
-export function hasUpperDeck(style?: ArenaStyle): style is StandStyle {
-  return style !== undefined && Object.hasOwn(standsProfile, style);
+export function hasUpperDeck(style?: ArenaStyle): style is StandStyle | RingStyle {
+  return style === 'madrid-ring' || style === 'valencia-ring'
+    || style !== undefined && Object.hasOwn(standsProfile, style);
 }
 
 /** Strip the shared high bowl before compact seat supports or quality
@@ -139,10 +144,13 @@ export function stands(style: StandStyle): StandFrame[] {
   // of the gallery. The London pavilion takes the place of the west tier.
   const bays = style === 'metropolitan-open' || style === 'metropolitan-hard' || style === 'valley-indoor'
     || style === 'exhibition-black' || style === 'sofia-indoor' || style === 'malaga-indoor'
+    || style === 'belgrade-indoor' || style === 'birmingham-indoor' || style === 'glasgow-indoor'
     ? [[3, 21], [2, 20], [2, 17]]
-    : style === 'classic-clay' ? [[4, 22], [3, 18], [1, 24]]
+    : style === 'classic-clay' || style === 'benidorm-clay' ? [[4, 22], [3, 18], [1, 24]]
     : style === 'seville-04' || style === 'seville-11' ? [[4, 21], [3, 21], [1, 18]]
     : style === 'antwerp-indoor' ? [[4, 17], [2, 15], [1, 21]]
+    : style === 'los-angeles-hard' ? [[5, 16], [0, 0], [0, 0]]
+    : style === 'eastbourne-grass' ? [[5, 15], [3, 14], [0, 0]]
     : style === 'houston-hard' ? [[4, 17], [3, 14], [2, 15]]
     : (style === 'capital-hard' || style === 'bay-stadium' || style === 'bay-blue' || style === 'arch-indoor'
       || style === 'pavilion-indoor')
@@ -156,6 +164,8 @@ export function stands(style: StandStyle): StandFrame[] {
     return galleryFrames(style)
       .filter(({ end }) => style !== 'seville-04' && style !== 'seville-11' || end)
       .filter(({ side }) => style !== 'antwerp-indoor' || side)
+      .filter(({ at, side }) => style !== 'los-angeles-hard' || side && at(0, 0)[0] > 0)
+      .filter(({ at, side, end }) => style !== 'eastbourne-grass' || end || side && at(0, 0)[0] > 0)
       .filter(({ at, side, end }) => style !== 'club-grass' || end || side && at(0, 0)[0] > 0)
       .filter(({ at, side, end }) => style !== 'hill-grass' || side || end && at(0, 0)[2] < 0)
       .filter(({ at, side }) => style !== 'pavilion-indoor' || !side || at(0, 0)[0] < 0)
@@ -191,12 +201,18 @@ const metropolitan = { x: 36, z: 45, cut: 22.5, rows: 20, base: 19.85, rise: .64
 const bay = { x: 35, z: 44, cut: 18, rows: 13, base: 14.23, rise: .57, tread: .83, inset: 1.4, fascia: 0x586576, deck: 0xb5b9b9 };
 const temporaryEnds = { x: 33.4, z: 44.4, cut: 13.5, rows: 18, base: 14.42, rise: .55, tread: .8, inset: .86, fascia: 0x264b38, deck: 0x777e77 };
 export const standsProfile = {
+  'benidorm-clay': { x: 34.6, z: 45.05, cut: 14.1, rows: 19, base: 14.03, rise: .55, tread: .79, inset: .94, fascia: 0x124635, deck: 0x929391 },
+  'belgrade-indoor': { x: 34.6, z: 44.15, cut: 19.2, rows: 19, base: 15.73, rise: .58, tread: .78, inset: .77, fascia: 0x97323a, deck: 0x807e7a },
+  'glasgow-indoor': { x: 34.6, z: 43.4, cut: 19.5, rows: 9, base: 14.47, rise: .51, tread: .82, inset: 1.05, fascia: 0x132b52, deck: 0x586474 },
+  'birmingham-indoor': { x: 35.15, z: 44.8, cut: 21, rows: 17, base: 16.2, rise: .6, tread: .8, inset: .85, fascia: 0x55453e, deck: 0x9c8f81 },
   'seville-04': temporaryEnds,
   'seville-11': { ...temporaryEnds, rows: 15, fascia: 0x165442 },
   'antwerp-indoor': { x: 34.6, z: 43.6, cut: 19.1, rows: 6, base: 14.02, rise: .58, tread: .81, inset: .81, fascia: 0x1c3156, deck: 0x464f60 },
   'sofia-indoor': { x: 34.4, z: 44, cut: 19.2, rows: 17, base: 15.46, rise: .585, tread: .785, inset: .93, fascia: 0x20344f, deck: 0x757d86 },
   'malaga-indoor': { x: 35.8, z: 45, cut: 22, rows: 13, base: 17.64, rise: .64, tread: .82, inset: 1.3, fascia: 0x0a3f38, deck: 0x56656c },
   'classic-clay': { x: 33.4, z: 44.4, cut: 12.5, rows: 18, base: 14.51, rise: .575, tread: .82, inset: 1.03, fascia: 0x4b7067, deck: 0xb2afa5 },
+  'los-angeles-hard': { x: 34, z: 43, cut: 17, rows: 11, base: 13.86, rise: .49, tread: .81, inset: .82, fascia: 0x244a79, deck: 0xb5b3a9 },
+  'eastbourne-grass': { x: 22.7, z: 32.5, cut: 8.3, rows: 12, base: 6.69, rise: .48, tread: .77, inset: .73, fascia: 0x224775, deck: 0xadb6ba },
   'houston-hard': { x: 35, z: 44, cut: 17.2, rows: 9, base: 14.3, rise: .5, tread: .81, inset: .67, fascia: 0x153e34, deck: 0x828b84 },
   'maple-arena': { x: 36, z: 45, cut: 20.4, rows: 18, base: 17.78, rise: .52, tread: .81, inset: 2.1, fascia: 0x20304b, deck: 0x9cabb8 },
   'park-arena': { x: 35, z: 44, cut: 15.5, rows: 16, base: 16.91, rise: .49, tread: .84, inset: 1.7, fascia: 0x202744, deck: 0xbfb8ae },
@@ -353,9 +369,15 @@ export function fitDeckSeats(root: THREE.Group, seats: readonly SeatPlacement[],
     matrix.premultiply(mesh.matrixWorld).decompose(pos, q, scale);
     return { mesh, size: scale.clone(), inverse: mesh.matrixWorld.clone().invert() };
   });
+  // The four moulds don't have identical capacities. A deep gallery
+  // can fill one colour while hundreds of other slots remain available.
+  const available = shells.reduce((sum, mesh) => sum + mesh.instanceMatrix.count - mesh.count, 0);
+  if (seats.length > available) throw new Error('Upper stand exceeds shell capacity');
+  let cursor = 0;
   for (let i = 0; i < seats.length; i++) {
-    const { mesh, size, inverse } = frames[i % frames.length];
-    if (mesh.count >= mesh.instanceMatrix.count) throw new Error('Upper stand exceeds shell capacity');
+    while (shells[cursor].count >= shells[cursor].instanceMatrix.count) cursor = (cursor + 1) % shells.length;
+    const { mesh, size, inverse } = frames[cursor];
+    cursor = (cursor + 1) % shells.length;
     const [x, y, z, yaw] = seats[i];
     pos.set(x - offset * Math.sin(yaw), y + pan, z - offset * Math.cos(yaw));
     matrix.compose(pos, q.setFromAxisAngle(axis, yaw), size).premultiply(inverse);
@@ -367,11 +389,14 @@ export function fitDeckSeats(root: THREE.Group, seats: readonly SeatPlacement[],
   }
 }
 
-export function buildUpperDeck(root: THREE.Group, style: StandStyle, compact: boolean): UpperDeck {
+export function buildUpperDeck(root: THREE.Group, style: StandStyle | RingStyle, compact: boolean): UpperDeck {
   const hardware = new VenueTrim();
   const seats: SeatPlacement[] = [];
-  promenade(hardware, style);
-  for (const side of stands(style)) terrace(hardware, side, style, compact, seats);
+  if (style === 'madrid-ring' || style === 'valencia-ring') ringTerraces(hardware, style, seats);
+  else {
+    promenade(hardware, style);
+    for (const side of stands(style)) terrace(hardware, side, style, compact, seats);
+  }
   const tiers = hardware.install(root);
   if (tiers) {
     tiers.name = 'Upper stand terraces';

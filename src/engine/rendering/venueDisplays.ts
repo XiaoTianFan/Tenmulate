@@ -44,7 +44,20 @@ const circuitSigns = {
   'cologne-indoor': ['COLOGNE', '#0c1125', '#153c85', '#f17f64'],
   'sofia-indoor': ['SOFIA', '#172444', '#18427a', '#e9c2b5'],
   'malaga-indoor': ['MÁLAGA', '#0c181e', '#0d3e35', '#61edb6'],
+  'madrid-ring': ['MADRID', '#103a27', '#205334', '#e9d99d'],
+  'valencia-ring': ['VALENCIA', '#114331', '#1b583d', '#f7e6bb'],
+  'benidorm-clay': ['BENIDORM', '#0c392c', '#195641', '#c8e3ca'],
+  'belgrade-indoor': ['BELGRADE', '#123721', '#17522a', '#d9ddc9'],
+  'nis-indoor': ['NIŠ', '#0f3727', '#174f33', '#afdbc3'],
+  'glasgow-indoor': ['GLASGOW', '#0b382c', '#104d34', '#b6d9d7'],
+  'birmingham-indoor': ['BIRMINGHAM', '#103931', '#185345', '#dde4ba'],
   'melbourne-green': ['MELBOURNE', '#0b251b', '#16502e', '#bab583'],
+  'buenos-aires-clay': ['BUENOS AIRES', '#122e58', '#2f5187', '#cbdbed'],
+  'estoril-clay': ['ESTORIL', '#1a343d', '#2d535d', '#d9dfd8'],
+  'los-angeles-hard': ['LOS ANGELES', '#152d5b', '#1f4784', '#dfc471'],
+  'eastbourne-grass': ['EASTBOURNE', '#193056', '#2a4a7a', '#c4c6e8'],
+  'sydney-open': ['SYDNEY', '#113d35', '#14594b', '#c5e3da'],
+  'adelaide-hard': ['ADELAIDE', '#102337', '#153d68', '#5dadd7'],
   'houston-hard': ['HOUSTON CLUB', '#233d61', '#375978', '#b9c7ce'],
   'canopy-clay': ['CABLE CANOPY', '#17223a', '#334d70', '#d19e8f'],
   'blue-clay': ['BLUE CLAY', '#0d739a', '#2b537a', '#b7ecfd'],
@@ -112,7 +125,20 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'cologne-indoor': (x, i) => 441 + 6 * i + 37 * ((x + 21 * i) % 163) / 163,
   'sofia-indoor': (x, i) => 498 - 7 * i - 38 * Math.sin(x / 54 + i * .12) ** 2,
   'malaga-indoor': (x, i) => 442 + 7 * i + 27 * Math.abs((x % 124) / 62 - 1),
+  'madrid-ring': (x, i) => 481 + 6 * i - 30 * Math.abs(Math.sin(x / 39)),
+  'valencia-ring': (x, i) => 462 + 6 * i + 11 * Math.sin(x / 31 + .34 * i),
+  'benidorm-clay': (x, i) => 447 + 5 * i + 26 * Math.abs((x % 148) / 74 - 1),
+  'belgrade-indoor': (x, i) => 465 + 6 * i + 13 * Math.sin(x / 66 - i * .31),
+  'nis-indoor': (x, i) => 488 - i * 7 + 22 * Math.cos(x / 57 + .12 * i),
+  'glasgow-indoor': (x, i) => 484 - 7 * i + 12 * Math.sin(x / 84 + i * .47),
+  'birmingham-indoor': (x, i) => 455 + i * 6 + 13 * Math.cos(x / 36 - .21 * i),
   'melbourne-green': (x, i) => 456 + 6 * i + 18 * Math.sin(x / 44 + i * .33),
+  'buenos-aires-clay': (x, i) => 455 + i * 5 + 17 * Math.sin(x / 32 - i * .22),
+  'estoril-clay': (x, i) => 489 - i * 6 - 32 * Math.abs(Math.cos(x / 27 + i * .17)),
+  'los-angeles-hard': (x, i) => 447 + i * 5 + 31 * ((x % 95) / 95),
+  'eastbourne-grass': (x, i) => 461 + i * 6 + 18 * Math.sin(x / 19 - i * .22),
+  'sydney-open': (x, i) => 493 - i * 6 - 27 * Math.abs(Math.sin(x / 31 + i * .17)),
+  'adelaide-hard': (x, i) => 491 - i * 5 - 37 * Math.abs((x % 108) / 54 - 1),
   'houston-hard': (x, i) => 494 - 5 * i - 37 * Math.sin(x / 38 + .09 * i) ** 2,
   'canopy-clay': (x, i) => 507 - 7 * i - 49 * (1 - (Math.abs(x % 128 - 64) / 64) ** .5),
   'blue-clay': (x, i) => 442 + i * 6 + .68 * Math.abs((x + i * 8) % 128 - 64),
@@ -148,6 +174,15 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
 // Permanent upper signs share the live floor atlas. Keep them attached
 // to the press cabin or parapet when the overhead rig is cut away.
 const endBoards = {
+  'madrid-ring': [17.42, 45.92, 8.26],
+  'valencia-ring': [16.18, 44.95, 8.26],
+  'benidorm-clay': [27.68, 59.31, 8.85],
+  'nis-indoor': [16.87, 40.62, 8.82],
+  'glasgow-indoor': [22.71, 49.74, 9.64],
+  'los-angeles-hard': [15.07, 44.03, 7.68],
+  'sydney-open': [27.64, 59.52, 8.88],
+  'adelaide-hard': [14.72, 40.98, 7.03],
+  'eastbourne-grass': [15.17, 42.78, 6.05],
   'houston-hard': [21.93, 51.5, 8.48],
   'neva-indoor': [17.58, 43.69, 10.5],
   'lake-indoor': [15.8, 43.87, 7.32],
@@ -390,7 +425,8 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       trim.beam(at(-1.34, .78), at(1.34, .78), .30, 1.22, frame, true);
       for (const s of [-1, 1]) trim.beam(at(s, 0), at(s, .18), .32, .11, frame);
       fixed.add(at(0, .78, .164), [-d, 0, d], 2.51, 1.06, -1, pixels);
-      if (style === 'adriatic-clay' || style === 'bavarian-clay' || style === 'hill-clay' || style === 'riviera-clay') {
+      if (style === 'buenos-aires-clay' || style === 'estoril-clay'
+        || style === 'adriatic-clay' || style === 'bavarian-clay' || style === 'hill-clay' || style === 'riviera-clay') {
         fixed.add([0, 14.55, k * 42.1], [-k, 0, 0], 6.37, 2.71, -1, pixels);
         continue;
       }
@@ -399,7 +435,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         fixed.add([0, base + (rows - 1) * rise + 3.55, k * (z + inset + rows * tread + .18)], [-k, 0, 0], 8.24, 3.51, -1, pixels);
         continue;
       }
-      if (style === 'lake-clay') {
+      if (style === 'lake-clay' || style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay') {
         const [h, z, w] = endBoards[style];
         fixed.add([0, h, k * z], [-k, 0, 0], w, w * .426, -1, pixels);
         continue;
@@ -467,9 +503,14 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         hanging.add([0, 24.32, k * 42.88], [-k, 0, 0], 11.5, 4.9, -1, pixels);
         continue;
       }
+      if (style === 'belgrade-indoor') {
+        hanging.add([0, 22.46, k * 42.76], [-k, 0, 0], 11.16, 4.75, -1, pixels);
+        continue;
+      }
       if (style === 'valley-indoor' || style === 'bluff-indoor' || style === 'exhibition-black'
-        || style === 'milan-indoor' || style === 'malaga-indoor') {
+        || style === 'milan-indoor' || style === 'malaga-indoor' || style === 'birmingham-indoor') {
         const [h, d, w] = style === 'exhibition-black' ? [24.95, 6.07, 11.12]
+          : style === 'birmingham-indoor' ? [21.76, 4.71, 8.56]
           : style === 'malaga-indoor' ? [22.5, 5.44, 10.12]
           : style === 'milan-indoor' ? [19.71, 3.66, 6.88]
           : style === 'valley-indoor' ? [24.72, 5.03, 9.15] : [17.9, 3.06, 5.47];
@@ -489,7 +530,8 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
         continue;
       }
       if (style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'bay-stadium'
-        || style === 'houston-hard'
+        || style === 'nis-indoor' || style === 'glasgow-indoor'
+        || style === 'houston-hard' || style === 'los-angeles-hard' || style === 'sydney-open' || style === 'adelaide-hard'
         || style === 'neva-indoor' || style === 'lake-indoor' || style === 'antwerp-indoor'
         || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
         || style === 'nordic-charcoal' || style === 'nordic-indoor' || style === 'pavilion-indoor'
@@ -552,7 +594,10 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
           fixed.artwork([side * 4.02, 1.29, k * 21.89], [-k, 0, 0], 3.84, .78, pixels);
           for (const z of [3.03, 9.27]) fixed.artwork([k * 12.14, .72, side * z], [0, 0, k], 4.81, .96, pixels);
         }
-        if (style === 'hill-grass') {
+        if (style === 'eastbourne-grass') {
+          const [h, z, w] = endBoards[style];
+          fixed.add([0, h, k * z], [-k, 0, 0], w, w * .426, -1, pixels);
+        } else if (style === 'hill-grass') {
           const { x, z, cut } = standsProfile[style];
           const at = cornerFrame(k, k, x - cut / 2, z - cut / 2);
           fixed.add(at(0, 11.95, -.46), [-k * Math.SQRT1_2, 0, k * Math.SQRT1_2], 10.62, 4.52, -1, pixels);
@@ -570,7 +615,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       const dx = -.966 * k, dz = -.259 * k;
       const corner = (u: number, h: number, d = 0): Point =>
         [-8.72 * k + dx * u - dz * d, h, 21.32 * k + dz * u + dx * d];
-      const paint = style === 'club-grass' ? 0x102d57 : style === 'hill-grass' ? 0x24292b : 0x22372c;
+      const paint = style === 'club-grass' || style === 'eastbourne-grass' ? 0x102d57 : style === 'hill-grass' ? 0x24292b : 0x22372c;
       trim.beam(corner(-1.9, 2.1), corner(1.9, 2.1), .20, 2.04, paint, true);
       for (const s of [-1, 1]) {
         trim.beam(corner(s, 0), corner(s, 1.1), .113, .13, 0x233a30);

@@ -14,7 +14,8 @@ export function galleryBand(trim: VenueTrim, frame: StandFrame) {
  * tread to the mitre shared with the next stand. The sloping sheet in
  * the terrace mesh remains the underside of these concrete landings. */
 export function cornerSteps(trim: VenueTrim, frame: StandFrame,
-  style: 'classic-clay' | 'houston-hard' | 'sofia-indoor' | 'malaga-indoor') {
+  style: 'classic-clay' | 'houston-hard' | 'sofia-indoor' | 'malaga-indoor'
+    | 'benidorm-clay' | 'belgrade-indoor' | 'birmingham-indoor' | 'glasgow-indoor') {
   const { at, span } = frame;
   const { deck, fascia, rows, inset, base, tread, rise } = standsProfile[style];
   const run = (rows - 1) * rise + .16;

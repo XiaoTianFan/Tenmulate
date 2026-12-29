@@ -2,7 +2,7 @@ import { isIndoorArenaStyle, type ArenaStyle, type VenueId } from '../../domain/
 
 export function suspendedBoards(style: ArenaStyle) {
   return style !== 'vienna-indoor' && style !== 'rotterdam-indoor' && style !== 'iberian-indoor'
-    && style !== 'riverbank-arena' && style !== 'steppe-indoor' && style !== 'arch-indoor'
+    && style !== 'adelaide-hard' && style !== 'riverbank-arena' && style !== 'steppe-indoor' && style !== 'arch-indoor'
     && style !== 'bluff-indoor' && style !== 'nordic-indoor' && style !== 'nordic-charcoal'
     && style !== 'pavilion-indoor' && style !== 'valley-indoor'
     && style !== 'exhibition-black' && style !== 'neva-indoor' && style !== 'milan-indoor'
@@ -10,6 +10,8 @@ export function suspendedBoards(style: ArenaStyle) {
     && style !== 'antwerp-indoor' && style !== 'seville-04' && style !== 'seville-11'
     && style !== 'marseille-indoor' && style !== 'metz-indoor' && style !== 'sofia-indoor'
     && style !== 'cologne-indoor' && style !== 'malaga-indoor'
+    && style !== 'belgrade-indoor' && style !== 'nis-indoor'
+    && style !== 'glasgow-indoor' && style !== 'birmingham-indoor'
     && (isIndoorArenaStyle(style) || style === 'petal-stadium');
 }
 
@@ -59,8 +61,16 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
   'blue-clay': [44, 66, 0, 26],
   'garden-clay': [42, 60, 0, 22],
   'classic-clay': [62, 80, 0, 24],
+  'buenos-aires-clay': [48, 69, 0, 23],
+  'estoril-clay': [48, 67, 0, 20],
+  'eastbourne-grass': [39, 54, 0, 18],
+  'los-angeles-hard': [52, 70, 0, 23],
+  'sydney-open': [47, 59, 0, 28],
   'hill-clay': [48, 67, 0, 24],
   'riviera-clay': [48, 65, 0, 22],
+  'madrid-ring': [54, 72, 0, 24],
+  'valencia-ring': [52, 68, 0, 21],
+  'benidorm-clay': [62, 82, 0, 25],
   'melbourne-green': [38, 48, 0, 27],
   'houston-hard': [46, 66, 0, 21],
   'bavarian-clay': [48, 66, 0, 23],
