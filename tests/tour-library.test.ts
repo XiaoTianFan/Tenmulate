@@ -30,6 +30,20 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+it('keeps dense video evidence for a filmed bounce, separate from tracked shots',()=>{
+  const m:Match={...sample,videoFps:[25,1],frames:1,filmBounces:1,cues:1,speeds:0,points:1,games:1,shots:2,ready:1};
+  const g:Game=[1,0,0,0,0,[[0,1,'0-0',1,'6b*',0,[0,200,'frames'],null,null,
+    [0,50,[5,26],[18,null],0],null,null,null,[[null,null,1,12,13],null]]]];
+  const match={i:0,m,games:[g]};
+  expect(validateGames(m,[g])).toEqual([g]);
+  expect(search(catalog,[match],{film:'bounce'})).toHaveLength(1);
+  expect(search(catalog,[match],{evidence:'tracked'})).toHaveLength(0);
+  for(const bad of [4,14,7.5]){
+    const copy:Game=structuredClone(g);
+    copy[5][0][13]![0]![4]=bad;
+    expect(()=>validateGames(m,[copy])).toThrow();
+  }
+});
 it('distinguishes an unknown ending from a miss and a direct winner',()=>{
   const m:Match={...sample,unresolved:[1],points:1,games:1,ready:1,shots:2,cues:1,speeds:0,videoFps:[25,1],frames:1};
   const g:Game=[2,0,0,0,0,[[0,1,'0-15',1,'6b',0,[0,200,'frames'],null,null,[0,50,[4,23],[null,null],1]]]];

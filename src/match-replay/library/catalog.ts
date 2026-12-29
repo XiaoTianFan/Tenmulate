@@ -218,7 +218,9 @@ export function validateGames(m: Match, games: Game[]) {
           if(x!=null)stances++;
           if(u!=null) {
             check(trace[3][i]!=null && count(Math.abs(u),13) && v!=null && count(Math.abs(v),34) && (i%2?v<0:v>0));
-            check(count(seen,8) && seen>=5);
+            // High-cadence broadcasts can supply thirteen distinct samples
+            // across the local 0.51 s bounce fit. Each must fit in this clip.
+            check(count(seen,13) && seen>=5 && seen<=trace[1]-trace[0]);
             filmBounces++;
           } else check(v==null && seen===0);
         });
