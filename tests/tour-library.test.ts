@@ -30,6 +30,21 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+it('keeps a point decided by a failed challenge separate from winners and misses',()=>{
+  const m:Match={...sample,challenges:[1],radarMph:{1:123},points:1,games:1,ready:1,shots:2,cues:0};
+  const g:Game=[4,0,1,0,0,[[0,1,'0-15',1,'4b39',198]]];
+  const c={...catalog,matches:[m]}, match={i:0,m,games:[g]};
+  expect(validateIndex(c)).toBe(c);
+  expect(validateGames(m,[g])).toEqual([g]);
+  expect(search(c,[match],{outcome:'challenge',winner:'c-d'})).toHaveLength(1);
+  for (const q of [{outcome:'bhWinner'},{outcome:'unforced'},{ending:'finish'}]) expect(search(c,[match],q)).toEqual([]);
+  const file=studyFile(c,match);
+  expect(file.statistics[1].finishes.challenge).toBe(1);
+  expect(file.points[0].service.speedSource).toBe('broadcastMPH');
+  expect(file.points[0].finish).toBe('challenge');
+  expect(()=>validateGames({...m,radarMph:{1:97}},[g])).toThrow();
+  expect(()=>validateGames(m,[[4,0,1,0,0,[[0,0,'0-15',1,'4b39',198]]]])).toThrow();
+});
 describe('Tournament counts',()=>{
   const m:Match={...sample,constructed:'event',slam:'2000-example-1101',citation:'https://github.com/example/study',
     counted:[1,2,3,4],points:4,games:1,ready:4,shots:8,speeds:0,cues:0};

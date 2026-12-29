@@ -33,6 +33,10 @@ export type Match = {
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
   /** 1-based points whose sequence was derived from the tournament rally count. */
   counted?: number[];
+  /** A failed challenge ended play on the final, in-bounds shot. */
+  challenges?: number[];
+  /** Override tournament speed provenance for individual stadium radar readings. */
+  radarMph?: Record<number, number>;
   bestOf?: 3 | 5; decidingSides?: Record<number, 'deuce'|'ad'>;
   /** Selection numbers immediately preceded by a reviewed, consecutive point. */
   follows?: number[];
@@ -74,6 +78,14 @@ export function validateIndex(c: Catalog) {
     if (m.otherVideos) check(Array.isArray(m.otherVideos) && m.otherVideos.length<=7 &&
       !!m.video && !!m.alternateVideo && m.otherVideos.every(validVideo));
     if (m.constructed==='broadcast') check(m.video);
+    if (m.challenges !== undefined) check(Array.isArray(m.challenges) &&
+      m.challenges.length>0 && m.challenges.length<=m.ready &&
+      m.challenges.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.challenges![i-1])));
+    if (m.radarMph !== undefined) {
+      check(m.radarMph && typeof m.radarMph==='object' && !Array.isArray(m.radarMph));
+      for (const [index,mph] of Object.entries(m.radarMph))
+        check(/^[1-9]\d*$/.test(index) && +index<=m.points && count(mph,186) && mph>0);
+    }
     if (m.counted !== undefined) check(!!m.slam && !m.sparse && Array.isArray(m.counted) &&
       m.counted.length>0 && m.counted.length<=m.ready &&
       m.counted.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.counted![i-1])));
@@ -144,6 +156,12 @@ export function validateGames(m: Match, games: Game[]) {
         check([a,b].every(v=>v===null || Number.isFinite(v) && v > 0 && v < 250));
         check((rally===null || count(rally,600)) && (time===null || count(time,172800)));
       }
+      if (m.challenges?.includes(total+1)) {
+        const replies = r[4].match(/[fbsrvzopuylmhijktq]/g)?.length ?? 0;
+        check(!counted.has(total+1) && r[4] && !/[@#*?nwxdge]/.test(r[4]) && (r[0]+replies)%2===r[1]);
+      }
+      const mph = m.radarMph?.[total+1];
+      if (mph!=null) check(r[5]===Math.round(mph*1.609344));
       if (counted.has(total+1)) {
         // Successful strokes exclude the final miss. Even counts give the
         // returner the point, including zero for a double fault.

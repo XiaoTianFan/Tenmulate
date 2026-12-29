@@ -126,7 +126,7 @@ export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p
        (q.change==='repeat'?ss[s.i-2].target===s.target:ss[s.i-2].target!==s.target)))
     && (!p || measurementMatch(q,p,s.i))
     && (!q.ending || !!p && (q.ending==='win' ? p.winner===s.actor : q.ending==='lose' ? p.winner!==s.actor :
-        q.ending==='finish' ? p.winner===s.actor && s.i===ss.length-1 :
+        q.ending==='finish' ? p.end!=='challenge' && p.winner===s.actor && s.i===ss.length-1 :
         q.ending==='force' ? s.i===ss.length-2 && p.winner===s.actor && p.end==='forced' :
         q.ending==='miss' && s.i===ss.length-1 && p.winner!==s.actor));
 }

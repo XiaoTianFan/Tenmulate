@@ -37,6 +37,9 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
     <section>
       {p && m && <>
         <h3>{eventName(m)}</h3>
+        {p.end==='challenge' && <p>{say('The in call stood. The sequence ends at the reviewed shot. Later contacts do not count.',
+          '挑战失败，维持界内判罚。回放截至被挑战的那一拍，判停后的触球不计入。')}</p>}
+        {m.radarMph?.[p.n] && <p>{say('Courtside radar','场边测速牌')} · {m.radarMph[p.n]} mph · {p.row[5]} km/h</p>}
         {!!m.counted && <p>{say('Modelled from tournament counts','按赛事拍数模拟')} · {m.counted.length} / {m.ready}</p>}
         {evidence(p)==='counted' && <p>{say('The log gives the number of successful shots. A miss adds one final attempt. Unknown strokes have no inferred type or measured path.',
           '赛事统计记录有效拍数，失误另计最后一次击球。未知拍型保留为空，轨迹为模拟。')}</p>}

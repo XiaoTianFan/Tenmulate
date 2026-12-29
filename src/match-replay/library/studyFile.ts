@@ -27,7 +27,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       serveSide:p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
       serveAttempt:r[3] || null, firstFault:r[7] || null, serveKph:r[5] || null,
       service:{type:r[11]?.[1]??null,rpm:r[11]?.[0]??null,
-        speedSource:r[5]?(m.constructed==='broadcast' && m.speedSource==='mph'?'broadcastMPH':m.annotation==='lim'?'broadcastKMH':r[11]?.[2]?'tracking':m.speedSource==='mph'?'tournamentMPH':'tournamentKMH'):null},
+        speedSource:r[5]?(m.radarMph?.[p.n] || (m.constructed==='broadcast' && m.speedSource==='mph')?'broadcastMPH':m.annotation==='lim'?'broadcastKMH':r[11]?.[2]?'tracking':m.speedSource==='mph'?'tournamentMPH':'tournamentKMH'):null},
       tournamentRecord:r[8] ? {
         serveWidth:r[8][0], serveDepth:r[8][1], returnDepth:r[8][2],
         metresRun:r[8].slice(3,5), rallyCount:r[8][5], matchClockSeconds:r[8][6],
@@ -53,7 +53,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       setPointsConverted:tally(rows.filter(p=>p.setPointFor===player)),
       matchPointsConverted:tally(rows.filter(p=>p.matchPointFor===player)),
       breakPointsConverted:tally(returned.filter(p=>p.situation==='break'||p.situation==='decider')),
-      finishes:Object.fromEntries(['ace','winner','forced','unforced','unreturned','double','error'].map(k=>[k,
+      finishes:Object.fromEntries(['ace','winner','forced','unforced','unreturned','double','error','challenge'].map(k=>[k,
         rows.filter(p=>p.finish===k && p.hits.at(-1)?.player===player).length])),
     };
   });
@@ -67,6 +67,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       frameVideo:m.frameVideo?{...m.frameVideo,url:videoUrl(m,[0,1,'frames'])}:null,
       trackingId:m.tracking??null, courtName:m.venue??null, radarFile:m.slam ?? null, data:studyOrigin+'/v1-'+c.edition+'/index.json'},
     notes:[
+      ...(m.challenges?['Challenge = play stopped for an unsuccessful challenge. The last shot was ruled in. Later contacts are omitted. This is neither a winner nor an error.']:[]),
       ...(m.counted?['Counted sequences use the tournament rally count and result, plus one final attempt on an error. Only recorded stroke families are specified. Modelled paths and timings are illustrative.']:[]),
       ...(m.excerpt?['Selected rallies only. Shot totals and patterns are not representative of a match.',...(m.sparse?['Point numbers index the selections. Statistics cover only these examples.']:[])]:[]),
       ...(m.constructed==='broadcast'?['Charted from the linked broadcast. Contact frames and targets are estimates. A missing point may be present in the score but absent from the footage.']:[]),
