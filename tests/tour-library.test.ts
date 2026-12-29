@@ -347,7 +347,14 @@ describe('Chart selection',()=>{
     expect(()=>validateGames(copy.m,copy.games)).not.toThrow();
     expect(search(data,[copy],{arriveMax:'800'})).toMatchObject([{hits:[1]}]);
     expect(search(data,[copy],{arriveMax:'799'})).toEqual([]);
-    copy.m.videoFps=[9,1];
+    // The 2010 Toronto excerpt runs at 8 fps. Preserve a 1.0 s interval.
+    copy.m.videoFps=[8,1];
+    r[6]=[288,813,'frames'];
+    expect(validateIndex(data)).toBe(data);
+    expect(()=>validateGames(copy.m,copy.games)).not.toThrow();
+    expect(search(data,[copy],{arriveMax:'1000'})).toMatchObject([{hits:[1]}]);
+    expect(search(data,[copy],{arriveMax:'999'})).toEqual([]);
+    copy.m.videoFps=[7,1];
     expect(()=>validateIndex(data)).toThrow();
     copy.m.videoFps=[10,0];
     expect(()=>validateIndex(data)).toThrow();

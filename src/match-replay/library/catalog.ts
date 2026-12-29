@@ -106,10 +106,10 @@ export function validateIndex(c: Catalog) {
          ['as.com','chile.as.com','mexico.as.com','colombia.as.com'].includes(url.hostname) &&
          url.pathname.startsWith('/resultados/tenis/')));
     }
-    // Older broadcast excerpts can have a 10 Hz source clock. Keep the original
+    // Older broadcast excerpts can have an 8 Hz source clock. Keep the original
     // rational rate so timing and clip URLs agree with the recording.
     if (m.videoFps) check(m.video && count(m.videoFps[0],120000) && count(m.videoFps[1],10000) &&
-      m.videoFps[1] > 0 && m.videoFps[0]/m.videoFps[1] >= 10 && m.videoFps[0]/m.videoFps[1] <= 120);
+      m.videoFps[1] > 0 && m.videoFps[0]/m.videoFps[1] >= 8 && m.videoFps[0]/m.videoFps[1] <= 120);
     if (m.tracking) check(/^atp_(australian_open|roland_garros)_\d{4}(?:SM|MS)\d{3}$/.test(m.tracking));
   }
   check(c.totals.matches === c.matches.length && Array.isArray(c.rivalries) && c.sources.license === 'CC BY-NC-SA 4.0');
