@@ -3,7 +3,7 @@ import { ArrowUpRight, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
 import { t } from '../../i18n/locale';
 import { type makeReader, studyOrigin, type Catalog } from './catalog';
-import { strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
+import { evidence, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
 import { combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
@@ -37,7 +37,10 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
     <section>
       {p && m && <>
         <h3>{eventName(m)}</h3>
-        {m.excerpt && <p>{m.sparse ? say('Only documented examples. Numbers index the selections.',
+        {!!m.counted && <p>{say('Modelled from tournament counts','按赛事拍数模拟')} · {m.counted.length} / {m.ready}</p>}
+        {evidence(p)==='counted' && <p>{say('The log gives the number of successful shots. A miss adds one final attempt. Unknown strokes have no inferred type or measured path.',
+          '赛事统计记录有效拍数，失误另计最后一次击球。未知拍型保留为空，轨迹为模拟。')}</p>}
+        {m.excerpt && !m.counted && <p>{m.sparse ? say('Only documented examples. Numbers index the selections.',
           '只收录有依据的片段，序号为选分编号。') : m.constructed==='broadcast' ?
           say('The score log covers this match. Replay follows the available highlights.',
             '逐分比分覆盖全场，回放仅包含已核对的集锦片段。') : say('Scores cover the match. Replay is limited to individually documented points, often aces and double faults.',
@@ -226,6 +229,7 @@ export function Numbers({ c,rows,close,example,charts,watch }: { watch:(key:stri
   return <div className="tour-panel">
     <Title title={say('Filtered stats','筛选统计')} close={close}/>
     <section>
+      {rows.some(r=>evidence(r.p)==='counted') && <p>{say('Modelled from tournament counts','按赛事拍数模拟')} · {rows.filter(r=>evidence(r.p)==='counted').length} / {rows.length}</p>}
       {rows.some(r=>r.p.chart.m.excerpt) && <p>{say('Includes selected examples. Rates describe the list only.','含选分，胜率只反映当前样本。')}
         {rows.some(r=>!r.p.chart.m.excerpt)&&<button onClick={charts}>{say('Exclude selections','排除选分')}</button>}</p>}
       <p>{quantity(rows.length,'points')} · {quantity(hits,'shots')}<br/>{say('Each point counts once per sequence. Choose a row to study every occurrence.','每种组合按不重复的分计算胜率。点选一行查看全部实例。')}</p>

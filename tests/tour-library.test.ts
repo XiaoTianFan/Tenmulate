@@ -30,6 +30,46 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+describe('Tournament counts',()=>{
+  const m:Match={...sample,constructed:'event',slam:'2000-example-1101',citation:'https://github.com/example/study',
+    counted:[1,2,3,4],points:4,games:1,ready:4,shots:8,speeds:0,cues:0};
+  const g:Game=[1,0,0,0,0,[
+    [0,0,'0-0',1,'6qf*',0,null,null,['C',null,null,null,null,3,1]],
+    [0,1,'15-0',1,'0qqe?',0,null,null,[null,null,null,null,null,2,3]],
+    [0,1,'15-15',2,'0@',0,null,null,[null,null,null,null,null,0,4]],
+    [0,0,'15-30',1,'4#',0,null,null,['W',null,null,null,null,1,7]],
+  ]];
+  const c={...catalog,matches:[m]}, match={i:0,m,games:[g]};
+  it('preserves unknown strokes and limits winner queries to an explicit terminal stroke',()=>{
+    expect(validateIndex(c)).toBe(c);
+    expect(validateGames(m,[g])).toEqual([g]);
+    const found=search(c,[match],{evidence:'counted'});
+    expect(found).toHaveLength(4);
+    expect(search(c,[match],{outcome:'fhWinner',evidence:'counted'}).map(r=>r.p.n)).toEqual([1]);
+    expect(search(c,[match],{return:'b'})).toEqual([]);
+    expect(search(c,[match],{evidence:'unknown'}).map(r=>r.p.n)).toEqual([1,2]);
+    expect(search(c,[match],{evidence:'identified'}).map(r=>r.p.n)).toEqual([3,4]);
+    expect(search(c,[match],{evidence:'excludeCounts'})).toEqual([]);
+    expect(search(c,[match],{evidence:'timed'})).toEqual([]);
+    expect(studyFile(c,match).coverage.derivedFromCount).toBe(4);
+    expect(studyFile(c,match).points[0].evidence).toBe('counted');
+    expect(pointList(c,found,'https://example.org/')).toContain('"counted","2"');
+  });
+  it('rejects impossible or unverified sequences',()=>{
+    for (const counted of [[0],[3,2],[1,1],[5]]) expect(()=>validateIndex({...c,matches:[{...m,counted}]})).toThrow();
+    for (const mutate of [
+      (v:Game)=>v[5][0][8]![5]=1,
+      (v:Game)=>v[5][0][1]=1,
+      (v:Game)=>v[5][1][4]='0ffe?',
+      (v:Game)=>v[5][3][8]=null,
+    ]) {
+      const v=structuredClone(g);
+      mutate(v);
+      expect(()=>validateGames(m,[v])).toThrow();
+    }
+  });
+});
+
 describe('Consecutive points',()=>{
   // A serves for the match and misses the volley. B wins the following
   // two points to break. The next game begins with an ace from B.

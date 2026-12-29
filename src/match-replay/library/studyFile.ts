@@ -1,6 +1,6 @@
 import { adjacent } from './betweenPoints';
 import { studyOrigin, type Catalog, type Chart } from './catalog';
-import { points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
+import { evidence, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
 import { suggestedCourt } from './flight';
 import { observed, elapsed, fromFilm, annotation } from './measure';
 
@@ -21,7 +21,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       netPosition:s.raw.includes('-') ? true : s.raw.includes('=') ? false : null,
     }));
     return {
-      point:p.n, previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
+      point:p.n, evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
       scoreBefore:[sideScore(p,m.a),sideScore(p,m.b)], server:name(p.server), winner:name(p.winner),
       setPointFor:chance ? name(chance.player) : null, matchPointFor:chance?.match ? name(chance.player) : null,
       serveSide:p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
@@ -60,13 +60,14 @@ export function studyFile(c: Catalog, chart: Chart) {
   return {
     schema:'tenmulate-tour/1', replayPath:'/match-replay?study=1&match='+m.key, manualSource:m.annotation??null, edition:c.edition, chartKey:m.key, recordType:m.constructed??'chart', event:m.event, round:m.round, surface:m.surface,
     bestOf:m.bestOf??null, suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
-    coverage:{selections:!!m.excerpt,scoreComplete:!m.sparse,playable:m.ready,listed:m.points},
+    coverage:{selections:!!m.excerpt,scoreComplete:!m.sparse,playable:m.ready,listed:m.points,derivedFromCount:m.counted?.length??0},
     points:rows, statistics, charter:m.by, sources:{...c.sources, crossCheck:m.crossCheck??null, chart:recordUrl(m), video:m.video ? {...m.video,url:videoUrl(m)} : null,
       ...(m.otherVideos ? {otherVideos:m.otherVideos.map(video=>({...video,url:videoUrl({...m,video})}))} : {}),
       alternateVideo:m.alternateVideo ? {...m.alternateVideo,url:videoUrl({...m,video:m.alternateVideo})} : null,
       frameVideo:m.frameVideo?{...m.frameVideo,url:videoUrl(m,[0,1,'frames'])}:null,
       trackingId:m.tracking??null, courtName:m.venue??null, radarFile:m.slam ?? null, data:studyOrigin+'/v1-'+c.edition+'/index.json'},
     notes:[
+      ...(m.counted?['Counted sequences use the tournament rally count and result, plus one final attempt on an error. Only recorded stroke families are specified. Modelled paths and timings are illustrative.']:[]),
       ...(m.excerpt?['Selected rallies only. Shot totals and patterns are not representative of a match.',...(m.sparse?['Point numbers index the selections. Statistics cover only these examples.']:[])]:[]),
       ...(m.constructed==='broadcast'?['Charted from the linked broadcast. Contact frames and targets are estimates. A missing point may be present in the score but absent from the footage.']:[]),
       'Match and point scores use player order except resultWinnerFirst. Shot 1 is the final service attempt. A gap does not have an invented stroke.',

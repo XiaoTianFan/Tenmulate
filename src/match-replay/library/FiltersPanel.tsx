@@ -59,7 +59,7 @@ export function FiltersPanel({ c, q, apply, close }: {
   const invalid = [['min','max'],['minSpeed','maxSpeed'],['minRun','maxRun'],['minSpin','maxSpin'],['minTempo','maxTempo'],['arriveMin','arriveMax'],['minNet','maxNet'],['minHeight','maxHeight']].some(([a,b]) => Number(draft[a as Key]) > Number(draft[b as Key]));
   const shots = options(types), returns = shots.filter(([k])=>k!=='serve');
   const has = (...keys:Key[]) => keys.some(k=>draft[k]);
-  const scored = has('year','event','round','champion','set','game','gameType','gameWinner','closing','setScore','score','pressure','chance','chanceFor','source','coverage','cue');
+  const scored = has('year','event','round','champion','set','game','gameType','gameWinner','closing','setScore','score','pressure','chance','chanceFor','source','coverage','cue','evidence');
   return <form className="tour-filters" onSubmit={e => { e.preventDefault(); if(!invalid) apply(draft); }}>
     <header><h2>{say('Filters','筛选')}</h2><button type="button" onClick={close} aria-label={say('Close','关闭')}><X/></button></header>
     <section>
@@ -108,6 +108,12 @@ export function FiltersPanel({ c, q, apply, close }: {
             ['charts',say('Match charts','逐拍比赛')],['selected',say('Selections only','仅选分')],['all',say('Include selections','含选分')],
           ])}
           {select('source',say('Match source','比赛来源'),options(sources))}
+          {select('evidence',say('Shot record','逐拍依据'),options({
+            identified:['All stroke types known','拍型完整'],unknown:['Some strokes unknown','含未知拍型'],
+            excludeCounts:['Exclude count-based replays','排除按拍数模拟'],
+            counted:['Tournament count','赛事拍数'],timed:['Frame timing','录像计时'],
+            tracked:['Tracked marks','追踪坐标'],manual:['Manual marks','人工坐标'],
+          }))}
           {select('cue',say('Point footage','得分片段'),options({yes:['Any timestamp','有时间码'],...cueNames}))}
         </fieldset>
       </details>

@@ -870,6 +870,17 @@ history list the winner first. Retirements count and walkovers are excluded.
   stay in the match** for cases where a break would end the match.
   Both exclude tiebreaks. Use **Sets before play** to restrict the search
   to the deciding set or to compare servers ahead or behind in sets.
+- **Shot record** tells you what each point can support. For combinations,
+  choose **All stroke types known**. This still allows unknown targets.
+  **Frame timing** selects points with shot clocks from a recording.
+  **Tracked marks** and **Manual marks** select points with spatial data.
+  **Tournament count** includes points reconstructed from the result and
+  number of successful strokes in the event log. The replay adds the
+  terminal attempt on an error. Intermediate strokes remain unknown.
+  An explicit final forehand or backhand can still match a winner search.
+  Use **Exclude count-based replays** to leave those points out.
+  The source badge, point-list CSV and match JSON identify the basis of
+  each replay. A recording link alone supplies no shot timing.
 - Under **Match, game & score**, choose **Set or match point**. To review how
   a player defended a match point, choose **Match point saved** and set
   **Point won by** to that player. To see chances they failed to convert,
