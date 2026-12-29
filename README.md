@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v94
+`replay` · **active** · v95
 
-Session `aea6e12259e3` · Until `2026-12-29 20:05:20` UTC
+Session `aea6e12259e3` · Until `2026-12-30 00:37:00` UTC
 
-Tour study. Verified film selections live for 410 matches. Expanding the source log and timed point navigation across additional broadcasts.
+Tour study. Expanding verified film selections and court-level cues. Adding special handling of unclassified finishes and event net points. Existing filters live.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
