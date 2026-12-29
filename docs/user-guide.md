@@ -1259,6 +1259,11 @@ clay settings for 2004 and 2011. Other stops include Antwerp's indoor
 court, Nice and Stuttgart's earlier clay venue. The 2022 matches in
 Metz and Sofia have their own halls. Cologne in 2020 and Marseille in
 2021 open with empty stands. The 2023 team knockout rounds use Málaga.
+The three outdoor Spanish ties in Madrid, Benidorm and Valencia each
+have a distinct clay setting. The indoor ties in Birmingham, Alabama,
+Belgrade, Glasgow and Niš use the host city and season. You can also
+play on the older Sydney open court, Los Angeles hard court, Estoril
+and Buenos Aires clay, Eastbourne grass and Adelaide hard court.
 For events that move between cities, the round can matter too. You can
 override the suggestion. Other matches use a court with a similar surface.
 

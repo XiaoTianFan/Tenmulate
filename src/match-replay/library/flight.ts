@@ -30,6 +30,26 @@ export function suggestedCourt(m: Match): CourtId {
     if (year === 2011) return 'seville-11';
   }
   if (/^Davis Cup (?:World Group|WG) R1/.test(m.event) && year === 2018 && m.surface === 'Hard') return 'riverbank-arena';
+  // Match the actual tie. The provider sometimes orders the visiting nation first.
+  const draw = /^Davis Cup (?:World Group|WG) (R1|QF|SF):? ([A-Z]{3}) vs ([A-Z]{3})$/.exec(m.event);
+  if (draw) {
+    const teams = [draw[2],draw[3]].sort().join('-');
+    const tie = year+' '+draw[1]+' '+teams;
+    if (tie === '2008 SF ESP-USA') return 'madrid-ring';
+    if (tie === '2009 R1 ESP-SRB') return 'benidorm-clay';
+    if (tie === '2009 R1 SUI-USA') return 'birmingham-indoor';
+    if (tie === '2011 SF ARG-SRB') return 'belgrade-indoor';
+    if (tie === '2016 SF ARG-GBR') return 'glasgow-indoor';
+    if (tie === '2017 R1 RUS-SRB') return 'nis-indoor';
+    if (tie === '2018 QF ESP-GER') return 'valencia-ring';
+  }
+  if (m.event === 'Sydney' && year === 2002) return 'sydney-open';
+  if (m.event === 'Los Angeles' && year === 2008) return 'los-angeles-hard';
+  if (m.event === 'Estoril' && year === 2012) return 'estoril-clay';
+  if (m.event === 'Buenos Aires' && year === 2016) return 'buenos-aires-clay';
+  if (m.event === 'Eastbourne' && (year === 2017 || year === 2018)) return 'eastbourne-grass';
+  if (m.event === 'Adelaide 1' && year === 2023) return 'adelaide-hard';
+  if (/^ATP Cup$/i.test(m.event) && year === 2021) return 'hard-open-arena';
   if (m.event === 'Stuttgart' && year === 2007 && m.surface === 'Clay') return 'hill-clay';
   if (m.event === 'Nice' && m.surface === 'Clay') return 'riviera-clay';
   if (m.event === 'Antwerp' && year === 2019) return 'antwerp-indoor';
