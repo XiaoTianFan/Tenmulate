@@ -33,6 +33,7 @@ import { marseilleBank, metzBank, frenchGallery } from './frenchHalls';
 import { cologneBank, cologneGallery } from './cologneHall';
 import { sofiaBank, malagaBank, internationalGallery } from './internationalHalls';
 import { belgradeBank, belgradeGallery, nisBank, nisGallery } from './serbianArenas';
+import { trierBank, trierGallery } from './trierArena';
 import { birminghamBank, glasgowBank, teamGallery } from './teamHalls';
 import { melbourneBank, melbourneGallery } from './melbournePark';
 import { adelaideBank, adelaideGallery, sydneyBank, sydneyGallery } from './australianCourts';
@@ -93,6 +94,7 @@ const courtBanks: Record<HardArena, (sx: number, sz: number) => Point> = {
   'malaga-indoor': malagaBank,
   'belgrade-indoor': belgradeBank,
   'nis-indoor': nisBank,
+  'trier-indoor': trierBank,
   'glasgow-indoor': glasgowBank,
   'birmingham-indoor': birminghamBank,
   'milan-indoor': milanBank,
@@ -167,6 +169,10 @@ const finishesByArena = {
   'nis-indoor': {
     seats: [0x254ea2, 0x164ca5, 0x28468f, 0x254791], wall: 0x133c31, step: 0xb1aba6,
     glow: 0x18222b, terrace: 0x606372, steel: 0xb5beca, intensity: 1650,
+  },
+  'trier-indoor': {
+    seats: [0x979b9a, 0x9ea2a3, 0xb9b9b4, 0x818684], wall: 0x0f3526, step: 0x88878a,
+    glow: 0x151419, terrace: 0x363639, steel: 0x888b8a, intensity: 1610,
   },
   'glasgow-indoor': {
     seats: [0x1d386a, 0x264981, 0x284375, 0x294378], wall: 0x154536, step: 0x8e8a72,
@@ -507,6 +513,7 @@ export function dressArena(root: THREE.Group, trim: VenueTrim, style: HardArena,
   else if (style === 'sofia-indoor' || style === 'malaga-indoor') internationalGallery(root, trim, compact, band, style);
   else if (style === 'belgrade-indoor') belgradeGallery(root, trim, compact, band);
   else if (style === 'nis-indoor') nisGallery(root, trim, compact, band);
+  else if (style === 'trier-indoor') trierGallery(root, trim, compact, band);
   else if (style === 'glasgow-indoor' || style === 'birmingham-indoor') teamGallery(root, trim, compact, band, style);
   else if (style === 'milan-indoor') milanGallery(root, trim, compact, band);
   else if (style === 'lake-indoor') lakeGallery(root, trim, compact, band, false);

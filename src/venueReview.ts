@@ -112,7 +112,7 @@ function cameraView(name: string): CameraConfiguration {
     return { ...views.player!, behindBaseline: 6.5, pitch: 48, fov: 116 };
   const lakeside = style === 'lake-indoor' || style === 'lake-clay';
   const compactHall = style === 'neva-indoor' || style === 'milan-indoor' || style === 'antwerp-indoor' || lakeside
-    || style === 'nis-indoor' || style === 'glasgow-indoor'
+    || style === 'nis-indoor' || style === 'trier-indoor' || style === 'glasgow-indoor'
     || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor';
   if (compactHall && name === 'roof')
     return { ...views.player!, behindBaseline: 6, pitch: 48, fov: 114 };

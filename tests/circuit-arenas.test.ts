@@ -42,7 +42,7 @@ describe.each(arenaStyles)('%s', style => {
   const australia = style === 'sydney-open' || style === 'adelaide-hard';
   const teamClay = style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay';
   const teamHall = style === 'belgrade-indoor' || style === 'nis-indoor' || style === 'glasgow-indoor'
-    || style === 'birmingham-indoor';
+    || style === 'birmingham-indoor' || style === 'trier-indoor';
   const indoor = finals || style === 'london-indoor' || style === 'basel-indoor' || style === 'paris-indoor'
     || style === 'harbour-arena' || style === 'vienna-indoor' || style === 'rotterdam-indoor' || style === 'iberian-indoor'
     || style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
@@ -171,6 +171,15 @@ describe.each(arenaStyles)('%s', style => {
         } else if (style === 'nis-indoor') {
           expect(upper).toBeUndefined();
           expect(height(30, 3)).toBeGreaterThan(height(1, 1)! + 1);
+        } else if (style === 'trier-indoor') {
+          expect(upper).toBeUndefined();
+          expect(root.getObjectByName('Trier concourse lights')).toBeTruthy();
+          const booth = new THREE.Raycaster(new THREE.Vector3(0, 17.5, 0), new THREE.Vector3(-1, 0, 0));
+          const stands = root.getObjectByName('Stand hardware')!;
+          expect(booth.intersectObject(stands)[0].distance).toBeCloseTo(31.88, 2);
+          expect(height(.32, 2.14)).toBeGreaterThan(height(31, 2.14)! + 1);
+          expect(height(1, 44)).toBeGreaterThan(20);
+          expect(venueHardCourtColors(model, undefined, style)).toEqual({ court: '#405536', runoff: '#2a271f' });
         } else if (style === 'glasgow-indoor') {
           expect(upper?.seats).toHaveLength(342 * 9);
           expect(height(3, 10.47)).toBeGreaterThan(22);
@@ -553,7 +562,7 @@ const nativeDecks = [...clayArenaStyles.filter(s => s !== 'garden-clay' && s !==
   && s !== 'madrid-ring' && s !== 'valencia-ring' && s !== 'benidorm-clay'
   && s !== 'seville-04' && s !== 'seville-11'), 'oasis-arena', 'steppe-indoor',
   'neva-indoor', 'milan-indoor', 'lake-indoor',
-  'marseille-indoor', 'metz-indoor', 'cologne-indoor', 'nis-indoor',
+  'marseille-indoor', 'metz-indoor', 'cologne-indoor', 'nis-indoor', 'trier-indoor',
   'riverbank-arena', 'adelaide-hard', 'sydney-open', 'nordic-indoor', 'nordic-charcoal', 'bluff-indoor'] as const;
 it.each(nativeDecks)('%s keeps the audience and seat shells on the same decks', style => {
   const root = new THREE.Group();

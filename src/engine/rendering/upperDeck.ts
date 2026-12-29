@@ -19,13 +19,14 @@ export type Band = (trim: VenueTrim, depth: number, y: number, w: number, h: num
 
 type SingleTier = 'adelaide-hard' | 'buenos-aires-clay' | 'estoril-clay'
   | 'oasis-arena' | 'riverbank-arena' | 'steppe-indoor' | 'nordic-indoor' | 'nordic-charcoal'
-  | 'nis-indoor'
+  | 'nis-indoor' | 'trier-indoor'
   | 'marseille-indoor' | 'metz-indoor' | 'cologne-indoor'
   | 'bluff-indoor' | 'bavarian-clay' | 'adriatic-clay' | 'hill-clay' | 'riviera-clay'
   | 'lake-indoor' | 'lake-clay' | 'neva-indoor' | 'milan-indoor';
 export function usesLowerDeck(style?: ArenaStyle): style is StandStyle | SingleTier | RingStyle {
   return style === 'adelaide-hard' || style === 'buenos-aires-clay' || style === 'estoril-clay'
-    || style === 'oasis-arena' || style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'nis-indoor'
+    || style === 'oasis-arena' || style === 'riverbank-arena' || style === 'steppe-indoor'
+    || style === 'nis-indoor' || style === 'trier-indoor'
     || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
     || style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
     || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor' || style === 'milan-indoor'

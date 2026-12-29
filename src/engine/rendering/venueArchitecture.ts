@@ -28,6 +28,7 @@ import { marseilleRoof, metzRoof } from './frenchHalls';
 import { cologneRoof } from './cologneHall';
 import { sofiaRoof, malagaRoof } from './internationalHalls';
 import { belgradeRoof, nisRoof } from './serbianArenas';
+import { trierRoof } from './trierArena';
 import { glasgowRoof, birminghamRoof } from './teamHalls';
 import { plazaRoof } from './iberianRings';
 import { benidormRoof } from './benidormClay';
@@ -87,7 +88,7 @@ const circuitRig = {
   'hill-clay': hillRoof, 'riviera-clay': rivieraMasts, 'antwerp-indoor': antwerpRoof,
   'marseille-indoor': marseilleRoof, 'metz-indoor': metzRoof, 'cologne-indoor': cologneRoof,
   'sofia-indoor': sofiaRoof, 'malaga-indoor': malagaRoof,
-  'belgrade-indoor': belgradeRoof, 'nis-indoor': nisRoof,
+  'belgrade-indoor': belgradeRoof, 'nis-indoor': nisRoof, 'trier-indoor': trierRoof,
   'glasgow-indoor': glasgowRoof, 'birmingham-indoor': birminghamRoof,
   'madrid-ring': plazaRoof('madrid-ring'), 'valencia-ring': plazaRoof('valencia-ring'), 'benidorm-clay': benidormRoof,
   'seville-04': sevilleRig('seville-04'), 'seville-11': sevilleRig('seville-11'),
@@ -136,7 +137,7 @@ export function detailArchitecture(
     canopy.material.color.setScalar(2.45);
   }
   if (canopy && (style === 'nordic-indoor' || style === 'nordic-charcoal' || style === 'bluff-indoor'
-    || style === 'nis-indoor' || style === 'glasgow-indoor'
+    || style === 'nis-indoor' || style === 'trier-indoor' || style === 'glasgow-indoor'
     || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
     || style === 'lake-indoor' || style === 'lake-clay' || style === 'neva-indoor' || style === 'antwerp-indoor')
     && canopy.material instanceof THREE.MeshStandardMaterial) {

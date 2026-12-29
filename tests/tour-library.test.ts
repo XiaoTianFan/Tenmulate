@@ -504,6 +504,10 @@ describe('Chart-based court',()=>{
     expect(venue(2017,'Davis Cup WG R1: RUS vs SRB')).toBe('nis-indoor');
     expect(venue(2016,'Davis Cup WG SF: GBR vs ARG')).toBe('glasgow-indoor');
     expect(venue(2009,'Davis Cup WG R1: USA vs SUI')).toBe('birmingham-indoor');
+    expect(venue(2023,'Davis Cup QLS R1 GER vs SUI')).toBe('trier-indoor');
+    expect(venue(2023,'Davis Cup QLS R1: SUI vs GER')).toBe('trier-indoor');
+    expect(venue(2023,'Davis Cup QLS R1 GER vs AUT')).not.toBe('trier-indoor');
+    expect(venue(2024,'Davis Cup QLS R1 GER vs SUI')).not.toBe('trier-indoor');
     expect(venue(2016,'Buenos Aires')).toBe('buenos-aires-clay');
     expect(venue(2012,'Estoril')).toBe('estoril-clay');
     expect(venue(2008,'Los Angeles')).toBe('los-angeles-hard');
