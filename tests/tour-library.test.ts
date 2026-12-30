@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
 import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
-import { compare, situation, withChoice } from '../src/match-replay/library/choices';
+import { compare, refinements, situation, withChoice } from '../src/match-replay/library/choices';
 import { pointList, summarize } from '../src/match-replay/library/tactics';
 import { browseTarget, pointId, groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
@@ -100,6 +100,21 @@ it('distinguishes an unknown ending from a miss and a direct winner',()=>{
   expect(studyFile(c,match).statistics[1].finishes.unresolved).toBe(1);
   expect(()=>validateIndex({...c,matches:[{...m,challenges:[1]}]})).toThrow();
   expect(()=>validateGames(m,[[2,0,0,0,0,[[0,1,'0-15',1,'6b']]]])).toThrow();
+});
+it('keeps disputed ace calls independent of the shot record and omits unknowns',()=>{
+  const m:Match={...sample,slam:'2024-wimbledon-1701',aceLog:{credited:[2,4],excluded:[5,6]}};
+  const c={...catalog,matches:[m]}, match={i:0,m,games};
+  expect(validateIndex(c)).toBe(c);
+  expect(validateGames(m,games)).toBe(games);
+  for(const [aceCredit,ns] of Object.entries({reported:[2,4],both:[],dispute:[1,2,4],checked:[1,2,3,4]}))
+    expect(search(c,[match],{aceCredit}).map(r=>r.p.n)).toEqual(ns);
+  expect(search(c,[match],{outcome:'ace'}).map(r=>r.p.n)).toEqual([1]);
+  expect(search(c,[chart],{aceCredit:'dispute'})).toEqual([]);
+  expect(studyFile(c,match).points.map(p=>p.service.eventAce)).toEqual([false,true,false,true,null,null]);
+  expect(studyFile(c,match).points[1].hits).toHaveLength(3);
+  expect(()=>validateGames({...m,aceLog:{credited:[3],excluded:[5]}},games)).toThrow();
+  for(const credited of [[0],[5],[1,1],[7]])
+    expect(()=>validateIndex({...c,matches:[{...m,aceLog:{credited,excluded:[5]}}]})).toThrow();
 });
 it('binds the net role and named player, excluding gaps and unreported points',()=>{
   const m:Match={...sample,netRecords:4,slam:'2024-wimbledon-1701'};
@@ -450,6 +465,31 @@ describe('Compare choices before the ball is struck',()=>{
     expect(broad).toEqual({players:'a-b',actor:'a-b',prior:'b',incomingTarget:'2',phase:'3',coverage:'charts'});
     expect(filterMatches({...catalog,matches:[sample,{...sample,excerpt:true}]},broad)).toEqual([0]);
   });
+  it('offers only pre-shot conditions and preserves the same choices when replayed',()=>{
+    const p=rows[1], third=refinements(p,2);
+    expect(third).toEqual({surface:{surface:'Clay'},pressure:{pressure:'normal'},
+      setup:{setup:'serve',setupTarget:'6'},depth:{depth:'8'}});
+    expect(refinements(rows[0],0)).not.toHaveProperty('speed');
+    expect(refinements({...p,row:[0,0,'0-0',1,'6bn#',172]},1).speed).toEqual({minSpeed:'162',maxSpeed:'182'});
+    const q={...situation(catalog,p,2,'tour'),...third.setup,...third.depth};
+    expect(search(catalog,[chart],q)).toMatchObject([{hits:[2],includeSetup:true}]);
+    expect(search(catalog,[chart],{...q,setupTarget:'5'})).toEqual([]);
+    expect(search(catalog,[chart],{...q,shotRole:'receiver'})).toEqual([]);
+    expect(search(catalog,[chart],{...q,shotRole:'server'})).toHaveLength(1);
+    expect(search(catalog,[chart],{phase:'1',setup:'serve'})).toEqual([]);
+    expect(refinements(rows[2],3).setup).toEqual({setup:'f',setupTarget:'2'});
+    expect(refinements(rows[2],4).role).toEqual({shotRole:'server'});
+    expect(refinements(rows[2],5).role).toEqual({shotRole:'receiver'});
+    const g:Game=[1,0,0,0,0,[[0,0,'0-0',1,'6bf*',0,[0,400,'frames'],null,null,
+      [0,100,[5,26,67],[18,50,null],0],null,null,null,[[0,null,-4,11,7],[-9,28,5,-20,6],null]]]];
+    const timed={...chart,m:{...sample,videoFps:[25,1] as [number,number],frames:1,filmBounces:2,stances:2},games:[g]};
+    const x=Array.from(points(timed))[0];
+    const {incoming,stance,bounce}=refinements(x,1);
+    expect(incoming).toEqual({arriveMin:'690',arriveMax:'990'});
+    expect(stance).toEqual({stanceLane:'1',stanceDepth:'back'});
+    expect(bounce).toEqual({filmIn:'1',filmInDepth:'short'});
+    expect(search(catalog,[timed],{...situation(catalog,x,1,'tour'),...stance,...incoming,...bounce})).toMatchObject([{hits:[1]}]);
+  });
   it('counts repeat choices as separate shots, counts point wins once, and reopens exact groups',()=>{
     const replay:Chart={...chart,games:[[1,0,0,0,1,[
       [0,0,'0-0',1,'6b2f1b2f1b2f1b2f*'],[0,1,'15-0',1,'5b2f1b2f1n@'],
@@ -713,6 +753,28 @@ describe('Chart selection',()=>{
   });
 });
 describe('Chart-based court',()=>{
+  it('models unspecified errors without counting an inferred landing in search',()=>{
+    const data:Chart={...chart,games:[[1,0,0,0,1,[
+      [0,1,'0-0',2,'4e'],[0,0,'0-15',1,'5f#'],[0,0,'15-15',1,'6b1!@'],
+      [0,0,'30-15',1,'4b2f1n*'],[0,1,'40-15',2,'6g'],[0,0,'40-30',1,'4b3d!@'],
+    ]]]};
+    const samples=Array.from(points(data));
+    const last=(i:number,near=0)=>sequence(samples[i],near).segments.at(-1)!;
+    for (const near of [0,1]) {
+      for (const i of [0,1,2]) {
+        const s=last(i,near);
+        expect(s.modelledMiss).toBe(true);
+        expect(Math.abs(s.dest.z)).toBeGreaterThan(i?11.885:6.4);
+      }
+      expect(last(3,near).bounce).not.toBeNull();
+      expect(Math.abs(last(4,near).dest.z)).toBeLessThan(6.4);
+    }
+    expect(samples.map(p=>strokes(p).at(-1)!.miss)).toEqual(['e','e','!','','g','d']);
+    for (const [miss,n] of Object.entries({e:2,'!':1,d:1,n:0,g:1}))
+      expect(search(catalog,[data],{miss})).toHaveLength(n);
+    expect(search(catalog,[data],{ending:'miss'})).toHaveLength(5);
+    expect(studyFile(catalog,data).points[1].hits.at(-1)?.error).toBe('e');
+  });
   it('does not create a bounce before a volley, and holds the ball after hitting the net',()=>{
     expect(sequence(rows[3],0).segments[1].bounce).toBeNull();
     const arc=sequence(rows[2],0);

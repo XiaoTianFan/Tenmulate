@@ -127,8 +127,9 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
   const maskRadar=hidden&&decision===0;
   const timeline=useMemo(()=>model(p,near,seq,maskRadar),[p,near,seq,maskRadar]);
   const hold=useRef(0);
-  const playFrom=shots ? found.leadIn && anchor>0
-    ? Math.max(0,seq.segments[anchor-1].start-.12)
+  const earlier=found.includeSetup?2:found.leadIn?1:0;
+  const playFrom=shots ? earlier && anchor>=earlier
+    ? Math.max(0,seq.segments[anchor-earlier].start-.12)
     : Math.max(0,seq.segments[anchor].start-.72) : 0;
   // Include the reply. The scrubber and stroke cards always retain the entire point.
   const playTo=shots?(seq.segments[anchor+(found.followUp?3:2)]?.start??seq.duration):seq.duration;
@@ -139,6 +140,7 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
   jumpNext.current=nextMatch;
   const pivot=seq.segments[decision];
   const freeze=Math.max(0,pivot.start-.10);
+  const predictFrom=shots && earlier ? Math.min(playFrom,Math.max(0,freeze-1.55)) : Math.max(0,freeze-1.55);
   const waiting=hidden && time>=freeze-.005;
   const visibleEnd=hidden?Math.max(freeze,.005):seq.duration;
   const lastCard=hidden?decision:p.length-1;
@@ -159,9 +161,9 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
   useLayoutEffect(()=>{
     const s=seq.segments[hit] ?? seq.segments[0];
     reveal(false); choose('');
-    move(blind?Math.max(0,freeze-1.55):shots&&lead?playFrom:s.start+(lead&&hit ? -.72 : play ? 0 : Math.min(.19,s.duration*.27)));
+    move(blind?predictFrom:shots&&lead?playFrom:s.start+(lead&&hit ? -.72 : play ? 0 : Math.min(.19,s.duration*.27)));
     run(blind?!!freeze:play);
-  },[p,nonce,hit,play,lead,move,blind,freeze,playFrom,shots]);
+  },[p,nonce,hit,play,lead,move,blind,freeze,predictFrom,playFrom,shots]);
   useEffect(()=>{if(paused)run(false);},[paused]);
   useLayoutEffect(()=>{camera.current=homeOrbit;},[venue]);
   useLayoutEffect(()=>{
@@ -198,7 +200,7 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
         }
         if (before) { returnToResult(true); return; }
         if (mode==='one') {
-          if(blind){reveal(false);choose('');move(Math.max(0,freeze-1.55));}
+          if(blind){reveal(false);choose('');move(predictFrom);}
           else move(playFrom);
         }
         else if (mode==='queue' && following) { advance(following,true); return; }
@@ -212,7 +214,7 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
     const pause=()=>{if(document.hidden)run(false);};
     document.addEventListener('visibilitychange',pause);
     return ()=>{cancelAnimationFrame(request.current);document.removeEventListener('visibilitychange',pause);};
-  },[running,paused,ready,mode,playTo,playFrom,advance,following,rate,move,hidden,freeze,blind,before,returnToResult]);
+  },[running,paused,ready,mode,playTo,playFrom,advance,following,rate,move,hidden,freeze,predictFrom,blind,before,returnToResult]);
   useEffect(()=>{
     function key(e:KeyboardEvent) {
       if (document.querySelector('dialog[open]')||e.altKey||e.metaKey||e.ctrlKey||
@@ -254,7 +256,7 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
         <span>{before?say('Back to','返回')+' #'+selected.p.n:say('Play','连看')+' #'+context.previous.n+' → #'+selected.p.n}</span>
         <b>{shortName(c.players[context.subject])} · {label(afterPoints,after)}</b>
       </button>}
-      <button className="tour-badge" onClick={action(sources)}><Route size={18}/>{p.row[14]?say('Manual record','人工标注'):p.row[10]?say('Tracked marks','含追踪坐标'):p.row[13]?say('Film estimates','录像估算'):p.row[9]?say('Frame timing','按录像计时'):evidence(p)==='counted'?say('Count-based model','按拍数模拟'):say('Modelled flight','模拟球路')}</button>
+      <button className="tour-badge" onClick={action(sources)}><Route size={18}/>{!hidden&&seq.segments[active]?.modelledMiss?say('Modelled miss','失误落点模拟'):p.row[14]?say('Manual record','人工标注'):p.row[10]?say('Tracked marks','含追踪坐标'):p.row[13]?say('Film estimates','录像估算'):p.row[9]?say('Frame timing','按录像计时'):evidence(p)==='counted'?say('Count-based model','按拍数模拟'):say('Modelled flight','模拟球路')}</button>
       {plan&&!hidden&&<Overhead seq={seq} active={active} p={p}/>}
       {guide && !hidden && <ShotFacts p={p} i={active}/>}
       {waiting && ready==='ready' && <div className="tour-predict">

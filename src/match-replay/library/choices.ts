@@ -1,6 +1,7 @@
 import type { Catalog, Chart } from './catalog';
 import { slug, strokes, type Point } from './chart';
 import { search, type Filter } from './search';
+import { depthOf, elapsed, filmLane, shotLane, stanceBand } from './measure';
 
 export type Scope = 'match' | 'pair' | 'tour';
 
@@ -21,6 +22,38 @@ export function situation(c:Catalog, p:Point, i:number, scope:Scope) {
   if (prev && prev.kind!=='q') q.prior=prev.kind;
   if (prev?.target) q.incomingTarget=prev.target;
   return q;
+}
+
+/** Optional constraints use only facts available by the current contact.
+ * In particular a serve's own radar speed is only known to the returner. */
+export function refinements(p:Point,i:number) {
+  const {m}=p.chart, ss=strokes(p), previous=ss[i-2], film=p.row[13], mark=p.row[10]?.[i];
+  const incoming=film?.[i-1], stance=film?.[i];
+  const ms=i>0 ? elapsed(p,i-1)?.toReply : undefined;
+  const speed=p.row[5], across=(v:number,tolerance:number,max:number)=>
+    [String(Math.max(1,v-tolerance)),String(Math.min(max,v+tolerance))];
+  const options:Record<string,Filter>={};
+  options.surface={surface:m.surface};
+  // Later shots mix service and return points; compare the same role explicitly.
+  if(i>=4) options.role={shotRole:i%2?'receiver':'server'};
+  if(p.pressure!=='unknown')options.pressure={pressure:p.pressure};
+  if(i===1 && speed) {
+    const [minSpeed,maxSpeed]=across(speed,10,300);
+    options.speed={minSpeed,maxSpeed};
+  }
+  if(previous && previous.kind!=='q' && previous.target && previous.target!=='0')
+    options.setup={setup:previous.kind,setupTarget:previous.target};
+  if(i===2 && ss[1].depth)options.depth={depth:ss[1].depth};
+  if(ms!=null && ms>0 && ms<=6) {
+    const [arriveMin,arriveMax]=across(Math.round(ms*1000),150,6000);
+    options.incoming={arriveMin,arriveMax};
+  }
+  if(mark)options.contact={fromZone:shotLane(mark,i,false)};
+  if(incoming?.[2]!=null && incoming[3]!=null)
+    options.bounce={filmIn:filmLane(incoming[2],i),filmInDepth:depthOf(incoming[3]/2)};
+  if(stance?.[0]!=null)
+    options.stance={stanceLane:filmLane(stance[0],i),...(stance[1]!=null?{stanceDepth:stanceBand(stance[1])}:{})};
+  return options;
 }
 
 type Option = {kind:string;target:string;count:number;won:number;points:number;last:number};

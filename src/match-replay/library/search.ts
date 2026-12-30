@@ -1,7 +1,7 @@
 import { adjacent, matchContext, type PointContext } from './betweenPoints';
 import { clearance, depthOf, elapsed, filmLane, shotLane, stanceBand } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
-import { speedGroup, evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
+import { aceCredit, speedGroup, evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
 /** A highlight reel can have a clock on every listed point and still be a sample. */
 export const allPoints = (m: Match) => !m.sparse && !m.excerpt && m.points > 0 && m.ready + Object.keys(m.awards ?? {}).length === m.points;
@@ -9,9 +9,9 @@ export const allTimed = (m: Match) => allPoints(m) && m.frames === m.ready;
 
 export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
-  'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','speedFrom','minSpeed','maxSpeed','min','max','outcome','miss',
+  'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','aceCredit','speedFrom','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','filmIn','filmInDepth','stanceLane','stanceDepth','filmOut','filmOutDepth','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
-  'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue','evidence',
+  'minTempo','maxTempo','setup','setupTarget','shotRole','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue','evidence',
 ] as const;
 export type Key = typeof filterKeys[number];
 export type Filter = Partial<Record<Key, string>>;
@@ -80,6 +80,7 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if (q.annotated && !(q.annotated==='interval'?m.intervals:m.manual)) return [];
     if (needsStance(q) && !m.stances) return [];
     if (needsFilmBounce(q) && !m.filmBounces) return [];
+    if (q.aceCredit && !m.aceLog) return [];
     if ((q.cue === 'yes' && !m.cues) || (q.minSpeed || q.maxSpeed || q.speedFrom) && !m.speeds) return [];
     if ((q.width || q.serveDepth) && !m.placement || q.trackedReturn && !m.returnDepth) return [];
     if ((q.atNet || q.netPlayer) && !m.netRecords) return [];
@@ -152,6 +153,8 @@ export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p
   return (!actors.length || actors.includes(s.actor)) && kind(s, q.shot) && any(q.target,s.target||'unknown')
     && (!q.position || (q.position === 'approach' ? s.approach : q.position === 'net' ? s.net : !s.net && s.i !== 0))
     && (!q.phase || (q.phase === 'last' ? s.i === ss.length - 1 : q.phase === 'rally' ? s.i >= 2 : q.phase === 'later' ? s.i >= 4 : s.i + 1 === Number(q.phase)))
+    && any(q.shotRole,s.i%2?'receiver':'server')
+    && kind(ss[s.i-2],q.setup) && any(q.setupTarget,ss[s.i-2]?.target??'')
     && kind(ss[s.i-1],q.prior) && kind(ss[s.i+1],q.reply) && kind(ss[s.i+2],q.follow)
     && any(q.incomingTarget,ss[s.i-1]?.target??'') && any(q.replyTarget,ss[s.i+1]?.target??'')
     && any(q.followTarget,ss[s.i+2]?.target??'')
@@ -161,9 +164,9 @@ export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p
     && (!q.ending || !!p && (q.ending==='win' ? p.winner===s.actor : q.ending==='lose' ? p.winner!==s.actor :
         q.ending==='finish' ? p.end!=='challenge' && p.end!=='unresolved' && p.winner===s.actor && s.i===ss.length-1 :
         q.ending==='force' ? s.i===ss.length-2 && p.winner===s.actor && p.end==='forced' :
-        q.ending==='miss' && s.i===ss.length-1 && p.winner!==s.actor));
+        q.ending==='miss' && !!s.miss));
 }
-export const usesStroke = (q: Filter) => !!(q.incomingTarget || q.replyTarget || q.followTarget || q.arriveMin || q.arriveMax || needsStance(q) || needsFilmBounce(q) || q.annotated || q.actor || q.shot || q.target || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
+export const usesStroke = (q: Filter) => !!(q.shotRole || q.setup || q.setupTarget || q.incomingTarget || q.replyTarget || q.followTarget || q.arriveMin || q.arriveMax || needsStance(q) || needsFilmBounce(q) || q.annotated || q.actor || q.shot || q.target || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
   q.minNet || q.maxNet || q.minHeight || q.maxHeight || q.fromZone || q.toZone || q.landing || q.line || q.minTempo || q.maxTempo);
 // A named player and a role must refer to the same net credit.
 function netMatch(p:Point,role:string|undefined,players:number[]) {
@@ -191,7 +194,7 @@ export function distance(p: Point, role: string = 'total') {
   const first = role === 'server' ? !p.row[0] : role === 'receiver' ? !!p.row[0] : role === 'winner' ? !p.row[1] : !!p.row[1];
   return first ? a : b;
 }
-export type Found = { p: Point; context?: PointContext; hits?: number[]; alternate?: boolean; leadIn?: boolean; followUp?: boolean };
+export type Found = { p: Point; context?: PointContext; hits?: number[]; alternate?: boolean; leadIn?: boolean; includeSetup?: boolean; followUp?: boolean };
 export type Pairing = { kind:string; target:string; reply:string };
 // A blank direction is itself a category, never a wildcard. Preserve terminal
 // strokes separately from unknown replies (q) and from other shot families.
@@ -278,6 +281,11 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
       }
       if (!any(q.serve,row[4][0]) || (q.fault && !row[7]?.includes(q.fault))) continue;
       if ((q.minSpeed || q.maxSpeed) && (!row[5] || row[5] < low || row[5] > high)) continue;
+      if (q.aceCredit) {
+        const credited=aceCredit(p), charted=p.end==='ace';
+        if (credited==null || !(q.aceCredit==='reported' ? credited : q.aceCredit==='both' ?
+          credited && charted : q.aceCredit==='dispute' ? credited!==charted : q.aceCredit==='checked')) continue;
+      }
       if (q.speedFrom && speedGroup(p)!==q.speedFrom) continue;
       const feed = row[8];
       if (!any(q.width,feed?.[0] ?? '') || !any(q.serveDepth,feed?.[1] ?? '') || !any(q.trackedReturn,feed?.[2] ?? '')) continue;
@@ -317,7 +325,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         else if (q.fourth) hits=[3];
         else if (q.third) hits=[2];
         else if (q.return || q.depth || q.trackedReturn) hits=length>1?[1]:undefined;
-        else if (q.serve || q.attempt || q.fault || q.speedFrom || q.minSpeed || q.maxSpeed || q.spin ||
+        else if (q.aceCredit || q.serve || q.attempt || q.fault || q.speedFrom || q.minSpeed || q.maxSpeed || q.spin ||
           q.minSpin || q.maxSpin || q.width || q.serveDepth) hits=[0];
       }
       if (drill) {
@@ -329,7 +337,8 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
       const item:Found={p,hits};
       if(context)item.context=context;
       if(alternate)item.alternate=true;
-      if(leadIn)item.leadIn=true;
+      if(q.setup||q.setupTarget||q.change)item.includeSetup=true;
+      else if(leadIn)item.leadIn=true;
       if(followUp)item.followUp=true;
       out.push(item);
     }

@@ -912,6 +912,15 @@ history list the winner first. Retirements count and walkovers are excluded.
   Use **Exclude count-based replays** to leave those points out.
   The source badge, point-list CSV and match JSON identify the basis of
   each replay. A recording link alone supplies no shot timing.
+- In **First four shots → Ace cross-check**, compare tournament log aces,
+  aces reported by both sources, or points with different calls. **Finish**
+  and the replay use the stroke chart. An event ace can have a charted
+  return attempt. Open **Sources & methods** to see both readings. An
+  unverified serve has a blank event field in CSV and null in JSON.
+- **Final miss** distinguishes shanks and unspecified misses from confirmed
+  long, wide and net errors. If the chart records an error without its location,
+  the **Modelled miss** badge identifies a visual estimate. It never counts
+  as a recorded out ball. A foot fault may still land in the service box.
 - Under **Match, game & score**, choose **Set or match point**. To review how
   a player defended a match point, choose **Match point saved** and set
   **Point won by** to that player. To see chances they failed to convert,
@@ -986,7 +995,15 @@ history list the winner first. Retirements count and walkovers are excluded.
   the share of distinct points won with that choice. Click a row to watch
   those plays from the hitter's end. A rare option may have few examples.
   For instance, on a second-serve return, look for different replies to
-  the same serve direction on the same side.
+  the same serve direction on the same side. Use the condition buttons to
+  narrow the comparison. Match the court surface across matches, the
+  scoreboard situation, the hitter's previous stroke and target, or the
+  same serving role during longer rallies. For returns you can restrict
+  serve speed to ±10 km/h. Incoming time uses ±150 ms. Contact lane,
+  incoming bounce and stance use available observations only. Selecting
+  these conditions limits the sample to points carrying those data.
+  **Shot sequence** also lets you set the hitter’s previous shot and
+  direction manually. Those clips begin two contacts before the decision.
 - Use **Court** to follow a fixed end, server, receiver or selected hitter.
   Drag and zoom **3D**, toggle the overhead map or choose a court until you
   restore **By event**. **Predict** pauses before a decision. Pick a lane

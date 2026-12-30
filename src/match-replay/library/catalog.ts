@@ -46,6 +46,8 @@ export type Match = {
   awards?: Record<number, 'point' | 'game'>;
   /** Winner known, play ends at the last supported contact. */
   unresolved?: number[];
+  /** Independently aligned tournament feed. Both lists use 1-based ordinals. */
+  aceLog?: { credited:number[]; excluded:number[] };
   netRecords?: number;
   /** Override tournament speed provenance for individual stadium radar readings. */
   radarMph?: Record<number, number>;
@@ -97,6 +99,13 @@ export function validateIndex(c: Catalog) {
     if (m.challenges !== undefined) check(Array.isArray(m.challenges) &&
       m.challenges.length>0 && m.challenges.length<=m.ready &&
       m.challenges.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.challenges![i-1])));
+    if (m.aceLog !== undefined) {
+      check(!!m.slam && !m.sparse && !!m.aceLog);
+      const { credited,excluded }=m.aceLog;
+      for(const list of [credited,excluded]) check(Array.isArray(list) && list.length<=m.points &&
+        list.every((n,i)=>count(n,m.points) && n>0 && (!i || n>list[i-1])));
+      check(excluded.length<m.points && new Set([...credited,...excluded]).size===credited.length+excluded.length);
+    }
     if (m.awards !== undefined) {
       check(!m.sparse && !!m.awards && typeof m.awards==='object' && !Array.isArray(m.awards));
       const entries=Object.entries(m.awards);
@@ -198,6 +207,10 @@ export function validateGames(m: Match, games: Game[]) {
       } else check(/^(\d+|AD)-(\d+|AD)$/.test(r[2]) && r[16]==null);
       check(typeof r[4] === 'string' && (!r[4] || /^[0456][0-9a-z@#*+;!^=-]{1,511}\??$/.test(r[4])));
       check(!r[5] || count(r[5], 300));
+      if (m.aceLog && !m.aceLog.excluded.includes(total+1)) {
+        check(r[4] && !m.challenges?.includes(total+1) && !m.unresolved?.includes(total+1));
+        if (m.aceLog.credited.includes(total+1)) check(r[0]===r[1]);
+      }
       const award=m.awards?.[total+1];
       if (award) {
         check(r[3]===0 && r[4]==='' && !r[5] && r.slice(6).every(v=>v==null));

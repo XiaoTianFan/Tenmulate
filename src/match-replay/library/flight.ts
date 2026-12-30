@@ -155,7 +155,7 @@ const side = (sign: number, s: Stroke, deuce: boolean) => {
 };
 export type Segment = {
   stroke: Stroke; start: number; duration: number; hit: V; dest: V; contact: V;
-  path: Float32Array; bounce: number | null; evaluate: (time: number) => V;
+  modelledMiss: boolean; path: Float32Array; bounce: number | null; evaluate: (time: number) => V;
 };
 
 /** Connect the available spatial or timing observations first. Use chart
@@ -188,9 +188,13 @@ export function sequence(p: Point, near: number) {
     const anchor=observed(p,s.i), timing=elapsed(p,s.i), manual=annotation(p,s.i);
     const point=anchor?.landing ?? fromFilm(p,s.i)?.bounce ?? manual?.bounce, opponent=recorded(s.i+1);
     const crossing=anchor?.crossing;
-    const net = !next && !point && (s.miss === 'n' || (crossing && crossing.margin < -.06 && p.end!=='winner'));
-    const long = !next && /[dx]/.test(s.miss);
-    const wide = !next && /[wx]/.test(s.miss);
+    // An unspecified miss still lost the point. In the absence of a mark
+    // use a clearly labelled miss beyond the line, never a guessed search tag.
+    // A foot fault can land in. A confirmed mark always takes precedence.
+    const modelledMiss = !point && (s.miss==='e' || s.miss==='!');
+    const net = !point && (s.miss==='n' || (modelledMiss && crossing && crossing.margin < -.06));
+    const long = (modelledMiss && !net) || /[dx]/.test(s.miss);
+    const wide = /[wx]/.test(s.miss);
     const blocked = !net && !point && timing?.toBounce==null &&
       (volley(next) || (opponent && Math.abs(opponent.z)<6.1 && !drop(s) && !next?.kind.match(/^[hi]$/)));
     let x = side(sign,s,deuce);
@@ -276,7 +280,7 @@ export function sequence(p: Point, near: number) {
       const v = evaluate((i <= 44 ? i/44*air : air+(i-44)/20*reach));
       path.set([v.x,v.y,v.z], i*3);
     }
-    segments.push({ stroke:s, start, duration, hit, dest, contact, path, bounce: blocked || net ? null : air, evaluate });
+    segments.push({ modelledMiss, stroke:s, start, duration, hit, dest, contact, path, bounce: blocked || net ? null : air, evaluate });
     hit = contact;
     start = elapsed(p,s.i+1)?.offset ?? start+duration;
   }

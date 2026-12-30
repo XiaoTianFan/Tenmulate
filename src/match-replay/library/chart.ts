@@ -66,6 +66,10 @@ export function* points(chart: Chart): Generator<Point> {
     }
   }
 }
+/** Missing feed or unmatched point is unknown, never a negative observation. */
+export function aceCredit({chart:{m},n}:Point):boolean|null {
+  return !m.aceLog || m.aceLog.excluded.includes(n) ? null : m.aceLog.credited.includes(n);
+}
 /** The event credits a player for a net point. It doesn't time the approach. */
 export function netPlayer(p: Point) {
   const credit=p.row[15];
@@ -117,16 +121,22 @@ export function opportunity(p: Point): Opportunity | undefined {
 export type Stroke = {
   actor: number; i: number; raw: string; kind: string; target: string; depth: string; approach: boolean; net: boolean; miss: string;
 };
+export const endsInError = (p:Point) =>
+  p.end==='double' || p.end==='error' || p.end==='unforced' || p.end==='forced';
 export function strokes(p: Point): Stroke[] {
   // Position and target refer to court zones. Only return depth is routinely charted.
   return (p.row[4].match(/(?:^[0456]|[fbsrvzopuylmhijktq])[^fbsrvzopuylmhijktq]*/g) ?? []).map((raw, i) => {
     const kind = i === 0 ? 'serve' : raw[0];
+    const actor=player(p.chart.m, (i + p.row[0]) % 2);
+    // A few source sequences mark a deflection even on a winning ball.
+    // Keep the original code, but assign miss tags only to actual errors.
+    const missed=i===p.length-1 && actor!==p.winner && endsInError(p);
     return {
-      i, raw, kind, actor: player(p.chart.m, (i + p.row[0]) % 2),
+      i, raw, kind, actor,
       target: raw.match(i ? /[123]/ : /[456]/)?.[0] ?? '',
       depth: i ? raw.match(/[789]/)?.[0] ?? '' : '',
       approach: raw.includes('+'), net: raw.includes('-') || (!raw.includes('=') && /^[vzophijk]$/.test(kind)),
-      miss: raw.match(/[nwxdge]/)?.[0] ?? '',
+      miss: missed ? raw.match(/[nwxdge]/)?.[0] ?? (raw.includes('!') ? '!' : 'e') : '',
     };
   });
 }
