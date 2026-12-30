@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, List, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { defaultEye } from '../camera';
 import { addZone } from './zones';
 import { AppHeader, type AppRoute } from '../../components/AppHeader';
 import { useLocale } from '../../i18n/locale';
@@ -45,6 +46,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   const [activeStroke,track]=useState(0);
   const [pivot,focus]=useState(0);
   const [panel,open]=useState<Panel>();
+  const [eye,tune]=useState(defaultEye);
   const [court,configure]=useState<CourtId|null>(null);
   const [expanded,expand]=useState(false);
   const [rate,setRate]=useState(1), [guide,showGuide]=useState(true), [plan,setPlan]=useState(false);
@@ -184,7 +186,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         }}
         exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} rivalries={()=>open('rivalries')} history={()=>open('history')} filters={()=>open('filters')} stats={statistics} source={()=>open('source')} hide={()=>show(false)}/>
       {p?<StudyPlayer c={c} blind={read}
-        transport={{rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}}
+        transport={{eye,rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}}
         previousMatch={atMatch>0 ? play=>adjacentMatch(-1,play) : undefined}
         nextMatch={atMatch>=0 && atMatch+1<indices.length ? play=>adjacentMatch(1,play) : undefined} practice={practice} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} after={q.after} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
         court={court} configure={()=>open('court')} showList={()=>show(true)} stats={statistics} map={()=>open('map')}
@@ -221,7 +223,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           zones={q.zone} zone={key=>{change({...q,zone:addZone(q.zone,key)},'shots');setView('hitter');}}
           route={route=>{change({...q,route},'shots');setView('hitter');}}
           watch={sequence=>{change({...q,sequence},'shots');setView('hitter');}} charts={()=>change({...q,coverage:'charts',match:undefined},pane)} example={(i,h)=>{close();setView('hitter');select(i,h,true,true);}}/>:
-        panel==='court' && p ?<CourtPanel p={p} context={!!q.after} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}
+        panel==='court' && p ?<CourtPanel eye={eye} tune={tune} p={p} context={!!q.after} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}
     </Overlay>}
     {toast&&<span role="status" className="tour-toast">{toast}</span>}
   </main>;

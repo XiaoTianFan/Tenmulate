@@ -1,3 +1,5 @@
+import { FirstPersonControls } from '../EditControls';
+import type { EyeSettings } from '../camera';
 import { readZone } from './zones';
 import { ZoneMap } from './ZoneMap';
 import { cellId, fromLabels, phases, routeKey, toLabels, type Board, type RoutePhase } from './routes';
@@ -161,11 +163,12 @@ export function History({c,pair,watch,close}:{c:Catalog; pair:Pair; watch:(id:nu
     </section>
   </div>;
 }
-export function CourtPanel({ p,c,view,setView,value,set,close,context }: { context?:boolean;p:Point;c:Catalog;view:string;setView:(v:string)=>void;
+export function CourtPanel({ p,c,view,setView,value,set,close,context,eye,tune }: {
+  eye:EyeSettings;tune:(camera:EyeSettings)=>void;context?:boolean;p:Point;c:Catalog;view:string;setView:(v:string)=>void;
   value: CourtId | null;set:(court:CourtId|null)=>void;close:()=>void }) {
   const suggested = suggestedCourt(p.chart.m);
   return <div className="tour-panel">
-    <Title title={say('Court','场馆')} close={close}/>
+    <Title title={say('Court and camera','场馆与镜头')} close={close}/>
     <section>
       <label className="tour-follow">{say('Follow across points','跨分跟随视角')}
         <select value={view} onChange={e=>setView(e.target.value)}>
@@ -178,6 +181,8 @@ export function CourtPanel({ p,c,view,setView,value,set,close,context }: { conte
           <option value="3d">3D</option>
         </select>
       </label>
+      {view!=='3d'&&<div className="tour-lens replay-tuning"><FirstPersonControls camera={eye} change={tune}/></div>}
+      <h3>{say('Court','场馆')}</h3>
       <div className="tour-courts">
       <button aria-pressed={!value} onClick={()=>{set(null);close();}}>{say('By event','跟随赛事')} · {t(courtLabel(suggested))}</button>
       {courtIds.map(v=><button aria-pressed={v===value} key={v} onClick={()=>{set(v);close();}}>{t(courtLabel(v))}</button>)}

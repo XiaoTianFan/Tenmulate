@@ -26,6 +26,40 @@ export const cutName = (mode: Edit['cut']) => t(cutLabel[mode]);
 export const filterName = (actor: Edit['actor'], stroke: Edit['stroke']) =>
   t(actorLabel[actor]) + ' · ' + t(strokeLabel[stroke]);
 
+export function FirstPersonControls({camera,change,expanded=false}:{
+  camera:EyeSettings; change:(v:EyeSettings)=>void; expanded?:boolean;
+}) {
+  const eye = (fields: Partial<EyeSettings>) => change({ ...camera, ...fields });
+  return <details open={expanded || undefined}>
+      <summary>{t('First-person camera')}</summary>
+      <div className="replay-export-fields">
+        <Scale name={t('Eye height')} low={1.1} high={2.3} step={.01} value={camera.height}
+          display={camera.height.toFixed(2) + ' m'} change={height => eye({ height })}/>
+        <Scale name={t('Setback')} low={0} high={2.5} step={.01} value={camera.setback}
+          display={camera.setback.toFixed(2) + ' m'} change={setback => eye({ setback })}/>
+        <Scale name={t('Field of view')} low={49} high={135} step={1} value={camera.fov || 49}
+          display={camera.fov ? camera.fov + '°' : t('Auto')} change={fov => eye({ fov: fov < 50 ? 0 : fov })}/>
+        <Scale name={t('Head tracking')} low={0} high={trackingMax} step={.01} value={camera.tracking}
+          display={Math.round(100 * camera.tracking) + '%'} change={tracking => eye({ tracking })}/>
+      </div>
+      <h4>{t('Attention')}</h4>
+      <div className="replay-export-fields replay-focus">
+        {attentionKeys.map((key, i) => <Scale key={key} name={[t('Ball'), t('Opponent'), t('Landing target')][i]}
+          low={0} high={2} step={.05} value={camera[key] ?? 1} display={Math.round(100 * (camera[key] ?? 1)) + '%'}
+          change={v => eye({ [key]: v })}/>)}
+      </div>
+      <h4>{t('Movement')}</h4>
+      <div className="replay-export-fields">
+        {movementKeys.map((key, i) => <Scale key={key} name={[t('Split step'), t('Footwork')][i]}
+          low={0} high={1} step={.05} value={camera[key] ?? defaultMovement[key]} display={Math.round(100 * (camera[key] ?? defaultMovement[key])) + '%'}
+          change={v => eye({ [key]: v })}/>)}
+      </div>
+      <button className="replay-reset" type="button" onClick={() => change(defaultEye)}>
+        <RotateCcw size={14}/>{t('Reset camera')}
+      </button>
+  </details>;
+}
+
 export function EditControls({ value, change, expanded = false, estimates, editor, orbit, changeOrbit, changeCamera }: {
   value: Tuning; change: (v: Tuning) => void; expanded?: boolean; estimates?: boolean;
   orbit?: Orbit; changeOrbit: (pose?: Orbit) => void; changeCamera: (court: boolean) => void; editor?: boolean;
@@ -33,7 +67,6 @@ export function EditControls({ value, change, expanded = false, estimates, edito
   const { edit, camera } = value;
   const court = !!orbit;
   const set = (fields: Partial<Edit>) => change({ ...value, edit: { ...edit, ...fields } });
-  const eye = (fields: Partial<EyeSettings>) => change({ ...value, camera: { ...camera, ...fields } });
   return <div className="replay-tuning">
     <div className={'replay-segments' + (editor ? ' replay-four' : '')} role="group" aria-label={t('Cut')}>
       {cuts.filter(cut => editor || cut !== 'editor').map(cut => <button key={cut} aria-pressed={edit.cut === cut}
@@ -101,34 +134,7 @@ export function EditControls({ value, change, expanded = false, estimates, edito
         <RotateCcw size={14}/>{t('Reset view')}
       </button>
     </details> :
-    <details open={expanded || undefined}>
-      <summary>{t('First-person camera')}</summary>
-      <div className="replay-export-fields">
-        <Scale name={t('Eye height')} low={1.1} high={2.3} step={.01} value={camera.height}
-          display={camera.height.toFixed(2) + ' m'} change={height => eye({ height })}/>
-        <Scale name={t('Setback')} low={0} high={2.5} step={.01} value={camera.setback}
-          display={camera.setback.toFixed(2) + ' m'} change={setback => eye({ setback })}/>
-        <Scale name={t('Field of view')} low={49} high={135} step={1} value={camera.fov || 49}
-          display={camera.fov ? camera.fov + '°' : t('Auto')} change={fov => eye({ fov: fov < 50 ? 0 : fov })}/>
-        <Scale name={t('Head tracking')} low={0} high={trackingMax} step={.01} value={camera.tracking}
-          display={Math.round(100 * camera.tracking) + '%'} change={tracking => eye({ tracking })}/>
-      </div>
-      <h4>{t('Attention')}</h4>
-      <div className="replay-export-fields replay-focus">
-        {attentionKeys.map((key, i) => <Scale key={key} name={[t('Ball'), t('Opponent'), t('Landing target')][i]}
-          low={0} high={2} step={.05} value={camera[key] ?? 1} display={Math.round(100 * (camera[key] ?? 1)) + '%'}
-          change={v => eye({ [key]: v })}/>)}
-      </div>
-      <h4>{t('Movement')}</h4>
-      <div className="replay-export-fields">
-        {movementKeys.map((key, i) => <Scale key={key} name={[t('Split step'), t('Footwork')][i]}
-          low={0} high={1} step={.05} value={camera[key] ?? defaultMovement[key]} display={Math.round(100 * (camera[key] ?? defaultMovement[key])) + '%'}
-          change={v => eye({ [key]: v })}/>)}
-      </div>
-      <button className="replay-reset" type="button" onClick={() => change({ ...value, camera: defaultEye })}>
-        <RotateCcw size={14}/>{t('Reset camera')}
-      </button>
-    </details>}
+    <FirstPersonControls camera={camera} expanded={expanded} change={camera=>change({ ...value,camera })}/>}
     <button type="button" className="replay-reset" onClick={() => { changeOrbit(); change(defaults); }}>
       <RotateCcw size={14}/>{t('Reset camera and cuts')}
     </button>

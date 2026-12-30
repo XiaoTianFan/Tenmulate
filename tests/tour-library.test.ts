@@ -12,6 +12,9 @@ import { model, sequence, suggestedCourt } from '../src/match-replay/library/fli
 import { rivalryIndex, rivalryQuery } from '../src/match-replay/library/rivalries';
 import { studyFile } from '../src/match-replay/library/studyFile';
 
+import { defaultEye } from '../src/match-replay/camera';
+import { homeOrbit } from '../src/match-replay/orbit';
+
 const sample: Match = {
   key:'20000101-M-Example-F-A_B-C_D', a:0,b:1, event:'Example', surface:'Clay', round:'F', winner:1, by:'Fixture', result:'RET',
   part:0, games:2, ready:5, points:6, shots:16, speeds:1, cues:2,
@@ -833,6 +836,39 @@ describe('Chart-based court',()=>{
     const stop=model(rows[2],0,arc).frameAt(arc.duration*1000,1.7,true);
     expect(stop.ball?.z).toBeLessThan(0);
     expect(stop.motion).toBeNull();
+  });
+  it('uses the shared POV controls without changing the path, the map or 3D',()=>{
+    const p=rows[2], near=p.server, seq=sequence(p,near);
+    const shared=model(p,near,seq), fixed=model(p,near,seq,false,{
+      ...defaultEye,fov:71,tracking:0,height:1.8,footwork:0,splitStep:0,
+    });
+    const t=seq.segments[1].start*1000+134;
+    expect(fixed.frameAt(t,1.6,false).camera).toMatchObject({fov:71,eyeHeight:1.8});
+    const still=fixed.frameAt(t,1.6,true), moving=shared.frameAt(t,1.6,true);
+    expect(still.ball).toEqual(moving.ball);
+    expect(still.mark).toEqual(moving.mark);
+    expect(still.camera).not.toEqual(moving.camera);
+    expect(shared.frameAt(t,1.6,true,homeOrbit)).toEqual(fixed.frameAt(t,1.6,true,homeOrbit));
+    const flat=model(p,near,seq,false,{...defaultEye,splitStep:0,footwork:0});
+    const split=model(p,near,seq,false,{...defaultEye,splitStep:1,footwork:0});
+    expect(Math.abs(split.frameAt(t,1.6,false).camera.eyeHeight-flat.frameAt(t,1.6,false).camera.eyeHeight)).toBeGreaterThan(.01);
+  });
+  it('never pre-turns or zooms for a hidden destination, even when predicting a serve',()=>{
+    const p=rows[1];
+    for(const i of [0,1]){
+      const original=sequence(p,i), altered=sequence(p,i);
+      const cut=original.segments[i].start;
+      const s=altered.segments[i];
+      s.dest={x:-5,y:0,z:8};
+      s.evaluate=()=>({x:-6,y:5,z:5});
+      if(altered.segments[i+1])altered.segments[i+1].hit={x:6,y:2,z:4};
+      const eye={...defaultEye,targetFocus:2,opponentFocus:0};
+      for(const t of [Math.max(0,cut-.1),Math.max(0,cut-.22)]){
+        const at=(seq:typeof original,hold?:number)=>model(p,i,seq,true,eye,hold).frameAt(t*1000,1.32,false).camera;
+        expect(at(original,i)).toEqual(at(altered,i));
+        expect(at(original)).not.toEqual(at(altered));
+      }
+    }
   });
   it('mirrors every segment, connects contacts and keeps the camera deterministic on seeks',()=>{
     for(const p of rows.filter(r=>r.length)){

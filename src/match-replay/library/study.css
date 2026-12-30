@@ -402,6 +402,14 @@
 
 .tour-follow { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding-bottom: 18px; }
 .tour-follow select { width: 57%; }
+.tour-lens.replay-tuning details { border-bottom: 0; }
+.tour-lens .replay-reset { margin-top: 10px; }
+.tour-lens + h3 { margin-top: 0; }
+.tour-lens input[type="range"] { padding: 0; min-height: 26px; }
+@media (max-width: 480px) {
+  .tour-lens.replay-tuning .replay-export-fields { gap: 10px 12px; }
+  .tour-lens.replay-tuning .replay-export-fields label.replay-scale { grid-template-columns: minmax(0, 1fr); }
+}
 .tour .tour-stage .tour-predict {
   position: absolute; bottom: var(--edge); left:var(--edge); max-width:calc(100% - 2 * var(--edge));
 }
