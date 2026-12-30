@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Check, ChevronDown, RotateCcw, X } from 'lucide-react';
 import type { Catalog } from './catalog';
 import { shortName, slug } from './chart';
-import { pressureNames, afterPoints, routeLabel, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, stanceBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
+import { removeZone } from './zones';
+import { zoneLabel, pressureNames, afterPoints, routeLabel, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, stanceBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
 import { pattern, patterns, type Key, type Filter } from './search';
 
 type Option = [string,string];
@@ -42,6 +43,7 @@ export function FiltersPanel({ c, q, apply, close }: {
   const set = (key: Key,v: string) => update(d => {
     const next = {...d,[key]: v || undefined};
     if (['players','opponents','surface','event','year','round','champion','source','coverage'].includes(key)) next.match = undefined;
+    if(key==='players'||key==='opponents') { delete next.zone; delete next.route; delete next.sequence; }
     if (key==='atNet' && v==='none') delete next.netPlayer;
     if (key==='after' && !v) { delete next.afterPlayer; delete next.response; }
     return next;
@@ -64,6 +66,8 @@ export function FiltersPanel({ c, q, apply, close }: {
   return <form className="tour-filters" onSubmit={e => { e.preventDefault(); if(!invalid) apply(draft); }}>
     <header><h2>{say('Filters','筛选')}</h2><button type="button" onClick={close} aria-label={say('Close','关闭')}><X/></button></header>
     <section>
+      {draft.zone?.split('~').map((key,i)=><button key={i} type="button" className="tour-limit"
+        onClick={()=>set('zone',removeZone(draft.zone!,key)??'')}>{zoneLabel(c,key)} <X size={16}/></button>)}
       {draft.route && <button type="button" className="tour-limit" onClick={()=>set('route','')}>
         {routeLabel(c,draft.route)} <X size={16}/></button>}
       {draft.sequence && <button type="button" className="tour-limit" onClick={()=>set('sequence','')}>

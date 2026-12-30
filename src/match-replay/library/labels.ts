@@ -1,3 +1,4 @@
+import { readZone } from './zones';
 import { readRoute } from './routes';
 import { getLocale } from '../../i18n/locale';
 import { sequenceFilter, type Pairing } from './search';
@@ -74,6 +75,21 @@ export const routeSides:Labels = {
   ...serves, deuce:['Deuce','一区'], ad:['Ad','二区'],
   forehand:['FH side','正手位'], middle:['Middle','中路'], backhand:['BH side','反手位'],
 };
+export const zoneLayers:Labels={
+  track:['Tracking','追踪坐标'],film:['Film estimate','录像估算'],hand:['Hand chart','人工标注'],
+};
+export const zoneEvents:Labels={
+  incoming:['Incoming bounce','来球落点'],bounce:['Target bounce','出球落点'],contact:['Ball contact','击球点'],stance:['Player position','击球站位'],
+};
+export const zoneDepths:Labels={
+  ...depthBands, ...stanceBands, long:['Past baseline','底线外'],
+  front:['Forecourt','网前'], inside:['Inside','底线内'], behind:['Back < 2 m','后退 < 2 米'], back:['Back ≥ 2 m','后退 ≥ 2 米'],
+};
+export function zoneLabel(c:Catalog,key:string) {
+  const v=readZone(c,key);
+  return v ? [shortName(c.players[v.actor]),label(routePhases,v.phase),label(zoneLayers,v.source),
+    label(zoneEvents,v.event),label(orientations,v.lane)+' / '+label(zoneDepths,v.depth)].join(' · ') : say('Unknown area','无法识别区域');
+}
 export function routeLabel(c:Catalog,key:string) {
   const v=readRoute(c,key);
   return v ? [shortName(c.players[v.actor]),label(routePhases,v.phase),
