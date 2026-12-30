@@ -57,7 +57,7 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
   const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor, q.afterPlayer, q.netPlayer].filter(Boolean).map(group => ids(group, c));
   // Keep serve-only and highlight samples out of broad tactical queries by default.
   // A statistics drill-down must preserve the exact population shown in the panel.
-  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && q.evidence!=='counted' && !matchOnly(q.sequence ? {...q,sequence:undefined} : q) &&
+  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && q.evidence!=='counted' && q.score!=='unknown' && !matchOnly(q.sequence ? {...q,sequence:undefined} : q) &&
     !(a.length===1 && b.length===1));
   const pair = (x: number, y: number) => (!a.length || a.includes(x)) && (!b.length || b.includes(y));
   return c.matches.flatMap((m, i) => {

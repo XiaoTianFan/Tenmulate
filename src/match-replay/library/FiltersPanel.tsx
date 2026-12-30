@@ -99,7 +99,7 @@ export function FiltersPanel({ c, q, apply, close }: {
             deciding:['Deciding set','决胜盘'],ahead:['Server ahead','发球方领先'],behind:['Server behind','发球方落后'],tied:['Level','双方打平'],
           }))}
           {select('pressure',say('Situation','关键分'),options({break:['Break point','破发点'],hold:['Server game point','发球方局点'],even:['Deuce','平分'],decider:['No-ad deciding point','无占先决胜分'],breaker:['Tiebreak','抢七']}))}
-          {select('score',say('Server score first','比分（发球方在前）'),pairs(scores))}
+          {select('score',say('Server score first','比分（发球方在前）'),[...pairs(scores),['unknown',say('Unknown','小分未知')]])}
           {select('chance',say('Set or match point','盘点或赛点'),options({
             set:['Set point','盘点'],setWon:['Set point converted','兑现盘点'],setSaved:['Set point saved','挽救盘点'],
             match:['Match point','赛点'],matchWon:['Match point converted','兑现赛点'],matchSaved:['Match point saved','挽救赛点'],

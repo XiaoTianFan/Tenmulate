@@ -87,7 +87,7 @@ export function pointList(c:Catalog, rows:Found[], url:string) {
     const [s,r]=[p.row[0],1-p.row[0]];
     const chance=opportunity(p), sets=setsAt(p.chart,p.game);
     const link=url+'?study=1&match='+m.key+'&pane=points&point='+pointId(p)+(hits?'&hit='+(hits[0]+1):'');
-    lines.push([c.edition,m.key,p.game[0],gameNumber(p.game),p.n,p.row[2].replace('-', ' – '),
+    lines.push([c.edition,m.key,p.game[0],gameNumber(p.game),p.n,p.pressure==='unknown'?'':p.row[2].replace('-', ' – '),
       c.players[p.server],c.players[p.winner],p.end,p.length,hits?.map(i=>i+1).join(' ')??'all',p.row[4],
       cue?videoUrl(m,cue):'',cue?cue[0]/100:'',cue?cue[1]/100:'',cue?.[2],link,m.by,
       'Tennis Abstract / Match Charting Project & sources at https://tenmulate-study-data.vercel.app/',c.sources.license,

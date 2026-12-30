@@ -95,7 +95,7 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
     const s=shot===undefined?null:strokes(p)[shot];
     items.push(<button key={i} className="tour-result" aria-current={row===j&&(shot===undefined||shot===hit)} onClick={()=>select(j,shot??0)}>
       <span className={p.row[6]?'tour-timed':''} title={p.row[6]?say('Timestamp available','可定位原片'):undefined}>{upper(p.n)}</span>
-      <span>{s?'#'+(s.i+1):blind?'·':p.row[2].replace('-','–')}</span>
+      <span>{s?'#'+(s.i+1):blind?'·':p.pressure==='unknown'?'—':p.row[2].replace('-','–')}</span>
       <div><b>{shortName(c.players[s?.actor??(blind?p.server:p.winner)])}</b><small>{blind?s?say('Hitting','击球方'):say('Serving','发球方'):s?strokeLabel(p,s):endLabel(p)}</small></div>
       <strong>{s||blind?'':p.length}</strong>
     </button>);

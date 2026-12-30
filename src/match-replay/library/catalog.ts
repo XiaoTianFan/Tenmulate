@@ -25,7 +25,9 @@ export type EventPoint = [
 export type Row = [0 | 1, 0 | 1, string, 0 | 1 | 2, string, number?, (Cue | null)?, (string | null)?,
   (EventPoint|null)?, (FrameTrace|null)?, (Marks[]|null)?, (Service|null)?, (Cue|null)?, ((FilmEstimate|null)[]|null)?, ((Annotation|null)[]|null)?,
   // Tournament net credit. 0 = neither credited, 1 = A, 2 = B. Missing = no report.
-  (0|1|2|null)?];
+  (0|1|2|null)?,
+  // A serve side seen independently of a missing point score in a filmed selection.
+  ('ad'|'deuce'|null)?];
 export type Game = [number, number, number, 0 | 1, 0 | 1 | 2, Row[]];
 type Rate = [number,number];
 export type Movie = { provider?: 'archive' | 'bilibili'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
@@ -170,7 +172,13 @@ export function validateGames(m: Match, games: Game[]) {
   for (const g of games) {
     check(g.length === 6 && count(g[0], 9) && count(g[1], 200) && count(g[2], 200) && count(g[3], 1) && count(g[4], 2));
     for (const r of g[5]) {
-      check(count(r[0], 1) && count(r[1], 1) && /^(\d+|AD)-(\d+|AD)$/.test(r[2]) && count(r[3], 2));
+      check(count(r[0], 1) && count(r[1], 1) && count(r[3], 2));
+      if (r[2]==='unknown') {
+        // Require a source, an observed rally and an identified regular game.
+        check(m.sparse && m.excerpt && g[0]>0 && !g[3] && r[6] && r[4] && r[6][2]!=='score');
+        check(r[16]==null || r[16]==='ad' || r[16]==='deuce');
+        check(!m.follows?.includes(total+1) && !m.follows?.includes(total+2));
+      } else check(/^(\d+|AD)-(\d+|AD)$/.test(r[2]) && r[16]==null);
       check(typeof r[4] === 'string' && (!r[4] || /^[0456][0-9a-z@#*+;!^=-]{1,511}\??$/.test(r[4])));
       check(!r[5] || count(r[5], 300));
       const detail = r[8];

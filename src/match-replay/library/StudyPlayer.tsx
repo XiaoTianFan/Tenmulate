@@ -19,7 +19,7 @@ const pad = (n:number) => String(n).padStart(2,'0');
 const elapsedText = (s:number) => pad(Math.floor(s/60)) + ':' + pad(Math.floor(s%60)) + '.' + Math.floor(s*10%10);
 function Score({ c,p,open }: { c:Catalog;p:Point;open:()=>void }) {
   const m=p.chart.m, sets=setsAt(p.chart,p.game), chance=opportunity(p);
-  const situation=chance?.match ? say('Match point','赛点') : chance ? say('Set point','盘点')
+  const situation=p.pressure==='unknown' ? say('Point score unknown','本分前小分未知') : chance?.match ? say('Match point','赛点') : chance ? say('Set point','盘点')
     : p.pressure==='decider' ? say('Deciding point','决胜分') : p.pressure==='break' ? say('Break point','破发点') : '';
   return <div className="tour-score">
     <button onClick={open} aria-haspopup="dialog" title={say('Match map','盘局导航')}
