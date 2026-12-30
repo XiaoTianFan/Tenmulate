@@ -1,3 +1,4 @@
+import { readZone } from './zones';
 import { ZoneMap } from './ZoneMap';
 import { cellId, fromLabels, phases, routeKey, toLabels, type Board, type RoutePhase } from './routes';
 import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react';
@@ -8,9 +9,9 @@ import { frameRate, type makeReader, studyOrigin, type Catalog } from './catalog
 import { aceCredit, speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
-import { routeSides, routePhases, corners, pressureNames, courts, depths, depthBands, orientations, stanceBands, combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
+import { routeSides, routePhases, zoneEvents, zoneLayers, zoneDepths, corners, pressureNames, courts, depths, depthBands, orientations, stanceBands, combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
 import { download, studyFile } from './studyFile';
-import { compare, refinements, situation, withChoice, type Scope } from './choices';
+import { compare, decisionZones, narrowChoices, refinements, situation, toggleChoice, withChoice, type Scope } from './choices';
 import { filterMatches, type Filter, sequenceKey, type Found, type byPair } from './search';
 
 export function Overlay({ children, close }: { children:ReactNode; close:()=>void }) {
@@ -195,16 +196,18 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
   const opponent=shot.actor===p.chart.m.a?p.chart.m.b:p.chart.m.a;
   const lanes=scope==='tour'?targets:corners(c,opponent);
   const [narrow,limit]=useState<string[]>([]);
-  const options=useMemo(()=>refinements(p,hit),[p,hit]);
+  const options=useMemo(()=>({...refinements(p,hit),...decisionZones(c,p,hit)}),[c,p,hit]);
   const available=Object.keys(options).filter(key=>scope!=='match'||key!=='surface');
   const q=useMemo(()=>{
-    const query=situation(c,p,hit,scope);
-    for(const key of narrow)if(key!=='surface'||scope!=='match')Object.assign(query,options[key]);
-    return query;
+    return narrowChoices(situation(c,p,hit,scope),options,narrow);
   },[c,p,hit,scope,narrow,options]);
   const optionTitle=(key:string)=>{
     const o=options[key];
+    const z=o.zone&&readZone(c,o.zone);
+    if(z)return label(zoneEvents,z.event)+' · '+label(orientations,z.lane)+' / '+label(zoneDepths,z.depth);
     switch(key){
+      case 'spin': return label(serviceKinds,o.spin!);
+      case 'height': return say('Contact height','触球高度')+' · '+o.minHeight+'–'+o.maxHeight+' cm';
       case 'surface': return label(courts,o.surface!);
       case 'pressure': return label(pressureNames,o.pressure!);
       case 'role': return shot.actor===p.server?say('Serving','本方发球'):say('Returning','本方接发');
@@ -212,11 +215,14 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
       case 'setup': return say('Previous','本方上拍')+' · '+label(kinds,o.setup!)+' '+label(hit===2?serves:lanes,o.setupTarget!);
       case 'depth': return say('Return','接发')+' · '+label(depths,o.depth!);
       case 'incoming': return say('Incoming','来球')+' · '+o.arriveMin+'–'+o.arriveMax+' ms';
-      case 'contact': return say('Contact','触球')+' · '+label(orientations,o.fromZone!);
+      case 'contact': return say('Contact lane','触球横区')+' · '+label(orientations,o.fromZone!);
       case 'bounce': return say('Bounce','来球落点')+' · '+label(orientations,o.filmIn!)+' / '+label(depthBands,o.filmInDepth!);
       default: return say('Stance','站位')+' · '+label(orientations,o.stanceLane!)+(o.stanceDepth?' / '+label(stanceBands,o.stanceDepth):'');
     }
   };
+  const groups=['','track','hand'].map(source=>({
+    source,keys:available.filter(key=>source?key.startsWith(source+'-'):!options[key].zone),
+  })).filter(group=>group.keys.length);
   const [page,set]=useState<{ q:Filter; result?:ReturnType<typeof compare> }>();
   useEffect(()=>{
     const cancel=new AbortController();
@@ -243,10 +249,12 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
       </div>
       <h3>{shortName(c.players[shot.actor])} · {phase}</h3>
       <div>{hit>1?say('Facing ','来球 · '):''}{context||say('Any incoming ball','不限来球')}</div>
-      {!!available.length && <div className="tour-choice-limits" role="group" aria-label={say('Match conditions','匹配条件')}>
-        {available.map(key=><button key={key} aria-pressed={narrow.includes(key)}
-          onClick={()=>limit(v=>v.includes(key)?v.filter(k=>k!==key):[...v,key])}>{optionTitle(key)}</button>)}
-      </div>}
+      {groups.map(({source,keys})=><div key={source} className="tour-choice-limits" role="group"
+        aria-label={source?label(zoneLayers,source):say('Match conditions','匹配条件')}>
+        {source&&<small>{label(zoneLayers,source)}</small>}
+        {keys.map(key=><button key={key} aria-pressed={narrow.includes(key)} data-condition={key}
+          onClick={()=>limit(keys=>toggleChoice(keys,key))}>{optionTitle(key)}</button>)}
+      </div>)}
       <p>{scope==='match'?(p.chart.m.excerpt?say('Selected points only.','本场仅收录选分。'):eventName(p.chart.m)+' ·'):
         say('Excludes selections.','已排除选分。')} {say('Both won and lost points.','包含得分与失分。')}</p>
       {page?.q!==q?<p role="status">{say('Looking for similar situations…','正在查找相似局面…')}</p>:
@@ -261,7 +269,10 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
               <EyeOff size={17}/>{say('Predict','预判')} · {quantity(known,'shots')}
             </button>}
           </div>
-          <div className="tour-choice-sample">{quantity(opt.points,'points')} · {quantity(opt.matches,'matches')}</div>
+          <div className="tour-choice-sample">
+            <span>{quantity(opt.points,'points')} · {quantity(opt.matches,'matches')}</span>
+            <span>{shortName(c.players[shot.actor])} · {say('Won','得分率')} {pct(opt.won,opt.points)} ({fmt(opt.won)}/{fmt(opt.points)})</span>
+          </div>
           <div className="tour-choice-head"><span>{say('Shot / share','击球 / 占比')}</span><span>{say('Points won','得分率')}</span></div>
           {opt.options.map(line=>{
             const selected=line.kind===shot.kind&&line.target===shot.target;
