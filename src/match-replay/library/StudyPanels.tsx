@@ -3,12 +3,12 @@ import { ArrowUpRight, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
 import { t } from '../../i18n/locale';
 import { frameRate, type makeReader, studyOrigin, type Catalog } from './catalog';
-import { speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
+import { aceCredit, speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
-import { combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
+import { pressureNames, courts, depths, depthBands, orientations, stanceBands, combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
 import { download, studyFile } from './studyFile';
-import { compare, situation, withChoice, type Scope } from './choices';
+import { compare, refinements, situation, withChoice, type Scope } from './choices';
 import { filterMatches, type Filter, sequenceKey, type Found, type byPair } from './search';
 
 export function Overlay({ children, close }: { children:ReactNode; close:()=>void }) {
@@ -31,6 +31,7 @@ const External = ({ href, children }: { href:string;children:ReactNode }) =>
 export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }) {
   const m = p?.chart.m, cue = p?.row[6], total = c.totals;
   const event = p?.row[8];
+  const credited=p && aceCredit(p);
   const video = m && videoUrl(m,cue), movie=m && movieFor(m,cue);
   const fps=m && frameRate(m,cue);
   const speed=p&&speedGroup(p);
@@ -44,6 +45,9 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
           '得分方已知，收尾未判明。回放截至最后可确认的触球。')}</p>}
         {p.end==='challenge' && <p>{say('The in call stood. The sequence ends at the reviewed shot. Later contacts do not count.',
           '挑战失败，维持界内判罚。回放截至被挑战的那一拍，判停后的触球不计入。')}</p>}
+        {credited!=null && <p>{say('Event log','赛事记录')} · {credited?say('Ace','Ace 球'):say('No ace','未记 Ace')}
+          {credited!==(p.end==='ace') && <> / {say('Chart','逐拍记录')} · {p.end==='ace'?say('Ace','Ace 球'):
+            p.length>1?say('Return attempted','有接发触球'):say('Unreturned','未能回球')}</>}</p>}
         {speed && <p>{speed==='broadcast'?say('Broadcast radar','转播测速牌'):
           speed==='tracking'?say('Tracking data','追踪数据'):say('Tournament log','赛事记录')}
           {mph && <> · {mph} mph</>} · {p.row[5]} km/h</p>}
@@ -186,7 +190,29 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
   const [scope,setScope]=useState<Scope>('match');
   const [retry,refresh]=useState(0);
   const shot=strokes(p)[hit];
-  const q=useMemo(()=>situation(c,p,hit,scope),[c,p,hit,scope]);
+  const [narrow,limit]=useState<string[]>([]);
+  const options=useMemo(()=>refinements(p,hit),[p,hit]);
+  const available=Object.keys(options).filter(key=>scope!=='match'||key!=='surface');
+  const q=useMemo(()=>{
+    const query=situation(c,p,hit,scope);
+    for(const key of narrow)if(key!=='surface'||scope!=='match')Object.assign(query,options[key]);
+    return query;
+  },[c,p,hit,scope,narrow,options]);
+  const optionTitle=(key:string)=>{
+    const o=options[key];
+    switch(key){
+      case 'surface': return label(courts,o.surface!);
+      case 'pressure': return label(pressureNames,o.pressure!);
+      case 'role': return shot.actor===p.server?say('Serving','本方发球'):say('Returning','本方接发');
+      case 'speed': return o.minSpeed+'–'+o.maxSpeed+' km/h';
+      case 'setup': return say('Previous','本方上拍')+' · '+label(kinds,o.setup!)+' '+label(hit===2?serves:targets,o.setupTarget!);
+      case 'depth': return say('Return','接发')+' · '+label(depths,o.depth!);
+      case 'incoming': return say('Incoming','来球')+' · '+o.arriveMin+'–'+o.arriveMax+' ms';
+      case 'contact': return say('Contact','触球')+' · '+label(orientations,o.fromZone!);
+      case 'bounce': return say('Bounce','来球落点')+' · '+label(orientations,o.filmIn!)+' / '+label(depthBands,o.filmInDepth!);
+      default: return say('Stance','站位')+' · '+label(orientations,o.stanceLane!)+(o.stanceDepth?' / '+label(stanceBands,o.stanceDepth):'');
+    }
+  };
   const [page,set]=useState<{ q:Filter; result?:ReturnType<typeof compare> }>();
   useEffect(()=>{
     const cancel=new AbortController();
@@ -212,13 +238,17 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
       </div>
       <h3>{shortName(c.players[shot.actor])} · {phase}</h3>
       <div>{hit>1?say('Facing ','来球 · '):''}{context||say('Any incoming ball','不限来球')}</div>
+      {!!available.length && <div className="tour-choice-limits" role="group" aria-label={say('Match conditions','匹配条件')}>
+        {available.map(key=><button key={key} aria-pressed={narrow.includes(key)}
+          onClick={()=>limit(v=>v.includes(key)?v.filter(k=>k!==key):[...v,key])}>{optionTitle(key)}</button>)}
+      </div>}
       <p>{scope==='match'?(p.chart.m.excerpt?say('Selected points only.','本场仅收录选分。'):eventName(p.chart.m)+' ·'):
         say('Excludes selections.','已排除选分。')} {say('Both won and lost points.','包含得分与失分。')}</p>
       {page?.q!==q?<p role="status">{say('Looking for similar situations…','正在查找相似局面…')}</p>:
         !opt?<button onClick={()=>{set(undefined);refresh(n=>n+1);}}>{say('Retry','重试')}</button>:
         !opt.total?<p>{say('No charted examples in this group.','该组没有匹配记录。')}</p>:<>
           <button className="tour-choice-all" onClick={()=>watch(q)}>
-            <ListVideo size={19}/>{say('Watch all','查看全部')} · {quantity(opt.total,'shots')} · {quantity(opt.matches,'matches')}
+            <ListVideo size={19}/>{say('Watch all','查看全部')} · {quantity(opt.total,'shots')} · {quantity(opt.points,'points')} · {quantity(opt.matches,'matches')}
           </button>
           <div className="tour-choice-head"><span>{say('Shot / share','击球 / 占比')}</span><span>{say('Points won','得分率')}</span></div>
           {opt.options.map(line=>{

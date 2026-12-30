@@ -29,6 +29,10 @@ export const stanceBands: Labels = {
 };
 export const directions: Labels = { cross:['Crosscourt','斜线'], line:['Down the line','直线'], centre:['Through centre','中路'] };
 export const serviceKinds: Labels = { Flat:['Flat','平击'],Slice:['Slice','侧旋'],Kick:['Kick','上旋'],Pronated:['Pronated','内旋'] };
+export const pressureNames:Labels={
+  break:['Break point','破发点'],hold:['Server game point','发球方局点'],even:['Deuce','平分'],
+  decider:['No-ad deciding point','无占先决胜分'],breaker:['Tiebreak','抢七'],normal:['Other scores','其他比分'],
+};
 export const afterPoints:Labels={
   won:['Won a point','得分'], lost:['Lost a point','丢分'], wonRun:['Won 2+ in a row','连得至少两分'],lostRun:['Lost 2+ in a row','连丢至少两分'],
   matchMissed:['Missed match point','错过赛点'], matchSaved:['Saved match point','挽救赛点'],
@@ -61,7 +65,7 @@ export function seriesLabel(c:Catalog,key:string) {
 }
 export const depths: Labels = { '7':['Short','浅区'], '8':['Mid depth','中深区'], '9':['Deep','深区'] };
 export const misses: Labels = {
-  n:['Net','下网'], d:['Long','过长'], w:['Wide','出边线'], x:['Long and wide','边线与底线出界'], g:['Foot fault','脚误'], e:['Unspecified','未知'],
+  n:['Net','下网'], d:['Long','过长'], w:['Wide','出边线'], x:['Long and wide','边线与底线出界'], g:['Foot fault','脚误'], '!':['Shank','打框'], e:['Unspecified','未知'],
 };
 export const sources: Labels = {
   clips:['Broadcast excerpts','转播片段'], video:['Has video','有录像来源'], broadcast:['Full broadcast','全场录像'], condensed:['Condensed','精剪'],
@@ -103,7 +107,7 @@ export function endLabel(p: Point) {
 }
 export function strokeLabel(p: Point, s: Stroke) {
   const a = label(kinds,s.kind);
-  if (s.i === p.length - 1) return p.end === 'winner' || !s.i ? endLabel(p)
-    : [a, label(misses,s.miss) || label(results,p.end)].join(' · ');
+  if (s.i === p.length - 1) return p.end === 'winner' || !s.i ? [endLabel(p),s.miss && s.miss!=='e' && label(misses,s.miss)].filter(Boolean).join(' · ')
+    : [a, (s.miss!=='e' && label(misses,s.miss)) || label(results,p.end)].join(' · ');
   return [a, label(s.i ? targets : serves,s.target), label(depths,s.depth), s.approach && say('Approach','上网')].filter(Boolean).join(' · ');
 }

@@ -1,7 +1,7 @@
 import { pointId } from './search';
 import { adjacent } from './betweenPoints';
 import { frameRate, studyOrigin, type Catalog, type Chart } from './catalog';
-import { speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
+import { aceCredit, speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
 import { suggestedCourt } from './flight';
 import { observed, elapsed, fromFilm, annotation } from './measure';
 
@@ -29,7 +29,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       serveSide:award || p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
       serveAttempt:r[3] || null, firstFault:r[7] || null, serveKph:r[5] || null,
       service:{type:r[11]?.[1]??null,rpm:r[11]?.[0]??null,
-        speedSource:speedSource(p)},
+        speedSource:speedSource(p),eventAce:aceCredit(p)},
       tournamentRecord:r[8] ? {
         serveWidth:r[8][0], serveDepth:r[8][1], returnDepth:r[8][2],
         metresRun:r[8].slice(3,5), rallyCount:r[8][5], matchClockSeconds:r[8][6],
@@ -86,6 +86,8 @@ export function studyFile(c: Catalog, chart: Chart) {
       'Tournament distance uses player order. Width W/BW/B/BC/C means wide through body to center. CTL means close to line. D means deep. Tournament rally count and elapsed clock are separate from shot count and film time.',
       'Statistics count every known result. Finishes identify the last hitter. * winner, # forced miss, @ unforced miss, ? error not classified. q = unknown stroke. Target 0 = unknown serve direction.',
       'Timing uses absolute source frames and seconds relative to the first serve contact of the playable sequence. FPS = numerator/denominator. Bounce and reply intervals are relative to that shot. Score and clock windows are approximate.',
+      ...(m.aceLog?['service.eventAce reports the independent event log. Null means unverified. The stroke chart supplies finish and shot count even when the two sources disagree.']:[]),
+      'Terminal miss codes n net, d long, w wide, x long and wide, g foot fault, ! shank, e location unknown or omitted. A modelled miss in playback is not a recorded location.',
       'Marks use metres from court centre, +Z from server to receiver, +X to server’s left. Margin estimates ball centre height above nominal tape. Marks contain no rendered or inferred coordinates.',
       'Film estimates are separate, rounded to 0.5 m, with the same axes. Stance is a player location, not a ball contact. Null depth means cropped feet or a serve. Bounce support counts agreeing image samples. No implied line calls.',
       'Annotation fields are manually charted on broadcast video, quarter-metre bins. Opponent and hitter location are player positions, distinct from ball contact. Intervals are approximate milliseconds between contacts. See manualNotes and manualRepairs for provenance.',

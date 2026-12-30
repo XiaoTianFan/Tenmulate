@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronDown, RotateCcw, X } from 'lucide-react';
 import type { Catalog } from './catalog';
 import { shortName, slug } from './chart';
-import { afterPoints, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, stanceBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
+import { pressureNames, afterPoints, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, stanceBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
 import { pattern, patterns, type Key, type Filter } from './search';
 
 type Option = [string,string];
@@ -98,7 +98,7 @@ export function FiltersPanel({ c, q, apply, close }: {
           {select('setScore',say('Sets before play','本分前盘分'),options({
             deciding:['Deciding set','决胜盘'],ahead:['Server ahead','发球方领先'],behind:['Server behind','发球方落后'],tied:['Level','双方打平'],
           }))}
-          {select('pressure',say('Situation','关键分'),options({break:['Break point','破发点'],hold:['Server game point','发球方局点'],even:['Deuce','平分'],decider:['No-ad deciding point','无占先决胜分'],breaker:['Tiebreak','抢七']}))}
+          {select('pressure',say('Situation','关键分'),options(pressureNames))}
           {select('score',say('Server score first','比分（发球方在前）'),[...pairs(scores),['unknown',say('Unknown','小分未知')]])}
           {select('chance',say('Set or match point','盘点或赛点'),options({
             set:['Set point','盘点'],setWon:['Set point converted','兑现盘点'],setSaved:['Set point saved','挽救盘点'],
@@ -130,12 +130,16 @@ export function FiltersPanel({ c, q, apply, close }: {
         </fieldset>
         <p>{say('Same game only. Results count the response. Shot errors exclude double faults.','限同一局的连续记录。只统计后一分。击球失误不含双误。')}</p>
       </details>
-      <details open={has('side','attempt','serve','fault','speedFrom','minSpeed','maxSpeed','return','depth','third','fourth','miss')}><summary>{say('First four shots','前四拍')}</summary>
+      <details open={has('side','attempt','serve','fault','aceCredit','speedFrom','minSpeed','maxSpeed','return','depth','third','fourth','miss')}><summary>{say('First four shots','前四拍')}</summary>
         <fieldset>
           {select('side',say('Serve side','发球区'),options({deuce:['Deuce court','平分区'],ad:['Ad court','占先区']}))}
           {select('attempt',say('Serve number','发球次序'),options({1:['First serve','一发'],2:['Second serve','二发']}))}
           {select('serve',say('Serve target','发球方向'),options(serves))}
           {select('fault',say('First fault','一发失误'),options(misses))}
+          {select('aceCredit',say('Ace cross-check','Ace 对照'),options({
+            reported:['Event reported an ace','赛事记为 Ace'],both:['Both recorded an ace','两方均记为 Ace'],
+            dispute:['Different calls','两方判定不一'],checked:['All checked points','已对照的分'],
+          }))}
           {numeric('minSpeed',say('Min km/h','最低时速 km/h'),300)}{numeric('maxSpeed',say('Max km/h','最高时速 km/h'),300)}
           {select('speedFrom',say('Speed source','球速来源'),options({
             broadcast:['Broadcast radar','转播测速牌'],tournament:['Tournament log','赛事记录'],tracking:['Tracking data','追踪数据'],
@@ -144,12 +148,15 @@ export function FiltersPanel({ c, q, apply, close }: {
           {select('third',say('Serve +1','第三拍'),returns)}{select('fourth',say('Return +1','第四拍'),returns)}
         </fieldset>
       </details>
-      <details open={has('actor','shot','target','phase','position','reply','miss','prior','follow','change','ending','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax')}><summary>{say('Shot sequence','连续击球')}</summary>
+      <details open={has('actor','shot','target','phase','position','reply','miss','setup','setupTarget','shotRole','prior','follow','change','ending','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax')}><summary>{say('Shot sequence','连续击球')}</summary>
         <fieldset>
           {multi('actor',say('Hitter','击球人'))}{select('shot',say('Stroke','技术'),shots)}
           {select('target',say('Direction','方向'),options({...targets,...serves,unknown:['Uncharted target','方向未记录']}))}
           {select('phase',say('Shot in point','拍序'),options({1:['Serve','发球'],2:['Return','接发'],3:['Serve +1','第三拍'],4:['Return +1','第四拍'],rally:['Shot 3 onwards','第三拍起'],later:['Shot 5 onwards','第五拍起'],last:['Last shot','最后一拍']}))}
           {select('position',say('Court position','站位'),options({net:['At net','网前'],approach:['Approach','上网'],baseline:['Non-net stroke','非网前击球']}))}
+          {select('shotRole',say('Hitter’s role','击球人角色'),options({server:['Server','发球方'],receiver:['Receiver','接发方']}))}
+          {select('setup',say("Hitter's previous shot",'本方上一拍'),shots)}
+          {select('setupTarget',say('Previous target','本方上一拍方向'),options({...targets,...serves}))}
           {select('prior',say('Incoming stroke','对手来球'),shots)}
           {select('incomingTarget',say('Incoming target','对手来球方向'),options({...targets,...serves}))}
           {numeric('arriveMin',say('Incoming min · ms','来球至少 ms'),6000)}

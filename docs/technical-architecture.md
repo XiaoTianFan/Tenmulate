@@ -563,7 +563,11 @@ and subsequent results. Serve comparisons include the final attempt only.
 Return comparisons require a recorded return stroke. Each group uses the
 same search function for its counts and playback link. Unknown outgoing
 targets can be selected explicitly. Pair and tour comparisons require
-regular charts, with no weighting for missing records.
+regular charts, with no weighting for missing records. Optional conditions
+apply only observations through contact. Setup keys refer to i−2, incoming
+ball keys to i−1, and stance or contact keys to i. A speed constraint is
+offered only for the return. A query that uses the setup or compares
+directions starts its shot playlist two contacts before the matching shot.
 
 Incoming and outgoing time intervals use adjacent reviewed frame numbers. Two source clocks may
 reference the same point. The selected recording determines the outgoing
@@ -583,10 +587,17 @@ The timeline joins successive contacts and uses the same `ReplayCourt` as
 personal projects. Both rigs stay hidden. Tour playback starts after the
 venue loads and the first frame is drawn. A change in crowd state redraws
 a paused frame. Capture still waits for pending spectator artwork.
+For a verified match, `aceLog` stores sorted credited and excluded point
+numbers. Mismatched, absent or unplayed points never become non-aces. The
+event field is independent of the chart finish, so a disagreement can be
+studied without shortening the replay or changing a winner.
 The court-end transform mirrors
 both horizontal axes. Tracked locations, manual chart marks, video estimates
 and contact times are independent optional layers. Missing fields are
-modelled during playback only. A `tenmulate-tour/1` download includes the
+modelled during playback only. The last hitter must lose the point for
+a miss tag to apply. A shank or unspecified error without a landing gets a
+flagged, illustrative finish. Observed marks, raw codes and search stay
+independent of that fallback. A `tenmulate-tour/1` download includes the
 original code, available evidence, provenance and explicit gaps. The local
 picker recognizes the chart key, ignores embedded URLs and offers a link to
 the public entry. A personal recording still requires the reviewed match

@@ -444,6 +444,8 @@
 }
 .tour-compare + button { flex-shrink: 0; }
 .tour .tour-compare:hover { text-decoration: underline; }
+.tour-choice-limits { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+.tour .tour-panel .tour-choice-limits button { font-size: .86em; margin: 0; padding: 6px 9px; min-height: 32px; max-width: 100%; }
 .tour-choice-tabs { display: grid; grid-template-columns: repeat(3,1fr); }
 .tour .tour-panel .tour-choice-tabs button { font-size: .94em; margin: 0; padding: 6px 2px; }
 .tour .tour-panel .tour-choice-tabs button + button { border-left: 0; }
