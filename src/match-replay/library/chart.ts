@@ -121,6 +121,14 @@ export function opportunity(p: Point): Opportunity | undefined {
 export type Stroke = {
   actor: number; i: number; raw: string; kind: string; target: string; depth: string; approach: boolean; net: boolean; miss: string;
 };
+// The chart uses fixed lanes for a right-handed receiver. The wing is
+// relative to the player defending that end, even if they run around it.
+export function targetWing(c:Catalog, m:Match, actor:number, target:string) {
+  if (target!=='1' && target!=='3') return null;
+  const opponent=c.hands?.[actor===m.a?m.b:m.a];
+  if (!opponent) return null;
+  return (target==='1')===(opponent==='R')?'forehand':'backhand';
+}
 export const endsInError = (p:Point) =>
   p.end==='double' || p.end==='error' || p.end==='unforced' || p.end==='forced';
 export function strokes(p: Point): Stroke[] {

@@ -1,7 +1,7 @@
 import { getLocale } from '../../i18n/locale';
 import { sequenceFilter, type Pairing } from './search';
 import type { Catalog } from './catalog';
-import { shortName, strokes, type Stroke, type Point } from './chart';
+import { endsInError, shortName, strokes, type Stroke, type Point } from './chart';
 import type { Match } from './catalog';
 
 export const say = (en: string, zh: string) => getLocale() === 'zh-CN' ? zh : en;
@@ -55,6 +55,13 @@ export const targets: Labels = {
   '1':['To FH corner (R)','右手球员正手位'], '2':['Middle','中路'], '3':['To BH corner (R)','右手球员反手位'],
 };
 export const serves: Labels = { '4':['Wide','外角'], '5':['Body','追身'], '6':['T','内角'] };
+// The chart codes never flip. Only the labels for a specified receiver do.
+export function corners(c:Catalog, receiver:number) {
+  const hand=c.hands?.[receiver];
+  if (!hand) return targets;
+  const fh:[string,string]=['FH corner','正手位'], bh:[string,string]=['BH corner','反手位'];
+  return {'1':hand==='R'?fh:bh,'2':targets['2'],'3':hand==='R'?bh:fh} satisfies Labels;
+}
 export function combinationLabel(v:Pairing) {
   const to=v.target ? label(v.kind==='serve'?serves:targets,v.target) : say('Uncharted target','方向未记录');
   return label(types,v.kind)+' · '+to+' → '+(v.reply?label(types,v.reply):say('End','结束'));
@@ -105,9 +112,20 @@ export function endLabel(p: Point) {
   const type = label(kinds,s.kind);
   return say(type + ' winner', type + '制胜分');
 }
-export function strokeLabel(p: Point, s: Stroke) {
+export const wonLabel = (c: Catalog,p: Point) => shortName(c.players[p.winner])+say(' wins',' 得分');
+export function finishLabel(c:Catalog,p: Point) {
+  const m=p.chart.m;
+  const other=shortName(c.players[p.winner===m.a?m.b:m.a]);
+  const finish=endLabel(p);
+  return endsInError(p) ? say(other+'’s '+finish.toLowerCase(),other+' '+finish) : finish;
+}
+export function resultLabel(c:Catalog,p: Point) {
+  return wonLabel(c,p)+' · '+finishLabel(c,p);
+}
+export function strokeLabel(c:Catalog,p: Point, s: Stroke) {
   const a = label(kinds,s.kind);
   if (s.i === p.length - 1) return p.end === 'winner' || !s.i ? [endLabel(p),s.miss && s.miss!=='e' && label(misses,s.miss)].filter(Boolean).join(' · ')
     : [a, (s.miss!=='e' && label(misses,s.miss)) || label(results,p.end)].join(' · ');
-  return [a, label(s.i ? targets : serves,s.target), label(depths,s.depth), s.approach && say('Approach','上网')].filter(Boolean).join(' · ');
+  const receiver=s.actor===p.chart.m.a?p.chart.m.b:p.chart.m.a;
+  return [a, label(s.i ? corners(c,receiver) : serves,s.target), label(depths,s.depth), s.approach && say('Approach','上网')].filter(Boolean).join(' · ');
 }

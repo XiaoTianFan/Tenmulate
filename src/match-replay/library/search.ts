@@ -1,7 +1,7 @@
 import { adjacent, matchContext, type PointContext } from './betweenPoints';
 import { clearance, depthOf, elapsed, filmLane, shotLane, stanceBand } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
-import { aceCredit, speedGroup, evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
+import { targetWing, aceCredit, speedGroup, evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
 /** A highlight reel can have a clock on every listed point and still be a sample. */
 export const allPoints = (m: Match) => !m.sparse && !m.excerpt && m.points > 0 && m.ready + Object.keys(m.awards ?? {}).length === m.points;
@@ -11,7 +11,7 @@ export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
   'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','aceCredit','speedFrom','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','filmIn','filmInDepth','stanceLane','stanceDepth','filmOut','filmOutDepth','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
-  'minTempo','maxTempo','setup','setupTarget','shotRole','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue','evidence',
+  'minTempo','maxTempo','setup','setupTarget','shotRole','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','wing','incomingWing','phase','position','reply','cue','evidence',
 ] as const;
 export type Key = typeof filterKeys[number];
 export type Filter = Partial<Record<Key, string>>;
@@ -149,8 +149,11 @@ function measurementMatch(q:Filter,p:Point,i:number) {
   return any(q.fromZone,shotLane(m,i,false)) && any(q.toZone,shotLane(m,i,true)) &&
     any(q.line,direction(m,i)) && any(q.landing,m[6]==null?'':depthOf(m[6]/10));
 }
-export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p?:Point) {
-  return (!actors.length || actors.includes(s.actor)) && kind(s, q.shot) && any(q.target,s.target||'unknown')
+export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p?:Point,c?:Catalog) {
+  const wing=(st?:Stroke)=>st && c && p && targetWing(c,p.chart.m,st.actor,st.target);
+  return (!actors.length || actors.includes(s.actor)) && kind(s, q.shot)
+    && (q.target==='known' ? !!s.target : any(q.target,s.target||'unknown'))
+    && (!q.wing || q.wing===wing(s)) && (!q.incomingWing || q.incomingWing===wing(ss[s.i-1]))
     && (!q.position || (q.position === 'approach' ? s.approach : q.position === 'net' ? s.net : !s.net && s.i !== 0))
     && (!q.phase || (q.phase === 'last' ? s.i === ss.length - 1 : q.phase === 'rally' ? s.i >= 2 : q.phase === 'later' ? s.i >= 4 : s.i + 1 === Number(q.phase)))
     && any(q.shotRole,s.i%2?'receiver':'server')
@@ -166,7 +169,7 @@ export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p
         q.ending==='force' ? s.i===ss.length-2 && p.winner===s.actor && p.end==='forced' :
         q.ending==='miss' && !!s.miss));
 }
-export const usesStroke = (q: Filter) => !!(q.shotRole || q.setup || q.setupTarget || q.incomingTarget || q.replyTarget || q.followTarget || q.arriveMin || q.arriveMax || needsStance(q) || needsFilmBounce(q) || q.annotated || q.actor || q.shot || q.target || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
+export const usesStroke = (q: Filter) => !!(q.shotRole || q.setup || q.setupTarget || q.incomingTarget || q.replyTarget || q.followTarget || q.arriveMin || q.arriveMax || needsStance(q) || needsFilmBounce(q) || q.annotated || q.actor || q.shot || q.target || q.wing || q.incomingWing || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
   q.minNet || q.maxNet || q.minHeight || q.maxHeight || q.fromZone || q.toZone || q.landing || q.line || q.minTempo || q.maxTempo);
 // A named player and a role must refer to the same net credit.
 function netMatch(p:Point,role:string|undefined,players:number[]) {
@@ -234,7 +237,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
   const scope = usesStroke(q);
   const drill = q.sequence ? sequenceFilter(c,q.sequence) : undefined;
   if(q.sequence && !drill)return out;
-  const leadIn=!!(q.filmIn||q.filmInDepth||q.prior||q.incomingTarget||q.arriveMin||q.arriveMax);
+  const leadIn=!!(q.filmIn||q.filmInDepth||q.prior||q.incomingTarget||q.incomingWing||q.arriveMin||q.arriveMax);
   const followUp=!!(q.follow||q.followTarget);
   const fromRun = numeric(q.minRun) ?? 0, toRun = numeric(q.maxRun) ?? Infinity;
   for (const chart of data) {
@@ -314,7 +317,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         ss = strokes(p);
         if (!kind(ss[1],q.return) || !kind(ss[2],q.third) || !kind(ss[3],q.fourth) || !any(q.miss,ss.at(-1)?.miss ?? '') || !any(q.depth,ss[1]?.depth ?? '')) continue;
         if (scope) {
-          hits = ss.filter((s,_,all) => shotMatch(all,q,actors,s,p)).map(s => s.i);
+          hits = ss.filter((s,_,all) => shotMatch(all,q,actors,s,p,c)).map(s => s.i);
           if (!hits.length) continue;
         }
       }
@@ -398,13 +401,14 @@ export function readLink() {
     if (s && s.length <= 512) q[k] = s;
   }
   const pane = params.get('pane') as Pane;
-  return { q, pane: ['matches','games','points','shots'].includes(pane) ? pane : defaultPane(q),
+  return { q, predict:params.get('predict')==='1', pane: ['matches','games','points','shots'].includes(pane) ? pane : defaultPane(q),
     context: params.get('context')==='1', backTo:/^\d{1,3}$/.test(params.get('resume')??'')?Number(params.get('resume'))-1:-1, point: params.get('point') ?? '', hit: /^\d{1,3}$/.test(params.get('hit') ?? '') ? Number(params.get('hit')) - 1 : -1, view: params.get('view') ?? '' };
 }
-export function studyUrl(q: Filter, pane: Pane, p?: Point, hit?: number, view?: string, context=false, resume?:number) {
+export function studyUrl(q: Filter, pane: Pane, p?: Point, hit?: number, view?: string, context=false, resume?:number, predict=false) {
   const params = new URLSearchParams({ study: '1' });
   for (const k of filterKeys) if (q[k]) params.set(k, q[k]!);
   params.set('pane',pane);
+  if (predict) params.set('predict','1');
   if (context && q.after) {
     params.set('context','1');
     if(pane==='shots' && resume!=null && resume>=0) params.set('resume',String(resume+1));

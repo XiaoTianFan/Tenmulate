@@ -10,6 +10,7 @@ import { RivalryPicker } from './RivalryPicker';
 import { rivalryQuery } from './rivalries';
 import { GameNavigator } from './GameNavigator';
 import { say } from './labels';
+import { practiceScore } from './choices';
 import { FiltersPanel } from './FiltersPanel';
 import { ResultsRail } from './ResultsRail';
 import { StudyPlayer, type Cursor } from './StudyPlayer';
@@ -33,10 +34,11 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   const [pane,tab]=useState<Pane>(link.pane);
   const [cursor,put]=useState<Cursor>({row:0,hit:0,nonce:0,play:false});
   const [list,show]=useState(false);
-  const [read,setRead]=useState(false);
-  const study=(open:boolean)=>{
-    if(open&&pane==='shots')tab('points');
-    setRead(open);
+  const [read,setRead]=useState(link.predict);
+  const [practice,replaceScore]=useState(practiceScore);
+  const study=(on:boolean)=>{
+    if(on)replaceScore(()=>practiceScore());
+    setRead(on);
   };
   const [view,setView]=useState(()=>(link.view==='subject'&&!link.q.after?'':link.view) || defaultEnd(link.q));
   const [activeStroke,track]=useState(0);
@@ -132,15 +134,15 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   }
   const statistics=()=>browse?fullPool(pane,true):open('stats');
   useEffect(()=>{
-    if (!pending) history.replaceState(history.state,'',studyUrl(q,pane,current?.p,!context&&pane==='shots'?cursor.hit:activeStroke,view,context,cursor.backTo));
-  },[pending,q,pane,current,activeStroke,view,cursor,context]);
+    if (!pending) history.replaceState(history.state,'',studyUrl(q,pane,current?.p,!context&&pane==='shots'?cursor.hit:read?cursor.hit:activeStroke,view,context,cursor.backTo,read));
+  },[pending,q,pane,current,activeStroke,view,cursor,context,read]);
   useEffect(()=>{
     if(!toast)return;
     const id=setTimeout(()=>notify(''),4000);
     return()=>clearTimeout(id);
   },[toast]);
   const share=async (hit:number)=>{
-    const path=studyUrl(q,pane,current?.p,hit,view,context,cursor.backTo);
+    const path=studyUrl(q,pane,current?.p,hit,view,context,cursor.backTo,read);
     history.replaceState(history.state,'',path);
     try{await navigator.clipboard.writeText(location.href);notify(say('Link copied','已复制链接'));}
     catch{notify(say('Copy the link in the address bar','请复制地址栏中的链接'));}
@@ -151,7 +153,6 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
     anchor.current=at?pointId(at):'';setInitialHit(-1);initialContext.current=false;
     initialMode.current=mode??(current.sequence||usesStroke(current)?'shots':'points');
     if(leavePrediction)setRead(false);
-    else if(read&&initialMode.current==='shots')initialMode.current='points';
     setQuery(current); tab(initialMode.current);open(undefined);expand(false);
     if (['3d','server','receiver'].includes(view) && Object.keys(current).length) return;
     setView(defaultEnd(current));
@@ -181,7 +182,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
       {p?<StudyPlayer c={c} blind={read}
         transport={{rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}}
         previousMatch={atMatch>0 ? play=>adjacentMatch(-1,play) : undefined}
-        nextMatch={atMatch>=0 && atMatch+1<indices.length ? play=>adjacentMatch(1,play) : undefined} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} after={q.after} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
+        nextMatch={atMatch>=0 && atMatch+1<indices.length ? play=>adjacentMatch(1,play) : undefined} practice={practice} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} after={q.after} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
         court={court} configure={()=>open('court')} showList={()=>show(true)} stats={statistics} map={()=>open('map')}
         choices={hit=>{focus(hit);open('choices');}} sources={()=>open('source')} share={share} expanded={expanded} expand={()=>expand(v=>!v)}/>:
         <div className="tour-empty">
@@ -207,7 +208,11 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         change({players:q.players,opponents:q.opponents,match:c.matches[i].key},'points')}/>:
         panel==='filters'?<FiltersPanel c={c} q={q} apply={v=>change(v)} close={close}/>:
         panel==='choices'&&p?<ChoicePanel p={p} hit={pivot} c={c} reader={reader} close={close}
-          watch={query=>{change(query,'shots',true);setView('hitter');}}/>:
+          watch={(query,practice=false)=>{
+            change(query,'shots',!practice);
+            if(practice){study(true);cycle('queue');}
+            setView('hitter');
+          }}/>:
         panel==='stats'?<Numbers rows={rows} c={c} close={close}
           watch={sequence=>{change({...q,sequence},'shots');setView('hitter');}} charts={()=>change({...q,coverage:'charts',match:undefined},pane)} example={(i,h)=>{close();setView('hitter');select(i,h,true,true);}}/>:
         panel==='court' && p ?<CourtPanel p={p} context={!!q.after} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}

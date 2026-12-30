@@ -1,12 +1,12 @@
 import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react';
-import { ArrowUpRight, ListVideo, Play, Download, X } from 'lucide-react';
+import { ArrowUpRight, EyeOff, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
 import { t } from '../../i18n/locale';
 import { frameRate, type makeReader, studyOrigin, type Catalog } from './catalog';
 import { aceCredit, speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
-import { pressureNames, courts, depths, depthBands, orientations, stanceBands, combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
+import { corners, pressureNames, courts, depths, depthBands, orientations, stanceBands, combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
 import { download, studyFile } from './studyFile';
 import { compare, refinements, situation, withChoice, type Scope } from './choices';
 import { filterMatches, type Filter, sequenceKey, type Found, type byPair } from './search';
@@ -185,11 +185,13 @@ export function CourtPanel({ p,c,view,setView,value,set,close,context }: { conte
 
 
 export function ChoicePanel({ c,p,hit,reader,close,watch }: {
-  c:Catalog; p:Point; hit:number; reader:ReturnType<typeof makeReader>; close:()=>void; watch:(q:Filter)=>void;
+  c:Catalog; p:Point; hit:number; reader:ReturnType<typeof makeReader>; close:()=>void; watch:(q:Filter,practice?:boolean)=>void;
 }) {
   const [scope,setScope]=useState<Scope>('match');
   const [retry,refresh]=useState(0);
   const shot=strokes(p)[hit];
+  const opponent=shot.actor===p.chart.m.a?p.chart.m.b:p.chart.m.a;
+  const lanes=scope==='tour'?targets:corners(c,opponent);
   const [narrow,limit]=useState<string[]>([]);
   const options=useMemo(()=>refinements(p,hit),[p,hit]);
   const available=Object.keys(options).filter(key=>scope!=='match'||key!=='surface');
@@ -205,7 +207,7 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
       case 'pressure': return label(pressureNames,o.pressure!);
       case 'role': return shot.actor===p.server?say('Serving','本方发球'):say('Returning','本方接发');
       case 'speed': return o.minSpeed+'–'+o.maxSpeed+' km/h';
-      case 'setup': return say('Previous','本方上拍')+' · '+label(kinds,o.setup!)+' '+label(hit===2?serves:targets,o.setupTarget!);
+      case 'setup': return say('Previous','本方上拍')+' · '+label(kinds,o.setup!)+' '+label(hit===2?serves:lanes,o.setupTarget!);
       case 'depth': return say('Return','接发')+' · '+label(depths,o.depth!);
       case 'incoming': return say('Incoming','来球')+' · '+o.arriveMin+'–'+o.arriveMax+' ms';
       case 'contact': return say('Contact','触球')+' · '+label(orientations,o.fromZone!);
@@ -222,11 +224,12 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
     return ()=>cancel.abort();
   },[c,q,reader,retry]);
   const opt=page?.q===q?page.result:undefined;
+  const known=opt?.options.reduce((n,line)=>n+(line.target?line.count:0),0)??0;
   const phase=hit===0?say('Serve','发球'):hit===1?say('Return','接发'):hit===2?say('Serve +1','第三拍'):
     hit===3?say('Return +1','第四拍'):say('Shot 5 onwards','第五拍起');
   const context=[q.side&&(q.side==='deuce'?say('Deuce court','平分区'):say('Ad court','占先区')),
     q.attempt&&(q.attempt==='1'?say('First serve','一发'):say('Second serve','二发')),
-    q.prior&&q.prior!=='serve'&&label(kinds,q.prior), q.incomingTarget&&label(hit===1?serves:targets,q.incomingTarget)].filter(Boolean).join(' · ');
+    q.prior&&q.prior!=='serve'&&label(kinds,q.prior), q.incomingTarget&&label(hit===1?serves:corners(c,shot.actor),q.incomingTarget)].filter(Boolean).join(' · ');
   const pct=(n:number,d:number)=>(n*100/d).toFixed(1)+'%';
   return <div className="tour-panel">
     <Title title={say('Compare choices','比较处理方式')} close={close}/>
@@ -247,14 +250,21 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
       {page?.q!==q?<p role="status">{say('Looking for similar situations…','正在查找相似局面…')}</p>:
         !opt?<button onClick={()=>{set(undefined);refresh(n=>n+1);}}>{say('Retry','重试')}</button>:
         !opt.total?<p>{say('No charted examples in this group.','该组没有匹配记录。')}</p>:<>
-          <button className="tour-choice-all" onClick={()=>watch(q)}>
-            <ListVideo size={19}/>{say('Watch all','查看全部')} · {quantity(opt.total,'shots')} · {quantity(opt.points,'points')} · {quantity(opt.matches,'matches')}
-          </button>
+          <div className="tour-choice-actions">
+            <button className="tour-choice-all" onClick={()=>watch(q)}>
+              <ListVideo size={17}/>{say('Watch all','查看全部')} · {quantity(opt.total,'shots')}
+            </button>
+            {known>0&&<button onClick={()=>watch({...q,target:'known'},true)}
+              title={say('Predict each recorded direction from the hitter’s end','从击球人视角预判每个有方向记录的球')}>
+              <EyeOff size={17}/>{say('Predict','预判')} · {quantity(known,'shots')}
+            </button>}
+          </div>
+          <div className="tour-choice-sample">{quantity(opt.points,'points')} · {quantity(opt.matches,'matches')}</div>
           <div className="tour-choice-head"><span>{say('Shot / share','击球 / 占比')}</span><span>{say('Points won','得分率')}</span></div>
           {opt.options.map(line=>{
             const selected=line.kind===shot.kind&&line.target===shot.target;
             return <button className="tour-choice-line" key={line.kind+line.target} aria-current={selected} onClick={()=>watch(withChoice(q,line))}>
-              <span><b>{label(kinds,line.kind)} · {line.target?label(hit?targets:serves,line.target):say('Uncharted target','方向未记录')}</b>
+              <span><b>{label(kinds,line.kind)} · {line.target?label(hit?lanes:serves,line.target):say('Uncharted target','方向未记录')}</b>
               <small>{selected&&<em>#{hit+1} · </em>}{fmt(line.count)}/{fmt(opt.total)} · {pct(line.count,opt.total)}</small>
               <i><i style={{width:line.count*100/opt.total+'%'}}/></i></span>
               <span><b>{pct(line.won,line.points)}</b><small>{fmt(line.won)}/{fmt(line.points)}</small></span>
