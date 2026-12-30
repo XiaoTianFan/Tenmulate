@@ -960,6 +960,17 @@ history list the winner first. Retirements count and walkovers are excluded.
   the time from this contact to the following one. These filters require a
   reviewed recording clock. Left and right for tracked positions face the
   net from the hitter's end. Chart targets assume a right-handed receiver.
+- In **Film estimates · stance & bounces**, pick the previous ball’s
+  bounce, the current hitter’s position and their outgoing bounce. Both
+  lanes face the net from that hitter's side. The preceding ball plays
+  first when you filter its bounce. Choose **Outside singles** to see
+  how a player replies from beyond a singles sideline. The hitter can be
+  outside the court even when both balls land in. Depth is distance from
+  the net. The inner lane is the middle third of the singles court.
+  The depth bands end at the service line, 9.1 m and the baseline.
+  Estimates are rounded to half a metre. A missing bounce or stance
+  cannot satisfy that filter. Tracked contacts and modelled paths never
+  substitute for a missing estimate.
 - Open the chart icon to see **Filtered stats**. Select a sequence to queue
   every occurrence from the hitter's end. The triangle plays a single example.
   A pattern can occur more than once in a rally. Its shot count includes

@@ -11,8 +11,8 @@ import type { Catalog } from './catalog';
 import { evidence, netPlayer, gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
 import { afterPoints, courts, cueNames, endLabel, label, stageName, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
-import { annotation, observed, elapsed, depthOf, fromFilm } from './measure';
-import { depthBands, serviceKinds, serves, targets, kinds } from './labels';
+import { annotation, observed, elapsed, depthOf, filmLane, fromFilm } from './measure';
+import { depthBands, orientations, serviceKinds, serves, targets, kinds } from './labels';
 import { queueStep, type Found } from './search';
 
 const pad = (n:number) => String(n).padStart(2,'0');
@@ -43,7 +43,13 @@ function ShotIcon({ stroke }: { stroke:Stroke }) {
 
 function ShotFacts({p,i}:{p:Point;i:number}) {
   const h=observed(p,i), manual=annotation(p,i), film=fromFilm(p,i), at=elapsed(p,i), serve=!i && p.row[11];
-  if (!h && !at && !serve && !manual && !film) return null;
+  const prior=p.row[13]?.[i-1], current=p.row[13]?.[i];
+  if (!h && !at && !serve && !manual && !film && !prior) return null;
+  const zone=(x:number, z:number|null,stance=false)=> {
+    const lane=label(orientations,filmLane(x,i));
+    const side=stance && Math.abs(x)>8.23?say('Wide ','边线外·')+lane:lane;
+    return side+(z==null?'':' ≈'+Math.abs(z/2).toFixed(1)+' m');
+  };
   const cm=(v:number)=>Math.round(v*100)+' cm';
   const ms=(v:number)=>Math.round(v*1000)+' ms';
   return <div className="tour-facts">
@@ -51,7 +57,9 @@ function ShotFacts({p,i}:{p:Point;i:number}) {
     {h && <span>{say('Contact','触球')}<b>{cm(h.contact.height)}</b></span>}
     {h?.crossing && <span>{say('Net','球网')}<b>{h.crossing.margin>=0?'+':''}{cm(h.crossing.margin)}</b></span>}
     {h?.landing && <span>{label(depthBands,depthOf(h.landing.z))}<b>{Math.abs(h.landing.z).toFixed(1)} m</b></span>}
-    {film?.bounce && <span>{say('Est. depth','估算深度')}<b>≈{Math.abs(film.bounce.z).toFixed(1)} m</b></span>}
+    {prior?.[2]!=null && <span>{say('Est. in','来球估算')}<b>{zone(prior[2],prior[3])}</b></span>}
+    {current?.[0]!=null && <span>{say('Est. stance','站位估算')}<b>{zone(current[0],current[1],true)}</b></span>}
+    {current?.[2]!=null && <span>{say('Est. out','回球估算')}<b>{zone(current[2],current[3])}</b></span>}
     {manual?.bounce && <span>{say('Est. depth','标注深度')}<b>≈{Math.abs(manual.bounce.z).toFixed(2)} m</b></span>}
     {manual?.toReplyMs!=null&&<span>{say('Reply','标注回击时间')}<b>≈{manual.toReplyMs} ms</b></span>}
     {manual?.stance&&<span>{say('Hitter · net','击球人距网')}<b>≈{Math.abs(manual.stance.z).toFixed(1)} m</b></span>}

@@ -23,6 +23,10 @@ export const types: Labels = {
 };
 export const depthBands: Labels = { short:['Service box','发球区内'],mid:['Mid court','中场'],deep:['Deep','底线深区'],long:['Long','出底线'] };
 export const orientations: Labels = { '1':['Left','左侧'],'2':['Centre','中路'],'3':['Right','右侧'] };
+export const stanceBands: Labels = {
+  front:['Inside service line','发球线内'], inside:['Service line to baseline','发球线至底线'],
+  behind:['Behind baseline < 2 m','底线后不足 2 米'], back:['Behind baseline ≥ 2 m','底线后至少 2 米'],
+};
 export const directions: Labels = { cross:['Crosscourt','斜线'], line:['Down the line','直线'], centre:['Through centre','中路'] };
 export const serviceKinds: Labels = { Flat:['Flat','平击'],Slice:['Slice','侧旋'],Kick:['Kick','上旋'],Pronated:['Pronated','内旋'] };
 export const afterPoints:Labels={
