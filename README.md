@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v101
+`replay` · **active** · v102
 
-Session `aea6e12259e3` · Until `2026-12-31 05:03:10` UTC
+Session `aea6e12259e3` · Until `2026-12-31 05:28:16` UTC
 
-Tour study. 909 playable meetings live. Linked court maps and same-situation POV comparisons tested. Extending broadcast timing and camera movement.
+Tour library. 909 playable meetings live, 636 complete charts and 11,252 timed points. Extending camera behavior and timing coverage.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
