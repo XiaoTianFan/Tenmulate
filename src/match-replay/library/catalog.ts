@@ -138,6 +138,8 @@ export function validateIndex(c: Catalog) {
       const url=new URL(link);
       check(url.protocol==='https:' && !url.port && !url.username && !url.password && !url.search && !url.hash &&
         (['www.tennis-x.com','www.oasport.it','github.com','www.theguardian.com','theworldoftennis.com'].includes(url.hostname) ||
+         url.hostname==='www.tennis.com' && /^\/news\/articles\/[a-z0-9-]+\/?$/.test(url.pathname) ||
+         url.hostname==='www.tennislive.net' && /^\/atp\/match\/[A-Za-z0-9-]+\/[a-z0-9-]+\/$/.test(url.pathname) ||
          ['as.com','chile.as.com','mexico.as.com','colombia.as.com'].includes(url.hostname) &&
          url.pathname.startsWith('/resultados/tenis/')));
     }

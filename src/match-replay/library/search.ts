@@ -1,5 +1,5 @@
 import { adjacent, matchContext, type PointContext } from './betweenPoints';
-import { clearance, depthOf, elapsed, shotLane } from './measure';
+import { clearance, depthOf, elapsed, filmLane, shotLane, stanceBand } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
 import { speedGroup, evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
@@ -10,7 +10,7 @@ export const allTimed = (m: Match) => allPoints(m) && m.frames === m.ready;
 export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
   'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','speedFrom','minSpeed','maxSpeed','min','max','outcome','miss',
-  'positions','film','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
+  'positions','film','filmIn','filmInDepth','stanceLane','stanceDepth','filmOut','filmOutDepth','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
   'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue','evidence',
 ] as const;
 export type Key = typeof filterKeys[number];
@@ -43,6 +43,8 @@ export const patterns: [string,string,Filter][]=[
   ['Deep crosscourt','深区斜线',{landing:'deep',line:'cross',phase:'rally'}],
   ['Wide serve → BH return','外角发球后的反手接发',{phase:'2',incomingTarget:'4',shot:'backhand'}],
   ['Forehand from left (R)','左侧正手（右手反手位）',{phase:'rally',fromZone:'1',shot:'f'}],
+  ['Reply from outside singles','单打边线外回球',{stanceLane:'outside',phase:'rally'}],
+  ['Deep ball → deep reply','深球回深区',{filmInDepth:'deep',filmOutDepth:'deep',phase:'rally'}],
   ['Reply ≤ 600 ms','600 毫秒内回击',{maxTempo:'600',phase:'rally'}],
 ];
 export const matchOnly = (q: Filter) => filterKeys.every(k => !q[k] || matchKeys.includes(k));
@@ -76,7 +78,8 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if ((q.spin && !m.serveTypes) || ((q.minSpin||q.maxSpin) && !m.spins)) return [];
     if (needsMarks(q) && !m.positions) return [];
     if (q.annotated && !(q.annotated==='interval'?m.intervals:m.manual)) return [];
-    if (q.film && !(q.film==='stance' ? m.stances : m.filmBounces)) return [];
+    if (needsStance(q) && !m.stances) return [];
+    if (needsFilmBounce(q) && !m.filmBounces) return [];
     if ((q.cue === 'yes' && !m.cues) || (q.minSpeed || q.maxSpeed || q.speedFrom) && !m.speeds) return [];
     if ((q.width || q.serveDepth) && !m.placement || q.trackedReturn && !m.returnDepth) return [];
     if ((q.atNet || q.netPlayer) && !m.netRecords) return [];
@@ -91,6 +94,27 @@ function outcome(p: Point, choice: string) {
     return p.end === 'winner' && strokes(p).at(-1)?.kind === (choice === 'fhWinner' ? 'f' : 'b');
   }
   return p.end === choice;
+}
+const needsStance = (q:Filter) => !!(q.stanceLane || q.stanceDepth || q.film==='stance');
+const needsFilmBounce = (q:Filter) => !!(q.filmIn || q.filmInDepth || q.filmOut || q.filmOutDepth || q.film==='bounce');
+function filmedMatch(q:Filter,p:Point,i:number) {
+  const marks=p.row[13];
+  const x=marks?.[i]?.[0], z=marks?.[i]?.[1];
+  if (needsStance(q)) {
+    if(x==null || (q.stanceLane==='outside' ? Math.abs(x)/2<=4.115 : !any(q.stanceLane,filmLane(x,i))))return false;
+    if(q.stanceDepth && (z==null || stanceBand(z)!==q.stanceDepth))return false;
+  }
+  if(q.filmIn || q.filmInDepth) {
+    const incoming=marks?.[i-1];
+    if(incoming?.[2]==null || incoming[3]==null || !any(q.filmIn,filmLane(incoming[2],i)) ||
+      !any(q.filmInDepth,depthOf(incoming[3]/2)))return false;
+  }
+  if(q.filmOut || q.filmOutDepth || q.film==='bounce') {
+    const outgoing=marks?.[i];
+    if(outgoing?.[2]==null || outgoing[3]==null || !any(q.filmOut,filmLane(outgoing[2],i)) ||
+      !any(q.filmOutDepth,depthOf(outgoing[3]/2)))return false;
+  }
+  return true;
 }
 const needsMarks = (q: Filter) => !!(q.positions || q.minNet || q.maxNet || q.minHeight || q.maxHeight ||
   q.fromZone || q.toZone || q.landing || q.line);
@@ -113,7 +137,7 @@ function measurementMatch(q:Filter,p:Point,i:number) {
     const pos=({contact:0,bounce:2,hitter:4,receiver:6,interval:8} as Record<string,number>)[q.annotated];
     if(p.row[14]?.[i]?.[pos]==null)return false;
   }
-  if (q.film && p.row[13]?.[i]?.[q.film==='stance'?0:2]==null) return false;
+  if ((needsStance(q)||needsFilmBounce(q)) && !filmedMatch(q,p,i)) return false;
   if (!needsMarks(q)) return true;
   const m=p.row[10]?.[i];
   if (!m || !inRange(m[2]*5,q.minHeight,q.maxHeight))return false;
@@ -139,7 +163,7 @@ export function shotMatch(ss: Stroke[], q: Filter, actors: number[], s: Stroke,p
         q.ending==='force' ? s.i===ss.length-2 && p.winner===s.actor && p.end==='forced' :
         q.ending==='miss' && s.i===ss.length-1 && p.winner!==s.actor));
 }
-export const usesStroke = (q: Filter) => !!(q.incomingTarget || q.replyTarget || q.followTarget || q.arriveMin || q.arriveMax || q.film || q.annotated || q.actor || q.shot || q.target || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
+export const usesStroke = (q: Filter) => !!(q.incomingTarget || q.replyTarget || q.followTarget || q.arriveMin || q.arriveMax || needsStance(q) || needsFilmBounce(q) || q.annotated || q.actor || q.shot || q.target || q.position || q.phase || q.reply || q.follow || q.prior || q.ending || q.change ||
   q.minNet || q.maxNet || q.minHeight || q.maxHeight || q.fromZone || q.toZone || q.landing || q.line || q.minTempo || q.maxTempo);
 // A named player and a role must refer to the same net credit.
 function netMatch(p:Point,role:string|undefined,players:number[]) {
@@ -207,7 +231,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
   const scope = usesStroke(q);
   const drill = q.sequence ? sequenceFilter(c,q.sequence) : undefined;
   if(q.sequence && !drill)return out;
-  const leadIn=!!(q.prior||q.incomingTarget||q.arriveMin||q.arriveMax);
+  const leadIn=!!(q.filmIn||q.filmInDepth||q.prior||q.incomingTarget||q.arriveMin||q.arriveMax);
   const followUp=!!(q.follow||q.followTarget);
   const fromRun = numeric(q.minRun) ?? 0, toRun = numeric(q.maxRun) ?? Infinity;
   for (const chart of data) {
@@ -272,7 +296,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
       if (q.positions && !row[10] || !any(q.spin,row[11]?.[1]??'') || !inRange(row[11]?.[0],q.minSpin,q.maxSpin))continue;
       if (q.evidence) {
         const basis=evidence(p);
-        if (q.evidence==='identified' ? row[4].includes('q') :
+        if (q.evidence==='timed' ? !row[9] : q.evidence==='identified' ? row[4].includes('q') :
           q.evidence==='unknown' ? !row[4].includes('q') :
           q.evidence==='excludeCounts' ? basis==='counted' : basis!==q.evidence) continue;
       }

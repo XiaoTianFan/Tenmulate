@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronDown, RotateCcw, X } from 'lucide-react';
 import type { Catalog } from './catalog';
 import { shortName, slug } from './chart';
-import { afterPoints, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
+import { afterPoints, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, stanceBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
 import { pattern, patterns, type Key, type Filter } from './search';
 
 type Option = [string,string];
@@ -164,7 +164,7 @@ export function FiltersPanel({ c, q, apply, close }: {
         </fieldset>
         <p>{say('Incoming time runs from the previous contact to this one. Directions assume a right-handed receiver.','来球用时从上一拍触球算到本拍。方向按右手接球人标注。')}</p>
       </details>
-      <details open={has('positions','film','annotated','fromZone','toZone','landing','line','minNet','maxNet','minHeight','maxHeight','minTempo','maxTempo')}>
+      <details open={has('positions','annotated','fromZone','toZone','landing','line','minNet','maxNet','minHeight','maxHeight','minTempo','maxTempo')}>
         <summary>{say('Shot location & timing','击球位置与节奏')}</summary>
         <fieldset>
           {select('positions',say('Location data','空间记录'),options({yes:['Tracked points','含坐标的分']}))}
@@ -172,7 +172,6 @@ export function FiltersPanel({ c, q, apply, close }: {
           {select('fromZone',say('Contact lane','触球区'),options(orientations))}
           {select('toZone',say('Bounce lane','落点区'),options(orientations))}
           {select('landing',say('Bounce depth','落点深度'),options(depthBands))}
-          {select('film',say('Film estimate','录像估算'),options({stance:['Hitter position','击球人站位'],bounce:['Ball bounce','球的落点']}))}
           {select('annotated',say('Manual record','人工标注'),options({
             contact:['Ball contact','球拍触球点'],bounce:['Landing','落点'],hitter:['Hitter position','击球方站位'],
             receiver:['Receiver position','对手站位'],interval:['Time to reply','回击用时']}))}
@@ -183,7 +182,21 @@ export function FiltersPanel({ c, q, apply, close }: {
           {numeric('minTempo',say('Min to reply · ms','到回击至少 ms'),6000)}
           {numeric('maxTempo',say('Max to reply · ms','到回击至多 ms'),6000)}
         </fieldset>
-        <p>{say('Left and right face upcourt from the hitter. Net margin uses the ball centre. Tracked positions and film estimates come from different sources.','左右以击球人面向球网为准。过网余量按球心估算。追踪坐标与录像估算来自不同的比赛。')}</p>
+        <p>{say('Lanes and depths here use tracking. Left and right face the net. Net clearance uses the ball centre.','本栏球区和深度使用追踪数据。左右以击球人面向球网为准，过网余量按球心估算。')}</p>
+      </details>
+      <details open={has('film','filmIn','filmInDepth','stanceLane','stanceDepth','filmOut','filmOutDepth')}>
+        <summary>{say('Film estimates · stance & bounces','录像估算 · 站位与落点')}</summary>
+        <fieldset>
+          {select('filmIn',say('Incoming lane','来球落点'),options(orientations))}
+          {select('filmInDepth',say('Incoming depth','来球深度'),options(depthBands))}
+          {select('stanceLane',say('Hitter lane','击球人站位'),[...options(orientations),['outside',say('Outside singles','单打边线外')]])}
+          {select('stanceDepth',say('Hitter depth','击球人纵深'),options(stanceBands))}
+          {select('filmOut',say('Outgoing lane','回球落点'),options(orientations))}
+          {select('filmOutDepth',say('Outgoing depth','回球深度'),options(depthBands))}
+          {select('film',say('Required estimate','所需估算'),options({stance:['Hitter position','击球人站位'],bounce:['Outgoing bounce','回球落点']}))}
+        </fieldset>
+        <p>{say('Both balls use the current hitter’s left and right. Estimates are rounded to 0.5 m. Missing observations are skipped.',
+          '来球和回球均以当前击球人面向球网的左右为准。估算取整至半米，缺少所选记录的击球会跳过。')}</p>
       </details>
       <details open={has('spin','minSpin','maxSpin','width','serveDepth','trackedReturn','atNet','netPlayer','moved','minRun','maxRun')}><summary>{say('Tournament tracking','赛事追踪数据')}</summary>
         <fieldset>

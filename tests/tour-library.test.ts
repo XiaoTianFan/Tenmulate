@@ -70,6 +70,25 @@ it('keeps dense video evidence for a filmed bounce, separate from tracked shots'
     expect(()=>validateGames(m,[copy])).toThrow();
   }
 });
+it('ties the incoming bounce, stance and outgoing bounce to one POV decision',()=>{
+  const m:Match={...sample,videoFps:[25,1],frames:1,filmBounces:2,stances:2,cues:1,speeds:0,points:1,games:1,shots:3,ready:1};
+  const g:Game=[1,0,0,0,0,[[0,0,'0-0',1,'6bf*',0,[0,400,'frames'],null,null,
+    [0,100,[5,26,67],[18,50,null],0],null,null,null,[[0,null,-4,11,7],[-9,28,5,-20,6],null]]]];
+  const c={...catalog,matches:[m]}, match={i:0,m,games:[g]};
+  expect(validateGames(m,[g])).toEqual([g]);
+  const q={actor:'c-d',filmIn:'1',filmInDepth:'short',stanceLane:'outside',stanceDepth:'back',filmOut:'3',filmOutDepth:'deep'};
+  expect(filterMatches(c,q)).toEqual([0]);
+  expect(search(c,[match],q)).toMatchObject([{hits:[1],leadIn:true}]);
+  expect(search(c,[match],{filmIn:'1'})).toMatchObject([{hits:[1,2]}]);
+  expect(search(c,[match],{filmOut:'3'})).toMatchObject([{hits:[0,1]}]);
+  for(const bad of [{actor:'a-b'},{filmIn:'3'},{filmOut:'1'},{stanceLane:'3'},{stanceDepth:'inside'},{fromZone:'1'},{toZone:'3'}])
+    expect(search(c,[match],{...q,...bad})).toEqual([]);
+  expect(search(c,[match],{phase:'1',stanceDepth:'back'})).toEqual([]);
+  expect(search(c,[match],{phase:'1',stanceLane:'2'})).toMatchObject([{hits:[0]}]);
+  expect(filterMatches(catalog,q)).toEqual([]);
+  expect(search(c,[match],{stanceLane:'1',filmInDepth:'deep'})).toEqual([]);
+  expect(search(c,[match],{filmOutDepth:'deep',filmInDepth:'deep'})).toEqual([]);
+});
 it('distinguishes an unknown ending from a miss and a direct winner',()=>{
   const m:Match={...sample,unresolved:[1],points:1,games:1,ready:1,shots:2,cues:1,speeds:0,videoFps:[25,1],frames:1};
   const g:Game=[2,0,0,0,0,[[0,1,'0-15',1,'6b',0,[0,200,'frames'],null,null,[0,50,[4,23],[null,null],1]]]];
@@ -647,7 +666,9 @@ describe('Chart selection',()=>{
     for(const host of ['as.com','mexico.as.com','chile.as.com','colombia.as.com']) {
       expect(withSource('https://'+host+'/resultados/tenis/sample/').matches).toHaveLength(1);
     }
-    for(const bad of ['other.as.com/resultados/tenis/','as.com/news/','as.com/resultados/tenis/../redirect','as.com/resultados/tenis/?other']) {
+    expect(withSource('https://www.tennis.com/news/articles/the-beef-bowl').matches).toHaveLength(1);
+    expect(withSource('https://www.tennislive.net/atp/match/alpha-VS-beta/tour-2023/').matches).toHaveLength(1);
+    for(const bad of ['www.tennis.com/other','www.tennislive.net/atp/match/alpha-VS-beta/','www.tennis.com/news/articles/a?redirect=b','other.as.com/resultados/tenis/','as.com/news/','as.com/resultados/tenis/../redirect','as.com/resultados/tenis/?other']) {
       expect(()=>withSource('https://'+bad)).toThrow();
     }
     expect(validateGames(sample,games)).toBe(games);

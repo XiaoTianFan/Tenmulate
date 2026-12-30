@@ -44,6 +44,13 @@ export function elapsed(p:Point,i:number) {
     toBounce:bounce!=null?(bounce-frame)*sec:undefined, toReply:reply!=null?(reply-frame)*sec:undefined };
 }
 export const laneOf = (x:number) => x > 1.37?'1':x < -1.37?'3':'2';
+/** A film lane is relative to the player making the decision, including
+ * when the observation belongs to the previous (incoming) ball. */
+export const filmLane = (halfMetres:number,i:number) => laneOf((i%2?-1:1)*halfMetres/2);
+export const stanceBand = (halfMetres:number) => {
+  const z=Math.abs(halfMetres)/2;
+  return z<=6.4 ? 'front' : z<=11.885 ? 'inside' : z<13.885 ? 'behind' : 'back';
+};
 /** Always face the current hitter upcourt. */
 export const shotLane = (m: Marks,i:number,landing:boolean) => {
   const x=m[landing?5:0];
