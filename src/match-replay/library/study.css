@@ -103,10 +103,24 @@
 }
 .tour .tour-pages { border-top: 1px solid var(--line); justify-content: space-between; padding: 4px var(--edge); color: var(--secondary); font-size: .86em; }
 .tour .tour-pages button { border: 0; min-height: 31px; padding: 5px; }
-.tour .tour-rail .tour-attribution {
-  border: none; border-top: 1px solid var(--control); justify-content: space-between;
-  padding: 12px var(--edge); min-height: 48px; font-size: .95em;
-}
+.tour-rail-end { display:flex; border-top:1px solid var(--control); justify-content:space-between; }
+.tour .tour-rail-end button { border:none; padding:10px var(--edge); min-height:48px; font-size:.9em; gap:6px; }
+.tour .tour-rail-end button:first-child { color:var(--accent); }
+.tour .tour-rail-end .tour-attribution { padding-left:2px; }
+.tour .tour-pin { flex:none; }
+.tour .tour-strokes header .tour-pin[aria-pressed=true] { color:var(--accent); background:transparent; }
+.tour-book h2 small { color:var(--secondary); font-size:.75em; }
+.tour-book section p { color:var(--secondary); margin-bottom:12px; }
+.tour-clip { display:flex; align-items:center; gap:6px; border-top:1px solid var(--line); }
+.tour-clip button svg { flex-shrink:0; }
+.tour .tour-clip button { padding:9px; border:none; }
+.tour .tour-clip button:first-child { flex:1; padding-inline:0; text-align:left; justify-content:space-between; }
+.tour-clip span { min-width:0; overflow-wrap:anywhere; }
+.tour-clip b { color:var(--accent); margin-right:.3em; }
+.tour-clip small { display:block; color:var(--secondary); margin-top:4px; }
+.tour-book footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; border-top:1px solid var(--line); padding:var(--edge); }
+.tour-book footer input { grid-column:1/-1; }
+@media(max-width:430px){ .tour .tour-book footer button { padding-inline:4px; gap:5px; } }
 .tour-loading, .tour-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--edge); gap: 18px; text-align: center; }
 .tour-player {
   display: grid; grid-template-rows: auto minmax(0,1fr) auto auto; grid-template-columns: minmax(0,1fr); min-width: 0;

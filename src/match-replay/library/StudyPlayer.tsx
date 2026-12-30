@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EyeSettings } from '../camera';
 import { Overhead } from './overhead';
-import { Map as MapIcon, EyeOff, Split, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Expand, List, Minimize, Pause, Play, Repeat, Repeat1, Route, Share2, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, Map as MapIcon, EyeOff, Split, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Expand, List, Minimize, Pause, Play, Repeat, Repeat1, Route, Share2, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react';
 import { switchCourt, type CourtId } from '../../domain/venueSelection';
 import { ReplayCourt } from '../ReplayCourt';
 import { homeOrbit } from '../orbit';
@@ -85,9 +85,10 @@ type PlayerProps = {
   practice:ReturnType<typeof practiceScore>; blind:boolean; setBlind:(v:boolean)=>void; paused:boolean;
   c:Catalog; shots:boolean; results:Found[]; cursor:Cursor; select:(row:number, hit?:number, play?:boolean, lead?:boolean, keepList?:boolean, context?:boolean)=>void; after?:string;
   track:(hit:number)=>void; view:string; setView:(v:string)=>void; court:CourtId|null; configure:()=>void; sources:()=>void; stats:()=>void; map:()=>void;
+  saved:number[]; save:(i:number)=>void;
   choices:(i:number)=>void; showList:()=>void; share:(index:number)=>void; expanded:boolean; expand:()=>void;
 };
-export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind:predict,setBlind,paused,shots:shotMode,after,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,showList,share,expanded,expand }:PlayerProps) {
+export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind:predict,setBlind,paused,shots:shotMode,after,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,save,saved,showList,share,expanded,expand }:PlayerProps) {
   const {row,hit,nonce,play,lead}=cursor;
   const selected=results[row], context=selected.context;
   const before=!!cursor.context&&!!context;
@@ -241,6 +242,8 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
     shots&&found.followUp?say('Loop this sequence','循环本组合'):shots?say('Repeat this shot and reply','循环本拍及回应'):say('Repeat this point','循环本分'):
     shots&&found.followUp?say('Stop after this sequence','本组合结束后暂停'):shots?say('Stop after the reply','回应后暂停'):say('Stop after this point','本分结束后暂停');
   const action=(fn:()=>void)=>()=>{run(false);fn();};
+  const pinned=saved.includes(active);
+  const saveLabel=(pinned?say('Unsave shot','取消收藏'):say('Save shot','收藏这一拍'))+' #'+(active+1);
   const outcome=hidden?say('Read the play','判断线路'):resultLabel(c,p);
   return <article className="tour-player">
     <header className="tour-heading">
@@ -326,6 +329,10 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
       <header><strong>{m.sparse?say('Selection','选分'):say('Point','第')} {p.n}{!m.sparse&&say('',' 分')}</strong><i>/</i>
         <b title={outcome}>{hidden?outcome:<>{wonLabel(c,p)}<em>{finishLabel(c,p)}</em></>}</b>
         <span>{say('Set','盘')} {p.game[0]} · {say('Game','局')} {gameNumber(p.game)}</span>
+        <button className="tour-pin" disabled={hidden} aria-pressed={pinned&&!hidden} onClick={action(()=>save(active))}
+          aria-label={hidden?say('Save shot','收藏这一拍'):saveLabel} title={saveLabel}>
+          <Bookmark size={17} fill={pinned&&!hidden?'currentColor':'none'}/>
+        </button>
         <button className="tour-compare" disabled={hidden} onClick={action(()=>choices(active))}
           aria-label={say('Compare choices','比较处理方式')+' · #'+(active+1)} title={say('Compare choices','比较处理方式')}>
           <Split size={16}/>{say('Choices','对照')} #{active+1}

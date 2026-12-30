@@ -1065,6 +1065,20 @@ history list the winner first. Retirements count and walkovers are excluded.
   points inside a match, the list shows their order in play. Existing links
   keep their original targets. In a corrected chart, use each point's
   `shareId` in the JSON as the `point` query value.
+- Tap the bookmark beside **Choices** to save the active stroke. Open
+  **Saved** below the results to see up to 32 strokes kept in this browser.
+  Pick one to review it or use **Review shots** to watch them from the
+  hitters' end with the incoming ball and reply where available.
+  **Whole points** groups multiple bookmarks on a point into one rally.
+  **Predict** pauses before the chosen shots. The queue follows the
+  library's match order, then the point and shot numbers in each match.
+  Continue filtering a list by player, shot or situation. Clear the list
+  filter to search the full library again.
+- **Share list** includes every saved shot ID, even when a filter hides
+  part of the queue. Check the list before sharing it. Opening that
+  link leaves the recipient's own bookmarks intact. Editing bookmarks
+  doesn't change an open queue or links already shared. Reopen **Saved**
+  for your updated list.
 - **Coverage** defaults to match charts for broad tactical queries. Selections
   such as highlights and serve-only examples are included for an exact pair
   or match. **Every played point** excludes selections and missing rallies.

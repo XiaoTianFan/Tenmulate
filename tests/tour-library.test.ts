@@ -1,3 +1,4 @@
+import { clipId, clipIndex, clipLabel, clipLimit, readClips } from '../src/match-replay/library/clips';
 import { addZone, readZones, removeZone, zoneAt, zoneKey } from '../src/match-replay/library/zones';
 import { routeKey } from '../src/match-replay/library/routes';
 import { describe, expect, it } from 'vitest';
@@ -36,6 +37,43 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+it('keeps a saved stroke list across matches, without counting points twice',()=>{
+  const other={...sample,key:'20020101-M-Example.F-A_B-C_D',part:1,excerpt:true};
+  const c={...catalog,parts:2,matches:[sample,other]};
+  const b={...chart,i:1,m:other};
+  const last=clipId(pointId(rows[1]),2);
+  const items=[clipId(other.key+'.2',1),last,clipId(pointId(rows[1]),1),last];
+  const q={clips:items.join('~')};
+  expect(filterMatches(c,q)).toEqual([0,1]);
+  expect(filterMatches(c,{...q,coverage:'charts'})).toEqual([0]);
+  expect(filterMatches(c,{clips:last})).toEqual([0]);
+  expect(browseTarget(c,[0,1],q,'matches','')).toBeUndefined();
+  const results=search(c,[chart,b],q);
+  expect(results.map(r=>[r.p.chart.i,r.p.n,r.hits,r.leadIn])).toEqual([[0,2,[1,2],true],[1,2,[1],true]]);
+  expect(queueStep(results,0,1,true,1)).toEqual({row:0,hit:2});
+  expect(queueStep(results,0,1,false,1)).toEqual({row:1,hit:0});
+  expect(search(c,[chart,b],{...q,phase:'3'}).map(r=>r.hits)).toEqual([[2]]);
+  expect(search(c,[chart,b],{...q,server:'c-d'})).toEqual([]);
+  expect(search(c,[chart,b],{...q,after:'won',afterPlayer:'a-b'}).map(r=>r.context?.previous.n)).toEqual([1,1]);
+});
+it('keeps the same identifiers after insertions and refuses invalid lists',()=>{
+  const inserted=[1,3,4];
+  const m={...sample,inserted};
+  const c={...catalog,matches:[m]};
+  const id=clipId(sample.key+'.1',1), restored=clipId(sample.key+'.i4',0);
+  const q={clips:id+'~'+restored};
+  expect(clipLabel(id,inserted)).toEqual({match:m.key,number:2,shot:2});
+  expect(clipLabel(restored,inserted).number).toBe(4);
+  expect(clipLabel(sample.key+'.2.1',inserted).number).toBe(5);
+  expect(search(c,[{...chart,m}],q).map(r=>[r.p.n,r.hits])).toEqual([[2,[1]],[4,[0]]]);
+  expect(readClips(id+'~'+id)).toEqual([id]);
+  for(const bad of ['bad',id+'~',sample.key+'.1.0',Array(clipLimit+1).fill(id).join('~')]){
+    expect(clipIndex(bad).hits.size).toBe(0);
+    expect(filterMatches(c,{clips:bad})).toEqual([]);
+    expect(search(c,[chart],{clips:bad})).toEqual([]);
+  }
+  expect(search(c,[chart],{clips:sample.key+'.1.42'})).toEqual([]);
+});
 it('loads the named match first only when the index can answer the whole query',()=>{
   const other={...sample,key:'20020101-M-Example.F-A_B-C_D',part:1};
   const c={...catalog,parts:2,matches:[sample,other]};
