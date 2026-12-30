@@ -1,6 +1,6 @@
 import { pointId } from './search';
 import { adjacent } from './betweenPoints';
-import { studyOrigin, type Catalog, type Chart } from './catalog';
+import { frameRate, studyOrigin, type Catalog, type Chart } from './catalog';
 import { evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
 import { suggestedCourt } from './flight';
 import { observed, elapsed, fromFilm, annotation } from './measure';
@@ -35,7 +35,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       } : null,
       netCredit:r[15]==null?null:{player:r[15]?name(netPlayer(p)!):null},
       finish:p.end, strokeCount:p.length || null, sequence:r[4] || null, hits,
-      clip:trace?{startFrame:trace[0],endExclusive:trace[1],fps:m.videoFps,serverEnd:trace[4]?'far':'near'}:null,
+      clip:trace?{startFrame:trace[0],endExclusive:trace[1],fps:frameRate(m,r[6]),serverEnd:trace[4]?'far':'near'}:null,
       additionalSource:r[12]?{startSeconds:r[12][0]/100,endSeconds:r[12][1]/100,method:r[12][2],url:videoUrl(m,r[12])}:null,
       source:r[6] ? { startSeconds:r[6][0]/100, endSeconds:r[6][1]/100, method:r[6][2], url:videoUrl(m,r[6]) } : null,
     };

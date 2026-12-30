@@ -27,7 +27,8 @@ export type Row = [0 | 1, 0 | 1, string, 0 | 1 | 2, string, number?, (Cue | null
   // Tournament net credit. 0 = neither credited, 1 = A, 2 = B. Missing = no report.
   (0|1|2|null)?];
 export type Game = [number, number, number, 0 | 1, 0 | 1 | 2, Row[]];
-export type Movie = { provider?: 'archive' | 'bilibili'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips' };
+type Rate = [number,number];
+export type Movie = { provider?: 'archive' | 'bilibili'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
 export type Match = {
   key: string; a: number; b: number; winner: 0 | 1; event: string; round: string; surface: string; result: string;
   by: string; part: number; points: number; ready: number; games: number; shots: number; speeds: number; cues: number;
@@ -64,7 +65,10 @@ const count = (value: number, max: number) => Number.isSafeInteger(value) && val
 export const chartKey = /^\d{8}-M-[\w.-]{3,154}$/;
 const videoKey = /^[-_A-Za-z0-9]{11}$/;
 const archiveKey = /^[A-Za-z0-9][A-Za-z0-9._-]{2,192}$/;
+const validRate = (fps:Rate) => Array.isArray(fps) && fps.length===2 &&
+  count(fps[0],120000) && count(fps[1],10000) && fps[1]>0 && fps[0]/fps[1]>=8 && fps[0]/fps[1]<=120;
 export function validVideo(v:Movie) {
+  if (v.fps!==undefined && !validRate(v.fps)) return false;
   if (v.page!==undefined && (v.provider!=='bilibili' || !count(v.page,9999) || !v.page)) return false;
   return typeof v.id==='string' && (v.provider==='bilibili'
     ? /^BV[A-Za-z0-9]{10}$/.test(v.id)
@@ -122,8 +126,7 @@ export function validateIndex(c: Catalog) {
     }
     // Older broadcast excerpts can have an 8 Hz source clock. Keep the original
     // rational rate so timing and clip URLs agree with the recording.
-    if (m.videoFps) check(m.video && count(m.videoFps[0],120000) && count(m.videoFps[1],10000) &&
-      m.videoFps[1] > 0 && m.videoFps[0]/m.videoFps[1] >= 8 && m.videoFps[0]/m.videoFps[1] <= 120);
+    if (m.videoFps!==undefined) check(m.video && validRate(m.videoFps));
     if (m.tracking) check(/^atp_(australian_open|roland_garros)_\d{4}(?:SM|MS)\d{3}$/.test(m.tracking));
   }
   check(c.totals.matches === c.matches.length && Array.isArray(c.rivalries) && c.sources.license === 'CC BY-NC-SA 4.0');
@@ -148,6 +151,12 @@ export function recording(m:Match, slot?:number) {
   if (slot===undefined) return m.video;
   if (!count(slot,8) || !slot) return;
   return slot===1 ? m.alternateVideo : m.otherVideos?.[slot-2];
+}
+
+/** An alternate cut can run at a different frame rate from the full broadcast. */
+export function frameRate(m:Match, cue?:Cue|null) {
+  const film = m.frameVideo ?? recording(m,cue?.[3]);
+  return film?.fps ?? m.videoFps;
 }
 
 export function validateGames(m: Match, games: Game[]) {
@@ -254,8 +263,9 @@ export function validateGames(m: Match, games: Game[]) {
         check(r[4]);
         if (trace) {
           const [lo,hi,hits,bounces,far] = trace;
-          check(cue && m.videoFps && count(lo,hi-1) && lo >= (frameEnds.get(cue[3]??0)??0) && count(hi,18_000_000) && count(far,1));
-          const seconds = m.videoFps[1] / m.videoFps[0];
+          const rate=frameRate(m,cue);
+          check(cue && rate && validRate(rate) && count(lo,hi-1) && lo >= (frameEnds.get(cue[3]??0)??0) && count(hi,18_000_000) && count(far,1));
+          const seconds = rate[1] / rate[0];
           check(Math.abs(lo*seconds*100-cue[0]) < 1 && Math.abs(hi*seconds*100-cue[1]) < 1);
           check(hits.length===n && bounces.length===n);
           hits.forEach((h,i)=>{
