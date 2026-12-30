@@ -1,4 +1,4 @@
-import type { Marks } from './catalog';
+import { frameRate, type Marks } from './catalog';
 import type { Point } from './chart';
 import { COURT } from '../../domain/court';
 
@@ -35,7 +35,7 @@ export function annotation(p:Point,i:number) {
     receiver:xy(row[6],row[7]),toReplyMs:row[8] };
 }
 export function elapsed(p:Point,i:number) {
-  const trace=p.row[9], fps=p.chart.m.videoFps;
+  const trace=p.row[9], fps=frameRate(p.chart.m,p.row[6]);
   if(!trace||!fps) return;
   const frame=trace[2][i], bounce=trace[3][i], reply=trace[2][i+1];
   if(frame==null) return;

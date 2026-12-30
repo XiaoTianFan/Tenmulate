@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react';
 import { ArrowUpRight, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
 import { t } from '../../i18n/locale';
-import { type makeReader, studyOrigin, type Catalog } from './catalog';
+import { frameRate, type makeReader, studyOrigin, type Catalog } from './catalog';
 import { evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
@@ -32,6 +32,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
   const m = p?.chart.m, cue = p?.row[6], total = c.totals;
   const event = p?.row[8];
   const video = m && videoUrl(m,cue), movie=m && movieFor(m,cue);
+  const fps=m && frameRate(m,cue);
   const film=p?.row[13], trace=p?.row[9], marks=p?.row[10], service=p?.row[11], alt=p?.row[12];
   return <div className="tour-panel"><Title title={say('Sources & methods','来源与方法')} close={close}/>
     <section>
@@ -89,8 +90,8 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
         {(trace || marks || service) && <div className="tour-pairs">
           {service?.[1] && <><span>{say('Serve type','发球类型')}</span><strong>{label(serviceKinds,service[1])}</strong></>}
           {!!service?.[0] && <><span>{say('Rotation','转速')}</span><strong>{fmt(service[0])} rpm</strong></>}
-          {trace && m.videoFps && <>
-            <span>{say('Source frames','原片帧号')}</span><strong>{trace[0]}–{trace[1]-1} · {+(m.videoFps[0]/m.videoFps[1]).toFixed(2)} fps</strong>
+          {trace && fps && <>
+            <span>{say('Source frames','原片帧号')}</span><strong>{trace[0]}–{trace[1]-1} · {+(fps[0]/fps[1]).toFixed(2)} fps</strong>
             <span>{say('Contact / bounce frames','触拍帧数 / 落地帧数')}</span><strong>{trace[2].length} / {trace[3].filter(t=>t!=null).length}</strong>
           </>}
           {film && <>

@@ -418,6 +418,30 @@ describe('Sequence playlists',()=>{
 });
 
 describe('Chart selection',()=>{
+  it('uses the selected recording rate for evidence, tactical filters and export',()=>{
+    const copy:Chart=structuredClone(chart);
+    const {m,games:gs}=copy;
+    m.videoFps=[30000,1001];
+    m.alternateVideo={...m.video!,id:'bbbbbbbbbbb',fps:[30,1]};
+    m.frames=2;
+    const [first,second]=gs[0][5];
+    first[6]=[300,501,'frames'];
+    first[9]=[90,150,[100],[null],0];
+    second[6]=[0,400,'frames',1];
+    second[9]=[0,120,[8,32,62],[23,51,null],1];
+    const data={...catalog,matches:[m]};
+    validateIndex(data);
+    validateGames(m,gs);
+    const out=studyFile(data,copy).points;
+    expect(out[0].clip?.fps).toEqual([30000,1001]);
+    expect(out[1].clip?.fps).toEqual([30,1]);
+    expect(out[1].hits[1].timing?.toReply).toBeCloseTo(1);
+    expect(search(data,[copy],{arriveMax:'800'})).toMatchObject([{hits:[1]}]);
+    m.alternateVideo.fps=[25,1];
+    expect(()=>validateGames(m,gs)).toThrow();
+    m.alternateVideo.fps=[30,0];
+    expect(()=>validateIndex(data)).toThrow();
+  });
   it('keeps lower-rate source time without manufacturing intermediate frames',()=>{
     const copy:Chart=structuredClone(chart);
     copy.m.videoFps = [10,1];
