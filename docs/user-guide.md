@@ -1011,12 +1011,17 @@ history list the winner first. Retirements count and walkovers are excluded.
 - Use **Court** to follow a fixed end, server, receiver or selected hitter.
   Drag and zoom **3D**, toggle the overhead map or choose a court until you
   restore **By event**. **Predict** pauses before a decision. Pick a lane
-  or reveal the shot. **Choices → Predict** queues all recorded directions
+  or reveal the shot. From the points list the pause uses the matching
+  stroke or defaults to shot three (the last stroke for shorter points).
+  In **Shots**, choose a specific stroke, including the serve.
+  **Choices → Predict** queues all recorded directions
   in similar situations. It keeps repeated opportunities within a single
   point and drops shots without a charted direction. The running score counts
   only your first guess on each shot. Revealing, then repeating, adds nothing.
   Turn prediction off and on for a fresh score. The share button copies the
-  filters, point, shot, view and prediction mode. Scores stay in this tab. It does not include private files. If a recording restores missing
+  filters, point, shot, view and prediction mode. Your practice score carries
+  across matches in this tab. Shared links exclude scores and private
+  files. If a recording restores missing
   points inside a match, the list shows their order in play. Existing links
   keep their original targets. In a corrected chart, use each point's
   `shareId` in the JSON as the `point` query value.

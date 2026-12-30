@@ -10,7 +10,7 @@ import { RivalryPicker } from './RivalryPicker';
 import { rivalryQuery } from './rivalries';
 import { GameNavigator } from './GameNavigator';
 import { say } from './labels';
-import { practiceScore } from './choices';
+import { decisionAt, practiceScore } from './choices';
 import { FiltersPanel } from './FiltersPanel';
 import { ResultsRail } from './ResultsRail';
 import { StudyPlayer, type Cursor } from './StudyPlayer';
@@ -134,7 +134,10 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   }
   const statistics=()=>browse?fullPool(pane,true):open('stats');
   useEffect(()=>{
-    if (!pending) history.replaceState(history.state,'',studyUrl(q,pane,current?.p,!context&&pane==='shots'?cursor.hit:read?cursor.hit:activeStroke,view,context,cursor.backTo,read));
+    if (pending) return;
+    const hit=read&&current&&!context?decisionAt(current,cursor.hit,!!cursor.lead)
+      : !context&&pane==='shots'?cursor.hit:activeStroke;
+    history.replaceState(history.state,'',studyUrl(q,pane,current?.p,hit,view,context,cursor.backTo,read));
   },[pending,q,pane,current,activeStroke,view,cursor,context,read]);
   useEffect(()=>{
     if(!toast)return;

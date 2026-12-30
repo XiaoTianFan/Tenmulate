@@ -1,6 +1,6 @@
 import type { Catalog, Chart } from './catalog';
 import { slug, strokes, type Point } from './chart';
-import { pointId, search, type Filter } from './search';
+import { pointId, search, type Filter, type Found } from './search';
 import { depthOf, elapsed, filmLane, shotLane, stanceBand } from './measure';
 
 export type Scope = 'match' | 'pair' | 'tour';
@@ -77,12 +77,19 @@ export function compare(c:Catalog, data:Chart[], query:Filter) {
   return { matches, points:rows.length, total,
     options:[...options.values()].sort((a,b)=>b.count-a.count||b.points-a.points) };
 }
+// Unfiltered points start with serve +1 when possible. The shots list
+// keeps the requested stroke, including the zero-indexed serve.
+export function decisionAt({p,hits}:Found, hit:number, shots:boolean) {
+  if(hits?.length) return hits.includes(hit)?hit:hits[0];
+  return shots||hit ? hit : Math.min(2,p.length-1);
+}
+
 // A reveal consumes this decision but has no effect on accuracy. Repeating
 // the same shot after seeing it cannot increase the number of attempts.
 export function practiceScore() {
   const seen=new Set<string>();
   let right=0, attempted=0;
-  return (p:Point, hit:number, pick:string) => {
+  const mark=(p:Point, hit:number, pick:string) => {
     const id=pointId(p)+'/'+hit, answer=strokes(p)[hit]?.target;
     const counted=!!answer && !!pick && !seen.has(id);
     seen.add(id);
@@ -92,6 +99,7 @@ export function practiceScore() {
     }
     return {right,attempted,counted};
   };
+  return Object.assign(mark,{totals:()=>({right,attempted})});
 }
 export const withChoice=(q:Filter,line:{kind:string;target:string}):Filter=>
   ({...q,shot:line.kind,target:line.target||'unknown'});

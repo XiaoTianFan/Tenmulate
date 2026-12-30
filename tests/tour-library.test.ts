@@ -3,7 +3,7 @@ import { validateGames, validateIndex, type Game, type Chart, type Catalog, type
 import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
 import { finishLabel, resultLabel, corners } from '../src/match-replay/library/labels';
-import { compare, practiceScore, refinements, situation, withChoice } from '../src/match-replay/library/choices';
+import { compare, decisionAt, practiceScore, refinements, situation, withChoice } from '../src/match-replay/library/choices';
 import { pointList, summarize } from '../src/match-replay/library/tactics';
 import { browseTarget, pointId, groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
@@ -477,6 +477,14 @@ describe('Shot decisions from both ends',()=>{
     expect(resultLabel(c,rows[0])).toBe('B wins · Ace');
     expect(finishLabel(c,{...rows[2],end:'unresolved'})).toBe('Finish unclear');
   });
+  it('shares the paused decision for point and shot playlists',()=>{
+    const found={p:rows[1]};
+    expect(decisionAt(found,0,false)).toBe(2);
+    expect(decisionAt(found,0,true)).toBe(0);
+    expect(decisionAt({...found,hits:[1,2]},0,false)).toBe(1);
+    expect(decisionAt({...found,hits:[1,2]},2,true)).toBe(2);
+    expect(decisionAt({p:rows[0]},0,false)).toBe(0);
+  });
   it('keeps each recorded direction and scores only first attempts',()=>{
     const mark=practiceScore();
     expect(mark(rows[1],1,'2')).toEqual({right:1,attempted:1,counted:true});
@@ -489,6 +497,7 @@ describe('Shot decisions from both ends',()=>{
     expect(result[0].hits).toEqual([0,4]);
     expect(queueStep(result,0,0,true,1)).toEqual({row:0,hit:4});
     expect(mark(result[0].p,2,'1').counted).toBe(false);
+    expect(mark.totals()).toEqual({right:1,attempted:2});
   });
 });
 
