@@ -580,7 +580,10 @@ that point. Event and year select the venue before any colour overrides.
 Custom court selection always takes precedence.
 
 The timeline joins successive contacts and uses the same `ReplayCourt` as
-personal projects. Both rigs stay hidden. The court-end transform mirrors
+personal projects. Both rigs stay hidden. Tour playback starts after the
+venue loads and the first frame is drawn. A change in crowd state redraws
+a paused frame. Capture still waits for pending spectator artwork.
+The court-end transform mirrors
 both horizontal axes. Tracked locations, manual chart marks, video estimates
 and contact times are independent optional layers. Missing fields are
 modelled during playback only. A `tenmulate-tour/1` download includes the
