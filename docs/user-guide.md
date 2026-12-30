@@ -868,7 +868,12 @@ history list the winner first. Retirements count and walkovers are excluded.
   to exclude tiebreaks. A point winner, game winner and match winner can be
   three different filters. Point scores show the server first before the
   point. The court scoreboard keeps the players in a stable order and marks
-  the server with a dot.
+  the server with a dot. A dash in the point column means the clip identifies
+  the game, server and point winner but lacks a reliable point score. Choose
+  **Unknown** in **Server score first** to find these selections. They can
+  have a visible serve side. Exact scores, break points, set points, match
+  points and consecutive-point searches exclude them. The JSON uses two
+  nulls for the missing score and the exported CSV leaves it blank.
 - Under **Tournament tracking**, **Net point** uses tournament credit for
   the whole point. Combine **Player at net** with **Lost at net** to find
   points where a specific player came forward and lost. Add a winning

@@ -23,7 +23,7 @@ export function studyFile(c: Catalog, chart: Chart) {
     }));
     return {
       point:p.n, ...(m.inserted && { shareId:pointId(p) }), evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
-      scoreBefore:[sideScore(p,m.a),sideScore(p,m.b)], server:name(p.server), winner:name(p.winner),
+      scoreBefore:p.pressure==='unknown'?[null,null]:[sideScore(p,m.a),sideScore(p,m.b)], server:name(p.server), winner:name(p.winner),
       setPointFor:chance ? name(chance.player) : null, matchPointFor:chance?.match ? name(chance.player) : null,
       serveSide:p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
       serveAttempt:r[3] || null, firstFault:r[7] || null, serveKph:r[5] || null,
@@ -72,6 +72,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       frameVideo:m.frameVideo?{...m.frameVideo,url:videoUrl(m,[0,1,'frames'])}:null,
       trackingId:m.tracking??null, courtName:m.venue??null, radarFile:m.slam ?? null, data:studyOrigin+'/v1-'+c.edition+'/index.json'},
     notes:[
+      ...(rows.some(p=>p.situation==='unknown')?['A missing point score is [null,null]. The server, game, winner and any visible serve side were checked separately. These selections are excluded from pressure and consecutive-point counts.']:[]),
       ...(m.unresolved?['Unresolved = point winner known, finish unclear. The chart stops at the last supported contact. No winner or miss assigned.']:[]),
       ...(m.netRecords?['netCredit is null for absent net records. A null player means neither player received net credit. It is a point-level event, independent of a volley or approach code.']:[]),
       ...(m.challenges?['Challenge = play stopped for an unsuccessful challenge. The last shot was ruled in. Later contacts are omitted. This is neither a winner nor an error.']:[]),

@@ -76,7 +76,7 @@ export function GameNavigator({c,p,rows,q,blind,watch,close}:{
           return <button key={point.n} disabled={!enabled} aria-current={point.n===p.n?'true':undefined}
             onClick={()=>go(current.set,current.index,point)}>
             <small>{m.sparse?say('Sel. ','选 '):'#'}{point.n}</small>
-            <b>{point.row[2].replace('-','–')}</b>
+            <b>{point.pressure==='unknown'?'—':point.row[2].replace('-','–')}</b>
             <span>{!point.length?say('Score only','仅比分'):blind?name(point.server)+say(' serves',' 发球'):name(point.winner)+' · '+endLabel(point)}</span>
             {point.row[6]&&<Clapperboard size={16} aria-label={say('Timestamp','原片定位')}/>}
           </button>;

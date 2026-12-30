@@ -15,7 +15,7 @@ export type Finish = ReturnType<typeof finish> | 'challenge' | 'unresolved';
 export type Point = {
   chart: Chart; game: Game; row: Row; n: number; within: number; length: number; end: Finish;
   server: number; winner: number; side: 'ad' | 'deuce' | 'unknown';
-  pressure: 'break' | 'hold' | 'even' | 'normal' | 'breaker' | 'decider';
+  pressure: 'break' | 'hold' | 'even' | 'normal' | 'breaker' | 'decider' | 'unknown';
 };
 /** Point-level evidence takes precedence over the match's primary source.
  * A recording link alone does not imply frame-level timing. */
@@ -37,14 +37,15 @@ export function* points(chart: Chart): Generator<Point> {
       n++;
       const length = shotCount(row[4]);
       const [s, r] = row[2].split('-');
-      const pressure = game[3] ? 'breaker' : s === '40' && r === '40' ? (noAd ? 'decider' : 'even')
+      const pressure = row[2]==='unknown' ? 'unknown' : game[3] ? 'breaker' : s === '40' && r === '40' ? (noAd ? 'decider' : 'even')
         : r === 'AD' || (r === '40' && s !== 'AD') ? 'break' : s === 'AD' || s === '40' ? 'hold' : 'normal';
       // Selected points can skip part of a game. Recover the side from the score.
       const odd = (score:string) => game[3] ? Number(score) % 2 : +(score==='15'||score==='40');
       const ad = chart.m.sparse ? odd(s)!==odd(r) : within%2;
       yield { chart, game, row, n, length, end: chart.m.unresolved?.includes(n) ? 'unresolved' :
         chart.m.challenges?.includes(n) ? 'challenge' : finish(row[4], length), within, pressure,
-        side: pressure === 'decider' ? chart.m.decidingSides?.[n] ?? 'unknown' : ad ? 'ad' : 'deuce',
+        side: pressure==='unknown' ? row[16] ?? 'unknown'
+          : pressure === 'decider' ? chart.m.decidingSides?.[n] ?? 'unknown' : ad ? 'ad' : 'deuce',
         server: player(chart.m, row[0]), winner: player(chart.m, row[1]) };
       within++;
     }
@@ -78,7 +79,7 @@ export function closingGame(p: Point) {
 // Evaluate the score BEFORE this point, including chances the leader missed.
 // The score within a game is server-first, whereas games and sets use A/B order.
 export function opportunity(p: Point): Opportunity | undefined {
-  if (p.pressure === 'even' || p.pressure === 'normal') return;
+  if (p.pressure === 'unknown' || p.pressure === 'even' || p.pressure === 'normal') return;
   const { chart, game: g, row } = p, { m } = chart;
   let side: number;
   if (g[3]) {
@@ -115,6 +116,7 @@ export function strokes(p: Point): Stroke[] {
   });
 }
 export function sideScore(p: Point, id: number) {
+  if (p.pressure==='unknown') return '—';
   return p.row[2].split('-')[p.server === id ? 0 : 1];
 }
 export function setsAt(chart: Chart, game: Game) {

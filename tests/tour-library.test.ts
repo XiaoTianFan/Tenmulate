@@ -128,6 +128,36 @@ it('keeps a point decided by a failed challenge separate from winners and misses
   expect(()=>validateGames({...m,radarMph:{1:97}},[g])).toThrow();
   expect(()=>validateGames(m,[[4,0,1,0,0,[[0,0,'0-15',1,'4b39',198]]]])).toThrow();
 });
+it('retains reviewed clips without turning an absent score into a tactical situation',()=>{
+  const m:Match={...sample,excerpt:true,sparse:true,bestOf:3,result:'6-4 6-4',games:1,points:2,ready:2,shots:3,speeds:0,cues:2};
+  const g:Game=[2,4,5,0,2,[
+    [1,1,'unknown',0,'4b2n#',0,[0,250,'anchor']],
+    [1,1,'unknown',1,'4*',0,[250,520,'anchor']],
+  ]];
+  const x={m,i:0,games:[g]}, c={...catalog,matches:[m]};
+  g[5][1][16]='ad';
+  expect(validateGames(m,[g])).toStrictEqual([g]);
+  expect(filterMatches(c,{score:'unknown'})).toEqual([0]);
+  expect(filterMatches(c,{score:'unknown',coverage:'charts'})).toEqual([]);
+  const selected=search(c,[x],{score:'unknown',server:'c-d',winner:'c-d'});
+  expect(selected.map(r=>r.p.side)).toEqual(['unknown','ad']);
+  expect(search(c,[x],{side:'ad'}).map(r=>r.p.n)).toEqual([2]);
+  expect(search(c,[x],{side:'deuce'})).toHaveLength(0);
+  expect(search(c,[x],{closing:'forMatch'})).toHaveLength(2);
+  for(const q of [{pressure:'hold'},{pressure:'break'},{chance:'match'},{score:'0-0'},{after:'won'}])
+    expect(search(c,[x],q)).toHaveLength(0);
+  const doc=studyFile(c,x);
+  expect(doc.points[0]).toMatchObject({scoreBefore:[null,null],situation:'unknown',serveSide:null,matchPointFor:null});
+  expect(doc.statistics[1].matchPointsConverted.total).toBe(0);
+  expect(pointList(c,selected,'https://example.org/')).toContain('"1","","C D","C D"');
+  expect(()=>validateGames({...m,sparse:false},[g])).toThrow();
+  expect(()=>validateGames({...m,follows:[2]},[g])).toThrow();
+  g[5][1][2]='40-0';
+  expect(()=>validateGames(m,[g])).toThrow();
+  g[5][1][16]=null;
+  g[5][0][6]=[0,250,'score'];
+  expect(()=>validateGames(m,[g])).toThrow();
+});
 describe('Tournament counts',()=>{
   const m:Match={...sample,constructed:'event',slam:'2000-example-1101',citation:'https://github.com/example/study',
     counted:[1,2,3,4],points:4,games:1,ready:4,shots:8,speeds:0,cues:0};

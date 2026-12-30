@@ -3,6 +3,7 @@ import { opportunity, sideScore, type Point } from './chart';
 // In a highlights cut even a plausible score progression can hide a full
 // deuce cycle. Require explicit review of adjacency for those point pairs.
 export function adjacent(a:Point, b:Point) {
+  if (a.pressure==='unknown' || b.pressure==='unknown') return false;
   if (a.chart!==b.chart || a.game!==b.game || a.n+1!==b.n || !a.length || !b.length) return false;
   if (a.chart.m.sparse && !a.chart.m.follows?.includes(b.n)) return false;
   const id=a.winner, other=id===a.chart.m.a?a.chart.m.b:a.chart.m.a;
