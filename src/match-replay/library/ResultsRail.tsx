@@ -2,7 +2,7 @@ import { ArrowRight, Grid3X3, ChartNoAxesCombined, ChevronLeft, ChevronRight, Fi
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog } from './catalog';
 import { gameNumber, player, shortName, slug, strokes, versus } from './chart';
-import { afterPoints, seriesLabel, endLabel, eventName, fmt, label, modes, quantity, say, sources, strokeLabel } from './labels';
+import { afterPoints, seriesLabel, finishLabel, wonLabel, eventName, fmt, label, modes, quantity, say, sources, strokeLabel } from './labels';
 import { allTimed, byPair, groups, ids, type Filter as Query, type Found, type Pane } from './search';
 
 const pageSize=60;
@@ -96,7 +96,7 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
     items.push(<button key={i} className="tour-result" aria-current={row===j&&(shot===undefined||shot===hit)} onClick={()=>select(j,shot??0)}>
       <span className={p.row[6]?'tour-timed':''} title={p.row[6]?say('Timestamp available','可定位原片'):undefined}>{upper(p.n)}</span>
       <span>{s?'#'+(s.i+1):blind?'·':p.pressure==='unknown'?'—':p.row[2].replace('-','–')}</span>
-      <div><b>{shortName(c.players[s?.actor??(blind?p.server:p.winner)])}</b><small>{blind?s?say('Hitting','击球方'):say('Serving','发球方'):s?strokeLabel(p,s):endLabel(p)}</small></div>
+      <div><b>{s||blind?shortName(c.players[s?.actor??p.server]):wonLabel(c,p)}</b><small>{blind?s?say('Hitting','击球方'):say('Serving','发球方'):s?strokeLabel(c,p,s):finishLabel(c,p)}</small></div>
       <strong>{s||blind?'':p.length}</strong>
     </button>);
   }
@@ -107,8 +107,7 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
       <button onClick={filters} aria-label={say('Advanced filters','高级筛选')}><Filter size={19}/></button>
       <button className="tour-mobile" onClick={hide} aria-label={say('Close','关闭')}><X size={20}/></button>
     </header>
-    <nav>{(['matches','games','points','shots'] as Pane[]).map(mode=><button key={mode} aria-pressed={pane===mode} disabled={blind&&mode==='shots'}
-      title={blind&&mode==='shots'?say('Exit prediction to see the shot list','退出预判后可查看逐拍列表'):undefined}
+    <nav>{(['matches','games','points','shots'] as Pane[]).map(mode=><button key={mode} aria-pressed={pane===mode}
       onClick={()=>{
         if(mode==='matches'&&query.match)withMatch();
         else if(mode==='games'&&query.match&&query.game)change({...query,set:undefined,game:undefined},'games');

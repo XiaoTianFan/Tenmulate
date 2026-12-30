@@ -9,10 +9,11 @@ import type { ReplayRenderer } from '../guide';
 import type { ReplayFrame } from '../timeline';
 import type { Catalog } from './catalog';
 import { evidence, netPlayer, gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
-import { afterPoints, courts, cueNames, endLabel, label, stageName, say, strokeLabel, tournament } from './labels';
+import { afterPoints, corners, courts, cueNames, resultLabel, label, stageName, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
 import { annotation, observed, elapsed, depthOf, filmLane, fromFilm } from './measure';
-import { depthBands, orientations, serviceKinds, serves, targets, kinds } from './labels';
+import { depthBands, orientations, serviceKinds, serves, kinds } from './labels';
+import type { practiceScore } from './choices';
 import { queueStep, type Found } from './search';
 
 const pad = (n:number) => String(n).padStart(2,'0');
@@ -79,12 +80,12 @@ type PlayerProps = {
     mode:'queue'|'one'|'once'; cycle:(v:'queue'|'one'|'once')=>void;
   };
   previousMatch?:(play:boolean)=>void; nextMatch?:(play:boolean)=>void;
-  blind:boolean; setBlind:(v:boolean)=>void; paused:boolean;
+  practice:ReturnType<typeof practiceScore>; blind:boolean; setBlind:(v:boolean)=>void; paused:boolean;
   c:Catalog; shots:boolean; results:Found[]; cursor:Cursor; select:(row:number, hit?:number, play?:boolean, lead?:boolean, keepList?:boolean, context?:boolean)=>void; after?:string;
   track:(hit:number)=>void; view:string; setView:(v:string)=>void; court:CourtId|null; configure:()=>void; sources:()=>void; stats:()=>void; map:()=>void;
   choices:(i:number)=>void; showList:()=>void; share:(index:number)=>void; expanded:boolean; expand:()=>void;
 };
-export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,setBlind,paused,shots:shotMode,after,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,showList,share,expanded,expand }:PlayerProps) {
+export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind:predict,setBlind,paused,shots:shotMode,after,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,showList,share,expanded,expand }:PlayerProps) {
   const {row,hit,nonce,play,lead}=cursor;
   const selected=results[row], context=selected.context;
   const before=!!cursor.context&&!!context;
@@ -123,6 +124,8 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
   const active=indexAt(seq,time);
   const [shown,reveal]=useState(false);
   const [guess,choose]=useState('');
+  const [tally,mark]=useState<{right:number;attempted:number;counted:boolean}>();
+  useEffect(()=>{mark(undefined);},[practice]);
   const hidden=blind&&!shown;
   const maskRadar=hidden&&decision===0;
   const timeline=useMemo(()=>model(p,near,seq,maskRadar),[p,near,seq,maskRadar]);
@@ -145,10 +148,13 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
   const visibleEnd=hidden?Math.max(freeze,.005):seq.duration;
   const lastCard=hidden?decision:p.length-1;
   const stake=pivot.stroke;
-  const options=decision ? targets : serves;
-  const respond=(choice:string)=>{
+  const receiver=stake.actor===m.a?m.b:m.a;
+  const options=decision ? corners(c,receiver) : serves;
+  const score=tally?.attempted?say('Correct ','命中 ')+tally.right+'/'+tally.attempted:'';
+  const respond=useCallback((choice:string)=>{
+    mark(practice(p,decision,choice));
     hold.current=performance.now()+1700; choose(choice); reveal(true); run(true);
-  };
+  },[practice,p,decision]);
   useEffect(()=>{track(active);},[track,active]);
   const cards=useRef<HTMLDivElement>(null);
   const move=useCallback((at:number) => {
@@ -175,10 +181,10 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
     }
   },[active,p,expanded]);
   const toggle=useCallback(()=>{
-    if(waiting) {hold.current=performance.now()+1700;reveal(true);run(true);return;}
+    if(waiting) {respond('');return;}
     if(clock.current>=1000*playTo-1) move(playFrom);
     run(v=>!v);
-  },[move,playTo,playFrom,waiting]);
+  },[move,playTo,playFrom,waiting,respond]);
   const jump=useCallback((ix:number)=>{
     run(false);move(Math.min(seq.segments[ix].start+.02,hidden?freeze:Infinity));
   },[seq,move,hidden,freeze]);
@@ -232,7 +238,7 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
     shots&&found.followUp?say('Loop this sequence','循环本组合'):shots?say('Repeat this shot and reply','循环本拍及回应'):say('Repeat this point','循环本分'):
     shots&&found.followUp?say('Stop after this sequence','本组合结束后暂停'):shots?say('Stop after the reply','回应后暂停'):say('Stop after this point','本分结束后暂停');
   const action=(fn:()=>void)=>()=>{run(false);fn();};
-  const winner=shortName(c.players[p.winner]);
+  const outcome=hidden?say('Read the play','判断线路'):resultLabel(c,p);
   return <article className="tour-player">
     <header className="tour-heading">
       <button className="tour-mobile" onClick={action(showList)} aria-label={say('Browse','浏览')}><List size={22}/></button>
@@ -260,7 +266,8 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
       {plan&&!hidden&&<Overhead seq={seq} active={active} p={p}/>}
       {guide && !hidden && <ShotFacts p={p} i={active}/>}
       {waiting && ready==='ready' && <div className="tour-predict">
-        <b>{shortName(c.players[stake.actor])} · #{decision+1} · {say('Where next?','会打向哪？')}</b>
+        <b>{shortName(c.players[stake.actor])} · #{decision+1} · {stake.target?say('Where next?','会打向哪？'):say('Direction unknown','方向未记录')}</b>
+        {score&&<small>{score}</small>}
         <div>{stake.target && Object.keys(options).map(k=><button key={k} onClick={()=>respond(k)}>
           {label(options,k)}</button>)}
           <button className="tour-primary" onClick={()=>respond('')}>{say('Reveal','揭晓')}</button>
@@ -269,6 +276,7 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
       {blind && shown && <div className="tour-verdict" role="status">
         {guess && (guess===stake.target?say('Correct · ','猜中 · '):say('Actual · ','实际 · '))}
         {label(kinds,stake.kind)}{stake.target?' · '+label(options,stake.target):''}
+        {score&&<small>{score}{guess&&!tally?.counted&&say(' · replay',' · 重看')}</small>}
       </div>}
       {ready!=='ready' && <div className="tour-wait" role="status">{ready==='loading'?say('Loading court…','场馆加载中…'):say('3D unavailable. Check WebGL or reload.','请检查 WebGL 支持或重新加载。')}</div>}
     </div>
@@ -283,7 +291,7 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
           <button aria-label={say('Overhead map','俯视小图')} title={say('Overhead map','俯视小图')} disabled={hidden}
             aria-pressed={plan&&!hidden} onClick={()=>setPlan(!plan)}><MapIcon size={18}/></button>
           <button aria-label={say('Show path','显示球路')} title={say('Show path','显示球路')} disabled={hidden} className={guide&&!hidden?'active':''} aria-pressed={guide&&!hidden} onClick={()=>showGuide(!guide)}><Route size={20}/></button>
-          <button onClick={()=>share(shots?anchor:active)} aria-label={say('Copy link','复制链接')}><Share2 size={17}/></button>
+          <button onClick={()=>share(blind?decision:shots?anchor:active)} aria-label={say('Copy link','复制链接')}><Share2 size={17}/></button>
           {video && cue ? <a title={label(cueNames,cue[2])} className="tour-link" href={video} onClick={()=>run(false)} target="_blank" rel="noopener noreferrer">
             <span>{say('Source','原片')}</span><ArrowUpRight size={18}/></a>
           : <button aria-label={say('Source','来源')} onClick={action(sources)}><span>{say('Source','来源')}</span><ArrowUpRight size={18}/></button>}
@@ -311,7 +319,7 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
     </div>
     <div className="tour-strokes">
       <header><strong>{m.sparse?say('Selection','选分'):say('Point','第')} {p.n}{!m.sparse&&say('',' 分')}</strong><i>/</i>
-        <b>{hidden?say('Read the play','判断线路'):winner+' · '+endLabel(p)}</b>
+        <b title={outcome}>{outcome}</b>
         <span>{say('Set','盘')} {p.game[0]} · {say('Game','局')} {gameNumber(p.game)}</span>
         <button className="tour-compare" disabled={hidden} onClick={action(()=>choices(active))}
           aria-label={say('Compare choices','比较处理方式')+' · #'+(active+1)} title={say('Compare choices','比较处理方式')}>
@@ -324,7 +332,7 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
         {seq.segments.slice(0,lastCard+1).map(({stroke:s},i)=><button key={i} disabled={hidden&&i===decision} onClick={()=>jump(i)} aria-current={active===i}
           className={(shots?anchor===i:found.hits?.includes(i))?'tour-hit':''}>
           <strong>{pad(i+1)}</strong>{hidden&&i>=decision?<EyeOff size={22}/>:<ShotIcon stroke={s}/>}
-          <div><b>{shortName(c.players[s.actor])}</b><span>{hidden&&i>=decision?'—':strokeLabel(p,s)}{!hidden&&!i&&p.row[5]?' · '+p.row[5]+' km/h':''}</span></div>
+          <div><b>{shortName(c.players[s.actor])}</b><span>{hidden&&i>=decision?'—':strokeLabel(c,p,s)}{!hidden&&!i&&p.row[5]?' · '+p.row[5]+' km/h':''}</span></div>
         </button>)}
       </div>
     </div>

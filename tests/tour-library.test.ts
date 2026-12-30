@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
 import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
-import { compare, refinements, situation, withChoice } from '../src/match-replay/library/choices';
+import { finishLabel, resultLabel, corners } from '../src/match-replay/library/labels';
+import { compare, practiceScore, refinements, situation, withChoice } from '../src/match-replay/library/choices';
 import { pointList, summarize } from '../src/match-replay/library/tactics';
 import { browseTarget, pointId, groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
@@ -453,6 +454,44 @@ describe('Opportunities before the point',()=>{
     expect(summarize(search(catalog,[m],{})).find(x=>x.id===1)?.saved).toBe(1);
   });
 });
+describe('Shot decisions from both ends',()=>{
+  const c:Catalog={...catalog,hands:['R','L','R']};
+  it('distinguishes fixed lanes from the actual forehand and backhand corners',()=>{
+    expect(validateIndex(c)).toBe(c);
+    expect(()=>validateIndex({...c,hands:['L']})).toThrow();
+    const left=search(c,[chart],{actor:'a-b',wing:'backhand'});
+    expect(left.map(({p,hits})=>[p.n,hits])).toEqual([[2,[2]],[6,[3]]]);
+    expect(search(c,[chart],{actor:'a-b',wing:'forehand'}).map(r=>r.p.n)).toEqual([3,4,6]);
+    expect(search(c,[chart],{actor:'a-b',wing:'forehand',target:'1'})).toHaveLength(0);
+    expect(search(c,[chart],{actor:'c-d',incomingWing:'forehand'}).map(r=>[r.p.n,r.hits,r.leadIn])).toEqual([[3,[3],true],[6,[2],true]]);
+    expect(search(c,[chart],{actor:'c-d',wing:'forehand',incomingWing:'forehand'}).map(r=>r.p.n)).toEqual([3]);
+    expect(search(catalog,[chart],{wing:'forehand'})).toEqual([]);
+    expect(search(c,[chart],{phase:'1',wing:'backhand'})).toEqual([]);
+    expect(corners(c,1)['1'][0]).toBe('BH corner');
+    expect(corners(c,0)['1'][0]).toBe('FH corner');
+    expect(studyFile(c,chart).points[1].hits.map(h=>[h.target,h.targetWing])).toEqual([['6',null],['2',null],['1','backhand']]);
+  });
+  it('keeps the winner and the player making the error distinct',()=>{
+    expect(resultLabel(c,rows[2])).toBe("D wins · B’s forced error");
+    expect(finishLabel(c,rows[1])).toBe('Forehand winner');
+    expect(resultLabel(c,rows[0])).toBe('B wins · Ace');
+    expect(finishLabel(c,{...rows[2],end:'unresolved'})).toBe('Finish unclear');
+  });
+  it('keeps each recorded direction and scores only first attempts',()=>{
+    const mark=practiceScore();
+    expect(mark(rows[1],1,'2')).toEqual({right:1,attempted:1,counted:true});
+    expect(mark(rows[1],1,'2').counted).toBe(false);
+    expect(mark(rows[1],2,'')).toEqual({right:1,attempted:1,counted:false});
+    expect(mark(rows[1],2,'1').counted).toBe(false);
+    expect(mark(rows[1],0,'4')).toEqual({right:1,attempted:2,counted:true});
+    const g:Game=[1,0,0,0,0,[[0,0,'0-0',1,'4b2fb2f3*']]];
+    const result=search(c,[{...chart,games:[g]}],{target:'known',actor:'a-b'});
+    expect(result[0].hits).toEqual([0,4]);
+    expect(queueStep(result,0,0,true,1)).toEqual({row:0,hit:4});
+    expect(mark(result[0].p,2,'1').counted).toBe(false);
+  });
+});
+
 describe('Compare choices before the ball is struck',()=>{
   it('matches first or second serves on the same side and leaves the outcome open',()=>{
     expect(situation(catalog,rows[1],0,'pair')).toEqual({

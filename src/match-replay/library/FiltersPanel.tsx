@@ -148,10 +148,12 @@ export function FiltersPanel({ c, q, apply, close }: {
           {select('third',say('Serve +1','第三拍'),returns)}{select('fourth',say('Return +1','第四拍'),returns)}
         </fieldset>
       </details>
-      <details open={has('actor','shot','target','phase','position','reply','miss','setup','setupTarget','shotRole','prior','follow','change','ending','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax')}><summary>{say('Shot sequence','连续击球')}</summary>
+      <details open={has('actor','shot','target','wing','incomingWing','phase','position','reply','miss','setup','setupTarget','shotRole','prior','follow','change','ending','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax')}><summary>{say('Shot sequence','连续击球')}</summary>
         <fieldset>
           {multi('actor',say('Hitter','击球人'))}{select('shot',say('Stroke','技术'),shots)}
-          {select('target',say('Direction','方向'),options({...targets,...serves,unknown:['Uncharted target','方向未记录']}))}
+          {select('target',say('Direction','方向'),options({...targets,...serves,known:['Recorded direction','方向有记录'],unknown:['Uncharted target','方向未记录']}))}
+          {c.hands && select('wing',say('To opponent’s side','打向对方哪一侧'),options({forehand:['Forehand corner','正手位'],backhand:['Backhand corner','反手位']}))}
+          {c.hands && select('incomingWing',say('Incoming to hitter’s side','来球到本方哪一侧'),options({forehand:['Forehand corner','正手位'],backhand:['Backhand corner','反手位']}))}
           {select('phase',say('Shot in point','拍序'),options({1:['Serve','发球'],2:['Return','接发'],3:['Serve +1','第三拍'],4:['Return +1','第四拍'],rally:['Shot 3 onwards','第三拍起'],later:['Shot 5 onwards','第五拍起'],last:['Last shot','最后一拍']}))}
           {select('position',say('Court position','站位'),options({net:['At net','网前'],approach:['Approach','上网'],baseline:['Non-net stroke','非网前击球']}))}
           {select('shotRole',say('Hitter’s role','击球人角色'),options({server:['Server','发球方'],receiver:['Receiver','接发方']}))}
@@ -169,7 +171,7 @@ export function FiltersPanel({ c, q, apply, close }: {
           {select('ending',say('Hitter result','击球结果'),options({win:['Won point','赢下该分'],lose:['Lost point','输掉该分'],finish:['Won on this shot','本拍直接得分'],force:['Forced a miss','迫使对手失误'],miss:['Missed this shot','本拍失误']}))}
           {select('miss',say('Final miss','末拍失误'),options(misses))}
         </fieldset>
-        <p>{say('Incoming time runs from the previous contact to this one. Directions assume a right-handed receiver.','来球用时从上一拍触球算到本拍。方向按右手接球人标注。')}</p>
+        <p>{say('Incoming time runs from the previous contact to this one. Numbered directions assume a right-handed receiver. Corner filters use each player’s playing hand and exclude serves.','来球用时从上一拍触球算到本拍。方向编号以右手为准，正反手位按球员惯用手换算，发球除外。')}</p>
       </details>
       <details open={has('positions','annotated','fromZone','toZone','landing','line','minNet','maxNet','minHeight','maxHeight','minTempo','maxTempo')}>
         <summary>{say('Shot location & timing','击球位置与节奏')}</summary>

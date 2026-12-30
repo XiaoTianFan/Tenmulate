@@ -63,7 +63,7 @@ export type Match = {
 export type Meeting = [number, number, string, string, string, string, string, number|null];
 export type Catalog = {
   schema: 'court-study/1'; edition: string; date: string; totals: Record<string, number>;
-  sources: Record<string, string>; parts: number; players: string[]; searchNames?: string[]; matches: Match[];
+  sources: Record<string, string>; parts: number; players: string[]; searchNames?: string[]; hands?: Array<'L'|'R'|null>; matches: Match[];
   history?: Meeting[]; rivalries: [number, number, number, number, number][];
 };
 type Shard = { edition: string; schema: string; matches: Record<number, Game[]> };
@@ -87,6 +87,8 @@ export function validVideo(v:Movie) {
 export function validateIndex(c: Catalog) {
   check(c?.schema === 'court-study/1' && /^[a-f0-9]{10}$/.test(c.edition) && count(c.parts, 512));
   check(Array.isArray(c.players) && c.players.length >= 2 && c.players.every(p => typeof p === 'string' && p.length < 96));
+  if (c.hands!==undefined) check(Array.isArray(c.hands) && c.hands.length===c.players.length &&
+    c.hands.every(hand=>hand==='L' || hand==='R' || hand===null));
   check(c.matches.length > 0 && c.matches.length <= 10000 && new Set(c.matches.map(m => m.key)).size === c.matches.length);
   for (const m of c.matches) {
     check(chartKey.test(m.key) && m.a !== m.b && c.players[m.a] && c.players[m.b] && count(m.part, c.parts - 1));

@@ -1,7 +1,7 @@
 import { pointId } from './search';
 import { adjacent } from './betweenPoints';
 import { frameRate, studyOrigin, type Catalog, type Chart } from './catalog';
-import { aceCredit, speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
+import { targetWing, aceCredit, speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
 import { suggestedCourt } from './flight';
 import { observed, elapsed, fromFilm, annotation } from './measure';
 
@@ -19,7 +19,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       marks:observed(p,s.i), timing:elapsed(p,s.i) ?? null,
       filmEstimate:fromFilm(p,s.i), annotation:annotation(p,s.i),
       index:s.i+1, player:name(s.actor), code:s.raw, kind:s.kind, target:s.target || null,
-      depth:s.depth || null, approach:s.approach, error:s.miss || null,
+      targetWing:targetWing(c,m,s.actor,s.target), depth:s.depth || null, approach:s.approach, error:s.miss || null,
       netPosition:s.raw.includes('-') ? true : s.raw.includes('=') ? false : null,
     }));
     return {
@@ -65,7 +65,7 @@ export function studyFile(c: Catalog, chart: Chart) {
   });
   return {
     schema:'tenmulate-tour/1', replayPath:'/match-replay?study=1&match='+m.key, manualSource:m.annotation??null, edition:c.edition, chartKey:m.key, recordType:m.constructed??'chart', event:m.event, round:m.round, surface:m.surface,
-    bestOf:m.bestOf??null, suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
+    bestOf:m.bestOf??null, suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], hands:[c.hands?.[m.a]??null,c.hands?.[m.b]??null], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
     coverage:{selections:!!m.excerpt,scoreComplete:!m.sparse,playable:m.ready,listed:m.points,...(m.awards?{awarded:Object.keys(m.awards).length}:{}),derivedFromCount:m.counted?.length??0},
     points:rows, statistics, charter:m.by, sources:{...c.sources, crossCheck:m.crossCheck??null, chart:recordUrl(m), video:m.video ? {...m.video,url:videoUrl(m)} : null,
       ...(m.otherVideos ? {otherVideos:m.otherVideos.map(video=>({...video,url:videoUrl({...m,video})}))} : {}),
@@ -82,6 +82,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       ...(m.excerpt?['Selected rallies only. Shot totals and patterns are not representative of a match.',...(m.sparse?['Point numbers index the selections. Statistics cover only these examples.']:[])]:[]),
       ...(m.constructed==='broadcast'?['Charted from the linked broadcast. Contact frames and targets are estimates. A missing point may be present in the score but absent from the footage.']:[]),
       'Match and point scores use player order except resultWinnerFirst. Shot 1 is the final service attempt. A gap does not have an invented stroke.',
+      'Hands follow player order. targetWing converts lanes 1 and 3 to the opponent’s forehand or backhand corner. It does not identify their reply stroke.',
       'Targets 4/5/6 are wide/body/T. 1/2/3 are right-handed forehand/middle/backhand. Depth 7/8/9 means short/mid/deep.',
       'Tournament distance uses player order. Width W/BW/B/BC/C means wide through body to center. CTL means close to line. D means deep. Tournament rally count and elapsed clock are separate from shot count and film time.',
       'Statistics count every known result. Finishes identify the last hitter. * winner, # forced miss, @ unforced miss, ? error not classified. q = unknown stroke. Target 0 = unknown serve direction.',

@@ -1,6 +1,6 @@
 import type { Catalog, Chart } from './catalog';
 import { slug, strokes, type Point } from './chart';
-import { search, type Filter } from './search';
+import { pointId, search, type Filter } from './search';
 import { depthOf, elapsed, filmLane, shotLane, stanceBand } from './measure';
 
 export type Scope = 'match' | 'pair' | 'tour';
@@ -76,6 +76,22 @@ export function compare(c:Catalog, data:Chart[], query:Filter) {
   });
   return { matches, points:rows.length, total,
     options:[...options.values()].sort((a,b)=>b.count-a.count||b.points-a.points) };
+}
+// A reveal consumes this decision but has no effect on accuracy. Repeating
+// the same shot after seeing it cannot increase the number of attempts.
+export function practiceScore() {
+  const seen=new Set<string>();
+  let right=0, attempted=0;
+  return (p:Point, hit:number, pick:string) => {
+    const id=pointId(p)+'/'+hit, answer=strokes(p)[hit]?.target;
+    const counted=!!answer && !!pick && !seen.has(id);
+    seen.add(id);
+    if(counted) {
+      attempted++;
+      if(pick===answer)right++;
+    }
+    return {right,attempted,counted};
+  };
 }
 export const withChoice=(q:Filter,line:{kind:string;target:string}):Filter=>
   ({...q,shot:line.kind,target:line.target||'unknown'});

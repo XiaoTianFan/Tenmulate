@@ -449,7 +449,28 @@
 .tour-choice-tabs { display: grid; grid-template-columns: repeat(3,1fr); }
 .tour .tour-panel .tour-choice-tabs button { font-size: .94em; margin: 0; padding: 6px 2px; }
 .tour .tour-panel .tour-choice-tabs button + button { border-left: 0; }
-.tour .tour-panel button.tour-choice-all { width: 100%; margin: 5px 0 10px; color: var(--accent); }
+.tour-choice-actions { display:flex; gap:5px; }
+.tour .tour-panel .tour-choice-actions button { margin:0; flex:1; padding:6px 3px; font-size:.92em; }
+.tour .tour-panel button.tour-choice-all { color:var(--accent); }
+.tour-choice-sample { color:var(--secondary); font-size:.93em; margin:7px 0 10px; }
+.tour-predict small,.tour-verdict small {
+  display:inline-block; color:var(--accent); margin-left:9px; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+.tour-verdict small { color:var(--text); }
+@media(max-width:1180px) {
+  .tour-strokes header b { font-size:.93em; }
+}
+@media(max-width:730px) {
+  .tour-strokes header b {
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+    white-space:normal; font-size:13px; line-height:1.22;
+  }
+  .tour-strokes header i { margin-inline:3px; }
+}
+@media(max-width:392px) {
+  .tour .tour-panel .tour-choice-actions button { font-size:.88em; }
+  .tour .tour-panel .tour-choice-actions button svg { display:none; }
+}
 .tour-map { font-variant-numeric: tabular-nums; }
 .tour-map > b { font-size: 1.15em; }
 .tour-map-summary { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-block: 12px; }

@@ -971,7 +971,11 @@ history list the winner first. Retirements count and walkovers are excluded.
   the time between the previous contact and this one. **To reply** measures
   the time from this contact to the following one. These filters require a
   reviewed recording clock. Left and right for tracked positions face the
-  net from the hitter's end. Chart targets assume a right-handed receiver.
+  net from the hitter's end. Chart directions use a right-handed receiver as a fixed reference.
+  **To opponent’s side** and **Incoming to hitter’s side** use the actual
+  playing hand. The same lane can be Federer's forehand corner or Nadal's
+  backhand corner. Corner filters exclude serves, the middle and unrecorded
+  lanes. To see how the player actually struck the ball, add a stroke filter.
 - In **Film estimates · stance & bounces**, pick the previous ball’s
   bounce, the current hitter’s position and their outgoing bounce. Both
   lanes face the net from that hitter's side. The preceding ball plays
@@ -1007,8 +1011,12 @@ history list the winner first. Retirements count and walkovers are excluded.
 - Use **Court** to follow a fixed end, server, receiver or selected hitter.
   Drag and zoom **3D**, toggle the overhead map or choose a court until you
   restore **By event**. **Predict** pauses before a decision. Pick a lane
-  or reveal the shot. The share button copies the filters, point, shot and
-  view. It does not include private files. If a recording restores missing
+  or reveal the shot. **Choices → Predict** queues all recorded directions
+  in similar situations. It keeps repeated opportunities within a single
+  point and drops shots without a charted direction. The running score counts
+  only your first guess on each shot. Revealing, then repeating, adds nothing.
+  Turn prediction off and on for a fresh score. The share button copies the
+  filters, point, shot, view and prediction mode. Scores stay in this tab. It does not include private files. If a recording restores missing
   points inside a match, the list shows their order in play. Existing links
   keep their original targets. In a corrected chart, use each point's
   `shareId` in the JSON as the `point` query value.

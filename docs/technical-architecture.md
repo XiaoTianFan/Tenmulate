@@ -573,7 +573,17 @@ Incoming and outgoing time intervals use adjacent reviewed frame numbers. Two so
 reference the same point. The selected recording determines the outgoing
 link, and a second reference never doubles a result. Regular charts and
 selected samples have distinct coverage rules. Game and match ranges group
-the qualifying points. The shot queue traverses individual hits in order.
+the qualifying points. The shot queue traverses individual hits in order. Prediction uses that
+same queue and hides shot descriptions until the reveal. The comparison
+panel can add target=known to the situation. A session counts only first
+answers per stable point ID and shot index. A reveal consumes the attempt
+without increasing the denominator. The predict query flag stores no score.
+
+The optional hands array follows the catalogue's player order. Directions 1
+and 3 stay fixed in the chart. The opponent's playing hand selects their
+forehand or backhand corner for the current and incoming shots separately.
+Missing hands have no corner matches. Target wing never labels the stroke
+a player actually chose.
 
 The match map lays out game slots from the set scores and recorded games.
 A bracketed match tiebreak takes one slot, and a retirement can leave a

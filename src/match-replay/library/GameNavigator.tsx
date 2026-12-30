@@ -3,7 +3,7 @@ import { Clapperboard, Play, X } from 'lucide-react';
 import type { Catalog } from './catalog';
 import { gameNumber, shortName, type Point, versus } from './chart';
 import { available, gameMap, gameQuery, type Pool } from './gameMap';
-import { endLabel, eventName, quantity, say } from './labels';
+import { resultLabel, eventName, quantity, say } from './labels';
 import type { Filter, Found } from './search';
 
 const setName=(n:number)=>say('Set '+n,'第 '+n+' 盘');
@@ -79,7 +79,7 @@ export function GameNavigator({c,p,rows,q,blind,watch,close}:{
             onClick={()=>go(current.set,current.index,point)}>
             <small>{m.sparse?say('Sel. ','选 '):'#'}{point.n}</small>
             <b>{point.pressure==='unknown'?'—':point.row[2].replace('-','–')}</b>
-            <span>{m.awards?.[point.n] ? (awarded(current)?awardLabel:say('Penalty point','罚分'))+(blind?'':' · '+name(point.winner)) : !point.length?say('Score only','仅比分'):blind?name(point.server)+say(' serves',' 发球'):name(point.winner)+' · '+endLabel(point)}</span>
+            <span>{m.awards?.[point.n] ? (awarded(current)?awardLabel:say('Penalty point','罚分'))+(blind?'':' · '+name(point.winner)) : !point.length?say('Score only','仅比分'):blind?name(point.server)+say(' serves',' 发球'):resultLabel(c,point)}</span>
             {point.row[6]&&<Clapperboard size={16} aria-label={say('Timestamp','原片定位')}/>}
           </button>;
         })}
