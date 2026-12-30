@@ -9,11 +9,11 @@ import type { ReplayRenderer } from '../guide';
 import type { ReplayFrame } from '../timeline';
 import type { Catalog } from './catalog';
 import { evidence, netPlayer, gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
-import { afterPoints, corners, courts, cueNames, resultLabel, label, stageName, say, strokeLabel, tournament } from './labels';
+import { afterPoints, corners, courts, cueNames, finishLabel, wonLabel, resultLabel, label, stageName, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
 import { annotation, observed, elapsed, depthOf, filmLane, fromFilm } from './measure';
 import { depthBands, orientations, serviceKinds, serves, kinds } from './labels';
-import type { practiceScore } from './choices';
+import { decisionAt, type practiceScore } from './choices';
 import { queueStep, type Found } from './search';
 
 const pad = (n:number) => String(n).padStart(2,'0');
@@ -95,7 +95,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
   const returnToResult=useCallback((start:boolean)=>select(row,responseHit,start,shotMode),[row,responseHit,select,shotMode]);
   const orbit=view==='3d';
   const anchor=found.hits?.includes(hit)?hit:found.hits?.[0]??hit;
-  const decision=found.hits?.length||hit||lead ? anchor : Math.min(2,p.length-1);
+  const decision=decisionAt(found,hit,!!lead);
   const follow=view==='hitter'?((blind?decision:anchor)%2===0?'server':'receiver'):view;
   const end=follow==='net' ? netPlayer(selected.p)??selected.p.server :
     follow==='subject'&&context ? context.subject : follow==='server' ? p.server : follow==='receiver' ? (p.server===m.a?m.b:m.a)
@@ -124,8 +124,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
   const active=indexAt(seq,time);
   const [shown,reveal]=useState(false);
   const [guess,choose]=useState('');
-  const [tally,mark]=useState<{right:number;attempted:number;counted:boolean}>();
-  useEffect(()=>{mark(undefined);},[practice]);
+  const [counted,credit]=useState(false);
   const hidden=blind&&!shown;
   const maskRadar=hidden&&decision===0;
   const timeline=useMemo(()=>model(p,near,seq,maskRadar),[p,near,seq,maskRadar]);
@@ -150,9 +149,10 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
   const stake=pivot.stroke;
   const receiver=stake.actor===m.a?m.b:m.a;
   const options=decision ? corners(c,receiver) : serves;
-  const score=tally?.attempted?say('Correct ','命中 ')+tally.right+'/'+tally.attempted:'';
+  const tally=practice.totals();
+  const score=tally.attempted?say('Correct ','命中 ')+tally.right+'/'+tally.attempted:'';
   const respond=useCallback((choice:string)=>{
-    mark(practice(p,decision,choice));
+    credit(practice(p,decision,choice).counted);
     hold.current=performance.now()+1700; choose(choice); reveal(true); run(true);
   },[practice,p,decision]);
   useEffect(()=>{track(active);},[track,active]);
@@ -255,8 +255,15 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
       <ReplayCourt timeline={timeline} environment={env} clock={clock} offset={0} guide={guide&&!hidden} orbit={orbit?camera:undefined}
         listener={lens} renderer={renderer} ballOnly onRigState={onState}/>
       {orbit && <OrbitControls camera={camera} lens={lens}/>}
-      <Score c={c} p={p} open={action(map)}/>
-      {context&&after&&<button className="tour-context" aria-label={before?say('Return to matching point','返回命中分'):say('Play preceding point','连看上一分')}
+      <div className="tour-situation">
+        <Score c={c} p={p} open={action(map)}/>
+        {blind && shown && <div className="tour-verdict" role="status">
+          {guess && (guess===stake.target?say('Correct · ','猜中 · '):say('Actual · ','实际 · '))}
+          {label(kinds,stake.kind)}{stake.target?' · '+label(options,stake.target):''}
+          {score&&<small>{score}{guess&&!counted&&say(' · replay',' · 重看')}</small>}
+        </div>}
+      </div>
+      {context&&after&&!waiting&&<button className="tour-context" aria-label={before?say('Return to matching point','返回命中分'):say('Play preceding point','连看上一分')}
         title={label(afterPoints,after)} onClick={()=>before?returnToResult(false):select(row,0,true,false,false,true)}>
         {before?<SkipForward size={15}/>:<Play size={15}/>}
         <span>{before?say('Back to','返回')+' #'+selected.p.n:say('Play','连看')+' #'+context.previous.n+' → #'+selected.p.n}</span>
@@ -272,11 +279,6 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
           {label(options,k)}</button>)}
           <button className="tour-primary" onClick={()=>respond('')}>{say('Reveal','揭晓')}</button>
         </div>
-      </div>}
-      {blind && shown && <div className="tour-verdict" role="status">
-        {guess && (guess===stake.target?say('Correct · ','猜中 · '):say('Actual · ','实际 · '))}
-        {label(kinds,stake.kind)}{stake.target?' · '+label(options,stake.target):''}
-        {score&&<small>{score}{guess&&!tally?.counted&&say(' · replay',' · 重看')}</small>}
       </div>}
       {ready!=='ready' && <div className="tour-wait" role="status">{ready==='loading'?say('Loading court…','场馆加载中…'):say('3D unavailable. Check WebGL or reload.','请检查 WebGL 支持或重新加载。')}</div>}
     </div>
@@ -319,7 +321,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
     </div>
     <div className="tour-strokes">
       <header><strong>{m.sparse?say('Selection','选分'):say('Point','第')} {p.n}{!m.sparse&&say('',' 分')}</strong><i>/</i>
-        <b title={outcome}>{outcome}</b>
+        <b title={outcome}>{hidden?outcome:<>{wonLabel(c,p)}<em>{finishLabel(c,p)}</em></>}</b>
         <span>{say('Set','盘')} {p.game[0]} · {say('Game','局')} {gameNumber(p.game)}</span>
         <button className="tour-compare" disabled={hidden} onClick={action(()=>choices(active))}
           aria-label={say('Compare choices','比较处理方式')+' · #'+(active+1)} title={say('Compare choices','比较处理方式')}>
