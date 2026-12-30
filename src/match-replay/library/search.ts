@@ -345,6 +345,16 @@ export function pointId(p: Point) {
   }
   return key + '.' + ordinal;
 }
+// Match-level queries can browse the checked catalogue without reading the
+// entire point corpus. A point link resolves by exact key, even if it has dots.
+export function browseTarget(c:Catalog, indices:number[], q:Filter, pane:Pane, anchor:string) {
+  if (pane!=='matches' || !matchOnly(q) || indices.length<2) return;
+  if (!anchor) return indices[0];
+  const end=anchor.lastIndexOf('.');
+  if (end<=0 || !/^i?[1-9]\d*$/.test(anchor.slice(end+1))) return;
+  const key=anchor.slice(0,end);
+  return indices.find(i=>c.matches[i].key===key);
+}
 export const defaultPane = (q: Filter): Pane => q.match || !matchOnly(q) ? 'points' : 'matches';
 export function readLink() {
   const params = new URLSearchParams(location.search);

@@ -65,12 +65,18 @@ function ShotFacts({p,i}:{p:Point;i:number}) {
 
 export type Cursor = { context?:boolean; backTo?:number; row:number; hit:number; nonce:number; play:boolean; lead?:boolean };
 type PlayerProps = {
+  transport:{
+    rate:number; setRate:(v:number)=>void; guide:boolean; showGuide:(v:boolean)=>void;
+    plan:boolean; setPlan:(v:boolean)=>void;
+    mode:'queue'|'one'|'once'; cycle:(v:'queue'|'one'|'once')=>void;
+  };
+  previousMatch?:(play:boolean)=>void; nextMatch?:(play:boolean)=>void;
   blind:boolean; setBlind:(v:boolean)=>void; paused:boolean;
   c:Catalog; shots:boolean; results:Found[]; cursor:Cursor; select:(row:number, hit?:number, play?:boolean, lead?:boolean, keepList?:boolean, context?:boolean)=>void; after?:string;
   track:(hit:number)=>void; view:string; setView:(v:string)=>void; court:CourtId|null; configure:()=>void; sources:()=>void; stats:()=>void; map:()=>void;
   choices:(i:number)=>void; showList:()=>void; share:(index:number)=>void; expanded:boolean; expand:()=>void;
 };
-export function StudyPlayer({ c,blind:predict,setBlind,paused,shots:shotMode,after,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,showList,share,expanded,expand }:PlayerProps) {
+export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,setBlind,paused,shots:shotMode,after,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,showList,share,expanded,expand }:PlayerProps) {
   const {row,hit,nonce,play,lead}=cursor;
   const selected=results[row], context=selected.context;
   const before=!!cursor.context&&!!context;
@@ -102,9 +108,7 @@ export function StudyPlayer({ c,blind:predict,setBlind,paused,shots:shotMode,aft
   const renderer=useRef<ReplayRenderer|null>(null);
   const clock=useRef(0), request=useRef(0), stamp=useRef(0);
   const [time,report]=useState(0), [running,run]=useState(false);
-  const [rate,setRate]=useState(1), [guide,showGuide]=useState(true);
-  const [plan,setPlan]=useState(false);
-  const [mode,cycle]=useState<'queue'|'one'|'once'>('queue');
+  const {rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}=transport;
   const [ready,onState]=useState<'loading'|'ready'|'unsupported'|'error'>('loading');
   const active=indexAt(seq,time);
   const [shown,reveal]=useState(false);
@@ -120,6 +124,9 @@ export function StudyPlayer({ c,blind:predict,setBlind,paused,shots:shotMode,aft
   const playTo=shots?(seq.segments[anchor+(found.followUp?3:2)]?.start??seq.duration):seq.duration;
   const previous=useMemo(()=>before?undefined:queueStep(results,row,anchor,shots,-1),[before,results,row,anchor,shots]);
   const following=useMemo(()=>before ? {row,hit:responseHit} : queueStep(results,row,anchor,shots,1),[before,results,row,anchor,shots,responseHit]);
+  // Avoid restarting the playback clock as the parent tracks each stroke.
+  const jumpNext=useRef(nextMatch);
+  jumpNext.current=nextMatch;
   const pivot=seq.segments[decision];
   const freeze=Math.max(0,pivot.start-.10);
   const waiting=hidden && time>=freeze-.005;
@@ -185,6 +192,7 @@ export function StudyPlayer({ c,blind:predict,setBlind,paused,shots:shotMode,aft
           else move(playFrom);
         }
         else if (mode==='queue' && following) { advance(following,true); return; }
+        else if (mode==='queue' && jumpNext.current) { jumpNext.current(true); return; }
         else { move(playTo); run(false); return; }
       }
       if (now-last>38) {report(clock.current/1000);last=now;}
@@ -276,11 +284,11 @@ export function StudyPlayer({ c,blind:predict,setBlind,paused,shots:shotMode,aft
           value={Math.min(time,visibleEnd)} onChange={e=>{run(false);move(Math.min(+e.target.value,hidden?freeze:Infinity));}}/>
       </div>
       <div className="tour-row tour-controls">
-        <button disabled={!previous} onClick={()=>advance(previous,running)} aria-label={shots?say('Previous selection','上一条结果'):say('Previous point','上一分')}><SkipBack size={18}/></button>
+        <button disabled={!previous&&!previousMatch} onClick={()=>previous?advance(previous,running):previousMatch?.(running)} aria-label={shots?say('Previous selection','上一条结果'):say('Previous point','上一分')}><SkipBack size={18}/></button>
         <button className="tour-primary" onClick={toggle} disabled={ready!=='ready'} aria-label={running?say('Pause','暂停'):say('Play','播放')}>
           {running?<Pause size={20} fill="currentColor"/>:<Play size={20} fill="currentColor"/>}
         </button>
-        <button disabled={!following} onClick={()=>advance(following,running)} aria-label={shots?say('Following selection','下一条结果'):say('Following point','下一分')}><SkipForward size={18}/></button>
+        <button disabled={!following&&!nextMatch} onClick={()=>following?advance(following,running):nextMatch?.(running)} aria-label={shots?say('Following selection','下一条结果'):say('Following point','下一分')}><SkipForward size={18}/></button>
         <output>{elapsedText(time)} {!hidden&&<span>/ {elapsedText(seq.duration)}</span>}</output>
         <select value={rate} aria-label={say('Playback speed','播放速度')} onChange={e=>setRate(+e.target.value)}>
           {[.25,.5,.75,1,1.25,1.5,2].map(r=><option key={r} value={r}>{r}×</option>)}</select>

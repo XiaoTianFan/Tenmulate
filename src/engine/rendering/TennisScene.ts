@@ -263,7 +263,7 @@ export class TennisScene {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly onMetrics?: (metrics: SceneMetrics) => void,
-    options: Readonly<{ quality?: QualityMode; environment?: EnvironmentConfiguration; profile?: boolean }> = {},
+    options: Readonly<{ quality?: QualityMode; environment?: EnvironmentConfiguration; profile?: boolean; deferOpponent?: boolean }> = {},
   ) {
     this.canvas.dataset.sceneInstance = crypto.randomUUID();
     this.canvas.dataset.sceneActive = 'true';
@@ -335,22 +335,7 @@ export class TennisScene {
     this.scene.add(this.audience.group);
     this.scene.add(this.opponent.group, this.shadows.mesh);
     this.fallbackBallMachine = court.group.getObjectByName('temporary-ball-machine');
-    void this.opponent.load().then(() => {
-      this.canvas.dataset.opponentAsset = 'ready';
-      this.pausedFrame = undefined;
-      this.shadows.bind(this.opponent.group);
-      this.configureShadows();
-      if (!this.trajectory) this.opponent.sampleMotion({
-        root: this.opponent.group.position.clone(), yaw: Math.PI, hand: 'right',
-        layers: [{ clip: 'ready', time: 0, weight: 1 }], event: null, verticalCorrection: 0, toss: null,
-      });
-      if (this.fallbackBallMachine) this.fallbackBallMachine.visible = false;
-    }).catch((error: unknown) => {
-      if (error instanceof OpponentRigDisposedError) return;
-      console.warn('Neutral opponent failed to load; keeping the ball-machine fallback.', error);
-      this.canvas.dataset.opponentAsset = 'error';
-      if (this.fallbackBallMachine) this.fallbackBallMachine.visible = !this.replay;
-    });
+    if (!options.deferOpponent) this.requestOpponent();
 
     const felt = feltMap();
     this.ballMaterial = new THREE.MeshStandardMaterial({
@@ -385,6 +370,30 @@ export class TennisScene {
     this.resizeObserver.observe(canvas);
     this.resize();
     this.renderer.setAnimationLoop(this.animate);
+  }
+
+  // The same WebGL scene is parked and reused across routes. A tour-only
+  // visit needs no character geometry or animation data.
+  private opponentRequested = false;
+  requestOpponent(): void {
+    if (this.opponentRequested) return;
+    this.opponentRequested = true;
+    void this.opponent.load().then(() => {
+      this.canvas.dataset.opponentAsset = 'ready';
+      this.pausedFrame = undefined;
+      this.shadows.bind(this.opponent.group);
+      this.configureShadows();
+      if (!this.trajectory) this.opponent.sampleMotion({
+        root: this.opponent.group.position.clone(), yaw: Math.PI, hand: 'right',
+        layers: [{ clip: 'ready', time: 0, weight: 1 }], event: null, verticalCorrection: 0, toss: null,
+      });
+      if (this.fallbackBallMachine) this.fallbackBallMachine.visible = false;
+    }).catch((error: unknown) => {
+      if (error instanceof OpponentRigDisposedError) return;
+      console.warn('Neutral opponent failed to load; keeping the ball-machine fallback.', error);
+      this.canvas.dataset.opponentAsset = 'error';
+      if (this.fallbackBallMachine) this.fallbackBallMachine.visible = !this.replay;
+    });
   }
 
   /** A replay supplies its own clock, poses and sampled path. Never leave a

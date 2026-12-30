@@ -3,8 +3,8 @@ import { ChevronLeft, List, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { AppHeader, type AppRoute } from '../../components/AppHeader';
 import { useLocale } from '../../i18n/locale';
 import type { CourtId } from '../../domain/venueSelection';
-import { loadCatalog, makeReader, type Catalog, type Chart } from './catalog';
-import { byPair, ids, filterMatches, pointId, readLink, search, studyUrl, type Filter, type Pane, type Found, usesStroke } from './search';
+import { loadCatalog, makeReader, type Catalog } from './catalog';
+import { byPair, ids, filterMatches, browseTarget, pointId, readLink, search, studyUrl, type Filter, type Pane, type Found, usesStroke } from './search';
 import { slug, type Point } from './chart';
 import { RivalryPicker } from './RivalryPicker';
 import { rivalryQuery } from './rivalries';
@@ -44,14 +44,19 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   const [panel,open]=useState<Panel>();
   const [court,configure]=useState<CourtId|null>(null);
   const [expanded,expand]=useState(false);
+  const [rate,setRate]=useState(1), [guide,showGuide]=useState(true), [plan,setPlan]=useState(false);
+  const [mode,cycle]=useState<'queue'|'one'|'once'>('queue');
   const [retry,reload]=useState(0);
   const [toast,notify]=useState('');
   const reader=useMemo(()=>makeReader(c),[c]);
-  const [page,setPage]=useState<{ query:Filter; rows:Found[]; failed?:boolean }>();
+  const [page,setPage]=useState<{ query:Filter; rows:Found[]; browse?:boolean; failed?:boolean }>();
   const pending=page?.query!==q||page?.failed;
   const [progress,loaded]=useState('');
   const anchor=useRef(link.point);
   const browseOnLoad=useRef(false);
+  // The index already knows every match-level count. Read point shards only
+  // for the viewed match until a drill-down or statistic needs the whole pool.
+  const intent=useRef<{stats?:boolean; step?:{index:number; direction:1|-1; play:boolean}}>({});
   const initialMode=useRef(link.pane);
   const [initialHit,setInitialHit]=useState(link.hit);
   const initialContext=useRef(link.context);
@@ -63,14 +68,25 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   },[]);
   useEffect(()=>{
     const job=new AbortController();
-    const data: Chart[]=[];
     const load=async()=>{
-      const charts=await reader(indices,job.signal,(a,b)=>{if(!job.signal.aborted)loaded(a+' / '+b);});
-      if(job.signal.aborted)return;
-      data.push(...charts);
-      const rows=search(c,data,q);
+      const {stats,step}=intent.current;
+      const target=stats?undefined:step?.index??browseTarget(c,indices,q,initialMode.current,anchor.current);
+      const readRows=async(which:number[])=>{
+        const data=await reader(which,job.signal,(a,b)=>{if(!job.signal.aborted)loaded(a+' / '+b);});
+        job.signal.throwIfAborted();
+        return search(c,data,q);
+      };
+      let browse=target!=null;
+      let rows=await readRows(target==null?indices:[target]);
       const where=anchor.current?rows.findIndex(({p})=>pointId(p)===anchor.current):-1;
-      const initial=where>=0?where:!Object.keys(q).length&&rows[4]?.p.chart.i===0?4:0;
+      // An outdated bookmark falls back in the same order as a complete search.
+      if (browse && anchor.current && where<0) {
+        rows=await readRows(indices);
+        browse=false;
+      }
+      if (job.signal.aborted) return;
+      const initial=step ? (step.direction===1?0:Math.max(0,rows.length-1)) :
+        where>=0?where:!Object.keys(q).length&&rows[4]?.p.chart.i===0?4:0;
       const first=rows[initial];
       const context=!!(initialContext.current&&where>=0&&first?.context);
       const source=context?first.context!.previous:first?.p;
@@ -81,18 +97,40 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
       if(anchor.current&&where<0)notify(say('Saved point unavailable. Showing matching results.','所存分数已不可用，现显示筛选结果。'));
       const resume=context && link.backTo>=0 && link.backTo<first.p.length &&
         (!first.hits || first.hits.includes(link.backTo)) ? link.backTo : first?.hits?.[0]??0;
-      setPage({query:q,rows});
-      select(initial,hit,false,!context&&initialMode.current==='shots',browseOnLoad.current,context,resume);
+      setPage({query:q,rows,browse});
+      select(initial,hit,!!step?.play,!context&&initialMode.current==='shots',browseOnLoad.current,context,resume);
+      intent.current={};
+      if (stats) open('stats');
       browseOnLoad.current=false;
     };
     loaded('');
     void load().catch(()=>{if(!job.signal.aborted)setPage({query:q,rows:[],failed:true});});
     return()=>job.abort();
-  },[reader,indices,q,retry,select,initialHit,link.backTo]);
+  },[c,reader,indices,q,retry,select,initialHit,link.backTo]);
   const rows=page?.rows??[],current=rows[cursor.row];
   const context=!!(cursor.context&&current?.context);
   const p=context?current.context!.previous:current?.p;
-  const choices=useMemo(()=>q.match?scope:[...new Set(rows.map(r=>r.p.chart.i))],[q.match,rows,scope]);
+  const browse=!!page?.browse;
+  const choices=useMemo(()=>browse?indices:q.match?scope:[...new Set(rows.map(r=>r.p.chart.i))],[browse,indices,q.match,rows,scope]);
+  const atMatch=browse&&p?indices.indexOf(p.chart.i):-1;
+  function adjacentMatch(direction:1|-1,play:boolean) {
+    const index=indices[atMatch+direction];
+    if (!browse || index==null) return;
+    intent.current={step:{index,direction,play}};
+    initialContext.current=false;
+    anchor.current='';initialMode.current='matches';setInitialHit(-1);
+    setQuery({...q});
+  }
+  function fullPool(mode:Pane,stats=false) {
+    intent.current={stats};
+    anchor.current=p?pointId(p):'';
+    initialMode.current=mode;
+    setInitialHit(activeStroke);
+    browseOnLoad.current=list;
+    tab(mode);
+    setQuery({...q});
+  }
+  const statistics=()=>browse?fullPool(pane,true):open('stats');
   useEffect(()=>{
     if (!pending) history.replaceState(history.state,'',studyUrl(q,pane,current?.p,!context&&pane==='shots'?cursor.hit:activeStroke,view,context,cursor.backTo));
   },[pending,q,pane,current,activeStroke,view,cursor,context]);
@@ -108,6 +146,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
     catch{notify(say('Copy the link in the address bar','请复制地址栏中的链接'));}
   };
   function change(query:Filter, mode?:Pane, leavePrediction=false, at?:Point) {
+    intent.current={};
     const current=Object.fromEntries(Object.entries(query).filter(([,v])=>!!v));
     anchor.current=at?pointId(at):'';setInitialHit(-1);initialContext.current=false;
     initialMode.current=mode??(current.sequence||usesStroke(current)?'shots':'points');
@@ -127,7 +166,8 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         <button onClick={()=>{setPage(undefined);reload(retry+1);}}><RotateCcw size={17}/>{say('Retry','重试')}</button></>:
         <span role="status">{say('Opening tour library…','正在打开巡回赛片库…')} {progress}</span>}
     </div>:<>
-      <ResultsRail c={c} blind={read} rows={rows} indices={choices} query={q} pane={pane} row={cursor.row} hit={context?(current?.hits?.[0]??0):pane==='shots'?cursor.hit:activeStroke} change={change} tab={mode=>{
+      <ResultsRail c={c} browse={browse} blind={read} rows={rows} indices={choices} query={q} pane={pane} row={cursor.row} hit={context?(current?.hits?.[0]??0):pane==='shots'?cursor.hit:activeStroke} change={change} tab={mode=>{
+          if(browse&&mode!=='matches'){fullPool(mode);return;}
           if (context) select(cursor.row,mode==='shots'?current.hits?.[0]??0:0,false,mode==='shots',true);
           else if(mode==='shots'&&p&&pane!=='shots'){
             const hits=rows[cursor.row].hits;
@@ -137,9 +177,12 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           }
           tab(mode);
         }}
-        exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} rivalries={()=>open('rivalries')} history={()=>open('history')} filters={()=>open('filters')} stats={()=>open('stats')} source={()=>open('source')} hide={()=>show(false)}/>
-      {p?<StudyPlayer c={c} blind={read} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} after={q.after} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
-        court={court} configure={()=>open('court')} showList={()=>show(true)} stats={()=>open('stats')} map={()=>open('map')}
+        exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} rivalries={()=>open('rivalries')} history={()=>open('history')} filters={()=>open('filters')} stats={statistics} source={()=>open('source')} hide={()=>show(false)}/>
+      {p?<StudyPlayer c={c} blind={read}
+        transport={{rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}}
+        previousMatch={atMatch>0 ? play=>adjacentMatch(-1,play) : undefined}
+        nextMatch={atMatch>=0 && atMatch+1<indices.length ? play=>adjacentMatch(1,play) : undefined} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} after={q.after} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
+        court={court} configure={()=>open('court')} showList={()=>show(true)} stats={statistics} map={()=>open('map')}
         choices={hit=>{focus(hit);open('choices');}} sources={()=>open('source')} share={share} expanded={expanded} expand={()=>expand(v=>!v)}/>:
         <div className="tour-empty">
           <h2>{pair?.playable===0?say('This pairing has results only.','此组合仅有赛果。'):say('No playable points match these conditions.','没有符合条件的可回放分。')}</h2>
