@@ -128,6 +128,29 @@ it('keeps a point decided by a failed challenge separate from winners and misses
   expect(()=>validateGames({...m,radarMph:{1:97}},[g])).toThrow();
   expect(()=>validateGames(m,[[4,0,1,0,0,[[0,0,'0-15',1,'4b39',198]]]])).toThrow();
 });
+it('separates radar, tournament and tracking readings in mixed-source matches',()=>{
+  const m:Match={...sample,radarKph:{1:170},speeds:3,tracking:'atp_australian_open_2023MS001'};
+  const c={...catalog,matches:[m]}, match={i:0,m,games:structuredClone(games)};
+  const pts=match.games[0][5];
+  pts[1][5]=190;
+  pts[2][5]=212; pts[2][11]=[null,null,true];
+  expect(validateGames(m,match.games)).toBe(match.games);
+  expect(validateIndex(c)).toBe(c);
+  const pick=(speedFrom:string,minSpeed?:string)=>search(c,[match],{speedFrom,minSpeed});
+  expect(pick('broadcast').map(r=>[r.p.n,r.hits])).toEqual([[1,[0]]]);
+  expect(pick('broadcast','171')).toEqual([]);
+  expect(pick('tournament').map(r=>r.p.n)).toEqual([2]);
+  expect(pick('tracking').map(r=>r.p.n)).toEqual([3]);
+  expect(pick('missing')).toEqual([]);
+  expect(studyFile(c,match).points.map(r=>r.service.speedSource))
+    .toEqual(['broadcastKMH','tournamentKMH','tracking',null,null,null]);
+  expect(pointList(c,pick('broadcast'),'https://example.org/')).toContain('"170","broadcastKMH"');
+  expect(()=>validateIndex({...c,matches:[{...m,radarMph:{1:106}}]})).toThrow();
+  expect(()=>validateIndex({...c,matches:[{...m,radarKph:{7:170}}]})).toThrow();
+  expect(validateGames({...sample,radarKph:{1:170}},games)).toBe(games);
+  expect(()=>validateGames({...sample,radarKph:{1:171}},games)).toThrow();
+  expect(()=>validateGames({...sample,radarKph:{2:190}},games)).toThrow();
+});
 it('retains reviewed clips without turning an absent score into a tactical situation',()=>{
   const m:Match={...sample,excerpt:true,sparse:true,bestOf:3,result:'6-4 6-4',games:1,points:2,ready:2,shots:3,speeds:0,cues:2};
   const g:Game=[2,4,5,0,2,[

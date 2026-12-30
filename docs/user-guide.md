@@ -892,6 +892,12 @@ history list the winner first. Retirements count and walkovers are excluded.
   stay in the match** for cases where a break would end the match.
   Both exclude tiebreaks. Use **Sets before play** to restrict the search
   to the deciding set or to compare servers ahead or behind in sets.
+- Under **First four shots**, combine **Speed source** with a speed range
+  in km/h to isolate broadcast radar, tournament logs or tracking data.
+  Speeds describe the last service attempt. A clip can supply the replay
+  clock while its serve speed comes from a different record. **Sources &
+  methods**, the point CSV and the match JSON identify the speed source
+  separately. Points with no speed are excluded by these controls.
 - **Shot record** tells you what each point can support. For combinations,
   choose **All stroke types known**. This still allows unknown targets.
   **Frame timing** selects points with shot clocks from a recording.

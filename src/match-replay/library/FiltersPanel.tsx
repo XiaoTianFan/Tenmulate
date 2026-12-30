@@ -130,13 +130,16 @@ export function FiltersPanel({ c, q, apply, close }: {
         </fieldset>
         <p>{say('Same game only. Results count the response. Shot errors exclude double faults.','限同一局的连续记录。只统计后一分。击球失误不含双误。')}</p>
       </details>
-      <details open={has('side','attempt','serve','fault','minSpeed','maxSpeed','return','depth','third','fourth','miss')}><summary>{say('First four shots','前四拍')}</summary>
+      <details open={has('side','attempt','serve','fault','speedFrom','minSpeed','maxSpeed','return','depth','third','fourth','miss')}><summary>{say('First four shots','前四拍')}</summary>
         <fieldset>
           {select('side',say('Serve side','发球区'),options({deuce:['Deuce court','平分区'],ad:['Ad court','占先区']}))}
           {select('attempt',say('Serve number','发球次序'),options({1:['First serve','一发'],2:['Second serve','二发']}))}
           {select('serve',say('Serve target','发球方向'),options(serves))}
           {select('fault',say('First fault','一发失误'),options(misses))}
           {numeric('minSpeed',say('Min km/h','最低时速 km/h'),300)}{numeric('maxSpeed',say('Max km/h','最高时速 km/h'),300)}
+          {select('speedFrom',say('Speed source','球速来源'),options({
+            broadcast:['Broadcast radar','转播测速牌'],tournament:['Tournament log','赛事记录'],tracking:['Tracking data','追踪数据'],
+          }))}
           {select('return',say('Return','接发'),returns)}{select('depth',say('Return depth','接发深度'),options(depths))}
           {select('third',say('Serve +1','第三拍'),returns)}{select('fourth',say('Return +1','第四拍'),returns)}
         </fieldset>

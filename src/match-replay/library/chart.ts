@@ -17,6 +17,21 @@ export type Point = {
   server: number; winner: number; side: 'ad' | 'deuce' | 'unknown';
   pressure: 'break' | 'hold' | 'even' | 'normal' | 'breaker' | 'decider' | 'unknown';
 };
+/** A frame-timed replay may use an independently reported serve speed. */
+export function speedSource({ chart:{m}, row, n }:Point) {
+  if (!row[5]) return null;
+  if (m.radarMph?.[n]) return 'broadcastMPH';
+  if (m.radarKph?.[n] || m.annotation==='lim') return 'broadcastKMH';
+  if (row[11]?.[2]) return 'tracking';
+  if (m.constructed==='broadcast' && !m.slam)
+    return m.speedSource==='mph' ? 'broadcastMPH' : 'broadcastKMH';
+  return m.speedSource==='mph' ? 'tournamentMPH' : 'tournamentKMH';
+}
+export function speedGroup(p:Point) {
+  const source=speedSource(p);
+  return !source ? null : source==='tracking' ? 'tracking' :
+    source.startsWith('broadcast') ? 'broadcast' : 'tournament';
+}
 /** Point-level evidence takes precedence over the match's primary source.
  * A recording link alone does not imply frame-level timing. */
 export function evidence({ chart:{m}, row, n, length }: Point) {

@@ -3,7 +3,7 @@ import { ArrowUpRight, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
 import { t } from '../../i18n/locale';
 import { frameRate, type makeReader, studyOrigin, type Catalog } from './catalog';
-import { evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
+import { speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
 import { combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
@@ -33,6 +33,8 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
   const event = p?.row[8];
   const video = m && videoUrl(m,cue), movie=m && movieFor(m,cue);
   const fps=m && frameRate(m,cue);
+  const speed=p&&speedGroup(p);
+  const mph=p&&m&&(m.radarMph?.[p.n] || (speed==='broadcast' && m.speedSource==='mph' && p.row[5] ? Math.round(p.row[5]/1.609344) : undefined));
   const film=p?.row[13], trace=p?.row[9], marks=p?.row[10], service=p?.row[11], alt=p?.row[12];
   return <div className="tour-panel"><Title title={say('Sources & methods','来源与方法')} close={close}/>
     <section>
@@ -42,7 +44,9 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
           '得分方已知，收尾未判明。回放截至最后可确认的触球。')}</p>}
         {p.end==='challenge' && <p>{say('The in call stood. The sequence ends at the reviewed shot. Later contacts do not count.',
           '挑战失败，维持界内判罚。回放截至被挑战的那一拍，判停后的触球不计入。')}</p>}
-        {m.radarMph?.[p.n] && <p>{say('Courtside radar','场边测速牌')} · {m.radarMph[p.n]} mph · {p.row[5]} km/h</p>}
+        {speed && <p>{speed==='broadcast'?say('Broadcast radar','转播测速牌'):
+          speed==='tracking'?say('Tracking data','追踪数据'):say('Tournament log','赛事记录')}
+          {mph && <> · {mph} mph</>} · {p.row[5]} km/h</p>}
         {!!m.counted && <p>{say('Modelled from tournament counts','按赛事拍数模拟')} · {m.counted.length} / {m.ready}</p>}
         {evidence(p)==='counted' && <p>{say('The log gives the number of successful shots. A miss adds one final attempt. Unknown strokes have no inferred type or measured path.',
           '赛事统计记录有效拍数，失误另计最后一次击球。未知拍型保留为空，轨迹为模拟。')}</p>}
@@ -66,7 +70,6 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
         {m.constructed==='broadcast' && <p>{say('Video review. Close calls keep their timing without a guessed stroke label. Scores can include points missing from the recording.','转播复核。动作不清时仅保留计时，比分可包含画面剪掉的分。')}</p>}
         {m.constructed==='broadcast' && m.speedSource==='mph' && <p>
           {say('Courtside radar · mph converted to km/h. Unchanged readings omitted.','场边测速牌 · 英里/时换算为公里/时。未刷新的读数不计入。')}
-          {!!p.row[5] && <strong> {Math.round(p.row[5]/1.609344)} mph · {p.row[5]} km/h</strong>}
         </p>}
         {m.annotation && <p>
           <External href={c.sources[m.annotation]}>{m.annotation==='lim'?'Gerald Lim · CC0 1.0':'Robert Seidl · CC BY 4.0'}</External><br/>
