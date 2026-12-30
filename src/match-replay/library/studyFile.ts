@@ -1,7 +1,7 @@
 import { pointId } from './search';
 import { adjacent } from './betweenPoints';
 import { frameRate, studyOrigin, type Catalog, type Chart } from './catalog';
-import { evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
+import { speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
 import { suggestedCourt } from './flight';
 import { observed, elapsed, fromFilm, annotation } from './measure';
 
@@ -28,7 +28,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       serveSide:p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
       serveAttempt:r[3] || null, firstFault:r[7] || null, serveKph:r[5] || null,
       service:{type:r[11]?.[1]??null,rpm:r[11]?.[0]??null,
-        speedSource:r[5]?(m.radarMph?.[p.n] || (m.constructed==='broadcast' && m.speedSource==='mph')?'broadcastMPH':m.annotation==='lim'?'broadcastKMH':r[11]?.[2]?'tracking':m.speedSource==='mph'?'tournamentMPH':'tournamentKMH'):null},
+        speedSource:speedSource(p)},
       tournamentRecord:r[8] ? {
         serveWidth:r[8][0], serveDepth:r[8][1], returnDepth:r[8][2],
         metresRun:r[8].slice(3,5), rallyCount:r[8][5], matchClockSeconds:r[8][6],

@@ -1,7 +1,7 @@
 import { adjacent, matchContext, type PointContext } from './betweenPoints';
 import { clearance, depthOf, elapsed, shotLane } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
-import { evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
+import { speedGroup, evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
 /** A highlight reel can have a clock on every listed point and still be a sample. */
 export const allPoints = (m: Match) => !m.sparse && !m.excerpt && m.points > 0 && m.ready === m.points;
@@ -9,7 +9,7 @@ export const allTimed = (m: Match) => allPoints(m) && m.frames === m.points;
 
 export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
-  'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
+  'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','speedFrom','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
   'minTempo','maxTempo','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','phase','position','reply','cue','evidence',
 ] as const;
@@ -77,7 +77,7 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if (needsMarks(q) && !m.positions) return [];
     if (q.annotated && !(q.annotated==='interval'?m.intervals:m.manual)) return [];
     if (q.film && !(q.film==='stance' ? m.stances : m.filmBounces)) return [];
-    if ((q.cue === 'yes' && !m.cues) || (q.minSpeed || q.maxSpeed) && !m.speeds) return [];
+    if ((q.cue === 'yes' && !m.cues) || (q.minSpeed || q.maxSpeed || q.speedFrom) && !m.speeds) return [];
     if ((q.width || q.serveDepth) && !m.placement || q.trackedReturn && !m.returnDepth) return [];
     if ((q.atNet || q.netPlayer) && !m.netRecords) return [];
     if ((q.minRun || q.maxRun || q.moved) && !m.distance) return [];
@@ -254,6 +254,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
       }
       if (!any(q.serve,row[4][0]) || (q.fault && !row[7]?.includes(q.fault))) continue;
       if ((q.minSpeed || q.maxSpeed) && (!row[5] || row[5] < low || row[5] > high)) continue;
+      if (q.speedFrom && speedGroup(p)!==q.speedFrom) continue;
       const feed = row[8];
       if (!any(q.width,feed?.[0] ?? '') || !any(q.serveDepth,feed?.[1] ?? '') || !any(q.trackedReturn,feed?.[2] ?? '')) continue;
       if ((q.atNet || netPlayers.length) && !netMatch(p,q.atNet,netPlayers)) continue;
@@ -292,7 +293,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         else if (q.fourth) hits=[3];
         else if (q.third) hits=[2];
         else if (q.return || q.depth || q.trackedReturn) hits=length>1?[1]:undefined;
-        else if (q.serve || q.attempt || q.fault || q.minSpeed || q.maxSpeed || q.spin ||
+        else if (q.serve || q.attempt || q.fault || q.speedFrom || q.minSpeed || q.maxSpeed || q.spin ||
           q.minSpin || q.maxSpin || q.width || q.serveDepth) hits=[0];
       }
       if (drill) {

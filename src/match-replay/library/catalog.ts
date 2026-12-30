@@ -47,6 +47,7 @@ export type Match = {
   netRecords?: number;
   /** Override tournament speed provenance for individual stadium radar readings. */
   radarMph?: Record<number, number>;
+  radarKph?: Record<number, number>;
   bestOf?: 3 | 5; decidingSides?: Record<number, 'deuce'|'ad'>;
   /** Selection numbers immediately preceded by a reviewed, consecutive point. */
   follows?: number[];
@@ -105,6 +106,12 @@ export function validateIndex(c: Catalog) {
       check(m.radarMph && typeof m.radarMph==='object' && !Array.isArray(m.radarMph));
       for (const [index,mph] of Object.entries(m.radarMph))
         check(/^[1-9]\d*$/.test(index) && +index<=m.points && count(mph,186) && mph>0);
+    }
+    if (m.radarKph !== undefined) {
+      check(!!m.video && !!m.radarKph && typeof m.radarKph==='object' && !Array.isArray(m.radarKph));
+      for (const [index,kph] of Object.entries(m.radarKph))
+        check(/^[1-9]\d*$/.test(index) && +index<=m.points && count(kph,300) && kph>0 &&
+          !m.radarMph?.[+index]);
     }
     if (m.counted !== undefined) check(!!m.slam && !m.sparse && Array.isArray(m.counted) &&
       m.counted.length>0 && m.counted.length<=m.ready &&
@@ -201,6 +208,8 @@ export function validateGames(m: Match, games: Game[]) {
       }
       const mph = m.radarMph?.[total+1];
       if (mph!=null) check(r[5]===Math.round(mph*1.609344));
+      const kph = m.radarKph?.[total+1];
+      if (kph!=null) check(r[5]===kph && !!r[6] && !r[11]?.[2]);
       if (counted.has(total+1)) {
         // Successful strokes exclude the final miss. Even counts give the
         // returner the point, including zero for a double fault.
