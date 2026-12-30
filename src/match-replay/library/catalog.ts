@@ -33,6 +33,8 @@ export type Match = {
   by: string; part: number; points: number; ready: number; games: number; shots: number; speeds: number; cues: number;
   tracking?: string; venue?: string; positions?: number; spins?: number; serveTypes?: number;
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
+  /** Points restored between previously published entries. Keep the old share targets. */
+  inserted?: number[];
   /** 1-based points whose sequence was derived from the tournament rally count. */
   counted?: number[];
   /** A failed challenge ended play on the final, in-bounds shot. */
@@ -86,6 +88,9 @@ export function validateIndex(c: Catalog) {
     if (m.challenges !== undefined) check(Array.isArray(m.challenges) &&
       m.challenges.length>0 && m.challenges.length<=m.ready &&
       m.challenges.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.challenges![i-1])));
+    if (m.inserted !== undefined) check(Array.isArray(m.inserted) &&
+      m.inserted.length>0 && m.inserted.length<m.points &&
+      m.inserted.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.inserted![i-1])));
     if (m.unresolved !== undefined) check(Array.isArray(m.unresolved) &&
       m.unresolved.length>0 && m.unresolved.length<=m.ready &&
       m.unresolved.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.unresolved![i-1]) && !m.challenges?.includes(n)));

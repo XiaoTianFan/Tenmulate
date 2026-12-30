@@ -3,6 +3,10 @@ import { clearance, depthOf, elapsed, shotLane } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
 import { evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
+/** A highlight reel can have a clock on every listed point and still be a sample. */
+export const allPoints = (m: Match) => !m.sparse && !m.excerpt && m.points > 0 && m.ready === m.points;
+export const allTimed = (m: Match) => allPoints(m) && m.frames === m.points;
+
 export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
   'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','minSpeed','maxSpeed','min','max','outcome','miss',
@@ -61,6 +65,8 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if (includeSelection && !any(q.match, m.key)) return [];
     if (q.evidence==='counted' && !m.counted) return [];
     if (m.excerpt ? chartsOnly : q.coverage==='selected') return [];
+    if (q.coverage==='complete' && !allPoints(m)) return [];
+    if (q.coverage==='timed' && !allTimed(m)) return [];
     if (!(pair(m.a,m.b) || pair(m.b,m.a)) || other.some(arr => !arr.includes(m.a) && !arr.includes(m.b))) return [];
     if (champs.length && !champs.includes(player(m, m.winner))) return [];
     if (!any(q.event, m.event) || !any(q.surface, m.surface) || !any(q.year, m.key.slice(0,4)) || !any(q.round, m.round)) return [];
@@ -327,7 +333,18 @@ export function groups(rows: Found[], mode: 'match' | 'game') {
   return ranges;
 }
 export type Pane = 'matches' | 'games' | 'points' | 'shots';
-export const pointId = (p: Point) => p.chart.m.key + '.' + p.n;
+// The visible ordinal can change when a broadcast restores a missing rally.
+// New rows get a distinct suffix. The others keep their original numbers.
+export function pointId(p: Point) {
+  const {key, inserted} = p.chart.m;
+  let ordinal = p.n;
+  for (const n of inserted ?? []) {
+    if (n > p.n) break;
+    if (n === p.n) return key + '.i' + n;
+    ordinal--;
+  }
+  return key + '.' + ordinal;
+}
 export const defaultPane = (q: Filter): Pane => q.match || !matchOnly(q) ? 'points' : 'matches';
 export function readLink() {
   const params = new URLSearchParams(location.search);

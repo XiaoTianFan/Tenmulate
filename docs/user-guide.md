@@ -954,10 +954,17 @@ history list the winner first. Retirements count and walkovers are excluded.
   Drag and zoom **3D**, toggle the overhead map or choose a court until you
   restore **By event**. **Predict** pauses before a decision. Pick a lane
   or reveal the shot. The share button copies the filters, point, shot and
-  view. It does not include private files.
+  view. It does not include private files. If a recording restores missing
+  points inside a match, the list shows their order in play. Existing links
+  keep their original targets. In a corrected chart, use each point's
+  `shareId` in the JSON as the `point` query value.
 - **Coverage** defaults to match charts for broad tactical queries. Selections
   such as highlights and serve-only examples are included for an exact pair
-  or match. Set coverage explicitly for a consistent sample. Rates describe
+  or match. **Every point playable** excludes selections and score gaps.
+  **Every point timed from film** additionally requires a contact clock for
+  every playable exchange in the match. The two checks apply before point
+  or shot filters. Neither requires every stroke or bounce to be identified.
+  Use **Shot record** for the evidence behind a particular point. Rates describe
   the filtered list only. Some charts have gaps. Score-only records never
   enter playback. Point numbers in sparse selections refer to that selection.
 - **Match source** describes available recordings. Use **Point footage** to

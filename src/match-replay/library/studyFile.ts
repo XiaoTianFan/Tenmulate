@@ -1,3 +1,4 @@
+import { pointId } from './search';
 import { adjacent } from './betweenPoints';
 import { studyOrigin, type Catalog, type Chart } from './catalog';
 import { evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
@@ -21,7 +22,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       netPosition:s.raw.includes('-') ? true : s.raw.includes('=') ? false : null,
     }));
     return {
-      point:p.n, evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
+      point:p.n, ...(m.inserted && { shareId:pointId(p) }), evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
       scoreBefore:[sideScore(p,m.a),sideScore(p,m.b)], server:name(p.server), winner:name(p.winner),
       setPointFor:chance ? name(chance.player) : null, matchPointFor:chance?.match ? name(chance.player) : null,
       serveSide:p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
