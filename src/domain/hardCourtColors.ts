@@ -63,6 +63,7 @@ export function venueHardCourtColors(venue: string, hall?: PracticeHall, arena?:
   if (arena === 'adelaide-hard') return { court: '#275b8a', runoff: '#3383ba' };
   if (arena === 'los-angeles-hard') return { court: '#365b96', runoff: '#40806d' };
   if (arena === 'houston-hard') return { court: '#71687a', runoff: '#766e7d' };
+  if (arena === 'queens-grandstand') return { court: '#3c5f9a', runoff: '#6e906b' };
   if (arena === 'metropolitan-open') return { court: '#395581', runoff: '#6c8c60' };
   if (arena === 'metropolitan-hard') return { court: '#31558e', runoff: '#59815f' };
   if (arena === 'capital-hard') return { court: '#293f72', runoff: '#5d774a' };

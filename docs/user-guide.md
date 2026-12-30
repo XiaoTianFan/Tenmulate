@@ -1393,8 +1393,12 @@ Belgrade, Glasgow and Niš use the host city and season. The 2023
 Germany–Switzerland qualifier opens on Arena Trier’s green indoor hard
 court with a charcoal surround. You can also play on the older Sydney
 open court, Los Angeles hard court, Estoril and Buenos Aires clay,
-Eastbourne grass and Adelaide hard court.
-For events that move between cities, the round can matter too. You can
+Eastbourne grass and Adelaide hard court. The relocated 2020 Cincinnati
+meeting between Murray and Zverev opens on the outdoor Grandstand
+in Queens, with blue paint, a green surround and empty seating.
+For events that move between cities, the round can matter too. When a
+team event omits both countries, the year, round and player pairing
+can identify the host, including the two first-round ties in 2009. You can
 override the suggestion. Other matches use a court with a similar surface.
 
 Two indoor practice halls are available in practice setup, drills, the editor

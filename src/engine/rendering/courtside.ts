@@ -38,6 +38,7 @@ export function courtsideLayout(venue: VenueId, arenaStyle?: ArenaStyle): Layout
   if (arenaStyle === 'melbourne-green') return { ...hard, paint: 0xe6e6db, trim: 0x1d3a5b, cushion: 0x174282 };
   if (arenaStyle === 'sydney-open') return { ...hard, paint: 0x124e49, trim: 0xc7d4c9, cushion: 0x163c33 };
   if (arenaStyle === 'adelaide-hard') return { ...hard, paint: 0x133963, trim: 0x448ab7, cushion: 0x183248 };
+  if (arenaStyle === 'queens-grandstand') return { ...hard, paint: 0x142950, trim: 0x4477ad, cushion: 0x1a2841 };
   if (arenaStyle === 'los-angeles-hard') return { ...hard, paint: 0x1e416a, trim: 0xdabc66, cushion: 0x1c2b47 };
   if (arenaStyle === 'buenos-aires-clay') return { ...clay, paint: 0x173368, trim: 0xe2e4dc, cushion: 0x1b325b };
   if (arenaStyle === 'estoril-clay') return { ...clay, paint: 0x214139, trim: 0xdcddd9, cushion: 0xbc432d };

@@ -65,9 +65,9 @@ describe('seated spectators', () => {
     expect(shade('timber-hall', [2]).getX(0)).toBe(0);
   });
 
-  it('shades the end sector separately from the parked vaults at either sideline', () => {
+  it('distinguishes one-sided shade, end canopies and parked vaults', () => {
     const row: SeatPlacement[] = [[0, 20, 51, 0], [0, 20, -51, 0], [-46, 20, 0, 0], [46, 20, 0, 0]];
-    const shade = (style: 'lagoon-arena' | 'bay-stadium' | 'bay-blue') => {
+    const shade = (style: 'lagoon-arena' | 'bay-stadium' | 'bay-blue' | 'queens-grandstand') => {
       const mesh = spectatorSection('hard-open-arena', new THREE.MeshLambertMaterial(), row, spectatorPoses(row),
         [0, 1, 2, 3], true, style);
       const values = Array.from(mesh.geometry.getAttribute('audienceCover').array);
@@ -75,6 +75,9 @@ describe('seated spectators', () => {
       (mesh.material as THREE.Material).dispose();
       return values;
     };
+    const queens = shade('queens-grandstand');
+    expect(queens[3]).toBe(0);
+    expect(queens.slice(0, 3).every(v => v > 0)).toBe(true);
     const lagoon = shade('lagoon-arena');
     expect(lagoon.slice(1)).toEqual([0, 0, 0]);
     expect(lagoon[0]).toBeGreaterThan(0);

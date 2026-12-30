@@ -212,6 +212,14 @@ Eastbourne uses the low [Devonshire Park setting](https://www.geograph.org.uk/ph
 and free-standing galleries. The press rooms, surrounding streets, landscaping,
 signs, light masts and pavilion details are illustrative.
 
+Queens Grandstand follows the [asymmetric seating and two-thirds canopy](https://www.usopen.org/amp/en_US/news/articles/2016-08-29/grandstand_makes_its_debut.html)
+and the architects’ [sixteen-sided facade](https://www.archdaily.com/802628/grandstand-stadium-rosetti).
+The [larger west stand](https://www.shadedseats.com/shaded-seats-us-open-grandstand/)
+and short ends share a curved shade. The empty blue seats, navy boards,
+blue surface and green surround refer to the [2020 New York match](https://www.youtube.com/watch?v=GM1jCxrzdyo).
+The model adapts the shared lower bowl. Panel divisions, lighting towers,
+press area, landscaping and seat counts are approximate.
+
 The older [open Sydney stadium](https://www.bvn.com.au/project/sydney-2000-olympic-and-paralympic-games-tennis-centre/)
 uses [24 radial bays](https://www.arup.com/globalassets/downloads/arup-journal/the-arup-journal-2001-issue-2.pdf#page=32)
 with a partial cantilever roof. Adelaide’s [Memorial Drive canopy](https://www.makmax.com.au/project/memorial-drive-tennis-centre-canopy/)

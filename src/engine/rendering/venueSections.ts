@@ -64,6 +64,7 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
   'buenos-aires-clay': [48, 69, 0, 23],
   'estoril-clay': [48, 67, 0, 20],
   'eastbourne-grass': [39, 54, 0, 18],
+  'queens-grandstand': [44, 54, 0, 20],
   'los-angeles-hard': [52, 70, 0, 23],
   'sydney-open': [47, 59, 0, 28],
   'hill-clay': [48, 67, 0, 24],
@@ -85,6 +86,7 @@ export const roofOpenings: Partial<Record<VenueId | ArenaStyle, [number, number,
 
 // The rectangular rain aperture above is conservative. Match the shade
 // on individual seats to the actual radial lip and curved steel chords.
+export const queensShade = { x: 30.5, z: 40.7, centre: -3.8, opening: Math.PI / 3 };
 export const lagoonShade = { sections: 48, sideSections: 7, lip: 38.6 };
 export const bayVault = { halfDepth: 68, edge: 35.84, eave: 33.29, rise: 16.82, truss: 3.59 };
 // Half spans and vertical section of the temporary space frames. The

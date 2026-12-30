@@ -29,12 +29,17 @@ export function suggestedCourt(m: Match): CourtId {
     if (year === 2004) return 'seville-04';
     if (year === 2011) return 'seville-11';
   }
-  if (/^Davis Cup (?:World Group|WG) R1/.test(m.event) && year === 2018 && m.surface === 'Hard') return 'riverbank-arena';
   if (year === 2023 && /^Davis Cup QLS R1:? (?:GER vs SUI|SUI vs GER)$/.test(m.event)) return 'trier-indoor';
   // Match the actual tie. The provider sometimes orders the visiting nation first.
-  const draw = /^Davis Cup (?:World Group|WG) (R1|QF|SF):? ([A-Z]{3}) vs ([A-Z]{3})$/.exec(m.event);
+  const draw = /^Davis Cup (?:World Group|WG) (R1|QF|SF)(?::? ([A-Z]{3}) vs ([A-Z]{3}))?$/.exec(m.event);
   if (draw) {
-    const teams = [draw[2],draw[3]].sort().join('-');
+    // Some chart titles omit both countries. Resolve only known pairings in
+    // the stable tour player table. Team names always take precedence.
+    const pair = [m.a,m.b].sort((a,b) => a-b).join('-');
+    const teams = draw[2] ? [draw[2],draw[3]].sort().join('-')
+      : pair === '1-2' ? 'ESP-SRB' : pair === '9-13' ? 'SUI-USA'
+      : pair === '3-14' ? 'ARG-GBR' : pair === '2-6' ? 'ESP-GER'
+      : pair === '6-8' ? 'AUS-GER' : '';
     const tie = year+' '+draw[1]+' '+teams;
     if (tie === '2008 SF ESP-USA') return 'madrid-ring';
     if (tie === '2009 R1 ESP-SRB') return 'benidorm-clay';
@@ -42,6 +47,7 @@ export function suggestedCourt(m: Match): CourtId {
     if (tie === '2011 SF ARG-SRB') return 'belgrade-indoor';
     if (tie === '2016 SF ARG-GBR') return 'glasgow-indoor';
     if (tie === '2017 R1 RUS-SRB') return 'nis-indoor';
+    if (tie === '2018 R1 AUS-GER' && m.surface === 'Hard') return 'riverbank-arena';
     if (tie === '2018 QF ESP-GER') return 'valencia-ring';
   }
   if (m.event === 'Sydney' && year === 2002) return 'sydney-open';
@@ -117,7 +123,11 @@ export function suggestedCourt(m: Match): CourtId {
   if (m.event === 'Doha') return 'dune-arena';
   if (m.event === 'Dubai') return 'oasis-arena';
   if (m.event === 'Shanghai Masters' || m.event === 'Rolex Shanghai Masters') return 'petal-stadium';
-  if (m.event === 'Cincinnati Masters' && year !== 2020) return 'river-arena';
+  if (m.event === 'Cincinnati Masters') {
+    if (year !== 2020) return 'river-arena';
+    // The 2020 tournament moved to New York. This pairing played on Grandstand.
+    if ([m.a,m.b].includes(3) && [m.a,m.b].includes(6)) return 'queens-grandstand';
+  }
   if (m.event === 'Wimbledon') return 'grass-center-court';
   if (m.event === 'Roland Garros' && year < 2019) return 'classic-clay';
   if (m.event === 'Australian Open' && year <= 2007) return 'melbourne-green';

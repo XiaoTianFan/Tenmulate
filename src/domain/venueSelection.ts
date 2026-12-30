@@ -61,6 +61,7 @@ const arenaNames: Record<ArenaStyle, string> = {
   'benidorm-clay': 'Benidorm · Clay',
   'buenos-aires-clay': 'Buenos Aires · Clay',
   'estoril-clay': 'Estoril · Clay',
+  'queens-grandstand': 'Queens Grandstand · Hard',
   'los-angeles-hard': 'Los Angeles · Hard',
   'sydney-open': 'Sydney Open · Hard',
   'eastbourne-grass': 'Eastbourne · Grass',
@@ -125,8 +126,9 @@ export function switchCourt(id: CourtId, previous?: EnvironmentConfiguration): E
   const lighting = isIndoorArenaStyle(id) ? 'indoor-bright' : id === 'pacific-arena' || id === 'pacific-bowl' ? 'night'
     : isArenaStyle(id) ? 'day' : SCENE_DEFINITIONS[venue].defaultLighting;
   const { hardCourtStyle: _style, arenaStyle: _arena, ...rest } = previous ?? { ...DEFAULT_ENVIRONMENT, audience: 'empty' };
-  // The travelling set in Cologne screened off the upper bowl for closed-door play.
-  const audience = previous && !previous.hardCourtStyle ? previous.audience : id === 'cologne-indoor' ? 'empty' : 'full';
+  // Start closed-door layouts without spectators. Preserve the user's choice when switching venues.
+  const closed = id === 'cologne-indoor' || id === 'queens-grandstand';
+  const audience = previous && !previous.hardCourtStyle ? previous.audience : closed ? 'empty' : 'full';
   return {
     ...rest,
     venue,

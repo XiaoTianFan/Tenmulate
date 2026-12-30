@@ -52,7 +52,7 @@ it.each(['hard-open-arena', 'clay-sunset-arena', 'grass-center-court', ...arenaS
     if (style === 'oasis-arena' || style === 'maple-arena' || style === 'park-arena' || style === 'dune-arena'
       || style === 'classic-clay' || style === 'houston-hard'
       || style === 'buenos-aires-clay' || style === 'estoril-clay'
-      || style === 'sydney-open' || style === 'adelaide-hard' || style === 'los-angeles-hard'
+      || style === 'sydney-open' || style === 'adelaide-hard' || style === 'los-angeles-hard' || style === 'queens-grandstand'
       || style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay'
       || style === 'nis-indoor' || style === 'trier-indoor' || style === 'glasgow-indoor'
       || style === 'antwerp-indoor' || style === 'seville-04' || style === 'seville-11'

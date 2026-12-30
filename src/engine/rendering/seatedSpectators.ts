@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ArenaStyle, AudienceOccupancy, VenueId } from '../../domain/environment';
-import { bayVault, lagoonShade, roofOpenings, stadiumCovers } from './venueSections';
+import { bayVault, lagoonShade, queensShade, roofOpenings, stadiumCovers } from './venueSections';
 
 export type SeatPlacement = readonly [number, number, number, number];
 export const seatCoordinateLimit = 150;
@@ -22,6 +22,11 @@ function cover(venue: VenueId, x: number, y: number, z: number, style?: ArenaSty
     const roof = stadiumCovers[style];
     const inset = Math.min(roof.x - Math.abs(x), roof.z - Math.abs(z));
     return THREE.MathUtils.lerp(roof.extension ? .29 : 0, .5, THREE.MathUtils.smoothstep(inset, -7, 7));
+  }
+  if (style === 'queens-grandstand') {
+    const u = (x - queensShade.centre) / queensShade.x, v = z / queensShade.z;
+    if (Math.abs(Math.atan2(v, u)) < queensShade.opening) return 0;
+    return .61 * THREE.MathUtils.smoothstep(Math.hypot(u, v), .94, 1.17);
   }
   if (style === 'sydney-open') {
     const radial = Math.hypot(x / 35.16, z / 44.16);

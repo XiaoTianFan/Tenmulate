@@ -36,6 +36,7 @@ const standTint: Record<ArenaStyle, number> = {
   'birmingham-indoor': 0xd7b8a3, 'madrid-ring': 0xfff1e0, 'valencia-ring': 0xfff3e2,
   'benidorm-clay': 0xfff0dc,
   'buenos-aires-clay': 0xfef6ea, 'estoril-clay': 0xfbf5ee, 'eastbourne-grass': 0xfff6e7,
+  'queens-grandstand': 0xe2e8ec,
   'los-angeles-hard': 0xf1f0de, 'sydney-open': 0xf5f1e4, 'adelaide-hard': 0xe7eef6,
   'hill-clay': 0xfaf3e8, 'riviera-clay': 0xfff6ef,
 };

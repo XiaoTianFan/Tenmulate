@@ -57,6 +57,7 @@ import { installClayGallery } from './clayGallery';
 import { installLuminaires, type FixtureUniforms } from './venueLuminaires';
 import { addGalleryGlazing } from './standMaterials';
 import { jamorLights, vilasLights } from './openClayClubs';
+import { queensRoof } from './queensGrandstand';
 import { campusLights, parkLights } from './openGrandstands';
 import { adelaideRoof, sydneyRoof } from './australianCourts';
 import { partitionSeatInstances, supportSeats } from './seatSectors';
@@ -83,6 +84,7 @@ const circuitRig = {
   'lake-indoor': lakeRoof, 'lake-clay': lakeRoof,
   'classic-clay': classicRim, 'melbourne-green': melbourneRoof, 'houston-hard': houstonRig,
   'buenos-aires-clay': vilasLights.rig, 'estoril-clay': jamorLights.rig,
+  'queens-grandstand': queensRoof,
   'los-angeles-hard': campusLights.rig, 'eastbourne-grass': parkLights.rig,
   'sydney-open': sydneyRoof, 'adelaide-hard': adelaideRoof,
   'hill-clay': hillRoof, 'riviera-clay': rivieraMasts, 'antwerp-indoor': antwerpRoof,
@@ -160,7 +162,7 @@ export function detailArchitecture(
     || style === 'pacific-bowl' || style === 'adriatic-clay' || style === 'bavarian-clay'
     || style === 'classic-clay' || style === 'melbourne-green' || style === 'houston-hard'
     || style === 'hill-clay' || style === 'riviera-clay' || style === 'buenos-aires-clay' || style === 'estoril-clay'
-    || style === 'los-angeles-hard' || style === 'sydney-open'
+    || style === 'los-angeles-hard' || style === 'sydney-open' || style === 'queens-grandstand'
     || style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay'
     || style === 'metropolitan-hard' || style === 'metropolitan-open' || style === 'capital-hard' || isGrassArenaStyle(style)
     || style === 'pacific-arena' || style === 'garden-clay' || style === 'canopy-clay')) canopy.castShadow = true;
