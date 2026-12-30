@@ -1003,6 +1003,20 @@ history list the winner first. Retirements count and walkovers are excluded.
   Missing directions are excluded. **Coded** gives the coverage. Select
   a cell for the exact contacts with the preceding ball when available.
   Remove its direction tag to go back to the same population.
+- In **Court zones**, pick a phase and the type of observation. Incoming
+  bounce, player position and contact are on the near half. Target bounce
+  is on the far half. Left and right always face upcourt with the hitter.
+  Colour shows shot frequency relative to the busiest cell. Select a cell
+  to open those shots in POV. Reopen stats to narrow them again, for
+  example deep incoming balls followed by a mid-court bounce on the right.
+  Each area tag can be removed separately. Each point counts once per cell.
+  Tracking, hand charts and estimates from film are separate layers. Missing
+  locations and positions inferred by the renderer are excluded. A player's
+  stance is not their racket contact. Dots may overlap at the source resolution.
+  Lanes divide at ±1.37 m, including wider balls in the outer lanes.
+  Bounce depth bands end at 6.4, 9.1 and 11.95 m from the net. Position
+  bands use the service line, baseline and 2 m behind it. These are descriptive
+  bins. Use the charted outcome for line calls.
 - Pause on a shot and open **Choices** beside the shot number. Compare
   **This match**, **Head to head** and **All opponents**. The last two
   exclude selected highlights. The comparison starts fresh, including

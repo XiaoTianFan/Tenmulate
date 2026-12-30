@@ -1,3 +1,4 @@
+import { countZones, plots } from './zones';
 import { board, countRoute, phaseOf, routeAt } from './routes';
 import type { Catalog } from './catalog';
 import { aceCredit, speedSource, evidence, netPlayer, gameNumber, opportunity, setsAt, strokes, videoUrl } from './chart';
@@ -8,7 +9,7 @@ type PatternRow = {
   won:number; first:[number,number]; lastPoint:number; matches:Set<number>;
 };
 function scorecard(id:number) {
-  return { id,routes:{serve:board(),return:board(),rally:board()},total:0, won:0, responses:0,responsesWon:0, served:0,hold:0,returning:0,converted:0,pressure:0,saved:0,attacking:0,
+  return { id,plots:plots(),routes:{serve:board(),return:board(),rally:board()},total:0, won:0, responses:0,responsesWon:0, served:0,hold:0,returning:0,converted:0,pressure:0,saved:0,attacking:0,
     setChances:0, setsClosed:0, setFaced:0, setSaved:0, matchChances:0, matchesClosed:0, matchFaced:0, matchSaved:0,
     netKnown:0, atNet:0, netWon:0, againstNet:0, vsNetWon:0,
     errors:0, examples:0, examplesWon:0, hits:0, patterns:new Map<string,PatternRow>() };
@@ -53,6 +54,7 @@ export function summarize(rows: Found[], c?: Catalog) {
       const line=totals.get(s.actor)!;
       const win=Number(p.winner===s.actor);
       line.hits++;
+      countZones(line.plots,p,s.i,r,win);
       if (c) countRoute(line.routes[phaseOf(s.i)],r,p.chart.i,win,routeAt(c,p,ss,s.i));
       if(!seen.has(s.actor)){line.examples++;line.examplesWon+=win;seen.add(s.actor);}
       const next=ss[s.i+1];

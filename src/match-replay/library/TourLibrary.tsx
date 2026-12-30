@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, List, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { addZone } from './zones';
 import { AppHeader, type AppRoute } from '../../components/AppHeader';
 import { useLocale } from '../../i18n/locale';
 import type { CourtId } from '../../domain/venueSelection';
@@ -20,7 +21,7 @@ import './study.css';
 type Props = { onRoute: (route:AppRoute)=>void; exit: ()=>void };
 type Panel = 'rivalries' | 'map' | 'choices' | 'history' | 'court' | 'filters' | 'source' | 'stats';
 function defaultEnd(q: Filter) {
-  if(q.sequence||q.route)return 'hitter';
+  if(q.sequence||q.route||q.zone)return 'hitter';
   if(q.after&&!q.actor)return 'subject';
   if (!q.actor && (q.netPlayer || q.atNet && q.atNet!=='none')) return 'net';
   const first=[q.actor,q.winner,q.server].find(v=>v&&!v.includes(','));
@@ -154,7 +155,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
     intent.current={};
     const current=Object.fromEntries(Object.entries(query).filter(([,v])=>!!v));
     anchor.current=at?pointId(at):'';setInitialHit(-1);initialContext.current=false;
-    initialMode.current=mode??(current.sequence||current.route||usesStroke(current)?'shots':'points');
+    initialMode.current=mode??(current.sequence||current.route||current.zone||usesStroke(current)?'shots':'points');
     if(leavePrediction)setRead(false);
     setQuery(current); tab(initialMode.current);open(undefined);expand(false);
     if (['3d','server','receiver'].includes(view) && Object.keys(current).length) return;
@@ -217,6 +218,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
             setView('hitter');
           }}/>:
         panel==='stats'?<Numbers rows={rows} c={c} close={close}
+          zones={q.zone} zone={key=>{change({...q,zone:addZone(q.zone,key)},'shots');setView('hitter');}}
           route={route=>{change({...q,route},'shots');setView('hitter');}}
           watch={sequence=>{change({...q,sequence},'shots');setView('hitter');}} charts={()=>change({...q,coverage:'charts',match:undefined},pane)} example={(i,h)=>{close();setView('hitter');select(i,h,true,true);}}/>:
         panel==='court' && p ?<CourtPanel p={p} context={!!q.after} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}

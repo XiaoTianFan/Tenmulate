@@ -1,3 +1,4 @@
+import { addZone, readZones, removeZone, zoneAt, zoneKey } from '../src/match-replay/library/zones';
 import { routeKey } from '../src/match-replay/library/routes';
 import { describe, expect, it } from 'vitest';
 import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
@@ -1001,6 +1002,63 @@ describe('Chart-based court',()=>{
     expect(venue(2010,'Dubai')).toBe('oasis-arena');
     expect(suggestedCourt({...sample,event:'Rome Masters'})).toBe('roman-clay');
     expect(suggestedCourt({...sample,event:'Wimbledon',surface:'Grass'})).toBe('grass-center-court');
+  });
+});
+
+describe('court zones',()=>{
+  const spatial:Chart={i:0,m:sample,games:[[1,0,0,0,1,[
+    [0,0,'0-0',1,'4b1f1b1f1*',0,null,null,null,null,[
+      [0,-120,50,10,30,21,51],[-18,124,23,0,26,29,-105],[31,-141,18,null,null,-30,88],
+      [-20,110,22,null,null,29,-103],[32,-127,18,null,null,10,109],
+    ]],
+    [0,1,'15-0',1,'5f1s1f2*',0,null,null,null,null,null,null,null,[
+      [0,null,-4,11,7],[-9,28,5,-20,6],[6,-25,null,null,0],null,
+    ]],
+    [0,0,'15-15',1,'6b3f*',0,null,null,null,null,null,null,null,null,[
+      null,[2,53,-9,-43,1,55,1,-32,null],null,
+    ]],
+  ]]]};
+  const c=catalog;
+  const from='a-b.rally.track.incoming.1.deep',to='a-b.rally.track.bounce.3.mid';
+  it('uses one hitter-facing frame and separates stance, contact and bounce sources',()=>{
+    const ps=search(c,[spatial],{}).map(v=>v.p);
+    expect(zoneAt(ps[0],1,'track','incoming')).toMatchObject({x:-2.1,z:-5.1,lane:'3',depth:'short'});
+    expect(zoneAt(ps[0],1,'track','contact')).toMatchObject({x:1.8,z:-12.4,lane:'1',depth:'behind'});
+    expect(zoneAt(ps[0],1,'track','stance')).toBeUndefined();
+    expect(zoneAt(ps[1],0,'film','stance')).toBeUndefined();
+    expect(zoneAt(ps[1],1,'film','contact')).toBeUndefined();
+    expect(zoneAt(ps[1],1,'film','stance')).toMatchObject({x:4.5,z:-14,lane:'1',depth:'back'});
+    expect(zoneAt(ps[2],1,'hand','contact')).toMatchObject({x:-.5,z:-13.25});
+    expect(zoneAt(ps[2],1,'hand','stance')).toMatchObject({x:-.25,z:-13.75});
+    expect(zoneAt(ps[2],1,'hand','bounce')).toMatchObject({x:2.25,z:10.75});
+    expect(search(c,[chart],{zone:from})).toEqual([]);
+  });
+  it('intersects conditions at the same contact and keeps the point denominator',()=>{
+    const found=search(c,[spatial],{zone:from});
+    expect(found.map(r=>[r.hits,r.leadIn])).toEqual([[[2,4],true]]);
+    const plot=summarize(found,c).find(a=>a.id===0)!.plots.get('rally.track.incoming')!;
+    expect(plot.cells.get('1.deep')).toMatchObject({count:2,points:1,wins:1});
+    const zone=addZone(from,to);
+    expect(search(c,[spatial],{zone}).map(r=>r.hits)).toEqual([[2]]);
+    expect(search(c,[spatial],{zone,outcome:'winner'})).toEqual([]);
+    expect(removeZone(zone,to)).toBe(from);
+    expect(filterMatches({...c,matches:[{...sample,excerpt:true}]},{zone})).toEqual([0]);
+    for(const bad of [from+'.more',from+'~'+from,'e-f.serve.track.incoming.1.deep','a-b.return.film.contact.1.inside',
+      to+'~c-d.rally.track.contact.1.front','a-b.rally.track.bounce.4.mid','a-b.rally.hand.contact.1.deep']) {
+      expect(readZones(c,bad)).toBeUndefined();
+      expect(filterMatches(c,{zone:bad})).toEqual([]);
+      expect(search(c,[spatial],{zone:bad})).toEqual([]);
+    }
+    for(const base of [{},{zone:from},{actor:'a-b'},{attempt:'1'},{outcome:'winner'},{return:'backhand'}]) {
+      const lines=summarize(search(c,[spatial],base),c);
+      for(const s of lines)for(const board of s.plots.values())for(const cell of board.cells.values()) {
+        const zone=addZone(base.zone,zoneKey(c.players[s.id],cell));
+        const rows=search(c,[spatial],{...base,zone});
+        expect(rows.length).toBe(cell.points);
+        expect(rows.filter(r=>r.p.winner===s.id)).toHaveLength(cell.wins);
+        expect(rows.flatMap(r=>r.hits!)).toHaveLength(cell.count);
+      }
+    }
   });
 });
 

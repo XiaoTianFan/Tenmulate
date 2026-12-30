@@ -1,3 +1,4 @@
+import { ZoneMap } from './ZoneMap';
 import { cellId, fromLabels, phases, routeKey, toLabels, type Board, type RoutePhase } from './routes';
 import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react';
 import { ArrowUpRight, EyeOff, ListVideo, Play, Download, X } from 'lucide-react';
@@ -322,7 +323,7 @@ function DirectionMap({name,boards,watch}:{
   </div>;
 }
 
-export function Numbers({ c,rows,close,example,charts,watch,route }: { route:(key:string)=>void; watch:(key:string)=>void; charts:()=>void; c:Catalog; rows:Found[]; close:()=>void; example:(row:number,hit:number)=>void }) {
+export function Numbers({ c,rows,close,example,charts,watch,route,zone,zones }: { zone:(key:string)=>void; zones?:string; route:(key:string)=>void; watch:(key:string)=>void; charts:()=>void; c:Catalog; rows:Found[]; close:()=>void; example:(row:number,hit:number)=>void }) {
   const tally=useMemo(()=>summarize(rows,c),[rows,c]);
   const hits=tally.reduce((n,item)=>n+item.hits,0);
   const ratio = (n:number,d:number) => d ? `${(100*n/d).toFixed(1)}%   ${fmt(n)}/${fmt(d)}` : '—';
@@ -355,6 +356,7 @@ export function Numbers({ c,rows,close,example,charts,watch,route }: { route:(ke
           <span>{say('Unforced incl. doubles','非受迫失误（含双误）')}</span><strong>{s.errors}</strong>
           {s.examples!==s.total&&<><span>{say('As matched hitter','作为命中筛选的击球人')}</span><strong>{ratio(s.examplesWon,s.examples)}</strong></>}
         </div>
+        {!!s.plots.size&&<ZoneMap name={c.players[s.id]} plots={s.plots} boards={s.routes} watch={zone} zones={zones}/>}
         {!!s.hits&&<DirectionMap name={c.players[s.id]} boards={s.routes} watch={route}/>}
         {!!s.hits&&<div className="tour-sequences">
           <div><b>{say('Stroke → reply','击球 → 对手回球')}</b><span>{quantity(s.hits,'shots')}</span></div>
