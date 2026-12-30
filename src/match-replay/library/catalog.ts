@@ -42,6 +42,8 @@ export type Match = {
   counted?: number[];
   /** A failed challenge ended play on the final, in-bounds shot. */
   challenges?: number[];
+  /** Score entries awarded without a serve. An awarded game can span four entries. */
+  awards?: Record<number, 'point' | 'game'>;
   /** Winner known, play ends at the last supported contact. */
   unresolved?: number[];
   netRecords?: number;
@@ -95,6 +97,12 @@ export function validateIndex(c: Catalog) {
     if (m.challenges !== undefined) check(Array.isArray(m.challenges) &&
       m.challenges.length>0 && m.challenges.length<=m.ready &&
       m.challenges.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.challenges![i-1])));
+    if (m.awards !== undefined) {
+      check(!m.sparse && !!m.awards && typeof m.awards==='object' && !Array.isArray(m.awards));
+      const entries=Object.entries(m.awards);
+      check(entries.length>0 && entries.length<=m.points-m.ready);
+      for(const [n,kind] of entries) check(/^[1-9]\d*$/.test(n) && +n<=m.points && (kind==='point'||kind==='game'));
+    }
     if (m.inserted !== undefined) check(Array.isArray(m.inserted) &&
       m.inserted.length>0 && m.inserted.length<m.points &&
       m.inserted.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.inserted![i-1])));
@@ -188,6 +196,11 @@ export function validateGames(m: Match, games: Game[]) {
       } else check(/^(\d+|AD)-(\d+|AD)$/.test(r[2]) && r[16]==null);
       check(typeof r[4] === 'string' && (!r[4] || /^[0456][0-9a-z@#*+;!^=-]{1,511}\??$/.test(r[4])));
       check(!r[5] || count(r[5], 300));
+      const award=m.awards?.[total+1];
+      if (award) {
+        check(r[3]===0 && r[4]==='' && !r[5] && r.slice(6).every(v=>v==null));
+        if(award==='game') check(!g[3] && g[4]===r[1]+1);
+      }
       const detail = r[8];
       if (detail) {
         const [width,serve,reply,a,b,rally,time] = detail;

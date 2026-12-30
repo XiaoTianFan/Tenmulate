@@ -931,6 +931,13 @@ history list the winner first. Retirements count and walkovers are excluded.
   first serve has its own field. **Forehand winner** means a forehand drive.
   To include slices or volleys, choose **Winner**, **Last shot** and
   **All forehands**. The hitter of an error is the player who lost the point.
+- The match map marks a **Penalty point** or **Game awarded** separately
+  from a missing sequence. These rows preserve the score. A game awarded
+  without play may have four score entries. They have no playable serve.
+  In the study JSON, `finish` is `award`, `award` identifies the scope
+  (`point` or `game`), and `scheduledServer` preserves the turn. The server
+  and serve side are null. Score totals include awards. Service, return and
+  rally statistics exclude them.
 - **Call upheld · point awarded** records a point decided by stopping play
   for an unsuccessful challenge. The sequence ends at the shot ruled in.
   It counts towards points won. Winners and errors exclude these decisions.
@@ -976,8 +983,9 @@ history list the winner first. Retirements count and walkovers are excluded.
   `shareId` in the JSON as the `point` query value.
 - **Coverage** defaults to match charts for broad tactical queries. Selections
   such as highlights and serve-only examples are included for an exact pair
-  or match. **Every point playable** excludes selections and score gaps.
-  **Every point timed from film** additionally requires a contact clock for
+  or match. **Every played point** excludes selections and missing rallies.
+  Awards with no serve do not interrupt complete coverage.
+  **Every played point timed** additionally requires a contact clock for
   every playable exchange in the match. The two checks apply before point
   or shot filters. Neither requires every stroke or bounce to be identified.
   Use **Shot record** for the evidence behind a particular point. Rates describe

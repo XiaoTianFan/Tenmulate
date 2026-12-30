@@ -4,8 +4,8 @@ import type { Catalog, Chart, Match, Marks } from './catalog';
 import { speedGroup, evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
 /** A highlight reel can have a clock on every listed point and still be a sample. */
-export const allPoints = (m: Match) => !m.sparse && !m.excerpt && m.points > 0 && m.ready === m.points;
-export const allTimed = (m: Match) => allPoints(m) && m.frames === m.points;
+export const allPoints = (m: Match) => !m.sparse && !m.excerpt && m.points > 0 && m.ready + Object.keys(m.awards ?? {}).length === m.points;
+export const allTimed = (m: Match) => allPoints(m) && m.frames === m.ready;
 
 export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',

@@ -23,6 +23,8 @@ export function GameNavigator({c,p,rows,q,blind,watch,close}:{
   const total=sets.reduce((n,s)=>n+count(s),0);
   const go=(set?:number,game?:number,point?:Point)=>watch(gameQuery(chart,q,mode,set,game),point);
   const first=current.points[0], serving=current.game?.[3]?say('Tiebreak','抢七'):first?name(first.server)+say(' serving',' 发球'):'';
+  const awarded=(slot:typeof current)=>slot.points.length>0 && slot.points.every(t=>m.awards?.[t.n]==='game');
+  const awardLabel=say('Game awarded','判罚整局');
   const title=say('Match map','盘局导航');
   return <div className="tour-panel">
     <header><h2>{title}</h2><button onClick={close} aria-label={say('Close','关闭')}><X/></button></header>
@@ -55,17 +57,17 @@ export function GameNavigator({c,p,rows,q,blind,watch,close}:{
         <div className="tour-map-grid">
           {set.slots.map(s=>{
             const n=count(s), movie=mode==='filtered'?s.points.some(t=>chosen.has(t.n)&&t.row[6]):!!s.filmed;
-            return <button key={s.index} disabled={!n} aria-pressed={s===current}
+            return <button key={s.index} disabled={!n && !awarded(s)} aria-pressed={s===current}
               aria-current={p.game===s.game?'location':undefined}
-              aria-label={[setName(s.set),gameName(s.index),quantity(n,'points'),movie?say('With footage','含原片定位'):''].filter(Boolean).join(' · ')}
+              aria-label={[setName(s.set),gameName(s.index),awarded(s)?awardLabel:quantity(n,'points'),movie?say('With footage','含原片定位'):''].filter(Boolean).join(' · ')}
               onClick={()=>focus([s.set,s.index])}>
-              <strong>{s.index}</strong><small>{n||'—'}</small>{movie&&<i/>}
+              <strong>{s.index}</strong><small>{awarded(s)?say('Award','判罚'):n||'—'}</small>{movie&&<i/>}
             </button>;
           })}
         </div>
       </div>))}
       <div className="tour-map-summary">
-        <span>{setName(current.set)} · {gameName(current.index)}<br/><b>{serving}</b></span>
+        <span>{setName(current.set)} · {gameName(current.index)}<br/><b>{awarded(current)?awardLabel:serving}</b></span>
         <button className="tour-primary" disabled={!count(current)} onClick={()=>go(current.set,current.index)}>
           <Play size={15}/>{quantity(count(current),'points')}
         </button>
@@ -77,7 +79,7 @@ export function GameNavigator({c,p,rows,q,blind,watch,close}:{
             onClick={()=>go(current.set,current.index,point)}>
             <small>{m.sparse?say('Sel. ','选 '):'#'}{point.n}</small>
             <b>{point.pressure==='unknown'?'—':point.row[2].replace('-','–')}</b>
-            <span>{!point.length?say('Score only','仅比分'):blind?name(point.server)+say(' serves',' 发球'):name(point.winner)+' · '+endLabel(point)}</span>
+            <span>{m.awards?.[point.n] ? (awarded(current)?awardLabel:say('Penalty point','罚分'))+(blind?'':' · '+name(point.winner)) : !point.length?say('Score only','仅比分'):blind?name(point.server)+say(' serves',' 发球'):name(point.winner)+' · '+endLabel(point)}</span>
             {point.row[6]&&<Clapperboard size={16} aria-label={say('Timestamp','原片定位')}/>}
           </button>;
         })}
