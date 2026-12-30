@@ -4,7 +4,7 @@ import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes }
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
 import { compare, situation, withChoice } from '../src/match-replay/library/choices';
 import { pointList, summarize } from '../src/match-replay/library/tactics';
-import { pointId, groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
+import { browseTarget, pointId, groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
 import { rivalryIndex, rivalryQuery } from '../src/match-replay/library/rivalries';
 import { studyFile } from '../src/match-replay/library/studyFile';
@@ -30,6 +30,21 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+it('loads the named match first only when the index can answer the whole query',()=>{
+  const other={...sample,key:'20020101-M-Example.F-A_B-C_D',part:1};
+  const c={...catalog,parts:2,matches:[sample,other]};
+  const pair={players:'a-b',opponents:'c-d'};
+  const indices=filterMatches(c,pair);
+  expect(browseTarget(c,indices,pair,'matches','')).toBe(0);
+  expect(browseTarget(c,indices,pair,'matches',other.key+'.i22')).toBe(1);
+  expect(browseTarget(c,indices,pair,'matches',other.key+'.2')).toBe(1);
+  expect(browseTarget(c,indices,pair,'matches',other.key+'.0')).toBeUndefined();
+  expect(browseTarget(c,[0],pair,'matches',other.key+'.2')).toBeUndefined();
+  expect(browseTarget(c,indices,pair,'games','')).toBeUndefined();
+  for(const key of ['max','winner','shot','gameWinner','cue','after','position','atNet']) {
+    expect(browseTarget(c,indices,{...pair,[key]:'1'},'matches','')).toBeUndefined();
+  }
+});
 it('keeps links to earlier footage when points are restored inside a game',()=>{
   const m={...sample,inserted:[1,3,4]};
   const match={...chart,m};

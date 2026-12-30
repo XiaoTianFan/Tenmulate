@@ -850,6 +850,11 @@ history list the winner first. Retirements count and walkovers are excluded.
   Blank diagonal cells and dots have no meeting in this archive. Opening a
   pairing starts a new search from the chosen player's end. The swap button
   reverses the viewpoint and the order of the win totals.
+- **Matches** loads the current match first when the index covers your
+  filters. You can browse another pairing without downloading every rally.
+  Moving past either end opens the adjacent match. Switching to game,
+  point or shot results, applying a tactical filter or opening **Filtered
+  stats** loads and checks the whole selection before showing totals.
 - Click the set and game above the scoreboard to open **Match map**. Each
   cell shows the game number and playable points. A blue line marks a game
   with a link to the recording. Empty cells preserve the original order,

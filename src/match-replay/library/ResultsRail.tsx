@@ -7,15 +7,19 @@ import { allTimed, byPair, groups, ids, type Filter as Query, type Found, type P
 
 const pageSize=60;
 const upper = (v:number) => String(v).padStart(2,'0');
-export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab,select,exit,filters,source,stats,history,rivalries,hide }: {
-  c:Catalog; blind:boolean; rows:Found[];indices:number[];query:Query;pane:Pane;row:number;hit:number;
+export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,change,tab,select,exit,filters,source,stats,history,rivalries,hide }: {
+  c:Catalog; blind:boolean; rows:Found[];indices:number[];browse:boolean;query:Query;pane:Pane;row:number;hit:number;
   change:(q:Query, pane?:Pane)=>void; tab:(mode:Pane)=>void;select:(i:number,hit?:number)=>void;
   exit:()=>void;filters:()=>void;source:()=>void;stats:()=>void;history:()=>void;rivalries:()=>void;hide:()=>void;
 }) {
   const [input,setInput]=useState('');
   const [page,setPage]=useState(0);
   const list=useRef<HTMLDivElement>(null);
-  const grouped=useMemo(()=>pane==='games'||pane==='matches'?groups(rows,pane==='games'?'game':'match'):[],[rows,pane]);
+  const grouped=useMemo(()=>{
+    if (browse) return indices.map(i=>({start:0, size:c.matches[i].ready, match:c.matches[i]}));
+    if (pane!=='games' && pane!=='matches') return [];
+    return groups(rows,pane==='games'?'game':'match').map(g=>({...g,match:rows[g.start].p.chart.m}));
+  },[browse,c,indices,rows,pane]);
   const offsets=useMemo(()=>{
     const a=[0];if(pane==='shots')for(const {p,hits} of rows)a.push(a[a.length-1]+(hits?.length??p.length));
     return a;
@@ -23,7 +27,7 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
   const focus=rows[row]?.p, m=focus?.chart.m;
   const matchSearch=pane==='matches' ? input.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
   const visible=matchSearch.length ? grouped.filter(group=>{
-    const g=rows[group.start].p.chart.m;
+    const g=group.match;
     const s=[c.players[g.a],c.players[g.b],c.searchNames?.[g.a],c.searchNames?.[g.b],eventName(g),g.key,g.surface].join(' ').toLowerCase();
     return matchSearch.every(word=>s.includes(word));
   }) : grouped;
@@ -31,8 +35,8 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
   const last=Math.max(0,Math.ceil(total/pageSize)-1);
   const offset=page*pageSize;
   const activeHit = rows[row]?.hits?.indexOf(hit)??hit;
-  const active=pane==='points'?row:pane==='shots'?(activeHit<0?-1:offsets[row]+activeHit):visible.findIndex(g=>row>=g.start&&row<g.start+g.size);
-  useEffect(()=>{setInput('');setPage(0);},[pane,rows]);
+  const active=pane==='points'?row:pane==='shots'?(activeHit<0?-1:offsets[row]+activeHit):visible.findIndex(g=>browse?g.match===m:row>=g.start&&row<g.start+g.size);
+  useEffect(()=>{setInput('');setPage(0);},[pane,query]);
   useEffect(()=>{if(active>=0)setPage(Math.floor(active/pageSize));},[active,rows,pane]);
   useEffect(()=>{if(list.current)list.current.scrollTop=0;},[page,pane,input,rows]);
   useEffect(()=>{
@@ -50,7 +54,7 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
   const choosePlayers=(v:string)=>{
     if(v==='multi')return filters();
     const [players,opponents]=v.split('~');
-    change({...query,players,opponents,match:undefined,sequence:undefined,set:undefined,game:undefined,actor:undefined,server:undefined,winner:undefined,champion:undefined,gameWinner:undefined,chanceFor:undefined,afterPlayer:undefined},'matches');
+    change({...query,players,opponents,match:undefined,sequence:undefined,set:undefined,game:undefined,actor:undefined,server:undefined,winner:undefined,champion:undefined,gameWinner:undefined,chanceFor:undefined,afterPlayer:undefined,netPlayer:undefined},'matches');
   };
   const withMatch=(match?:string)=>change({...query,match,set:undefined,game:undefined},match?'points':'matches');
   const items=[];
@@ -62,12 +66,13 @@ export function ResultsRail({ c,blind,rows,indices,query,pane,row,hit,change,tab
   }
   for(let i=offset;i<Math.min(offset+pageSize,total);i++){
     if(pane==='matches'||pane==='games'){
-      const {start,size}=visible[i],p=rows[start].p,game=p.game,v=p.chart.m;
+      const {start,size,match:v}=visible[i];
       if(pane==='matches'){
         items.push(<button key={v.key} className="tour-match-result" aria-current={m===v} onClick={()=>withMatch(v.key)}>
           <div><b>{versus(v,c)}</b><small>{eventName(v)}</small>
-            <em>{v.sparse?[...new Set(p.chart.games.filter(g=>g[5].some(t=>t[4])).map(g=>g[0]))].map(s=>say('S'+s,'第'+s+'盘')).join(' '):v.excerpt?v.ready+' / '+v.points:allTimed(v)?say('Full match timed','全场原片计时'):v.positions?say('Tracked','含坐标'):v.frames?say('Frame timing','原片计时'):label(sources,v.video?.sourceType??'chart')} · {quantity(size,'points')}{!!v.cues&&<span className="tour-footage-count">{say('Film','原片')} {v.cues}</span>}</em></div><ChevronRight size={17}/></button>);
+            <em>{v.sparse?(browse?say('Selected points','选分'):[...new Set(rows[start].p.chart.games.filter(g=>g[5].some(t=>t[4])).map(g=>g[0]))].map(s=>say('S'+s,'第'+s+'盘')).join(' ')):v.excerpt?v.ready+' / '+v.points:allTimed(v)?say('Full match timed','全场原片计时'):v.positions?say('Tracked','含坐标'):v.frames?say('Frame timing','原片计时'):label(sources,v.video?.sourceType??'chart')} · {quantity(size,'points')}{!!v.cues&&<span className="tour-footage-count">{say('Film','原片')} {v.cues}</span>}</em></div><ChevronRight size={17}/></button>);
       }else{
+        const p=rows[start].p,game=p.game;
         const server=game[3]?say('Tiebreak','抢七'):shortName(c.players[p.server])+' '+say('serving','发球');
         items.push(<button className="tour-match-result" key={i} aria-current={focus?.game===game} onClick={()=>change({...query,match:v.key,set:String(game[0]),game:String(gameNumber(game))},'points')}>
           <div><b>{say('Set','盘')} {game[0]} · {say('Game','局')} {gameNumber(game)} · {server}</b>

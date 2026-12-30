@@ -141,7 +141,7 @@ export function SceneViewport({
   const [venueStatus, setVenueStatus] = useState<SceneMetrics['venueAsset']>({ status: 'loading', loadedBytes: 0, totalBytes: 0, hasAsset: false });
   const [audienceError, setAudienceError] = useState<string | null>(null);
   const [practiceIssue, setPracticeIssue] = useState<string | undefined>();
-  const initialSceneOptions = useRef({ quality, environment });
+  const initialSceneOptions = useRef({ quality, environment, deferOpponent: !!replay?.ballOnly });
   const captureSource = useRef(onCaptureSource);
   const zoomCommitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -193,6 +193,11 @@ export function SceneViewport({
       sceneRef.current = null;
     };
   }, []);
+
+  useLayoutEffect(() => {
+    // A released viewport also has no replay. Wait until another route claims it.
+    if (active && !replay?.ballOnly) sceneRef.current?.requestOpponent();
+  }, [active, replay?.ballOnly]);
 
   useEffect(() => { sceneRef.current?.setCaptureActive(captureActive); }, [captureActive]);
 
