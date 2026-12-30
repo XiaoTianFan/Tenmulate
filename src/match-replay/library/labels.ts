@@ -1,3 +1,4 @@
+import { readRoute } from './routes';
 import { getLocale } from '../../i18n/locale';
 import { sequenceFilter, type Pairing } from './search';
 import type { Catalog } from './catalog';
@@ -65,6 +66,18 @@ export function corners(c:Catalog, receiver:number) {
 export function combinationLabel(v:Pairing) {
   const to=v.target ? label(v.kind==='serve'?serves:targets,v.target) : say('Uncharted target','方向未记录');
   return label(types,v.kind)+' · '+to+' → '+(v.reply?label(types,v.reply):say('End','结束'));
+}
+export const routePhases:Labels = {
+  serve:['Serve','发球'], return:['Return','接发'], rally:['Rally','相持'],
+};
+export const routeSides:Labels = {
+  ...serves, deuce:['Deuce','一区'], ad:['Ad','二区'],
+  forehand:['FH side','正手位'], middle:['Middle','中路'], backhand:['BH side','反手位'],
+};
+export function routeLabel(c:Catalog,key:string) {
+  const v=readRoute(c,key);
+  return v ? [shortName(c.players[v.actor]),label(routePhases,v.phase),
+    label(routeSides,v.from)+' → '+label(routeSides,v.to)].join(' · ') : say('Unknown direction','无法识别线路');
 }
 export function seriesLabel(c:Catalog,key:string) {
   const v=sequenceFilter(c,key);

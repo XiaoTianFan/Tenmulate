@@ -1,3 +1,4 @@
+import { cellId, fromLabels, phases, routeKey, toLabels, type Board, type RoutePhase } from './routes';
 import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react';
 import { ArrowUpRight, EyeOff, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
@@ -6,7 +7,7 @@ import { frameRate, type makeReader, studyOrigin, type Catalog } from './catalog
 import { aceCredit, speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
-import { corners, pressureNames, courts, depths, depthBands, orientations, stanceBands, combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
+import { routeSides, routePhases, corners, pressureNames, courts, depths, depthBands, orientations, stanceBands, combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
 import { download, studyFile } from './studyFile';
 import { compare, refinements, situation, withChoice, type Scope } from './choices';
 import { filterMatches, type Filter, sequenceKey, type Found, type byPair } from './search';
@@ -277,8 +278,52 @@ export function ChoicePanel({ c,p,hit,reader,close,watch }: {
   </div>;
 }
 
-export function Numbers({ c,rows,close,example,charts,watch }: { watch:(key:string)=>void; charts:()=>void; c:Catalog; rows:Found[]; close:()=>void; example:(row:number,hit:number)=>void }) {
-  const tally=useMemo(()=>summarize(rows),[rows]);
+function DirectionMap({name,boards,watch}:{
+  name:string; boards:Record<RoutePhase, Board>; watch:(key:string)=>void;
+}) {
+  const [selected,select]=useState<RoutePhase>();
+  const phase=selected && boards[selected].eligible ? selected :
+    phases.reduce((best,p)=>boards[p].mapped>boards[best].mapped?p:best);
+  const b=boards[phase];
+  if(!phases.some(p=>boards[p].mapped))return null;
+  const destinations=toLabels(phase);
+  const from=phase==='serve'?say('Serve side','发球区'):phase==='return'?say('Serve','对手发球'):say('Received','来球');
+  const caption=from+' → '+say('Target','出球');
+  return <div className="tour-route">
+    <div className="tour-route-tabs" role="group" aria-label={say('Directions','线路分布')+' · '+name}>
+      {phases.map(p=><button key={p} disabled={!boards[p].eligible} aria-pressed={p===phase}
+        onClick={()=>select(p)}>{label(routePhases,p)}</button>)}
+    </div>
+    <div className="tour-route-heading">
+      <b>{caption}</b><span>{say('Coded','已记录')} {fmt(b.mapped)} / {fmt(b.eligible)}</span>
+    </div>
+    <table aria-label={name+' · '+label(routePhases,phase)+' · '+caption}>
+      <thead><tr><th scope="col">{from}</th>{destinations.map(d=><th scope="col" key={d}>{label(routeSides,d)}</th>)}</tr></thead>
+      <tbody>{fromLabels(phase).map(u=>{
+        const cells=destinations.map(d=>b.cells.get(cellId(u,d)));
+        const total=cells.reduce((n,v)=>n+(v?.count??0),0);
+        return <tr key={u}><th scope="row">{label(routeSides,u)}</th>
+          {cells.map((v,j)=>{
+            if(!v)return <td key={destinations[j]}>—</td>;
+            const key=routeKey(name,v), rate=Math.round(100*v.wins/v.points)+'%';
+            const n=Math.round(100*v.count/total);
+            const title=[name, label(routeSides,v.from)+' → '+label(routeSides,v.to), quantity(v.count,'shots'),
+              n+'% '+say('of row','行占比'), say('Won','得分')+' '+v.wins+'/'+v.points,
+              quantity(v.matches.size,'matches')].join(' · ');
+            return <td key={v.to}><button onClick={()=>watch(key)} aria-label={title} title={title}
+              style={{backgroundColor:'rgba(40,139,207,'+(0.09+n*.0055)+')'}}>
+              <strong>{fmt(v.count)}</strong><small>{rate}</small><small>{fmt(v.wins)}/{fmt(v.points)}</small>
+            </button></td>;
+          })}
+        </tr>;
+      })}</tbody>
+    </table>
+    <small>{say('Shots · win % · points won/played. Blue shows row share.','拍数 · 胜率 · 得分/总分。蓝色深浅表示行内占比。')}</small>
+  </div>;
+}
+
+export function Numbers({ c,rows,close,example,charts,watch,route }: { route:(key:string)=>void; watch:(key:string)=>void; charts:()=>void; c:Catalog; rows:Found[]; close:()=>void; example:(row:number,hit:number)=>void }) {
+  const tally=useMemo(()=>summarize(rows,c),[rows,c]);
   const hits=tally.reduce((n,item)=>n+item.hits,0);
   const ratio = (n:number,d:number) => d ? `${(100*n/d).toFixed(1)}%   ${fmt(n)}/${fmt(d)}` : '—';
   return <div className="tour-panel">
@@ -310,6 +355,7 @@ export function Numbers({ c,rows,close,example,charts,watch }: { watch:(key:stri
           <span>{say('Unforced incl. doubles','非受迫失误（含双误）')}</span><strong>{s.errors}</strong>
           {s.examples!==s.total&&<><span>{say('As matched hitter','作为命中筛选的击球人')}</span><strong>{ratio(s.examplesWon,s.examples)}</strong></>}
         </div>
+        {!!s.hits&&<DirectionMap name={c.players[s.id]} boards={s.routes} watch={route}/>}
         {!!s.hits&&<div className="tour-sequences">
           <div><b>{say('Stroke → reply','击球 → 对手回球')}</b><span>{quantity(s.hits,'shots')}</span></div>
           {s.top.map(v=>{

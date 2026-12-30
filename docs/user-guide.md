@@ -992,6 +992,17 @@ history list the winner first. Retirements count and walkovers are excluded.
   A pattern can occur more than once in a rally. Its shot count includes
   repeats and its win rate counts each point once. Remove the highlighted
   sequence in the list to return to the underlying filters.
+- In the same panel choose **Serve**, **Return** or **Rally** under a player.
+  Read across a row to see how they directed the ball from the same service
+  side, against a given serve, or when the ball came to the same corner.
+  Corners follow each receiver's playing hand. They describe direction,
+  which can differ from the stroke used. Rally starts with shot three.
+  Darker cells mean a smaller share of the recorded shots in that row.
+  Each cell shows shot count, point win rate and points won over points
+  played. A point can appear in several cells and counts once per cell.
+  Missing directions are excluded. **Coded** gives the coverage. Select
+  a cell for the exact contacts with the preceding ball when available.
+  Remove its direction tag to go back to the same population.
 - Pause on a shot and open **Choices** beside the shot number. Compare
   **This match**, **Head to head** and **All opponents**. The last two
   exclude selected highlights. The comparison starts fresh, including

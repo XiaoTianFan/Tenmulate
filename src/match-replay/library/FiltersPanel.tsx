@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronDown, RotateCcw, X } from 'lucide-react';
 import type { Catalog } from './catalog';
 import { shortName, slug } from './chart';
-import { pressureNames, afterPoints, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, stanceBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
+import { pressureNames, afterPoints, routeLabel, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, stanceBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
 import { pattern, patterns, type Key, type Filter } from './search';
 
 type Option = [string,string];
@@ -64,6 +64,8 @@ export function FiltersPanel({ c, q, apply, close }: {
   return <form className="tour-filters" onSubmit={e => { e.preventDefault(); if(!invalid) apply(draft); }}>
     <header><h2>{say('Filters','筛选')}</h2><button type="button" onClick={close} aria-label={say('Close','关闭')}><X/></button></header>
     <section>
+      {draft.route && <button type="button" className="tour-limit" onClick={()=>set('route','')}>
+        {routeLabel(c,draft.route)} <X size={16}/></button>}
       {draft.sequence && <button type="button" className="tour-limit" onClick={()=>set('sequence','')}>
         {seriesLabel(c,draft.sequence)} <X size={16}/></button>}
       {draft.match && <button type="button" className="tour-limit" onClick={()=>set('match','')}>
