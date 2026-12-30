@@ -15,7 +15,7 @@ export function galleryBand(trim: VenueTrim, frame: StandFrame) {
  * the terrace mesh remains the underside of these concrete landings. */
 export function cornerSteps(trim: VenueTrim, frame: StandFrame,
   style: 'classic-clay' | 'houston-hard' | 'sofia-indoor' | 'malaga-indoor'
-    | 'benidorm-clay' | 'belgrade-indoor' | 'birmingham-indoor' | 'glasgow-indoor') {
+    | 'benidorm-clay' | 'belgrade-indoor' | 'birmingham-indoor' | 'glasgow-indoor' | 'queens-grandstand') {
   const { at, span } = frame;
   const { deck, fascia, rows, inset, base, tread, rise } = standsProfile[style];
   const run = (rows - 1) * rise + .16;

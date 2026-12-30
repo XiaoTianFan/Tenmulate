@@ -38,7 +38,8 @@ describe.each(arenaStyles)('%s', style => {
   const broadcastHall = style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
     || style === 'sofia-indoor' || style === 'malaga-indoor';
   const clubClay = style === 'hill-clay' || style === 'riviera-clay';
-  const openClubs = style === 'buenos-aires-clay' || style === 'estoril-clay' || style === 'eastbourne-grass' || style === 'los-angeles-hard';
+  const openClubs = style === 'queens-grandstand' || style === 'buenos-aires-clay' || style === 'estoril-clay'
+    || style === 'eastbourne-grass' || style === 'los-angeles-hard';
   const australia = style === 'sydney-open' || style === 'adelaide-hard';
   const teamClay = style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay';
   const teamHall = style === 'belgrade-indoor' || style === 'nis-indoor' || style === 'glasgow-indoor'
@@ -57,8 +58,8 @@ describe.each(arenaStyles)('%s', style => {
 
   it('retains its own lights, colors and audience across practice and replay settings', () => {
     const env = switchCourt(style);
-    expect(env.audience).toBe(style === 'cologne-indoor' ? 'empty' : 'full');
-    if (broadcastHall) expect(switchCourt(style, { ...env, audience: 'half' }).audience).toBe('half');
+    expect(env.audience).toBe(style === 'cologne-indoor' || style === 'queens-grandstand' ? 'empty' : 'full');
+    if (broadcastHall || style === 'queens-grandstand') expect(switchCourt(style, { ...env, audience: 'half' }).audience).toBe('half');
     const night = style === 'pacific-arena' || style === 'pacific-bowl';
     expect(env.lighting).toBe(indoor ? 'indoor-bright' : night ? 'night' : 'day');
     expect(courtMaterial(env)).toBe(clay ? 'clay' : grass ? 'grass' : 'hard');
@@ -251,18 +252,32 @@ describe.each(arenaStyles)('%s', style => {
           expect(height(k * 41, 5)).toBeGreaterThan(24);
         }
       } else if (openClubs) {
-        // Freestanding banks must follow all four mast heads, leaving
+        // The banks must follow all four lighting anchors, leaving
         // the entire sky above the central court open.
         const [x, z, y] = style === 'buenos-aires-clay' ? [31.65, 37.3, 25.4]
           : style === 'estoril-clay' ? [32.3, 21.2, 22.24]
+          : style === 'queens-grandstand' ? [36, 32, 28.8]
           : style === 'eastbourne-grass' ? [25.92, 33.4, 20.1] : [32.4, 40.8, 27.1];
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-          expect(keys.some(k => k.position.distanceTo(new THREE.Vector3(x * sx, y, z * sz)) < .05)).toBe(true);
+          const head = new THREE.Vector3(x * sx, style === 'queens-grandstand' && sx < 0 ? 21.45 : y, z * sz);
+          expect(keys.some(k => k.position.distanceTo(head) < .05)).toBe(true);
+          if (style === 'queens-grandstand') {
+            // The western racks must illuminate the court without shining through the membrane.
+            const ray = new THREE.Raycaster(new THREE.Vector3(), head.clone().normalize(), 0, head.length() - .65);
+            expect(ray.intersectObject(roof)).toHaveLength(0);
+          }
           expect(height(21 * sx, 27 * sz)).toBeUndefined();
         }
         if (style === 'eastbourne-grass') {
           expect(upper?.seats).toHaveLength(1908);
           expect(upper?.seats.some(([x]) => x < -22)).toBe(false);
+        } else if (style === 'queens-grandstand') {
+          expect(upper?.seats).toHaveLength(1764);
+          expect(upper?.seats.every(([x]) => x < 0)).toBe(true);
+          // Shade the west gallery and both ends, but leave the eastern walkway open.
+          expect(height(-39, 1)).toBeGreaterThan(25);
+          expect(height(39, 1)).toBeUndefined();
+          for (const s of [-1, 1]) expect(height(.5, s * 47)).toBeGreaterThan(20);
         } else if (style === 'los-angeles-hard') {
           expect(upper?.seats).toHaveLength(880);
           expect(upper?.seats.every(([x]) => x > 34)).toBe(true);
@@ -602,7 +617,7 @@ it.each(['maple-arena', 'park-arena', 'dune-arena', 'garden-clay', 'pacific-aren
   'classic-clay', 'houston-hard', 'antwerp-indoor', 'seville-04', 'seville-11',
   'sofia-indoor', 'malaga-indoor',
   'madrid-ring', 'valencia-ring', 'benidorm-clay', 'belgrade-indoor', 'glasgow-indoor', 'birmingham-indoor',
-  'eastbourne-grass', 'los-angeles-hard', 'hill-grass', 'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'arch-indoor',
+  'eastbourne-grass', 'los-angeles-hard', 'queens-grandstand', 'hill-grass', 'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'arch-indoor',
   'pavilion-indoor', 'valley-indoor', 'pacific-bowl', 'exhibition-black',
   'metropolitan-open', 'metropolitan-hard', 'capital-hard', 'iberian-indoor', 'westphalia-grass', 'club-grass'] as const)(
   '%s registers each replacement seat once in either render mode', style => {

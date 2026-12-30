@@ -150,6 +150,7 @@ export function stands(style: StandStyle): StandFrame[] {
     : style === 'classic-clay' || style === 'benidorm-clay' ? [[4, 22], [3, 18], [1, 24]]
     : style === 'seville-04' || style === 'seville-11' ? [[4, 21], [3, 21], [1, 18]]
     : style === 'antwerp-indoor' ? [[4, 17], [2, 15], [1, 21]]
+    : style === 'queens-grandstand' ? [[5, 15], [0, 0], [2, 18]]
     : style === 'los-angeles-hard' ? [[5, 16], [0, 0], [0, 0]]
     : style === 'eastbourne-grass' ? [[5, 15], [3, 14], [0, 0]]
     : style === 'houston-hard' ? [[4, 17], [3, 14], [2, 15]]
@@ -165,6 +166,7 @@ export function stands(style: StandStyle): StandFrame[] {
     return galleryFrames(style)
       .filter(({ end }) => style !== 'seville-04' && style !== 'seville-11' || end)
       .filter(({ side }) => style !== 'antwerp-indoor' || side)
+      .filter(({ at }) => style !== 'queens-grandstand' || at(0, 0)[0] < 0)
       .filter(({ at, side }) => style !== 'los-angeles-hard' || side && at(0, 0)[0] > 0)
       .filter(({ at, side, end }) => style !== 'eastbourne-grass' || end || side && at(0, 0)[0] > 0)
       .filter(({ at, side, end }) => style !== 'club-grass' || end || side && at(0, 0)[0] > 0)
@@ -212,6 +214,7 @@ export const standsProfile = {
   'sofia-indoor': { x: 34.4, z: 44, cut: 19.2, rows: 17, base: 15.46, rise: .585, tread: .785, inset: .93, fascia: 0x20344f, deck: 0x757d86 },
   'malaga-indoor': { x: 35.8, z: 45, cut: 22, rows: 13, base: 17.64, rise: .64, tread: .82, inset: 1.3, fascia: 0x0a3f38, deck: 0x56656c },
   'classic-clay': { x: 33.4, z: 44.4, cut: 12.5, rows: 18, base: 14.51, rise: .575, tread: .82, inset: 1.03, fascia: 0x4b7067, deck: 0xb2afa5 },
+  'queens-grandstand': { x: 34, z: 43, cut: 18, rows: 12, base: 13.65, rise: .52, tread: .78, inset: .84, fascia: 0x1c355c, deck: 0xb4bac3 },
   'los-angeles-hard': { x: 34, z: 43, cut: 17, rows: 11, base: 13.86, rise: .49, tread: .81, inset: .82, fascia: 0x244a79, deck: 0xb5b3a9 },
   'eastbourne-grass': { x: 22.7, z: 32.5, cut: 8.3, rows: 12, base: 6.69, rise: .48, tread: .77, inset: .73, fascia: 0x224775, deck: 0xadb6ba },
   'houston-hard': { x: 35, z: 44, cut: 17.2, rows: 9, base: 14.3, rise: .5, tread: .81, inset: .67, fascia: 0x153e34, deck: 0x828b84 },

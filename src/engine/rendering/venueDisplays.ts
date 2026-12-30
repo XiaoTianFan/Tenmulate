@@ -55,6 +55,7 @@ const circuitSigns = {
   'melbourne-green': ['MELBOURNE', '#0b251b', '#16502e', '#bab583'],
   'buenos-aires-clay': ['BUENOS AIRES', '#122e58', '#2f5187', '#cbdbed'],
   'estoril-clay': ['ESTORIL', '#1a343d', '#2d535d', '#d9dfd8'],
+  'queens-grandstand': ['QUEENS', '#0d2045', '#183660', '#7ba8d3'],
   'los-angeles-hard': ['LOS ANGELES', '#152d5b', '#1f4784', '#dfc471'],
   'eastbourne-grass': ['EASTBOURNE', '#193056', '#2a4a7a', '#c4c6e8'],
   'sydney-open': ['SYDNEY', '#113d35', '#14594b', '#c5e3da'],
@@ -137,6 +138,7 @@ const ribbon: Record<ArenaStyle, (x: number, i: number) => number> = {
   'melbourne-green': (x, i) => 456 + 6 * i + 18 * Math.sin(x / 44 + i * .33),
   'buenos-aires-clay': (x, i) => 455 + i * 5 + 17 * Math.sin(x / 32 - i * .22),
   'estoril-clay': (x, i) => 489 - i * 6 - 32 * Math.abs(Math.cos(x / 27 + i * .17)),
+  'queens-grandstand': (x, i) => 455 + i * 7 + 31 * Math.abs(((x + 6 * i) % 128) / 64 - 1),
   'los-angeles-hard': (x, i) => 447 + i * 5 + 31 * ((x % 95) / 95),
   'eastbourne-grass': (x, i) => 461 + i * 6 + 18 * Math.sin(x / 19 - i * .22),
   'sydney-open': (x, i) => 493 - i * 6 - 27 * Math.abs(Math.sin(x / 31 + i * .17)),
@@ -182,6 +184,7 @@ const endBoards = {
   'nis-indoor': [16.87, 40.62, 8.82],
   'trier-indoor': [16.56, 42.12, 8.15],
   'glasgow-indoor': [22.71, 49.74, 9.64],
+  'queens-grandstand': [15.4, 43.78, 8.4],
   'los-angeles-hard': [15.07, 44.03, 7.68],
   'sydney-open': [27.64, 59.52, 8.88],
   'adelaide-hard': [14.72, 40.98, 7.03],
@@ -534,7 +537,7 @@ export function installDisplays(root: THREE.Group, venue: VenueId, trim: VenueTr
       }
       if (style === 'riverbank-arena' || style === 'steppe-indoor' || style === 'bay-stadium'
         || style === 'nis-indoor' || style === 'trier-indoor' || style === 'glasgow-indoor'
-        || style === 'houston-hard' || style === 'los-angeles-hard' || style === 'sydney-open' || style === 'adelaide-hard'
+        || style === 'queens-grandstand' || style === 'houston-hard' || style === 'los-angeles-hard' || style === 'sydney-open' || style === 'adelaide-hard'
         || style === 'neva-indoor' || style === 'lake-indoor' || style === 'antwerp-indoor'
         || style === 'marseille-indoor' || style === 'metz-indoor' || style === 'cologne-indoor'
         || style === 'nordic-charcoal' || style === 'nordic-indoor' || style === 'pavilion-indoor'

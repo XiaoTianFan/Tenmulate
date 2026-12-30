@@ -85,7 +85,7 @@ const indoorArenaStyles = [...indoorHardArenaStyles, 'lake-clay', 'seville-04', 
 export const arenaStyles = [
   ...indoorHardArenaStyles, 'desert-arena', 'petal-stadium', 'river-arena',
   'island-arena', 'canopy-arena', 'oasis-arena', 'maple-arena', 'park-arena',
-  'diamond-stadium', 'dune-arena', 'pacific-arena', 'metropolitan-open', 'metropolitan-hard', 'capital-hard',
+  'diamond-stadium', 'dune-arena', 'pacific-arena', 'metropolitan-open', 'metropolitan-hard', 'queens-grandstand', 'capital-hard',
   'lagoon-arena', 'bay-stadium', 'bay-blue', 'lotus-stadium', 'pacific-bowl',
   'melbourne-green', 'houston-hard', 'los-angeles-hard', 'sydney-open',
   ...clayArenaStyles, ...grassArenaStyles,

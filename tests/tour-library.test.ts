@@ -852,6 +852,33 @@ describe('Chart-based court',()=>{
       }
     }
   });
+  it('disambiguates unnamed team ties by year, round and pairing, in either order',()=>{
+    const host = (year:number, stage:string, a:number, b:number) => suggestedCourt({
+      ...sample, key:year+sample.key.slice(4), surface:'Hard', event:'Davis Cup World Group '+stage, a, b,
+    });
+    expect(host(2009,'R1',1,2)).toBe('benidorm-clay');
+    expect(host(2009,'R1',13,9)).toBe('birmingham-indoor');
+    expect(host(2009,'R1',9,13)).toBe('birmingham-indoor');
+    expect(host(2016,'SF',3,14)).toBe('glasgow-indoor');
+    expect(host(2018,'R1',6,8)).toBe('riverbank-arena');
+    expect(host(2018,'R1: GER vs AUS',8,6)).toBe('riverbank-arena');
+    expect(host(2018,'R1: AUS vs USA',8,6)).not.toBe('riverbank-arena');
+    expect(host(2018,'R1',1,2)).not.toBe('riverbank-arena');
+    expect(host(2018,'QF',2,6)).toBe('valencia-ring');
+    expect(host(2018,'QF',1,2)).not.toBe('valencia-ring');
+    expect(host(2017,'QF',2,6)).not.toBe('valencia-ring');
+    expect(host(2018,'SF',2,6)).not.toBe('valencia-ring');
+    expect(host(2009,'R1: USA vs SUI',1,2)).toBe('birmingham-indoor');
+  });
+  it('locates the relocated 2020 summer match without moving other draws',()=>{
+    const venue = (year:number, a:number, b:number) => suggestedCourt({
+      ...sample,key:year+sample.key.slice(4),event:'Cincinnati Masters',surface:'Hard',a,b,
+    });
+    expect(venue(2020,6,3)).toBe('queens-grandstand');
+    expect(venue(2020,3,6)).toBe('queens-grandstand');
+    expect(venue(2020,1,2)).not.toBe('queens-grandstand');
+    expect(venue(2021,6,3)).toBe('river-arena');
+  });
   it('selects venue eras and lets the caller override them',()=>{
     const finals={...sample,event:'Tour Finals',surface:'Hard'};
     const at=(year:number)=>suggestedCourt({...finals,key:year+sample.key.slice(4)});

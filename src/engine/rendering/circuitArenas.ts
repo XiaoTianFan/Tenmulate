@@ -37,6 +37,7 @@ import { trierBank, trierGallery } from './trierArena';
 import { birminghamBank, glasgowBank, teamGallery } from './teamHalls';
 import { melbourneBank, melbourneGallery } from './melbournePark';
 import { adelaideBank, adelaideGallery, sydneyBank, sydneyGallery } from './australianCourts';
+import { queensBank, queensGallery } from './queensGrandstand';
 import { campusGallery, campusLights } from './openGrandstands';
 import { houstonBank, houstonGallery } from './houstonClub';
 
@@ -103,6 +104,7 @@ const courtBanks: Record<HardArena, (sx: number, sz: number) => Point> = {
   'pacific-bowl': pacificBowlBank,
   'melbourne-green': melbourneBank,
   'houston-hard': houstonBank,
+  'queens-grandstand': queensBank,
   'los-angeles-hard': campusLights.bank, 'sydney-open': sydneyBank, 'adelaide-hard': adelaideBank,
 };
 const timberHall = {
@@ -113,6 +115,10 @@ const finishesByArena = {
   'melbourne-green': {
     seats: [0x195039, 0x1f5739, 0x2b5643, 0x145038], wall: 0x124222, step: 0xc7c7bf,
     glow: 0x171c1c, terrace: 0x8f9594, steel: 0xc7c5bb, intensity: 3850,
+  },
+  'queens-grandstand': {
+    seats: [0x21437d, 0x1a3c6e, 0x23487f, 0x1b4077], wall: 0x142b54, step: 0xb5bcc2,
+    glow: 0x161822, terrace: 0x858f9d, steel: 0xd4dde4, intensity: 10500,
   },
   'los-angeles-hard': {
     seats: [0x215896, 0x24467c, 0x28589b, 0x315797], wall: 0x193658, step: 0xd6d0bf,
@@ -496,6 +502,7 @@ export function dressArena(root: THREE.Group, trim: VenueTrim, style: HardArena,
   else if (style === 'riverbank-arena') riverbankGallery(trim, compact, band);
   else if (style === 'melbourne-green') melbourneGallery(root, trim, compact, band);
   else if (style === 'adelaide-hard') adelaideGallery(trim, compact, band);
+  else if (style === 'queens-grandstand') queensGallery(trim, compact, band);
   else if (style === 'los-angeles-hard') campusGallery(trim, compact, band);
   else if (style === 'sydney-open') sydneyGallery(trim, compact, band);
   else if (style === 'houston-hard') houstonGallery(root, trim, compact, band);

@@ -44,7 +44,7 @@ const reviewCourt = (id: string | null) => switchCourt(
 const initial = reviewCourt(parameters.get('venue'));
 let requestedAudience = parameters.get('audience');
 const reviewAudience = (env: EnvironmentConfiguration) =>
-  env.hardCourtStyle ? 'empty' : env.arenaStyle === 'cologne-indoor' && requestedAudience === null
+  env.hardCourtStyle ? 'empty' : env.arenaStyle && env.audience === 'empty' && requestedAudience === null
     ? env.audience : normalizeAudienceOccupancy(requestedAudience);
 const hasOption = (field: HTMLSelectElement, value: string) =>
   Array.from(field.options).some(option => option.value === value);
@@ -149,7 +149,7 @@ function cameraView(name: string): CameraConfiguration {
       ? { eyeHeight: 152, behindBaseline: 53, lateral: 56, yaw: -40, pitch: -52, fov: 94 }
       : { eyeHeight: 171, behindBaseline: 61, lateral: 62, yaw: -40, pitch: -56, fov: 98 };
   }
-  if (style === 'sydney-open' || style === 'classic-clay' || style === 'melbourne-green' || style === 'houston-hard'
+  if (style === 'sydney-open' || style === 'queens-grandstand' || style === 'classic-clay' || style === 'melbourne-green' || style === 'houston-hard'
     || style === 'madrid-ring' || style === 'valencia-ring' || style === 'benidorm-clay') {
     if (name === 'overview') return { eyeHeight: 98, behindBaseline: 70, lateral: 61, yaw: -37, pitch: -41, fov: 96 };
     if (name === 'roof') return { eyeHeight: 139, behindBaseline: 55, lateral: 54, yaw: -39, pitch: -55, fov: 97 };
