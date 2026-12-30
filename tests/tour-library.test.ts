@@ -5,7 +5,7 @@ import { validateGames, validateIndex, type Game, type Chart, type Catalog, type
 import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
 import { finishLabel, resultLabel, corners } from '../src/match-replay/library/labels';
-import { compare, decisionAt, practiceScore, refinements, situation, withChoice } from '../src/match-replay/library/choices';
+import { compare, decisionAt, decisionZones, narrowChoices, practiceScore, refinements, situation, toggleChoice, withChoice } from '../src/match-replay/library/choices';
 import { pointList, summarize } from '../src/match-replay/library/tactics';
 import { browseTarget, pointId, groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
@@ -547,7 +547,7 @@ describe('Compare choices before the ball is struck',()=>{
     ]]]};
     const q=situation(catalog,[...points(replay)][0],4,'tour');
     const total=compare(catalog,[replay],q);
-    expect(total).toMatchObject({points:2,total:4,matches:1});
+    expect(total).toMatchObject({points:2,won:1,total:4,matches:1});
     const [forehand,other]=total.options;
     expect(forehand).toMatchObject({kind:'f',target:'1',count:3,points:2,won:1});
     expect(search(catalog,[replay],withChoice(q,forehand)).map(v=>v.hits)).toEqual([[4,6],[4]]);
@@ -1032,6 +1032,49 @@ describe('court zones',()=>{
     expect(zoneAt(ps[2],1,'hand','stance')).toMatchObject({x:-.25,z:-13.75});
     expect(zoneAt(ps[2],1,'hand','bounce')).toMatchObject({x:2.25,z:10.75});
     expect(search(c,[chart],{zone:from})).toEqual([]);
+  });
+  it('reopens the same decision with an incoming bounce, contact cell and height',()=>{
+    const ps=search(c,[spatial],{}).map(v=>v.p);
+    const p=ps[0], zones=decisionZones(c,p,2);
+    expect(zones).toEqual({
+      'track-incoming':{zone:from},
+      'track-contact':{zone:'a-b.rally.track.contact.1.back'},
+    });
+    const options={...zones,...refinements(p,2)};
+    expect(options.height).toEqual({minHeight:'70',maxHeight:'110'});
+    const q=narrowChoices(situation(c,p,2,'match'),options,
+      ['track-incoming','track-contact','height','surface']);
+    expect(q.zone).toBe(from+'~a-b.rally.track.contact.1.back');
+    expect(q.surface).toBeUndefined();
+    expect(search(c,[spatial],q).map(r=>r.hits)).toEqual([[2]]);
+    expect(compare(c,[spatial],q)).toMatchObject({total:1,points:1,won:1,matches:1});
+    expect(search(c,[spatial],{...q,maxHeight:'89'})).toEqual([]);
+    expect(decisionZones(c,p,0)).toEqual({'track-contact':{zone:'a-b.serve.track.contact.2.behind'}});
+    expect(decisionZones(c,ps[1],1)).toEqual({});
+    const hand=decisionZones(c,ps[2],1);
+    expect(hand).toEqual({
+      'hand-contact':{zone:'c-d.return.hand.contact.2.behind'},
+      'hand-stance':{zone:'c-d.return.hand.stance.2.behind'},
+    });
+    const both=narrowChoices(situation(c,ps[2],1,'match'),hand,Object.keys(hand));
+    expect(search(c,[spatial],both).map(r=>r.hits)).toEqual([[1]]);
+    expect(search(c,[chart],both)).toEqual([]);
+    expect(decisionZones(c,rows[1],2)).toEqual({});
+  });
+  it('keeps simultaneous conditions separate from redundant lane constraints',()=>{
+    const keys=['contact','incoming','height','track-incoming'];
+    const cell=toggleChoice(keys,'track-contact');
+    expect(cell).toEqual(['incoming','height','track-incoming','track-contact']);
+    expect(toggleChoice(cell,'contact')).toEqual(['incoming','height','track-incoming','contact']);
+    expect(toggleChoice(cell,'track-contact')).toEqual(['incoming','height','track-incoming']);
+    expect(toggleChoice(cell,'hand-incoming')).toEqual(['incoming','height','track-contact','hand-incoming']);
+    expect(toggleChoice(cell,'bounce')).toEqual(['incoming','height','track-contact','bounce']);
+    const p=[...points(spatial)][0];
+    p.row=[...p.row];
+    p.row[11]=[2130,'Kick',false];
+    expect(refinements(p,0).spin).toBeUndefined();
+    expect(refinements(p,1).spin).toEqual({spin:'Kick'});
+    expect(refinements(p,2).spin).toBeUndefined();
   });
   it('intersects conditions at the same contact and keeps the point denominator',()=>{
     const found=search(c,[spatial],{zone:from});

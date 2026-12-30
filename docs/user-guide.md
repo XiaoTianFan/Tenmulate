@@ -1028,9 +1028,14 @@ history list the winner first. Retirements count and walkovers are excluded.
   narrow the comparison. Match the court surface across matches, the
   scoreboard situation, the hitter's previous stroke and target, or the
   same serving role during longer rallies. For returns you can restrict
-  serve speed to ±10 km/h. Incoming time uses ±150 ms. Contact lane,
-  incoming bounce and stance use available observations only. Selecting
-  these conditions limits the sample to points carrying those data.
+  serve speed to ±10 km/h or match the recorded serve type. Incoming time
+  uses ±150 ms. Match a tracked contact height to ±20 cm, or select the
+  incoming bounce and contact areas together. Each area uses the same
+  left, centre and right lanes as **Court zones**. A specific contact
+  area replaces the broader lane. Hand charts can also match the hitter’s
+  position. Missing observations stay out of the comparison. The win rate
+  above the choices counts each matching point once, including points
+  where the player chose several different replies.
   **Shot sequence** also lets you set the hitter’s previous shot and
   direction manually. Those clips begin two contacts before the decision.
 - Use **Court** to follow a fixed end, server, receiver or selected hitter.

@@ -460,7 +460,8 @@
 .tour-choice-actions { display:flex; gap:5px; }
 .tour .tour-panel .tour-choice-actions button { margin:0; flex:1; padding:6px 3px; font-size:.92em; }
 .tour .tour-panel button.tour-choice-all { color:var(--accent); }
-.tour-choice-sample { color:var(--secondary); font-size:.93em; margin:7px 0 10px; }
+.tour-choice-limits > small { align-self:center; color:var(--secondary); }
+.tour-choice-sample { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; color:var(--secondary); font-size:.93em; margin:7px 0 10px; }
 .tour-predict small,.tour-verdict small {
   display:inline-block; color:var(--accent); margin-left:9px; white-space:nowrap; font-variant-numeric:tabular-nums;
 }
