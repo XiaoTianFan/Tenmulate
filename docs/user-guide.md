@@ -975,7 +975,9 @@ history list the winner first. Retirements count and walkovers are excluded.
 - **Match source** describes available recordings. Use **Point footage** to
   require a timestamp for the point. **Source** opens the corresponding
   external recording near the selected point. Different edits have separate
-  clocks. Select frame timing to require a contact clock. Availability and
+  clocks. In a multi-part broadcast, each point links to its own part. Frame
+  numbers in the download start at zero for each recording, even if the set
+  continues across parts. Select frame timing to require a contact clock. Availability and
   precision vary. Ball tracks, manual marks, film estimates, event statistics
   and shot codes are separate evidence. A model supplies the rest of the
   flight and court-end view. It cannot establish exact line calls or body
