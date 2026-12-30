@@ -155,7 +155,9 @@ export function validateGames(m: Match, games: Game[]) {
   const lastEnd = new Map<number,number>();
   let netRecords=0, stances=0, filmBounces=0, manual=0, intervals=0, shots=0, speeds=0;
   const counted = new Set(m.counted);
-  let total = 0, ready = 0, cues = 0, frameEnd = 0, timed = 0, located = 0;
+  // Each part starts at frame zero. A legacy dedicated frame source has its own single clock.
+  const frameEnds = new Map<number,number>();
+  let total = 0, ready = 0, cues = 0, timed = 0, located = 0;
   for (const g of games) {
     check(g.length === 6 && count(g[0], 9) && count(g[1], 200) && count(g[2], 200) && count(g[3], 1) && count(g[4], 2));
     for (const r of g[5]) {
@@ -195,7 +197,7 @@ export function validateGames(m: Match, games: Game[]) {
       if (cue) {
         const secondary = cue[2] === 'frames' && !!m.frameVideo;
         const movie = secondary ? m.frameVideo : recording(m,cue[3]);
-        check(cue.length===3 || cue.length===4 && !!cue[3] && cue[2]!=='frames');
+        check(cue.length===3 || cue.length===4 && !!cue[3] && !secondary);
         check(movie && count(cue[0],cue[1]-1) && count(cue[1],100 * movie.seconds + 1) &&
           (secondary || cue[0] >= (lastEnd.get(cue[3]??0)??0)) && ['anchor','clock','score','frames'].includes(cue[2]));
         if (!secondary) lastEnd.set(cue[3]??0,cue[1]);
@@ -252,7 +254,7 @@ export function validateGames(m: Match, games: Game[]) {
         check(r[4]);
         if (trace) {
           const [lo,hi,hits,bounces,far] = trace;
-          check(cue && m.videoFps && count(lo,hi-1) && lo >= frameEnd && count(hi,18_000_000) && count(far,1));
+          check(cue && m.videoFps && count(lo,hi-1) && lo >= (frameEnds.get(cue[3]??0)??0) && count(hi,18_000_000) && count(far,1));
           const seconds = m.videoFps[1] / m.videoFps[0];
           check(Math.abs(lo*seconds*100-cue[0]) < 1 && Math.abs(hi*seconds*100-cue[1]) < 1);
           check(hits.length===n && bounces.length===n);
@@ -261,7 +263,7 @@ export function validateGames(m: Match, games: Game[]) {
             check(count(h,limit-1) && h>=lo && (!i || (h-hits[i-1])*seconds>=.15 && (h-hits[i-1])*seconds<=6));
             check(b===null || count(b,limit-1) && b>h);
           });
-          frameEnd=hi;timed++;
+          frameEnds.set(cue[3]??0,hi);timed++;
         }
         if (marks) {
           check(m.tracking && marks.length===n);

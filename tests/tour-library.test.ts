@@ -471,6 +471,27 @@ describe('Chart selection',()=>{
     gs[0][5][2][6]=[101,700,'score',99];
     expect(()=>validateGames(m,gs)).toThrow();
   });
+  it('restarts contact frames only when the film changes and exports the local timecode',()=>{
+    const copy:Chart=structuredClone(chart);
+    const {m,games:gs}=copy;
+    m.videoFps=[25,1];
+    m.frames=2;
+    m.alternateVideo={...m.video!,id:'bbbbbbbbbbb'};
+    const [first,second]=gs[0][5];
+    first[6]=[300,500,'frames'];
+    first[9]=[75,125,[88],[null],0];
+    second[6]=[0,400,'frames',1];
+    second[9]=[0,100,[8,32,63],[23,51,null],1];
+    validateGames(m,gs);
+    const point=studyFile(catalog,copy).points[1];
+    expect(point.source?.url).toBe('https://www.youtube.com/watch?v=bbbbbbbbbbb&t=0s');
+    expect(point.clip).toMatchObject({startFrame:0,endExclusive:100,fps:[25,1]});
+    m.frameVideo=m.alternateVideo;
+    expect(()=>validateGames(m,gs)).toThrow();
+    delete m.frameVideo;
+    second[6]=[0,400,'frames'];
+    expect(()=>validateGames(m,gs)).toThrow();
+  });
   it('uses a second broadcast only where its own clock satisfies the query',()=>{
     const alt:Match={...sample,alternateVideo:{...sample.video!,provider:'archive',id:'fixture-pair',sourceType:'broadcast'}};
     const gs=structuredClone(games);
