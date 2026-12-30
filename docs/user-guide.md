@@ -842,6 +842,9 @@ an event or year and choose a match. Click the head-to-head score to see
 all recorded meetings, including results with no replay. Scores in this
 history list the winner first. Retirements count and walkovers are excluded.
 
+- On first opening a court you can start the point while the stands fill in.
+  The automatic court uses event and year, including the purple surface
+  seen in Toronto in 2004. Choose **Court** to change the setting.
 - Choose **H2H** beside the player selector to browse the whole collection.
   Rows set your viewpoint and columns pick the opponent. Click a cell or use
   the arrow keys. On a phone, choose a player and tap an opponent. The

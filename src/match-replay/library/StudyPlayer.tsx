@@ -108,6 +108,8 @@ export function StudyPlayer({ c,transport,previousMatch,nextMatch,blind:predict,
     if(!court && venue==='marseille-indoor' && m.key.startsWith('2021'))
       return {...env,audience:'empty' as const};
     if(!court && m.event==='Australian Open' && venue==='hard-open-arena') return {...env,hardCourtColors:{court:'#15539b',runoff:'#378cc3'}};
+    if(!court && m.event==='Canada Masters' && m.key.startsWith('2004'))
+      return {...env,hardCourtColors:{court:'#5b537b',runoff:'#769552'}};
     if(!court && m.event==='US Open' && Number(m.key.slice(0,4)) < 2005)
       return {...env,hardCourtColors:{court:'#467864',runoff:'#508562'}};
     return env;

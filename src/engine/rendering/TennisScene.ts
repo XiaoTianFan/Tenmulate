@@ -445,6 +445,12 @@ export class TennisScene {
     // A local client can configure and render before React commits the orbit reader.
     if (needPartner && !this.replay?.orbit) return 'loading';
     if (venue && courtId(this.environmentConfiguration) !== venue) return 'loading';
+    // Recording must not add a crowd halfway through a clip.
+    const status = this.playbackReadiness();
+    return status === 'ready' && this.audience.state.status === 'loading' ? 'loading' : status;
+  }
+
+  private playbackReadiness(): 'loading' | 'ready' | 'error' {
     const assets = this.replayAssets();
     return assets === 'ready' && !this.replayStartup.ready ? 'loading' : assets;
   }
@@ -452,7 +458,9 @@ export class TennisScene {
   private replayAssets(): 'loading' | 'ready' | 'error' {
     const venue = this.activeAuthoredArena?.state.status;
     if (this.contextLost || !this.replay || venue === 'error') return 'error';
-    if (this.replay.ballOnly) return venue === 'ready' && this.audience.state.status !== 'loading' ? 'ready' : 'loading';
+    // The tour clock needs the court and first draw. AudienceState changes
+    // invalidate paused frames, so late spectators also appear while paused.
+    if (this.replay.ballOnly) return venue === 'ready' ? 'ready' : 'loading';
     const near = this.replay.orbit ? this.nearPlayer?.state : 'ready';
     if (near === 'error' || this.canvas.dataset.opponentAsset === 'error') return 'error';
     if (near !== 'ready' || this.canvas.dataset.opponentAsset !== 'ready') return 'loading';
@@ -486,7 +494,7 @@ export class TennisScene {
     return session;
   }
 
-  private reportReplayState(rig = this.replayReadiness()): void {
+  private reportReplayState(rig = this.playbackReadiness()): void {
     if (rig !== this.lastRigState) {
       this.lastRigState = rig;
       this.replay?.onRigState?.(rig);
@@ -1109,7 +1117,7 @@ export class TennisScene {
     // instead of redrawing the court at 60 Hz behind a dialog or on a seek.
     if (!snapshot && replayFrame && !this.captureActive && !this.profiler) {
       if (this.pausedFrame === replayFrame && this.audience.state === this.pausedAudience &&
-          (this.replayReadiness() === 'ready' && this.lastRigState === 'ready' || now - this.pausedAt < 1000)) return;
+          (this.playbackReadiness() === 'ready' && this.lastRigState === 'ready' || now - this.pausedAt < 1000)) return;
       this.pausedAt = now;
       this.pausedFrame = replayFrame;
       this.pausedAudience = this.audience.state;

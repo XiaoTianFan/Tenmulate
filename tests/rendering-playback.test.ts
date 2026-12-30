@@ -9,6 +9,38 @@ import { resolveTrajectory, sampleTrajectoryAt } from '../src/engine/trajectory/
 import { rotateCourtFlight } from '../src/engine/session/courtFlight';
 import type { CompiledSession } from '../src/engine/session/compileSession';
 
+it('starts tour playback before the crowd loads and keeps recording gated', () => {
+  const states: string[] = [];
+  const scene = Object.assign(Object.create(TennisScene.prototype), {
+    replay: { ballOnly: true, onRigState: (state: string) => states.push(state) },
+    environmentConfiguration: { venue: 'hard-open-arena' },
+    authoredArenas: { 'hard-open-arena': { state: { status: 'loading' } } },
+    replayStartup: { ready: false }, audience: { state: { status: 'loading' } },
+    canvas: { dataset: { opponentAsset: 'ready' } },
+  });
+  const arena = scene.authoredArenas['hard-open-arena'];
+  scene.reportReplayState();
+  arena.state.status = 'ready';
+  scene.reportReplayState();
+  expect(states).toEqual(['loading']);
+  scene.replayStartup.ready = true;
+  scene.reportReplayState();
+  expect(states).toEqual(['loading', 'ready']);
+  expect(scene.replayReadiness()).toBe('loading');
+  expect(() => scene.beginReplayCapture(960, 540)).toThrow('Court unavailable');
+  scene.audience.state.status = 'ready';
+  scene.reportReplayState();
+  expect(states).toHaveLength(2);
+  expect(scene.replayReadiness()).toBe('ready');
+  scene.audience.state.status = 'loading';
+  scene.replay.ballOnly = false;
+  scene.reportReplayState();
+  expect(states.at(-1)).toBe('loading');
+  arena.state.status = 'error';
+  scene.reportReplayState();
+  expect(states.at(-1)).toBe('error');
+});
+
 it('hides both targets across playback updates and restores them for editing on the same court', () => {
   const camera = new PerspectiveCamera();
   const canvas = { dataset: {}, style: {} } as unknown as HTMLCanvasElement;
