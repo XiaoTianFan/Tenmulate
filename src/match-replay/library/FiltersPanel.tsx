@@ -106,7 +106,8 @@ export function FiltersPanel({ c, q, apply, close }: {
           }))}
           {multi('chanceFor',say('Set / match point for','拿到盘点或赛点的球员'))}
           {select('coverage',say('Coverage','记录范围'),[
-            ['charts',say('Match charts','逐拍比赛')],['selected',say('Selections only','仅选分')],['all',say('Include selections','含选分')],
+            ['charts',say('Match charts','逐拍比赛')],['complete',say('Every point playable','全场逐分可回放')],
+            ['timed',say('Every point timed from film','全场逐分原片计时')],['selected',say('Selections only','仅选分')],['all',say('Include selections','含选分')],
           ])}
           {select('source',say('Match source','比赛来源'),options(sources))}
           {select('evidence',say('Shot record','逐拍依据'),options({

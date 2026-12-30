@@ -4,7 +4,7 @@ import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes }
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
 import { compare, situation, withChoice } from '../src/match-replay/library/choices';
 import { pointList, summarize } from '../src/match-replay/library/tactics';
-import { groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
+import { pointId, groups, search, filterMatches, queueStep, patterns, sequenceKey, sequenceFilter } from '../src/match-replay/library/search';
 import { model, sequence, suggestedCourt } from '../src/match-replay/library/flight';
 import { rivalryIndex, rivalryQuery } from '../src/match-replay/library/rivalries';
 import { studyFile } from '../src/match-replay/library/studyFile';
@@ -30,6 +30,17 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+it('keeps links to earlier footage when points are restored inside a game',()=>{
+  const m={...sample,inserted:[1,3,4]};
+  const match={...chart,m};
+  const c={...catalog,matches:[m]};
+  expect(validateIndex(c)).toBe(c);
+  const keys=['i1','1','i3','i4','2','3'].map(suffix=>sample.key+'.'+suffix);
+  expect(Array.from(points(match),pointId)).toEqual(keys);
+  expect(studyFile(c,match).points.map(row=>row.shareId)).toEqual(keys);
+  expect(rows.map(pointId)).toEqual(rows.map(p=>sample.key+'.'+p.n));
+  for (const inserted of [[0],[3,2],[2,2],[7]]) expect(()=>validateIndex({...c,matches:[{...m,inserted}]})).toThrow();
+});
 it('keeps dense video evidence for a filmed bounce, separate from tracked shots',()=>{
   const m:Match={...sample,videoFps:[25,1],frames:1,filmBounces:1,cues:1,speeds:0,points:1,games:1,shots:2,ready:1};
   const g:Game=[1,0,0,0,0,[[0,1,'0-0',1,'6b*',0,[0,200,'frames'],null,null,
@@ -458,6 +469,14 @@ describe('Chart selection',()=>{
     expect(hits[0]).toMatchObject({alternate:true,p:{n:2}});
     expect(search(catalog,data,{cue:'yes'})).toHaveLength(2);
     expect(videoUrl(alt,hits[0].p.row[12])).toBe('https://archive.org/details/fixture-pair?start=8');
+  });
+  it('distinguishes complete matches from clips, scores, and partial timing',()=>{
+    const full={...sample,ready:6,cues:6};
+    const timed={...full,frames:6};
+    const c={...catalog,matches:[sample,full,timed,{...timed,excerpt:true},{...timed,sparse:true},{...full,frames:5}]};
+    expect(filterMatches(c,{coverage:'complete'})).toEqual([1,2,5]);
+    expect(filterMatches(c,{coverage:'timed',max:'4'})).toEqual([2]);
+    expect(filterMatches(c,{coverage:'timed',players:'c-d',opponents:'a-b'})).toEqual([2]);
   });
   it('keeps selected footage available to a pair without biasing broad tactic searches',()=>{
     const excerpt:Match={...sample,key:'20000102-M-Example-F-A_B-C_D',excerpt:true,sparse:true,result:'7-6(4) 4-6 6-4'};
