@@ -844,7 +844,17 @@ history list the winner first. Retirements count and walkovers are excluded.
 
 - On first opening a court you can start the point while the stands fill in.
   The automatic court uses event and year, including the purple surface
-  seen in Toronto in 2004. Choose **Court** to change the setting.
+  seen in Toronto in 2004. Open **Settings** to change the court or follow a player.
+
+- In **Settings** under **First-person camera**, set eye height, setback,
+  field of view and head tracking. Try increasing **Opponent** when
+  reading the returner or **Ball** to watch a close volley. **Landing
+  target** shifts attention toward your shot's destination. **Split step**
+  and **Footwork** start at 25%. Set both to zero for a steadier viewpoint.
+  The same settings follow the queue until you reset the camera or leave
+  the library. Camera movement is estimated. It does not measure head
+  motion, gaze or footwork. Prediction mode hides the outgoing direction
+  from the lens until you reveal the shot.
 - Choose **H2H** beside the player selector to browse the whole collection.
   Rows set your viewpoint and columns pick the opponent. Click a cell or use
   the arrow keys. On a phone, choose a player and tap an opponent. The
@@ -885,7 +895,7 @@ history list the winner first. Retirements count and walkovers are excluded.
   the volley. **No net credit** excludes unreported points. **Filtered stats**
   gives separate denominators for net points and points against a net player.
   The view follows the credited player unless a hitter takes priority. Under
-  **Court**, choose either player, the server, the returner or 3D at any time.
+  **Settings**, choose either player, the server, the returner or 3D at any time.
 - **Finish unclear** preserves the point winner and known contacts without
   guessing how the point ended. These points are excluded from direct
   winners, misses and the **Won on this shot** filter.

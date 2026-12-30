@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { EyeSettings } from '../camera';
 import { Overhead } from './overhead';
 import { Map as MapIcon, EyeOff, Split, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Expand, List, Minimize, Pause, Play, Repeat, Repeat1, Route, Share2, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react';
 import { switchCourt, type CourtId } from '../../domain/venueSelection';
@@ -75,6 +76,7 @@ function ShotFacts({p,i}:{p:Point;i:number}) {
 export type Cursor = { context?:boolean; backTo?:number; row:number; hit:number; nonce:number; play:boolean; lead?:boolean };
 type PlayerProps = {
   transport:{
+    eye:EyeSettings;
     rate:number; setRate:(v:number)=>void; guide:boolean; showGuide:(v:boolean)=>void;
     plan:boolean; setPlan:(v:boolean)=>void;
     mode:'queue'|'one'|'once'; cycle:(v:'queue'|'one'|'once')=>void;
@@ -119,7 +121,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
   const renderer=useRef<ReplayRenderer|null>(null);
   const clock=useRef(0), request=useRef(0), stamp=useRef(0);
   const [time,report]=useState(0), [running,run]=useState(false);
-  const {rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}=transport;
+  const {eye,rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}=transport;
   const [ready,onState]=useState<'loading'|'ready'|'unsupported'|'error'>('loading');
   const active=indexAt(seq,time);
   const [shown,reveal]=useState(false);
@@ -127,7 +129,8 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
   const [counted,credit]=useState(false);
   const hidden=blind&&!shown;
   const maskRadar=hidden&&decision===0;
-  const timeline=useMemo(()=>model(p,near,seq,maskRadar),[p,near,seq,maskRadar]);
+  const hiddenFrom=hidden?decision:undefined;
+  const timeline=useMemo(()=>model(p,near,seq,maskRadar,eye,hiddenFrom),[p,near,seq,maskRadar,eye,hiddenFrom]);
   const hold=useRef(0);
   const earlier=found.includeSetup?2:found.leadIn?1:0;
   const playFrom=shots ? earlier && anchor>=earlier
@@ -249,7 +252,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
       <button disabled={before} onClick={()=>{if(!blind)setView('hitter');setBlind(!blind);}} aria-pressed={predict}
         aria-label={say('Predict the shot','预判落点')} title={say('Pause before contact, then reveal the shot','触拍前暂停，预判后揭晓')}>
         <EyeOff size={18}/><span>{say('Predict','预判')}</span></button>
-      <button onClick={action(configure)} aria-label={say('Court','场馆')}><SlidersHorizontal size={19}/><span>{say('Court','场馆')}</span></button>
+      <button onClick={action(configure)} aria-label={say('Court and camera','场馆与镜头')} title={say('Court and camera','场馆与镜头')}><SlidersHorizontal size={19}/><span>{say('Settings','设置')}</span></button>
     </header>
     <div className="tour-stage">
       <ReplayCourt timeline={timeline} environment={env} clock={clock} offset={0} guide={guide&&!hidden} orbit={orbit?camera:undefined}

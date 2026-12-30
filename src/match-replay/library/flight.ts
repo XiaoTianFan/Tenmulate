@@ -1,4 +1,5 @@
-import { cameraLookAtCourtPoint } from '../../domain/camera';
+import { defaultEye, type EyeSettings } from '../camera';
+import { studyCamera } from './studyCamera';
 import { COURT } from '../../domain/court';
 import type { CourtId } from '../../domain/venueSelection';
 import { orbitCamera, type Orbit } from '../orbit';
@@ -144,7 +145,6 @@ type V = { x: number; y: number; z: number };
 const floor = COURT.ballRadius, base = COURT.halfLength;
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 const lerp = (x: number, y: number, t: number) => x + (y - x) * t;
-const ease = (t: number) => t * t * (3 - 2 * t);
 const mix = (a: V, b: V, t: number, hump = 0) => ({
   x: lerp(a.x,b.x,t), y: lerp(a.y,b.y,t) + hump * 4 * t * (1 - t), z: lerp(a.z,b.z,t),
 });
@@ -302,47 +302,14 @@ export function indexAt(seq: Sequence, t: number) {
   return i < 0 ? seq.segments.length - 1 : i;
 }
 
-export function model(p: Point, near: number, seq: Sequence, maskRadar=false) {
+export function model(p: Point, near: number, seq: Sequence, maskRadar=false, eye:EyeSettings=defaultEye, hiddenFrom?:number) {
   const { segments } = seq;
-  const sign = p.server===near ? 1 : -1;
-  const positions = segments.filter(s => s.stroke.actor === near).map(s => {
-    const loc=annotation(p,s.stroke.i)?.stance ?? fromFilm(p,s.stroke.i)?.stance;
-    const back=s.hit.z-1.6;
-    const lateral=loc ? clamp(loc.x*sign, s.hit.x-1.45, s.hit.x+1.45) : s.hit.x*.8;
-    // A stance is a hint about the eye, not the outgoing ball. Keep the
-    // near hit in front of the viewer even for clipped or late contacts.
-    const depth=loc?.z==null ? back : clamp(loc.z*sign-.61,back-1.18,back+.27);
-    return {t:s.start,x:lateral,z:clamp(depth,-17.5,-3.4)};
-  });
-  // Receiver position at the serve is often very different from the
-  // position reached at return contact. Ease between those observations.
-  const receive=annotation(p,0)?.receiver;
-  if (receive && near!==p.server)positions.unshift({
-    t:0,x:receive.x*sign,z:clamp(receive.z*sign-.56,-18.5,-7),
-  });
-  if (!positions.length) positions.push({ t:0, x: p.side === 'ad' ? 2.41 : -2.41, z:-13.98 });
+  const viewpoint=studyCamera(p,near,seq,eye,t=>indexAt(seq,t),hiddenFrom);
   const frameAt = (ms: number, aspect: number, guide: boolean, orbit?: Orbit, venue?: CourtId): ReplayFrame => {
     const t = ms / 1000;
     const i = indexAt(seq,t), s = segments[i], elapsed = t-s.start;
     const ball = s.evaluate(elapsed);
-    let prev = positions[0], next = positions[0];
-    for (const loc of positions) {
-      next = loc;
-      if (loc.t > t) break;
-      prev = loc;
-    }
-    const f = ease(clamp((t-prev.t-.16)/Math.max(.1,next.t-prev.t-.26)));
-    const eye = { lateral: lerp(prev.x,next.x,f), eyeHeight: 1.68, behindBaseline: -base-lerp(prev.z,next.z,f) };
-    const approach = clamp((6 - (ball.z + base + eye.behindBaseline))/5);
-    const focus = .70 + .24 * ease(approach);
-    const aim = {
-      x: lerp(eye.lateral,ball.x,focus),
-      y: lerp(clamp(ball.y*.45+.52,.5,3),ball.y,.84*ease(approach)),
-      z: Math.max(-base-eye.behindBaseline+1.6, ball.z),
-    };
-    const camera = orbit ? orbitCamera(orbit, aspect, venue) : {
-      ...eye, ...cameraLookAtCourtPoint(eye,aim), fov: clamp(65 + 14 * (aspect - 1.75),55,93),
-    };
+    const camera = orbit ? orbitCamera(orbit,aspect,venue) : viewpoint(ms,aspect,i);
     const impact = s.bounce === null ? -1 : elapsed-s.bounce;
     const mark = guide && s.bounce !== null ? { point:s.dest, opacity: impact<0 ? .57 : .92, pulse:clamp(impact*3) } : null;
     return { timeSeconds:t, motion:null, camera, path:guide ? s.path : null, mark, ball,
