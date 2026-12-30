@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v97
+`replay` · **active** · v98
 
-Session `aea6e12259e3` · Until `2026-12-30 11:35:09` UTC
+Session `aea6e12259e3` · Until `2026-12-30 17:05:56` UTC
 
-Tour library. Mixed source rates live. San Jose 2007 semifinal verified across six recordings. Checking US Open gaps against a second broadcast.
+Tour library. Published filters and footage review in #64. Extending point coverage from the 2012 finals, Olympic semifinal and 2004 Toronto. Keeping the same public file format.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
