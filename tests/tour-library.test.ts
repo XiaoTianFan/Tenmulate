@@ -113,6 +113,27 @@ it('binds the net role and named player, excluding gaps and unreported points',(
   expect(pointList(c,rows,'https://example.org/')).toContain('net_credit_recorded,player_at_net');
   expect(()=>validateGames({...m,netRecords:5},match.games)).toThrow();
 });
+it('keeps penalties on the scoreboard without adding a serve or creating a replay gap',()=>{
+  const m:Match={...sample,awards:{5:'point'}};
+  const c={...catalog,matches:[m]}, match={...chart,m};
+  expect(validateIndex(c)).toBe(c);
+  expect(validateGames(m,games)).toEqual(games);
+  expect(filterMatches(c,{coverage:'complete'})).toEqual([0]);
+  expect(filterMatches(catalog,{coverage:'complete'})).toEqual([]);
+  expect(search(c,[match],{}).map(r=>r.p.n)).toEqual([1,2,3,4,6]);
+  const file=studyFile(c,match);
+  expect(file.points[4]).toMatchObject({finish:'award',award:'point',scheduledServer:'A B',server:null,serveSide:null,hits:[],sequence:null});
+  expect(file.statistics[0]).toMatchObject({points:{total:6},onServe:{total:4},returning:{total:1},awarded:{won:1,total:1}});
+  expect(file.statistics[1].returning.total).toBe(4);
+  expect(()=>validateIndex({...c,matches:[{...m,awards:{0:'point'}}]})).toThrow();
+  expect(()=>validateGames({...m,awards:{2:'point'}},games)).toThrow();
+  const matchGame:Game=[2,1,0,0,1,[[1,0,'0-0',0,''],[1,0,'0-15',0,''],[1,0,'0-30',0,''],[1,0,'0-40',0,'']]];
+  const forfeited:Match={...sample,games:3,points:10,awards:{7:'game',8:'game',9:'game',10:'game'}};
+  expect(validateGames(forfeited,[...games,matchGame])).toHaveLength(3);
+  expect(()=>validateGames(forfeited,[...games,[2,1,0,0,2,matchGame[5]]])).toThrow();
+  expect(filterMatches({...catalog,matches:[forfeited]},{coverage:'complete'})).toEqual([]);
+});
+
 it('keeps a point decided by a failed challenge separate from winners and misses',()=>{
   const m:Match={...sample,challenges:[1],radarMph:{1:123},points:1,games:1,ready:1,shots:2,cues:0};
   const g:Game=[4,0,1,0,0,[[0,1,'0-15',1,'4b39',198]]];

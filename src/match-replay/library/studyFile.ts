@@ -13,6 +13,7 @@ export function studyFile(c: Catalog, chart: Chart) {
   const rally=Array.from(points(chart));
   const rows = rally.map((p,i) => {
     const g = p.game, r = p.row;
+    const award=m.awards?.[p.n];
     const trace = r[9], chance = opportunity(p);
     const hits = strokes(p).map(s => ({
       marks:observed(p,s.i), timing:elapsed(p,s.i) ?? null,
@@ -23,9 +24,9 @@ export function studyFile(c: Catalog, chart: Chart) {
     }));
     return {
       point:p.n, ...(m.inserted && { shareId:pointId(p) }), evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
-      scoreBefore:p.pressure==='unknown'?[null,null]:[sideScore(p,m.a),sideScore(p,m.b)], server:name(p.server), winner:name(p.winner),
+      scoreBefore:p.pressure==='unknown'?[null,null]:[sideScore(p,m.a),sideScore(p,m.b)], server:award?null:name(p.server), ...(award?{award,scheduledServer:name(p.server)}:{}), winner:name(p.winner),
       setPointFor:chance ? name(chance.player) : null, matchPointFor:chance?.match ? name(chance.player) : null,
-      serveSide:p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
+      serveSide:award || p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,
       serveAttempt:r[3] || null, firstFault:r[7] || null, serveKph:r[5] || null,
       service:{type:r[11]?.[1]??null,rpm:r[11]?.[0]??null,
         speedSource:speedSource(p)},
@@ -34,7 +35,7 @@ export function studyFile(c: Catalog, chart: Chart) {
         metresRun:r[8].slice(3,5), rallyCount:r[8][5], matchClockSeconds:r[8][6],
       } : null,
       netCredit:r[15]==null?null:{player:r[15]?name(netPlayer(p)!):null},
-      finish:p.end, strokeCount:p.length || null, sequence:r[4] || null, hits,
+      finish:award?'award':p.end, strokeCount:p.length || null, sequence:r[4] || null, hits,
       clip:trace?{startFrame:trace[0],endExclusive:trace[1],fps:frameRate(m,r[6]),serverEnd:trace[4]?'far':'near'}:null,
       additionalSource:r[12]?{startSeconds:r[12][0]/100,endSeconds:r[12][1]/100,method:r[12][2],url:videoUrl(m,r[12])}:null,
       source:r[6] ? { startSeconds:r[6][0]/100, endSeconds:r[6][1]/100, method:r[6][2], url:videoUrl(m,r[6]) } : null,
@@ -44,9 +45,9 @@ export function studyFile(c: Catalog, chart: Chart) {
     const player = name(id), tally = (rowsToCount: typeof rows) => ({
       won:rowsToCount.filter(p=>p.winner===player).length, total:rowsToCount.length,
     });
-    const served = rows.filter(p=>p.server===player), returned = rows.filter(p=>p.server!==player);
+    const served = rows.filter(p=>p.server===player), returned = rows.filter(p=>p.server && p.server!==player);
     return {
-      player, points:tally(rows), onServe:tally(served), returning:tally(returned),
+      player, points:tally(rows), ...(m.awards?{awarded:tally(rows.filter(p=>p.award))}:{}), onServe:tally(served), returning:tally(returned),
       firstServe:tally(served.filter(p=>p.serveAttempt===1)), secondServe:tally(served.filter(p=>p.serveAttempt===2)),
       netReported:rows.filter(p=>p.netCredit!=null).length,
       atNet:tally(rows.filter(p=>p.netCredit?.player===player)),
@@ -65,13 +66,14 @@ export function studyFile(c: Catalog, chart: Chart) {
   return {
     schema:'tenmulate-tour/1', replayPath:'/match-replay?study=1&match='+m.key, manualSource:m.annotation??null, edition:c.edition, chartKey:m.key, recordType:m.constructed??'chart', event:m.event, round:m.round, surface:m.surface,
     bestOf:m.bestOf??null, suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
-    coverage:{selections:!!m.excerpt,scoreComplete:!m.sparse,playable:m.ready,listed:m.points,derivedFromCount:m.counted?.length??0},
+    coverage:{selections:!!m.excerpt,scoreComplete:!m.sparse,playable:m.ready,listed:m.points,...(m.awards?{awarded:Object.keys(m.awards).length}:{}),derivedFromCount:m.counted?.length??0},
     points:rows, statistics, charter:m.by, sources:{...c.sources, crossCheck:m.crossCheck??null, chart:recordUrl(m), video:m.video ? {...m.video,url:videoUrl(m)} : null,
       ...(m.otherVideos ? {otherVideos:m.otherVideos.map(video=>({...video,url:videoUrl({...m,video})}))} : {}),
       alternateVideo:m.alternateVideo ? {...m.alternateVideo,url:videoUrl({...m,video:m.alternateVideo})} : null,
       frameVideo:m.frameVideo?{...m.frameVideo,url:videoUrl(m,[0,1,'frames'])}:null,
       trackingId:m.tracking??null, courtName:m.venue??null, radarFile:m.slam ?? null, data:studyOrigin+'/v1-'+c.edition+'/index.json'},
     notes:[
+      ...(m.awards?['Awarded scores have no serve. The scheduledServer field preserves the turn. Rows marked game belong to one awarded game per set and game number. Awards count in the score and point totals only, outside serve and return statistics.']:[]),
       ...(rows.some(p=>p.situation==='unknown')?['A missing point score is [null,null]. The server, game, winner and any visible serve side were checked separately. These selections are excluded from pressure and consecutive-point counts.']:[]),
       ...(m.unresolved?['Unresolved = point winner known, finish unclear. The chart stops at the last supported contact. No winner or miss assigned.']:[]),
       ...(m.netRecords?['netCredit is null for absent net records. A null player means neither player received net credit. It is a point-level event, independent of a volley or approach code.']:[]),
