@@ -588,3 +588,20 @@
   .tour .tour-rivalries footer > button { padding-inline: 6px; }
   .tour .tour-rival-brief b,.tour .tour-rival-brief strong { font-size: .98em; }
 }
+
+.tour-route { margin: 19px 0 22px; }
+.tour-route-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2px; }
+.tour .tour-route button { margin: 0; padding: 5px; }
+.tour-route-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 12px 0 6px; }
+.tour-route-heading span,.tour-route > small { font-size: .82em; color: var(--secondary); }
+.tour-route table { table-layout: fixed; width: 100%; border-spacing: 2px; margin: 0 0 5px -2px; text-align: center; }
+.tour-route :is(th,td) { padding: 0; color: var(--secondary); }
+.tour-route th { font-weight: 560; font-size: .85em; padding-block: 4px; overflow-wrap: anywhere; }
+.tour-route th:first-child { text-align: left; }
+.tour-route td { background: #101a22; }
+.tour .tour-panel .tour-route td button {
+  width: 100%; border: 1px solid transparent; display: grid; justify-items: center; gap: 1px;
+  min-height: 53px; padding: 4px 1px; line-height: 1.15; color: white;
+}
+.tour .tour-panel .tour-route td button:is(:focus-visible,:hover) { border-color: var(--accent); color: var(--accent); }
+.tour-route td small { font-size: .8em; }

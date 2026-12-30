@@ -191,11 +191,17 @@ export function frameRate(m:Match, cue?:Cue|null) {
 
 export function validateGames(m: Match, games: Game[]) {
   check(games?.length === m.games);
-  const lastEnd = new Map<number,number>();
+  // A highlights producer may lead with match point. Keep score order for
+  // study and validate those windows in source order on each film clock.
+  const windows = new Map<Movie,[number,number][]>();
+  const frames = new Map<Movie,[number,number][]>();
+  function add(pool:typeof windows,movie:Movie,a:number,b:number) {
+    const list=pool.get(movie)??[];
+    list.push([a,b]);
+    pool.set(movie,list);
+  }
   let netRecords=0, stances=0, filmBounces=0, manual=0, intervals=0, shots=0, speeds=0;
   const counted = new Set(m.counted);
-  // Each part starts at frame zero. A legacy dedicated frame source has its own single clock.
-  const frameEnds = new Map<number,number>();
   let total = 0, ready = 0, cues = 0, timed = 0, located = 0;
   for (const g of games) {
     check(g.length === 6 && count(g[0], 9) && count(g[1], 200) && count(g[2], 200) && count(g[3], 1) && count(g[4], 2));
@@ -255,8 +261,8 @@ export function validateGames(m: Match, games: Game[]) {
         const movie = secondary ? m.frameVideo : recording(m,cue[3]);
         check(cue.length===3 || cue.length===4 && !!cue[3] && !secondary);
         check(movie && count(cue[0],cue[1]-1) && count(cue[1],100 * movie.seconds + 1) &&
-          (secondary || cue[0] >= (lastEnd.get(cue[3]??0)??0)) && ['anchor','clock','score','frames'].includes(cue[2]));
-        if (!secondary) lastEnd.set(cue[3]??0,cue[1]);
+          ['anchor','clock','score','frames'].includes(cue[2]));
+        add(windows,movie,cue[0],cue[1]);
         cues++;
       }
       if (r[12]) {
@@ -264,8 +270,7 @@ export function validateGames(m: Match, games: Game[]) {
         const ref=recording(m,other);
         check(cue && !cue[3] && ref && count(a,b-1) && count(b,ref.seconds*100+1) && ['anchor','clock','score'].includes(source));
         if(other) {
-          check(a>=(lastEnd.get(other)??0));
-          lastEnd.set(other,b);
+          add(windows,ref,a,b);
         } else check(other===undefined && trace);
       }
       check(!!trace === (cue?.[2] === 'frames'));
@@ -311,7 +316,7 @@ export function validateGames(m: Match, games: Game[]) {
         if (trace) {
           const [lo,hi,hits,bounces,far] = trace;
           const rate=frameRate(m,cue);
-          check(cue && rate && validRate(rate) && count(lo,hi-1) && lo >= (frameEnds.get(cue[3]??0)??0) && count(hi,18_000_000) && count(far,1));
+          check(cue && rate && validRate(rate) && count(lo,hi-1) && count(hi,18_000_000) && count(far,1));
           const seconds = rate[1] / rate[0];
           check(Math.abs(lo*seconds*100-cue[0]) < 1 && Math.abs(hi*seconds*100-cue[1]) < 1);
           check(hits.length===n && bounces.length===n);
@@ -320,7 +325,7 @@ export function validateGames(m: Match, games: Game[]) {
             check(count(h,limit-1) && h>=lo && (!i || (h-hits[i-1])*seconds>=.15 && (h-hits[i-1])*seconds<=6));
             check(b===null || count(b,limit-1) && b>h);
           });
-          frameEnds.set(cue[3]??0,hi);timed++;
+          add(frames,(m.frameVideo??recording(m,cue[3]))!,lo,hi);timed++;
         }
         if (marks) {
           check(m.tracking && marks.length===n);
@@ -345,6 +350,10 @@ export function validateGames(m: Match, games: Game[]) {
   check(shots===m.shots && speeds===m.speeds);
   check(stances===(m.stances??0) && filmBounces===(m.filmBounces??0));
   check(timed===(m.frames??0) && located===(m.positions??0));
+  for(const pool of [windows,frames])for(const [movie,spans] of pool) {
+    if(movie.sourceType==='highlights')spans.sort((a,b)=>a[0]-b[0]);
+    for(let i=1;i<spans.length;i++)check(spans[i][0]>=spans[i-1][1]);
+  }
   check(total === m.points && ready === m.ready && cues === m.cues);
   return games;
 }

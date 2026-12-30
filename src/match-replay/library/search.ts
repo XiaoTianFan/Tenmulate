@@ -1,3 +1,4 @@
+import { readRoute, routeAt } from './routes';
 import { adjacent, matchContext, type PointContext } from './betweenPoints';
 import { clearance, depthOf, elapsed, filmLane, shotLane, stanceBand } from './measure';
 import type { Catalog, Chart, Match, Marks } from './catalog';
@@ -11,7 +12,7 @@ export const filterKeys = [
   'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
   'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','aceCredit','speedFrom','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','filmIn','filmInDepth','stanceLane','stanceDepth','filmOut','filmOutDepth','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
-  'minTempo','maxTempo','setup','setupTarget','shotRole','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','wing','incomingWing','phase','position','reply','cue','evidence',
+  'minTempo','maxTempo','setup','setupTarget','shotRole','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','route','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','wing','incomingWing','phase','position','reply','cue','evidence',
 ] as const;
 export type Key = typeof filterKeys[number];
 export type Filter = Partial<Record<Key, string>>;
@@ -56,13 +57,15 @@ export function ids(names: string | undefined, c: Catalog) {
 export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
   const a = ids(q.players, c), b = ids(q.opponents, c), champs = ids(q.champion, c);
   const drill=q.sequence ? sequenceFilter(c,q.sequence) : undefined;
+  const route=q.route ? readRoute(c,q.route) : undefined;
   const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor, q.afterPlayer, q.netPlayer].filter(Boolean).map(group => ids(group, c));
   // Keep serve-only and highlight samples out of broad tactical queries by default.
   // A statistics drill-down must preserve the exact population shown in the panel.
-  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && q.evidence!=='counted' && q.score!=='unknown' && !matchOnly(q.sequence ? {...q,sequence:undefined} : q) &&
+  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && q.evidence!=='counted' && q.score!=='unknown' && !matchOnly({...q,sequence:undefined,route:undefined}) &&
     !(a.length===1 && b.length===1));
   const pair = (x: number, y: number) => (!a.length || a.includes(x)) && (!b.length || b.includes(y));
   return c.matches.flatMap((m, i) => {
+    if(q.route && (!route || m.a!==route.actor && m.b!==route.actor))return [];
     if(q.sequence && (!drill || m.a!==drill.actor && m.b!==drill.actor))return [];
     if (includeSelection && !any(q.match, m.key)) return [];
     if (q.evidence==='counted' && !m.counted) return [];
@@ -237,7 +240,9 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
   const scope = usesStroke(q);
   const drill = q.sequence ? sequenceFilter(c,q.sequence) : undefined;
   if(q.sequence && !drill)return out;
-  const leadIn=!!(q.filmIn||q.filmInDepth||q.prior||q.incomingTarget||q.incomingWing||q.arriveMin||q.arriveMax);
+  const route=q.route ? readRoute(c,q.route) : undefined;
+  if(q.route && !route)return out;
+  const leadIn=!!(route && route.phase!=='serve'||q.filmIn||q.filmInDepth||q.prior||q.incomingTarget||q.incomingWing||q.arriveMin||q.arriveMax);
   const followUp=!!(q.follow||q.followTarget);
   const fromRun = numeric(q.minRun) ?? 0, toRun = numeric(q.maxRun) ?? Infinity;
   for (const chart of data) {
@@ -335,6 +340,17 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         const all=ss??strokes(p);
         hits=all.filter((s,i)=>(!hits||hits.includes(i)) && drill.actor===s.actor && drill.kind===s.kind &&
           drill.target===s.target && drill.reply===(all[i+1]?.kind??'')).map(s=>s.i);
+        if(!hits.length)continue;
+      }
+      // Keep the parent list's contact anchors, including implicit terminal
+      // shots, before drilling into a direction cell.
+      if (route) {
+        const all=ss??strokes(p);
+        hits=all.filter((s,i)=>{
+          if(s.actor!==route.actor || hits && !hits.includes(i))return false;
+          const v=routeAt(c,p,all,i);
+          return v?.phase===route.phase && v.from===route.from && v.to===route.to;
+        }).map(s=>s.i);
         if(!hits.length)continue;
       }
       const item:Found={p,hits};

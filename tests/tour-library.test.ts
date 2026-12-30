@@ -1,3 +1,4 @@
+import { routeKey } from '../src/match-replay/library/routes';
 import { describe, expect, it } from 'vitest';
 import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
 import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
@@ -974,4 +975,61 @@ describe('Chart-based court',()=>{
     expect(suggestedCourt({...sample,event:'Rome Masters'})).toBe('roman-clay');
     expect(suggestedCourt({...sample,event:'Wimbledon',surface:'Grass'})).toBe('grass-center-court');
   });
+});
+
+describe('direction matrices',()=>{
+  const c:Catalog={...catalog,hands:['R','L','R']};
+  const long:Chart={i:1,m:{...sample,key:'20000305-M-Example-F-A_B-C_D'},games:[[1,0,0,0,1,[
+    [0,0,'0-0',1,'4b1f1b1f1*'],
+    [0,1,'15-0',1,'5f1s1f2*'],
+    [0,0,'15-15',1,'6b3f*'],
+  ]]]};
+  it('shows repeated visits, unique points and missing directions separately',()=>{
+    const found=search(c,[long],{});
+    const a=summarize(found,c).find(v=>v.id===0)!.routes;
+    expect(a.serve.cells.get('deuce.4')).toMatchObject({ count:1,points:1,wins:1 });
+    expect(a.serve.cells.get('ad.5')).toMatchObject({ count:1,points:1,wins:0 });
+    expect(a.rally).toMatchObject({eligible:4,mapped:3});
+    expect(a.rally.cells.get('forehand.backhand')).toMatchObject({count:3,points:2,wins:1});
+    expect(a.rally.cells.size).toBe(1);
+    const route='a-b.rally.forehand.backhand';
+    expect(search(c,[long],{route}).map(r=>[r.p.n,r.hits,r.leadIn])).toEqual([[1,[2,4],true],[2,[2],true]]);
+    expect(search(c,[long],{route,ending:'win'}).map(r=>r.hits)).toEqual([[2,4]]);
+    expect(search(c,[long],{route,outcome:'winner'}).map(r=>r.hits)).toEqual([[4]]);
+    expect(search(c,[long],{route:'c-d.return.4.forehand'}).map(r=>r.hits)).toEqual([[1]]);
+    expect(search(c,[long],{route:'a-b.serve.ad.5'}).map(r=>r.hits)).toEqual([[0]]);
+    expect(search(c,[long],{route:'a-b.rally.unknown.backhand'})).toEqual([]);
+    expect(search(c,[long],{route:'a-b.serve.ad.5.extra'})).toEqual([]);
+    expect(filterMatches(c,{route:'e-f.serve.ad.5'})).toEqual([]);
+    expect(filterMatches({...c,matches:[{...sample,excerpt:true}]},{route:'a-b.serve.ad.5'})).toEqual([0]);
+  });
+  it('re-opens only the charted contacts counted in the selected cell',()=>{
+    const source=[chart,long];
+    for(const base of [{},{actor:'a-b'},{min:'3',phase:'last'},{attempt:'1'},{third:'f'},{outcome:'winner'},{return:'backhand'},{phase:'rally',target:'known'},{sequence:'a-b.f.1.end'}]) {
+      const lines=summarize(search(c,source,base),c);
+      for(const s of lines)for(const board of Object.values(s.routes))for(const cell of board.cells.values()) {
+        const route=routeKey(c.players[s.id],cell);
+        const children=search(c,source,{...base,route});
+        expect(children.length).toBe(cell.points);
+        expect(children.filter(r=>r.p.winner===s.id)).toHaveLength(cell.wins);
+        expect(children.flatMap(r=>r.hits!)).toHaveLength(cell.count);
+        expect(new Set(children.map(r=>r.p.chart.i))).toEqual(cell.matches);
+      }
+    }
+  });
+});
+
+it('orders highlights on the source clock without rearranging points or allowing overlaps',()=>{
+  const m:Match={...sample,video:{...sample.video!,sourceType:'highlights'},videoFps:[25,1],frames:2,
+    games:1,points:2,ready:2,shots:2,cues:2,speeds:0};
+  const seq:Game[]=[[1,0,0,0,0,[
+    [0,0,'0-0',1,'4*',0,[600,1000,'frames'],null,null,[150,250,[168],[178],0]],
+    [0,0,'15-0',1,'6*',0,[100,500,'frames'],null,null,[25,125,[32],[41],0]],
+  ]]];
+  expect(validateGames(m,seq)).toBe(seq);
+  expect(seq[0][5][0][6]?.[0]).toBe(600);
+  expect(()=>validateGames({...m,video:sample.video},seq)).toThrow();
+  seq[0][5][1][6]=[100,604,'frames'];
+  seq[0][5][1][9]=[25,151,[32],[41],0];
+  expect(()=>validateGames(m,seq)).toThrow();
 });

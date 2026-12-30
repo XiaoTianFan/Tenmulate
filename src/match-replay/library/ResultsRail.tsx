@@ -2,7 +2,7 @@ import { ArrowRight, Grid3X3, ChartNoAxesCombined, ChevronLeft, ChevronRight, Fi
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog } from './catalog';
 import { gameNumber, player, shortName, slug, strokes, versus } from './chart';
-import { afterPoints, seriesLabel, finishLabel, wonLabel, eventName, fmt, label, modes, quantity, say, sources, strokeLabel } from './labels';
+import { afterPoints, routeLabel, seriesLabel, finishLabel, wonLabel, eventName, fmt, label, modes, quantity, say, sources, strokeLabel } from './labels';
 import { allTimed, byPair, groups, ids, type Filter as Query, type Found, type Pane } from './search';
 
 const pageSize=60;
@@ -54,7 +54,7 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
   const choosePlayers=(v:string)=>{
     if(v==='multi')return filters();
     const [players,opponents]=v.split('~');
-    change({...query,players,opponents,match:undefined,sequence:undefined,set:undefined,game:undefined,actor:undefined,server:undefined,winner:undefined,champion:undefined,gameWinner:undefined,chanceFor:undefined,afterPlayer:undefined,netPlayer:undefined},'matches');
+    change({...query,players,opponents,match:undefined,sequence:undefined,route:undefined,set:undefined,game:undefined,actor:undefined,server:undefined,winner:undefined,champion:undefined,gameWinner:undefined,chanceFor:undefined,afterPlayer:undefined,netPlayer:undefined},'matches');
   };
   const withMatch=(match?:string)=>change({...query,match,set:undefined,game:undefined},match?'points':'matches');
   const items=[];
@@ -139,6 +139,9 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
       {query.after && <button className="tour-series" onClick={()=>change({...query,after:undefined,afterPlayer:undefined,response:undefined},pane)}
         aria-label={say('Remove previous point filter','移除相邻分筛选')}>
         <span>{say('After','上一分')} · {label(afterPoints,query.after)}</span><X size={15}/></button>}
+      {query.route && <button className="tour-series" onClick={()=>change({...query,route:undefined},pane)}
+        aria-label={say('Remove direction','移除线路筛选')} title={routeLabel(c,query.route)}>
+        <span>{routeLabel(c,query.route)}</span><X size={15}/></button>}
       {query.sequence && <button className="tour-series" onClick={()=>change({...query,sequence:undefined},pane)}
         aria-label={say('Remove sequence','移除组合筛选')} title={seriesLabel(c,query.sequence)}>
         <span>{seriesLabel(c,query.sequence)}</span><X size={15}/></button>}
