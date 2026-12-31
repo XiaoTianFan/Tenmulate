@@ -533,9 +533,17 @@ from TV transport. Screen mirroring remains a device/receiver function.
 ## Match replay, free camera and video export
 
 The optional tour view under `src/match-replay/library` uses a versioned
-public index and edition-pinned point shards. Only an explicit library
-selection or `?study=1` mounts the reader. Changing the query aborts stale
-requests. Failed shards block the result rather than returning partial counts.
+public index and edition-pinned game records. An explicit library selection
+or `?study=1` starts the index alongside the UI. The match list is usable
+before any points arrive. The reader fetches one match, a head-to-head
+group or packed parts according to the selection. All representations
+share one validator and one per-match memory cache. Older editions can
+fall back to the original numbered parts. The site proxies only public
+index and numeric data paths through `/tour-data/`. If the first request
+stalls the reader tries the other origin, with a deadline covering the
+body. A new selection cancels obsolete requests and searches. Only a
+complete selection can report counts. On devices without WebGL or while
+arena loading stalls the overhead view uses the same time and ball path.
 The URL records a selection and a point identifier. Personal matches, files
 and local video identities stay outside this URL and the public reader.
 The tour reader has no upload endpoint and cannot drive the recording API.

@@ -124,6 +124,16 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
   const [time,report]=useState(0), [running,run]=useState(false);
   const {eye,rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}=transport;
   const [ready,onState]=useState<'loading'|'ready'|'unsupported'|'error'>('loading');
+  // Keep the match clock usable on slow arena downloads and devices
+  // without WebGL. A late first draw rejoins that same clock.
+  const [delayed,setDelayed]=useState(false);
+  useEffect(()=>{
+    if(ready!=='loading'){setDelayed(false);return;}
+    const timer=setTimeout(()=>setDelayed(true),3000);
+    return ()=>clearTimeout(timer);
+  },[ready,venue]);
+  const flat=ready==='unsupported'||ready==='error'||ready==='loading'&&delayed;
+  const playable=ready==='ready'||flat;
   const active=indexAt(seq,time);
   const [shown,reveal]=useState(false);
   const [guess,choose]=useState('');
@@ -193,7 +203,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
     run(false);move(Math.min(seq.segments[ix].start+.02,hidden?freeze:Infinity));
   },[seq,move,hidden,freeze]);
   useEffect(()=>{
-    if (!running || paused || ready!=='ready') return;
+    if (!running || paused || !playable) return;
     let last=0;
     stamp.current=performance.now();
     function tick(now:number) {
@@ -224,7 +234,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
     const pause=()=>{if(document.hidden)run(false);};
     document.addEventListener('visibilitychange',pause);
     return ()=>{cancelAnimationFrame(request.current);document.removeEventListener('visibilitychange',pause);};
-  },[running,paused,ready,mode,playTo,playFrom,advance,following,rate,move,hidden,freeze,predictFrom,blind,before,returnToResult]);
+  },[running,paused,playable,mode,playTo,playFrom,advance,following,rate,move,hidden,freeze,predictFrom,blind,before,returnToResult]);
   useEffect(()=>{
     function key(e:KeyboardEvent) {
       if (document.querySelector('dialog[open]')||e.altKey||e.metaKey||e.ctrlKey||
@@ -260,7 +270,11 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
     <div className="tour-stage">
       <ReplayCourt timeline={timeline} environment={env} clock={clock} offset={0} guide={guide&&!hidden} orbit={orbit?camera:undefined}
         listener={lens} renderer={renderer} ballOnly onRigState={onState}/>
-      {orbit && <OrbitControls camera={camera} lens={lens}/>}
+      {flat&&<div className="tour-flat">
+        <Overhead seq={seq} active={active} p={p} clock={time} hideGuide={hidden||!guide}/>
+        <span role="status">{ready==='loading'?say('Overhead · Loading 3D','俯视 · 3D 加载中'):say('Overhead · 3D unavailable','俯视 · 3D 暂不可用')}</span>
+      </div>}
+      {orbit&&!flat && <OrbitControls camera={camera} lens={lens}/>}
       <div className="tour-situation">
         <Score c={c} p={p} open={action(map)}/>
         {blind && shown && <div className="tour-verdict" role="status">
@@ -276,9 +290,9 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
         <b>{shortName(c.players[context.subject])} · {label(afterPoints,after)}</b>
       </button>}
       <button className="tour-badge" onClick={action(sources)}><Route size={18}/>{!hidden&&seq.segments[active]?.modelledMiss?say('Modelled miss','失误落点模拟'):p.row[14]?say('Manual record','人工标注'):p.row[10]?say('Tracked marks','含追踪坐标'):p.row[13]?say('Film estimates','录像估算'):p.row[9]?say('Frame timing','按录像计时'):evidence(p)==='counted'?say('Count-based model','按拍数模拟'):say('Modelled flight','模拟球路')}</button>
-      {plan&&!hidden&&<Overhead seq={seq} active={active} p={p}/>}
-      {guide && !hidden && <ShotFacts p={p} i={active}/>}
-      {waiting && ready==='ready' && <div className="tour-predict">
+      {plan&&!flat&&!hidden&&<Overhead seq={seq} active={active} p={p}/>}
+      {guide && !hidden && !flat && <ShotFacts p={p} i={active}/>}
+      {waiting && playable && <div className="tour-predict">
         <b>{shortName(c.players[stake.actor])} · #{decision+1} · {stake.target?say('Where next?','会打向哪？'):say('Direction unknown','方向未记录')}</b>
         {score&&<small>{score}</small>}
         <div>{stake.target && Object.keys(options).map(k=><button key={k} onClick={()=>respond(k)}>
@@ -286,7 +300,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
           <button className="tour-primary" onClick={()=>respond('')}>{say('Reveal','揭晓')}</button>
         </div>
       </div>}
-      {ready!=='ready' && <div className="tour-wait" role="status">{ready==='loading'?say('Loading court…','场馆加载中…'):say('3D unavailable. Check WebGL or reload.','请检查 WebGL 支持或重新加载。')}</div>}
+      {!playable&&<div className="tour-wait" role="status">{say('Loading court…','场馆加载中…')}</div>}
     </div>
     <div className="tour-deck">
       <div className="tour-row">
@@ -296,7 +310,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
           <button aria-pressed={orbit} onClick={()=>setView('3d')}>3D</button>
         </div>
         <div className="tour-tools">
-          <button aria-label={say('Overhead map','俯视小图')} title={say('Overhead map','俯视小图')} disabled={hidden}
+          <button aria-label={say('Overhead map','俯视小图')} title={say('Overhead map','俯视小图')} disabled={hidden||flat}
             aria-pressed={plan&&!hidden} onClick={()=>setPlan(!plan)}><MapIcon size={18}/></button>
           <button aria-label={say('Show path','显示球路')} title={say('Show path','显示球路')} disabled={hidden} className={guide&&!hidden?'active':''} aria-pressed={guide&&!hidden} onClick={()=>showGuide(!guide)}><Route size={20}/></button>
           <button onClick={()=>share(blind?decision:shots?anchor:active)} aria-label={say('Copy link','复制链接')}><Share2 size={17}/></button>
@@ -313,7 +327,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
       </div>
       <div className="tour-row tour-controls">
         <button disabled={!previous&&!previousMatch} onClick={()=>previous?advance(previous,running):previousMatch?.(running)} aria-label={shots?say('Previous selection','上一条结果'):say('Previous point','上一分')}><SkipBack size={18}/></button>
-        <button className="tour-primary" onClick={toggle} disabled={ready!=='ready'} aria-label={running?say('Pause','暂停'):say('Play','播放')}>
+        <button className="tour-primary" onClick={toggle} disabled={!playable} aria-label={running?say('Pause','暂停'):say('Play','播放')}>
           {running?<Pause size={20} fill="currentColor"/>:<Play size={20} fill="currentColor"/>}
         </button>
         <button disabled={!following&&!nextMatch} onClick={()=>following?advance(following,running):nextMatch?.(running)} aria-label={shots?say('Following selection','下一条结果'):say('Following point','下一分')}><SkipForward size={18}/></button>

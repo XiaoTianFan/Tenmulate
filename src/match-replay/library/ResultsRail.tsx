@@ -8,8 +8,8 @@ import { allTimed, byPair, groups, ids, type Filter as Query, type Found, type P
 
 const pageSize=60;
 const upper = (v:number) => String(v).padStart(2,'0');
-export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,change,tab,select,exit,filters,source,clips,count,stats,history,rivalries,hide }: {
-  c:Catalog; blind:boolean; rows:Found[];indices:number[];browse:boolean;query:Query;pane:Pane;row:number;hit:number;
+export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,change,tab,select,exit,filters,source,clips,count,stats,history,rivalries,hide,pending }: {
+  c:Catalog; pending?:boolean; blind:boolean; rows:Found[];indices:number[];browse:boolean;query:Query;pane:Pane;row:number;hit:number;
   change:(q:Query, pane?:Pane)=>void; tab:(mode:Pane)=>void;select:(i:number,hit?:number)=>void;
   clips:()=>void; count:number; exit:()=>void;filters:()=>void;source:()=>void;stats:()=>void;history:()=>void;rivalries:()=>void;hide:()=>void;
 }) {
@@ -104,11 +104,11 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
   return <aside className="tour-rail">
     <header><button onClick={exit} aria-label={say('Back to match replay','返回比赛回放')}><ChevronLeft/></button>
       <h2>{say('Tour library','巡回赛片库')}</h2>
-      <button aria-label={say('Filtered stats','筛选统计')} onClick={stats}><ChartNoAxesCombined size={20}/></button>
+      <button disabled={pending} aria-label={say('Filtered stats','筛选统计')} onClick={stats}><ChartNoAxesCombined size={20}/></button>
       <button onClick={filters} aria-label={say('Advanced filters','高级筛选')}><Filter size={19}/></button>
       <button className="tour-mobile" onClick={hide} aria-label={say('Close','关闭')}><X size={20}/></button>
     </header>
-    <nav>{(['matches','games','points','shots'] as Pane[]).map(mode=><button key={mode} aria-pressed={pane===mode}
+    <nav>{(['matches','games','points','shots'] as Pane[]).map(mode=><button key={mode} disabled={pending && mode!=='matches'} aria-pressed={pane===mode}
       onClick={()=>{
         if(mode==='matches'&&query.match)withMatch();
         else if(mode==='games'&&query.match&&query.game)change({...query,set:undefined,game:undefined},'games');

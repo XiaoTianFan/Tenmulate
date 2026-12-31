@@ -19,6 +19,12 @@ describe('standalone app routes',()=>{
   });
   it('serves all standalone paths on Vercel without rewriting asset or venue URLs',()=>{
     const config=JSON.parse(readFileSync('vercel.json','utf8'));
-    expect(config.rewrites).toEqual([...Object.values(APP_PATHS), '/video-comparison'].map(source=>({source,destination:'/index.html'})));
+    const {rewrites}=config as {rewrites:{source:string;destination:string}[]};
+    const publicData=rewrites.filter(r=>r.source.startsWith('/tour-data/'));
+    expect(publicData.map(r=>r.destination)).toEqual([
+      'series.json','v1-:edition/:part.json','v1-:edition/one/:part.json','v1-:edition/pair/:pair.json'
+    ].map(s=>'https://tenmulate-study-data.vercel.app/'+s));
+    expect(publicData.every(r=>!r.source.includes('*'))).toBe(true);
+    expect(rewrites.filter(r=>!publicData.includes(r))).toEqual([...Object.values(APP_PATHS), '/video-comparison'].map(source=>({source,destination:'/index.html'})));
   });
 });
