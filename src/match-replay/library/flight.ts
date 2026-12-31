@@ -152,16 +152,77 @@ const gap = (a: V, b: V) => Math.hypot(b.x - a.x,b.z - a.z);
 const lob = (s?: Stroke) => !!s && 'lm'.includes(s.kind);
 const drop = (s?: Stroke) => !!s && 'uy'.includes(s.kind);
 const overhead = (s: Stroke) => 'op'.includes(s.kind);
-const volley = (s?: Stroke) => s?.net && !'hi'.includes(s.kind);
-const height = (s?: Stroke) => !s ? 1 : overhead(s) ? 2.55 : 'hi'.includes(s.kind) ? .31 : s.net ? 1.24 : 1.04;
-const distanceToLanding = (s: Stroke) => s.i === 0 ? 5.78 : drop(s) ? 2.6 : s.depth === '7' ? 4.7 : s.depth === '8' ? 7.7 : s.depth === '9' ? 10.84 : lob(s) ? 10.7 : 9.3;
+// A '-' on an ordinary groundstroke means close to net, not necessarily
+// before the bounce. Only infer a volley from the shot class.
+const volley = (s?: Stroke) => s?.net && 'vzopjk'.includes(s.kind);
+const half = (s?: Stroke) => !!s && 'hi'.includes(s.kind);
+const slice = (s: Stroke) => 'rs'.includes(s.kind);
+const height = (s?: Stroke) => !s ? 1 : overhead(s) ? 2.79 : half(s) ? .31 :
+  s.i === 1 ? 1.28 : slice(s) || lob(s) ? .84 : s.net ? 1.08 : 1.05;
+/** Rounded priors from court marks and broadcast contact intervals with
+ * complete matches reserved for validation. These defaults only shape the
+ * illustration. They never become marks, search fields or speed readings. */
+const distanceToLanding = (s: Stroke) => {
+  if (!s.i) return 5.14;
+  if (drop(s)) return 3.17;
+  if (s.depth === '7') return 5.34;
+  if (s.depth === '8') return 8.07;
+  if (s.depth === '9') return 10.47;
+  if (lob(s)) return 10.65;
+  return slice(s) ? 8.69 : s.net ? 7.4 : 8.2;
+};
+function receivingDepth(p: Point, s: Stroke, next: Stroke) {
+  if (half(next)) return 5.88;
+  if (next.net) return lob(s) ? 7.2 : 4.7;
+  if (drop(s)) return 4.94;
+  if (!s.i) {
+    const clay = p.chart.m.surface==='Clay';
+    return (clay ? 14.62 : 13.72) + (s.target==='6' ? .46 : s.target==='4' ? -.23 : 0);
+  }
+  if (s.i===1) {
+    const depth = s.depth==='7' ? 10.94 : s.depth==='9' ? 12.98 : 12.19;
+    return depth - (slice(s) ? 1.19 : 0);
+  }
+  if (slice(s)) return s.kind==='r' ? 10.85 : 11.71;
+  if (s.net) return 10.94;
+  if (drop(next)) return 11.54;
+  if (lob(next)) return 14.89;
+  return (s.kind==='f' ? 13.94 : 13.32) + (slice(next) ? .43 : s.target==='2' ? -.26 : 0);
+}
+function airbornePace(p:Point, s:Stroke) {
+  if (!s.i) {
+    const kph=p.row[5] || (p.row[3]===2 ? 149 : p.row[3]===1 ? 184 : 162);
+    const retention = p.chart.m.surface==='Clay' ? .823 : p.chart.m.surface==='Grass' ? .87 : .852;
+    return clamp(kph,75,250)/3.6*retention;
+  }
+  if (lob(s)) return 11.3;
+  if (drop(s)) return 9.67;
+  if (overhead(s)) return 20.8;
+  if (slice(s)) return 15.95;
+  if (s.net) return 14.82;
+  if (s.i===1) return p.row[3]===2 ? 23.28 : 21.2;
+  return s.approach ? 26 : s.kind==='f' ? 25.12 : s.kind==='b' ? 23.74 : 22.74;
+}
+function estimatedLift(s:Stroke, ballistic:number, timedBounce:boolean) {
+  if (lob(s)) return timedBounce ? ballistic : Math.max(4.5,ballistic);
+  if (drop(s)) return clamp(ballistic*.77,.84,1.84);
+  if (slice(s)) return clamp(ballistic*.74,.82,s.i===1 ? 2.15 : 1.55);
+  if (!s.i) return ballistic + .06;
+  if (overhead(s)) return ballistic*.6;
+  if (s.i===1 || s.net || s.approach) return ballistic;
+  // Effective curvature includes topspin. Temper the correction for a
+  // measured bounce or a very short flight to an incoming volley.
+  const extra = s.kind==='f' ? .26 : s.kind==='b' ? .19 : .14;
+  return ballistic + extra * clamp((ballistic-.35)*2) * (timedBounce ? .5 : 1);
+}
 const cross = (a: V,b: V) => clamp(a.z / (a.z - b.z || 1));
 const tape = netProfile;
 const side = (sign: number, s: Stroke, deuce: boolean) => {
   // Near end looks along +Z. Screen-right is -X. MCP 1 targets the
   // right-hander's forehand corner at the receiving end, including lefties.
-  if (!s.i) return sign * (deuce ? 1 : -1) * (s.target === '4' ? 3.62 : s.target === '6' ? .48 : 1.95);
-  return sign * (s.target === '1' ? 3.04 : s.target === '3' ? -3.04 : 0);
+  if (!s.i) return sign * (deuce ? 1 : -1) * (s.target === '4' ? 3.43 : s.target === '6' ? .61 : 1.77);
+  const lane = drop(s) ? 2.96 : 2.62;
+  return sign * (s.target === '1' ? lane : s.target === '3' ? -lane : 0);
 };
 export type Segment = {
   stroke: Stroke; start: number; duration: number; hit: V; dest: V; contact: V;
@@ -191,7 +252,7 @@ export function sequence(p: Point, near: number) {
     }
     return undefined;
   };
-  let hit = recorded(0) ?? { x: (serving === deuce ? -1 : 1) * .88, y: 2.71, z: (serving ? -1 : 1) * (base - .2) };
+  let hit = recorded(0) ?? { x: (serving === deuce ? -1 : 1) * (deuce ? .72 : 1.04), y: 2.85, z: (serving ? -1 : 1) * (base - .49) };
   let start = 0;
   for (const s of list) {
     const next = list[s.i + 1], sign = s.actor === near ? 1 : -1;
@@ -227,20 +288,22 @@ export function sequence(p: Point, near: number) {
     const z = point ? mirror*point.z : sign * (long ? (!s.i ? 6.98 : base + .85) : predicted);
     if (point) x=point.x*mirror;
     const landing = { x, y: floor, z };
-    const meetZ = sign * (lob(s) ? 7.95 : 3.44);
+    const meetZ = sign * (lob(s) ? 7.23 : 4.7);
     const dest = net ? {
       x:crossing ? crossing.x*mirror : mix(hit,landing,cross(hit,landing)).x,
       y:crossing?.height ?? .66, z: -.05 * sign,
     } : blocked ? opponent ?? { ...mix(hit,landing,clamp((meetZ-hit.z)/(z-hit.z))),y:height(next),z:meetZ } : landing;
     const distance = gap(hit,dest);
-    const kph = !s.i && p.row[5];
-    const pace = !s.i ? kph ? clamp(kph,75,250) / 3.6 * .83 : p.row[3] === 2 ? 31 : 39
-      : lob(s) ? 12.9 : drop(s) ? 13.6 : overhead(s) ? 34 : 'rs'.includes(s.kind) ? 19 : 23.9;
-    const nominal = clamp(distance / pace, .18, 2.36);
+    const pace = airbornePace(p,s);
+    const toNetPlayer = blocked && !lob(s) && !s.net;
+    const nominal = clamp(distance / pace * (toNetPlayer ? 1.12 : 1), .18, 2.54);
     const flight = crossing && crossing.height>3.1 ? Math.max(nominal,Math.sqrt(8*Math.max(0,crossing.height-.65)/9.81)) : nominal;
-    const chase = blocked ? 0 : net ? .47 : !next ? .62 : opponent ?
-      clamp(gap(landing,opponent)/(pace*.62),.08,1.3) :
-      clamp((drop(s) ? 2.5 : Math.max(1.75,base+1.4-Math.abs(z)))/(pace*.62),.15,.53);
+    // A receiving location is an independent constraint. A short return
+    // should bring the server forward, and a drop should draw them to net.
+    const run = net ? -.82 : !next ? clamp(18.15-Math.abs(z),0,pace*.43) :
+      clamp(receivingDepth(p,s,next)-Math.abs(z),half(next) ? .43 : 1.3,10.86);
+    const chase = blocked ? 0 : net ? .47 : !next ? .62 :
+      clamp((opponent ? gap(landing,opponent) : run)/(pace*.62),.08,1.3);
     const delta=timing?.toReply ?? (manual?.toReplyMs ? manual.toReplyMs/1000 : undefined);
     const air = blocked && delta ? delta : !net && timing?.toBounce ? timing.toBounce :
       delta ? delta * flight / (flight+chase) : flight;
@@ -249,15 +312,20 @@ export function sequence(p: Point, near: number) {
     const minLift = (tape(linear.x) + (s.i ? .32 : .13) - linear.y) / Math.max(.05,4*t*(1-t));
     const anchored = crossing && !net && t>0 && t<1;
     const norm=4*t*(1-t);
+    // Long intervals include drag, spin and uncertainty in the bounce
+    // time. A constant horizontal speed for the entire flight can send
+    // every soft slice metres above the tape. Keep unmeasured spin and
+    // delay from turning routine shots into lobs.
+    const ballistic = 9.81*air*air/8;
+    const curve = estimatedLift(s,ballistic,timing?.toBounce!=null);
     const lift = anchored ? (crossing.height-linear.y)/norm : net ? .19 :
-      Math.max(t>.03 && t<.97 ? minLift : 0, lob(s) && !timing?.toBounce ? 4.5 : 9.81*air*air/8);
+      Math.max(t>.03 && t<.97 ? minLift : 0, curve);
     const bend=anchored ? (mirror*crossing.x-linear.x)/norm : 0;
     // Deflections close to the tape and high defensive lobs can make a
     // parabola through three marks overshoot the court. Interpolate each
     // side independently in that case, keeping all three observations.
     const split = anchored && (Math.abs(bend)>1.5 || lift<-.18 || lift>11 || t<.08 || t>.92)
       ? {x:mirror*crossing.x,y:crossing.height,z:0} : null;
-    const run = net ? -.82 : next ? Math.min(15.85-Math.abs(z),chase*pace*.61) : Math.max(0,Math.min(18.15-Math.abs(z),pace*.43));
     const contact = opponent ?? (blocked ? dest : {
       x: net ? dest.x : clamp(dest.x + (dest.x-hit.x) * run / Math.max(4,Math.abs(z-hit.z)), -6.45, 6.45),
       y: net || !next ? floor : height(next), z: dest.z + sign * run,
