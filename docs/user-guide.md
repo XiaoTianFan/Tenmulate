@@ -846,6 +846,14 @@ history list the winner first. Retirements count and walkovers are excluded.
   tap **Browse**. Use **Retry** if loading stalls, or choose another match.
   A slow or unavailable 3D court still allows overhead playback. If the
   court finishes loading, it joins the current point at the same time.
+- Open **Sources & methods** to check this match. The first duration sums
+  one clip per point with a video cue, including any lead-in and tail. The
+  second counts the subset with contact times. Alternate cuts add no time.
+  A chart can cover every point even when only a few have video timing.
+  The sizes beside each recording describe the review copy and, if used,
+  a higher-resolution pass on the ball. Estimates and tracking may overlap.
+  When both give a landing, the shot details show the separation in metres.
+  A warning marks differences over two metres. Replay follows tracking.
 - Use the source link to check what happened. A chart can specify a
   forehand into a corner without reporting the exact bounce. In that case
   the replay estimates the arc and pace. A short return brings the server

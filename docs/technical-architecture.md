@@ -532,6 +532,18 @@ from TV transport. Screen mirroring remains a device/receiver function.
 
 ## Match replay, free camera and video export
 
+The tour evidence panel sums primary cue intervals in integer centiseconds.
+Only frame traces count towards timed clips. A fully timed match must have
+a complete score, all played points timed, and no selection flag. The
+per-match summary comes from the selected rows, with no extra network
+request. Library totals use the optional clipCs, timedCs and completeTimedCs
+counters in the index. A recording may carry reviewSize and opticalSize
+as native pixel pairs. A larger optical pass must use the same edit and
+timebase. It cannot upgrade the primary timing or create tracked shots.
+When landing sources overlap, the JSON retains both measurements and a
+planar distance in metres. Film values use half metres, tracking uses
+decimetres. Never sum overlapping counts to estimate spatial coverage.
+
 The optional tour view under `src/match-replay/library` uses a versioned
 public index and edition-pinned game records. An explicit library selection
 or `?study=1` starts the index alongside the UI. The match list is usable

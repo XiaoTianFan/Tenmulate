@@ -3,7 +3,7 @@ import { adjacent } from './betweenPoints';
 import { frameRate, studyOrigin, type Catalog, type Chart } from './catalog';
 import { targetWing, aceCredit, speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
 import { suggestedCourt } from './flight';
-import { observed, elapsed, fromFilm, annotation } from './measure';
+import { videoCoverage, landingDifference, observed, elapsed, fromFilm, annotation } from './measure';
 
 // A tour record can contain measured events but has no local recording
 // identity or player skeletons. Never promote interpolated paths to observations.
@@ -17,7 +17,9 @@ export function studyFile(c: Catalog, chart: Chart) {
     const trace = r[9], chance = opportunity(p);
     const hits = strokes(p).map(s => ({
       marks:observed(p,s.i), timing:elapsed(p,s.i) ?? null,
-      filmEstimate:fromFilm(p,s.i), annotation:annotation(p,s.i),
+      filmEstimate:fromFilm(p,s.i),
+      ...(landingDifference(r,s.i)!=null?{landingDifferenceM:+landingDifference(r,s.i)!.toFixed(3)}:{}),
+      annotation:annotation(p,s.i),
       index:s.i+1, player:name(s.actor), code:s.raw, kind:s.kind, target:s.target || null,
       targetWing:targetWing(c,m,s.actor,s.target), depth:s.depth || null, approach:s.approach, error:s.miss || null,
       netPosition:s.raw.includes('-') ? true : s.raw.includes('=') ? false : null,
@@ -66,7 +68,7 @@ export function studyFile(c: Catalog, chart: Chart) {
   return {
     schema:'tenmulate-tour/1', replayPath:'/match-replay?study=1&match='+m.key, manualSource:m.annotation??null, edition:c.edition, chartKey:m.key, recordType:m.constructed??'chart', event:m.event, round:m.round, surface:m.surface,
     bestOf:m.bestOf??null, suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], hands:[c.hands?.[m.a]??null,c.hands?.[m.b]??null], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
-    coverage:{selections:!!m.excerpt,scoreComplete:!m.sparse,playable:m.ready,listed:m.points,...(m.awards?{awarded:Object.keys(m.awards).length}:{}),derivedFromCount:m.counted?.length??0},
+    coverage:{video:videoCoverage(chart),selections:!!m.excerpt,scoreComplete:!m.sparse,playable:m.ready,listed:m.points,...(m.awards?{awarded:Object.keys(m.awards).length}:{}),derivedFromCount:m.counted?.length??0},
     points:rows, statistics, charter:m.by, sources:{...c.sources, crossCheck:m.crossCheck??null, chart:recordUrl(m), video:m.video ? {...m.video,url:videoUrl(m)} : null,
       ...(m.otherVideos ? {otherVideos:m.otherVideos.map(video=>({...video,url:videoUrl({...m,video})}))} : {}),
       alternateVideo:m.alternateVideo ? {...m.alternateVideo,url:videoUrl({...m,video:m.alternateVideo})} : null,
