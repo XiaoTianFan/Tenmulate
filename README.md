@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v105
+`replay` · **active** · v106
 
-Session `aea6e12259e3` · Until `2026-12-31 08:05:50` UTC
+Session `aea6e12259e3` · Until `2026-12-31 08:27:21` UTC
 
-Tour library. Published 909 playable meetings. Fixing regional data access with same origin reads and single match indexes. Verifying additional film timing.
+Tour loading fix live. Verified slow connections and switching matches. Reviewing new footage and documenting resolution, timing and spatial coverage.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
