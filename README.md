@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v111
+`replay` · **active** · v112
 
-Session `aea6e12259e3` · Until `2026-12-31 18:04:51` UTC
+Session `aea6e12259e3` · Until `2026-12-31 20:03:53` UTC
 
-PR80 live, 454 timed films and per-point evidence totals published. Reviewing remaining broadcasts, new highlight ledgers and landing checks. No shared app edits.
+PR 80 live. Timed 537 matches, 27,056 points, 162,680 shots. Expanding broadcast and edited-match coverage, auditing resolution and contact evidence in #8.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
