@@ -1,4 +1,5 @@
 import { FirstPersonControls } from '../EditControls';
+import type { StudyDisplay } from './studyDisplay';
 import type { EyeSettings } from '../camera';
 import { readZone } from './zones';
 import { ZoneMap } from './ZoneMap';
@@ -189,13 +190,22 @@ export function History({c,pair,watch,close}:{c:Catalog; pair:Pair; watch:(id:nu
     </section>
   </div>;
 }
-export function CourtPanel({ p,c,view,setView,value,set,close,context,eye,tune }: {
+export function CourtPanel({ p,c,view,setView,value,set,close,context,eye,tune,display,changeDisplay,venueEnabled }: {
+  display:StudyDisplay; venueEnabled:boolean; changeDisplay:(mode:StudyDisplay)=>void;
   eye:EyeSettings;tune:(camera:EyeSettings)=>void;context?:boolean;p:Point;c:Catalog;view:string;setView:(v:string)=>void;
   value: CourtId | null;set:(court:CourtId|null)=>void;close:()=>void }) {
   const suggested = suggestedCourt(p.chart.m);
   return <div className="tour-panel">
     <Title title={say('Court and camera','场馆与镜头')} close={close}/>
     <section>
+      <label className="tour-follow">{say('Rendering','画面模式')}
+        <select value={display} onChange={e=>changeDisplay(e.target.value as StudyDisplay)}>
+          <option value="auto">{say('Auto','自动')}{display==='auto'&&(venueEnabled?say(' · Full venue',' · 完整场馆'):say(' · Light court',' · 轻量球场'))}</option>
+          <option value="arena">{say('Full venue','完整场馆')}</option>
+          <option value="quick">{say('Light court','轻量球场')}</option>
+          <option value="map">{say('Overhead only','仅俯视')}</option>
+        </select>
+      </label>
       <label className="tour-follow">{say('Follow across points','跨分跟随视角')}
         <select value={view} onChange={e=>setView(e.target.value)}>
           {context&&<option value="subject">{say('Player from previous point filter','上一分筛选的球员')}</option>}

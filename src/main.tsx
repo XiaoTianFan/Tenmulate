@@ -16,7 +16,12 @@ if (!rootElement) {
 
 if (routeFromPath(location.pathname) === 'replay') {
   primeYM();
-  if (!location.hash && new URLSearchParams(location.search).get('study')==='1') primeStudy();
+  if (!location.hash && new URLSearchParams(location.search).get('study')==='1') {
+    primeStudy();
+    // This route otherwise waits for the personal replay screen to finish
+    // before the browser discovers the library JS and stylesheet.
+    void import('./match-replay/library/TourLibrary').catch(()=>{});
+  }
 }
 
 createRoot(rootElement).render(

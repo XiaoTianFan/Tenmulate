@@ -844,8 +844,13 @@ history list the winner first. Retirements count and walkovers are excluded.
 
 - You can search the match list while the first replay loads. On a phone,
   tap **Browse**. Use **Retry** if loading stalls, or choose another match.
-  A slow or unavailable 3D court still allows overhead playback. If the
-  court finishes loading, it joins the current point at the same time.
+  You can play, drag the timeline and switch ends as soon as the point
+  opens. **Settings → Rendering** controls the court for this browser.
+  **Auto** shows the ball in perspective immediately. On devices with
+  graphics acceleration the venue joins at the current time. Choose
+  **Light court** to skip venue downloads, **Full venue** to request
+  the stadium explicitly or **Overhead only** to study placement.
+  Both perspective views use the same lens, timing and ball path.
 - Open **Sources & methods** to check this match. The first duration sums
   one clip per point with a video cue, including any lead-in and tail. The
   second counts the subset with contact times. Alternate cuts add no time.

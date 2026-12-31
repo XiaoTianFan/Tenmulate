@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, List, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { autoArena, displayPreference, saveDisplay, type StudyDisplay } from './studyDisplay';
 import { defaultEye } from '../camera';
 import { addZone } from './zones';
 import { AppHeader, type AppRoute } from '../../components/AppHeader';
@@ -50,6 +51,15 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   const [pivot,focus]=useState(0);
   const [panel,open]=useState<Panel>();
   const [eye,tune]=useState(defaultEye);
+  const [display,chooseDisplay]=useState(displayPreference);
+  const [venueEnabled,enableVenue]=useState(false);
+  const displayMode=(v:StudyDisplay)=>{chooseDisplay(v);saveDisplay(v);};
+  useEffect(()=>{
+    if(display!=='auto')return;
+    let active=true;
+    void autoArena().then(ok=>{if(active)enableVenue(ok);});
+    return ()=>{active=false;};
+  },[display]);
   const [court,configure]=useState<CourtId|null>(null);
   const [expanded,expand]=useState(false);
   const [rate,setRate]=useState(1), [guide,showGuide]=useState(true), [plan,setPlan]=useState(false);
@@ -243,7 +253,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         {!directory&&<button onClick={()=>open('filters')}><SlidersHorizontal size={17}/>{say('Filters','筛选')}</button>}
       </div>
       {!directory&&<button onClick={exit}><ChevronLeft size={18}/>{say('Match replay','比赛回放')}</button>}
-    </div>:p?<StudyPlayer c={c} blind={read} saved={pins.hits.get(pointId(p))??[]} save={hit=>save(p,hit)}
+    </div>:p?<StudyPlayer c={c} display={display} venueEnabled={venueEnabled} blind={read} saved={pins.hits.get(pointId(p))??[]} save={hit=>save(p,hit)}
         transport={{eye,rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}}
         previousMatch={atMatch>0 ? play=>adjacentMatch(-1,play) : undefined}
         nextMatch={atMatch>=0 && atMatch+1<indices.length ? play=>adjacentMatch(1,play) : undefined} practice={practice} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} after={q.after} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
@@ -285,7 +295,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           zones={q.zone} zone={key=>{change({...q,zone:addZone(q.zone,key)},'shots');setView('hitter');}}
           route={route=>{change({...q,route},'shots');setView('hitter');}}
           watch={sequence=>{change({...q,sequence},'shots');setView('hitter');}} charts={()=>change({...q,coverage:'charts',match:undefined},pane)} example={(i,h)=>{close();setView('hitter');select(i,h,true,true);}}/>:
-        panel==='court' && p ?<CourtPanel eye={eye} tune={tune} p={p} context={!!q.after} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}
+        panel==='court' && p ?<CourtPanel venueEnabled={venueEnabled} display={display} changeDisplay={displayMode} eye={eye} tune={tune} p={p} context={!!q.after} view={view} setView={setView} c={c} value={court} set={configure} close={close}/>:<Sources c={c} p={p} close={close}/>}
     </Overlay>}
     {toast&&<span role="status" className="tour-toast">{toast}</span>}
   </main>;
