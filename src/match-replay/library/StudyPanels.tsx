@@ -7,7 +7,8 @@ import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react';
 import { ArrowUpRight, EyeOff, ListVideo, Play, Download, X } from 'lucide-react';
 import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection';
 import { t } from '../../i18n/locale';
-import { frameRate, type makeReader, studyOrigin, type Catalog } from './catalog';
+import { clipClock, videoCoverage } from './measure';
+import { frameRate, type Movie, type makeReader, studyOrigin, type Catalog } from './catalog';
 import { aceCredit, speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
@@ -33,8 +34,15 @@ function Title({ title,close }: { title:string;close:()=>void }) {
 const External = ({ href, children }: { href:string;children:ReactNode }) =>
   <a href={href} target="_blank" rel="noopener noreferrer">{children} <ArrowUpRight size={15}/></a>;
 
+function Resolution({ movie }: { movie?: Movie }) {
+  if (!movie?.reviewSize) return null;
+  return <><br/>{say('Review copy','分析副本')} {movie.reviewSize.join('×')}
+    {movie.opticalSize && <> · {say('Ball pass','小球复核')} {movie.opticalSize.join('×')}</>}</>;
+}
+
 export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }) {
   const m = p?.chart.m, cue = p?.row[6], total = c.totals;
+  const counts = p && videoCoverage(p.chart);
   const event = p?.row[8];
   const credited=p && aceCredit(p);
   const video = m && videoUrl(m,cue), movie=m && movieFor(m,cue);
@@ -71,9 +79,18 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
         </p>
         <div className="tour-pairs">
           <span>{say('Playable points','可回放分数')}</span><strong>{m.sparse ? m.ready : m.ready+' / '+m.points}</strong>
-          <span>{say('Source windows','录像定位')}</span><strong>{m.cues}</strong>
+          <span>{say('Video cues','录像定位')}</span><strong>{m.cues}{counts && !!m.cues && ' · '+clipClock(counts.clipSeconds)}</strong>
+          {counts && !!counts.timedPoints && <>
+            <span>{say('Timed points','逐拍对齐的分')}</span><strong>{counts.timedPoints} · {clipClock(counts.timedSeconds)}</strong>
+            <span>{say('Timed shots','已对齐击球')}</span><strong>{fmt(counts.timedHits)} / {fmt(m.shots)}</strong>
+          </>}
+          {counts && (!!counts.timedHits || !!counts.trackedLandings) && <>
+            <span>{say('Film landings','录像估算落点')}</span><strong>{fmt(counts.filmLandings)}</strong>
+            <span>{say('Tracked landings','独立追踪落点')}</span><strong>{fmt(counts.trackedLandings)}</strong>
+            {!!counts.comparable && <><span>{say('Over 2 m apart','两者相差超 2 米')}</span>
+              <strong>{counts.divergent} / {counts.comparable}</strong></>}
+          </>}
           <span>{say('Recorded serves with speed','有测速的发球')}</span><strong>{m.speeds}</strong>
-          {!!m.frames && <><span>{say('Timed points','逐帧计时的分')}</span><strong>{m.frames}</strong></>}
           {!!m.positions && <><span>{say('Points with tracking','有坐标的分')}</span><strong>{m.positions}</strong></>}
           {m.venue && <><span>{say('Recorded court','记录场地')}</span><strong>{m.venue}</strong></>}
         </div>
@@ -116,13 +133,13 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
             <strong>{marks.length} / {marks.filter(h=>h[3]!=null).length} / {marks.filter(h=>h[5]!=null).length}</strong>
           </>}
         </div>}
-        {video && movie && <p><External href={video}>{movie.title}</External><br/>{movie.channel} · {label(sources,movie.sourceType)}
+        {video && movie && <p><External href={video}>{movie.title}</External><br/>{movie.channel} · {label(sources,movie.sourceType)}<Resolution movie={movie}/>
           <br/>{cue ? label(cueNames,cue[2])+' · '+(cue[0]/100).toFixed(1)+'–'+(cue[1]/100).toFixed(1)+' s' : say('No timestamp for this point.','本分暂无录像时间码。')}</p>}
-        {alt && <p><External href={videoUrl(m,alt)!}>{movieFor(m,alt)?.title}</External>
+        {alt && <p><External href={videoUrl(m,alt)!}>{movieFor(m,alt)?.title}</External><Resolution movie={movieFor(m,alt)}/>
           <br/>{label(cueNames,alt[2])} · {(alt[0]/100).toFixed(1)}–{(alt[1]/100).toFixed(1)} s</p>}
         {[m.video,m.frameVideo,m.alternateVideo,...(m.otherVideos??[])].map(ref=>ref && ref!==movie && (!alt || ref!==movieFor(m,alt)) ?
           <p key={ref.id+'-'+(ref.page??0)}><External href={videoUrl({...m,video:ref})!}>{ref.title}</External><br/>
-            {ref.channel} · {label(sources,ref.sourceType)} · {say('No timestamp','暂无定位')}</p> : null)}
+            {ref.channel} · {label(sources,ref.sourceType)} · {say('No timestamp','暂无定位')}<Resolution movie={ref}/></p> : null)}
         <button className="tour-primary" onClick={()=>download(m.key+'.tour.json',JSON.stringify(studyFile(c,p.chart),null,2))}>
           <Download size={16}/>{say('Download match JSON','下载本场 JSON')}</button>
         <p>{say('Contains every charted point, shot codes, video cues and statistics. Reopen in the library using Upload JSON.','含已有逐分记录、击球编码、录像时间码和统计。可从上传 JSON 入口回到本场。')}</p>
@@ -132,11 +149,20 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
         {!!total.selections && <>{say('Selections','选分')} · {quantity(total.selections,'matches')} · {quantity(total.selectedPoints,'points')}<br/></>}
         {say('Matched video sources','匹配录像')} {total.videos} · {say('Points with timestamps','有时间码的分')} {fmt(total.cues)}
         {!!total.timedShots && <><br/>{say('Frame-timed contacts','逐帧计时的击球')} {fmt(total.timedShots)} · {say('Tracked contacts','有坐标的击球')} {fmt(total.contacts)}</>}</p>
+      {total.clipCs!=null && <>
+        <div className="tour-pairs">
+          <span>{say('Video cues','录像定位')}</span><strong>{quantity(total.withCues,'matches')} · {clipClock(total.clipCs/100)}</strong>
+          <span>{say('Timed shots','逐拍对齐')}</span><strong>{quantity(total.timedMatches,'matches')} · {clipClock(total.timedCs/100)}</strong>
+          <span>{say('Fully timed','全场逐拍对齐')}</span><strong>{quantity(total.completeTimed,'matches')} · {clipClock(total.completeTimedCs/100)}</strong>
+        </div>
+        <p>{say('Time sums the primary clips, including brief lead-ins and tails. Timed clips are a subset. Landing counts can overlap. Replay uses tracking first.',
+          '时长按每分主片段相加，含短暂前后留白。后两行是前一行的子集。落点可能重叠，回放优先用追踪坐标。')}</p>
+      </>}
       <p>{say('The player uses recorded contact, crossing and bounce marks or film timing when available. Other paths, rhythm, viewpoints and venues are modelled. Filters for tracked positions exclude estimates.',
         '回放优先使用已记录的触拍、过网及落地坐标，或原片计时。其余轨迹、节奏、镜头和场馆为模拟。追踪坐标筛选不含估算值。')}</p>
       {p?.row[14]&&<p>{say('This point includes manual annotations. Filter them separately from tracking.','本分含人工标注，可与追踪数据分开筛选。')}</p>}
-      {film && <p>{say('Film estimates use court lines and contact frames. The camera uses the hitter’s approximate position. A bounce needs a change in direction and at least five samples. Rounded to 0.5 m, unsuitable for line calls.',
-        '录像估算依据场线和触拍帧。视角参考击球人站位，落点须有轨迹转折及至少五帧支持。按半米取整，不能用来判线。')}</p>}
+      {(film || counts?.timedPoints) ? <p>{say('Film estimates use court lines and contact frames. The camera uses the hitter’s approximate position. A bounce needs a change in direction and at least five samples. Rounded to 0.5 m, unsuitable for line calls.',
+        '录像估算依据场线和触拍帧。视角参考击球人站位，落点须有轨迹转折及至少五帧支持。按半米取整，不能用来判线。')}</p> : null}
       {marks && <p>{say('Positions rounded to 10 cm, heights to 5 cm. Clearance compares the ball centre with a model of the tape. Left and right face upcourt from the hitter.',
         '平面坐标取整至 10 厘米，高度至 5 厘米。净高为球心相对估算网带的高度，左右按击球者面朝对场区分。')}</p>}
       <p>{say('Video links may cover only part of a match. Score or clock matches are approximate. Gaps are excluded from playback. A short point includes its live serve and counts a terminal miss.',

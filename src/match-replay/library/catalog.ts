@@ -31,7 +31,9 @@ export type Row = [0 | 1, 0 | 1, string, 0 | 1 | 2, string, number?, (Cue | null
   ('ad'|'deuce'|null)?];
 export type Game = [number, number, number, 0 | 1, 0 | 1 | 2, Row[]];
 type Rate = [number,number];
-export type Movie = { provider?: 'archive' | 'bilibili'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
+type FrameSize = [number,number];
+/** Native dimensions of the review copy and, when used, a time-checked optical pass. */
+export type Movie = { reviewSize?: FrameSize; opticalSize?: FrameSize; provider?: 'archive' | 'bilibili'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
 export type Match = {
   key: string; a: number; b: number; winner: 0 | 1; event: string; round: string; surface: string; result: string;
   by: string; part: number; points: number; ready: number; games: number; shots: number; speeds: number; cues: number;
@@ -75,7 +77,10 @@ const videoKey = /^[-_A-Za-z0-9]{11}$/;
 const archiveKey = /^[A-Za-z0-9][A-Za-z0-9._-]{2,192}$/;
 const validRate = (fps:Rate) => Array.isArray(fps) && fps.length===2 &&
   count(fps[0],120000) && count(fps[1],10000) && fps[1]>0 && fps[0]/fps[1]>=8 && fps[0]/fps[1]<=120;
+const validSize = (s:FrameSize) => Array.isArray(s) && s.length===2 && s.every(n=>count(n,16384) && n>0);
 export function validVideo(v:Movie) {
+  if (v.reviewSize!==undefined && !validSize(v.reviewSize)) return false;
+  if (v.opticalSize!==undefined && (!v.reviewSize || !validSize(v.opticalSize) || v.opticalSize[1]<=v.reviewSize[1])) return false;
   if (v.fps!==undefined && !validRate(v.fps)) return false;
   if (v.page!==undefined && (v.provider!=='bilibili' || !count(v.page,9999) || !v.page)) return false;
   return typeof v.id==='string' && (v.provider==='bilibili'
@@ -86,6 +91,11 @@ export function validVideo(v:Movie) {
 }
 
 export function validateIndex(c: Catalog) {
+  const t=c.totals;
+  if (t?.clipCs!==undefined) {
+    check(count(t.clipCs,Number.MAX_SAFE_INTEGER) && count(t.timedCs,t.clipCs) &&
+      count(t.completeTimedCs,t.timedCs) && count(t.completeTimed,t.timedMatches) && count(t.detailVideos,t.videos));
+  }
   check(c?.schema === 'court-study/1' && /^[a-f0-9]{10}$/.test(c.edition) && count(c.parts, 512));
   check(Array.isArray(c.players) && c.players.length >= 2 && c.players.every(p => typeof p === 'string' && p.length < 96));
   if (c.hands!==undefined) check(Array.isArray(c.hands) && c.hands.length===c.players.length &&

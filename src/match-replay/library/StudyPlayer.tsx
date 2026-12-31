@@ -12,7 +12,7 @@ import type { Catalog } from './catalog';
 import { evidence, netPlayer, gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
 import { afterPoints, corners, courts, cueNames, finishLabel, wonLabel, resultLabel, label, stageName, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
-import { annotation, observed, elapsed, depthOf, filmLane, fromFilm } from './measure';
+import { landingDifference, annotation, observed, elapsed, depthOf, filmLane, fromFilm } from './measure';
 import { depthBands, orientations, serviceKinds, serves, kinds } from './labels';
 import { decisionAt, type practiceScore } from './choices';
 import { queueStep, type Found } from './search';
@@ -52,6 +52,7 @@ function ShotFacts({p,i}:{p:Point;i:number}) {
     const side=stance && Math.abs(x)>8.23?say('Wide ','边线外·')+lane:lane;
     return side+(z==null?'':' ≈'+Math.abs(z/2).toFixed(1)+' m');
   };
+  const gap=landingDifference(p.row,i);
   const cm=(v:number)=>Math.round(v*100)+' cm';
   const ms=(v:number)=>Math.round(v*1000)+' ms';
   return <div className="tour-facts">
@@ -62,6 +63,7 @@ function ShotFacts({p,i}:{p:Point;i:number}) {
     {prior?.[2]!=null && <span>{say('Est. in','来球估算')}<b>{zone(prior[2],prior[3])}</b></span>}
     {current?.[0]!=null && <span>{say('Est. stance','站位估算')}<b>{zone(current[0],current[1],true)}</b></span>}
     {current?.[2]!=null && <span>{say('Est. out','回球估算')}<b>{zone(current[2],current[3])}</b></span>}
+    {gap!=null && <span>{say('Film vs track','估算与追踪偏差')}<b>{gap>2?'⚠ ':''}{gap.toFixed(2)} m</b></span>}
     {manual?.bounce && <span>{say('Est. depth','标注深度')}<b>≈{Math.abs(manual.bounce.z).toFixed(2)} m</b></span>}
     {manual?.toReplyMs!=null&&<span>{say('Reply','标注回击时间')}<b>≈{manual.toReplyMs} ms</b></span>}
     {manual?.stance&&<span>{say('Hitter · net','击球人距网')}<b>≈{Math.abs(manual.stance.z).toFixed(1)} m</b></span>}

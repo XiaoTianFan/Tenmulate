@@ -1,4 +1,4 @@
-import { frameRate, type Marks } from './catalog';
+import { frameRate, type Marks, type Chart, type Row } from './catalog';
 import type { Point } from './chart';
 import { COURT } from '../../domain/court';
 
@@ -16,6 +16,49 @@ export function observed(p:Point,i:number) {
     landing:m[5]!=null&&m[6]!=null ? {x:m[5]/10,z:m[6]/10} : null,
   };
 }
+/** Sum one primary window per point, in integer centiseconds, before rounding.
+ * Windows include the editor's handles. A second source is not a second point. */
+export function videoCoverage(chart: Chart) {
+  let clipCs=0, timedCs=0, timedHits=0, timedPoints=0, filmLandings=0, trackedLandings=0;
+  let comparable=0, divergent=0;
+  for (const game of chart.games) for (const row of game[5]) {
+    const cue=row[6], time=row[9];
+    if (cue) {
+      clipCs+=cue[1]-cue[0];
+      if (cue[2]==='frames' && time) {
+        timedCs+=cue[1]-cue[0];
+        timedHits+=time[2].length;
+        timedPoints++;
+      }
+    }
+    for (const mark of row[10]??[]) if (mark[5]!=null) trackedLandings++;
+    row[13]?.forEach((f,i)=>{
+      if (f?.[2]==null) return;
+      filmLandings++;
+      const gap=landingDifference(row,i);
+      if (gap!=null) {
+        comparable++;
+        if (gap>2) divergent++;
+      }
+    });
+  }
+  return { clipSeconds:clipCs/100, timedSeconds:timedCs/100, timedHits, timedPoints, filmLandings,
+    trackedLandings, comparable, divergent };
+}
+
+/** Film X/Z is in half metres, independent tracking in decimetres.
+ * Preserve both observations even when they disagree. */
+export function landingDifference(row:Row,i:number) {
+  const f=row[13]?.[i], h=row[10]?.[i];
+  if (f?.[2]==null || f[3]==null || h?.[5]==null || h[6]==null) return;
+  return Math.hypot(f[2]*5-h[5], f[3]*5-h[6])/10;
+}
+
+export function clipClock(seconds:number) {
+  const s=Math.round(seconds);
+  return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+
 export function fromFilm(p:Point,i:number) {
   const row=p.row[13]?.[i];
   if (!row) return null;

@@ -4,7 +4,8 @@ import { routeKey } from '../src/match-replay/library/routes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { primeStudy, studyOrigin } from '../src/match-replay/library/studyFetch';
 import { loadCatalog, makeReader } from '../src/match-replay/library/catalog';
-import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
+import { clipClock, landingDifference, videoCoverage } from '../src/match-replay/library/measure';
+import { validVideo, validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
 import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
 import { finishLabel, resultLabel, corners } from '../src/match-replay/library/labels';
@@ -177,6 +178,40 @@ it('keeps links to earlier footage when points are restored inside a game',()=>{
   expect(studyFile(c,match).points.map(row=>row.shareId)).toEqual(keys);
   expect(rows.map(pointId)).toEqual(rows.map(p=>sample.key+'.'+p.n));
   for (const inserted of [[0],[3,2],[2,2],[7]]) expect(()=>validateIndex({...c,matches:[{...m,inserted}]})).toThrow();
+});
+it('sums one primary window per point, keeping position and timing evidence separate',()=>{
+  const x=structuredClone(chart), r=x.games[0][5][0];
+  r[6]=[10,222,'frames'];
+  r[9]=[2,55,[15],[40],0];
+  r[12]=[0,298,'score'];
+  r[13]=[[null,null,-1,8,9]];
+  r[10]=[[-1,-120,32,null,null,-5,60]];
+  x.m.videoFps=[25,1];
+  x.m.video={...x.m.video!,reviewSize:[256,144],opticalSize:[640,360]};
+  expect(landingDifference(r,0)).toBe(2);
+  expect(landingDifference(r,1)).toBeUndefined();
+  expect(videoCoverage(x)).toEqual({clipSeconds:6.4,timedSeconds:2.12,timedHits:1,timedPoints:1,
+    filmLandings:1,trackedLandings:1,comparable:1,divergent:0});
+  r[10][0][6]=61;
+  const file=studyFile(catalog,x);
+  expect(file.coverage.video.divergent).toBe(1);
+  expect(file.points[0].hits[0].landingDifferenceM).toBe(2.1);
+  expect(file.sources.video?.opticalSize).toEqual([640,360]);
+  expect(clipClock(3599.92)).toBe('01:00:00');
+  expect(clipClock(300507.23)).toBe('83:28:27');
+});
+it('accepts legacy data and checks input dimensions and nested coverage totals',()=>{
+  const v=sample.video!;
+  expect(validVideo(v)).toBe(true);
+  expect(validVideo({...v,reviewSize:[640,360],opticalSize:[854,480]})).toBe(true);
+  expect(validVideo({...v,opticalSize:[854,480]})).toBe(false);
+  for(const size of [[640,-1],[1.5,10],[12,20000],[0,0]] as [number,number][])
+    expect(validVideo({...v,reviewSize:size})).toBe(false);
+  expect(validVideo({...v,reviewSize:[640,360],opticalSize:[256,144]})).toBe(false);
+  const t={...catalog.totals,clipCs:650,timedCs:0,completeTimedCs:0,completeTimed:0,
+    timedMatches:0,videos:1,detailVideos:0};
+  expect(()=>validateIndex({...catalog,totals:t})).not.toThrow();
+  expect(()=>validateIndex({...catalog,totals:{...t,timedCs:651}})).toThrow();
 });
 it('keeps dense video evidence for a filmed bounce, separate from tracked shots',()=>{
   const m:Match={...sample,videoFps:[25,1],frames:1,filmBounces:1,cues:1,speeds:0,points:1,games:1,shots:2,ready:1};
