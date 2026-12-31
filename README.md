@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v107
+`replay` · **active** · v108
 
-Session `aea6e12259e3` · Until `2026-12-31 10:23:07` UTC
+Session `aea6e12259e3` · Until `2026-12-31 12:18:36` UTC
 
-Same-origin loading and footage evidence live. 700 matches with film windows, 286 with shot timing. Independently reviewing low-resolution footage and validating tracking.
+Published quicker loading and evidence durations. Aligning more broadcasts and tracing the shot-by-shot evidence shown in replay, including score gaps and partial clips.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
