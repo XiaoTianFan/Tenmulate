@@ -65,6 +65,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
         {speed && <p>{speed==='broadcast'?say('Broadcast radar','转播测速牌'):
           speed==='tracking'?say('Tracking data','追踪数据'):say('Tournament log','赛事记录')}
           {mph && <> · {mph} mph</>} · {p.row[5]} km/h</p>}
+        {!!m.unordered && <p>{say('Points with game totals only','仅知局内得分总数的分')} · {m.unordered}</p>}
         {m.awards && <p>{say('Awarded without play','判罚或让局，无击球')} · {Object.keys(m.awards).map(n=>'#'+n).join(' · ')}</p>}
         {!!m.counted && <p>{say('Modelled from tournament counts','按赛事拍数模拟')} · {m.counted.length} / {m.ready}</p>}
         {evidence(p)==='counted' && <p>{say('The log gives the number of successful shots. A miss adds one final attempt. Unknown strokes have no inferred type or measured path.',

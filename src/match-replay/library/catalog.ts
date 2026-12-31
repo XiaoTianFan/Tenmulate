@@ -23,7 +23,7 @@ export type EventPoint = [
   'W'|'BW'|'B'|'BC'|'C'|null, 'CTL'|'NCTL'|null, 'D'|'ND'|null,
   number|null, number|null, number|null, number|null,
 ];
-export type Row = [0 | 1, 0 | 1, string, 0 | 1 | 2, string, number?, (Cue | null)?, (string | null)?,
+export type Row = [0 | 1, 0 | 1 | null, string, 0 | 1 | 2, string, number?, (Cue | null)?, (string | null)?,
   (EventPoint|null)?, (FrameTrace|null)?, (Marks[]|null)?, (Service|null)?, (Cue|null)?, ((FilmEstimate|null)[]|null)?, ((Annotation|null)[]|null)?,
   // Tournament net credit. 0 = neither credited, 1 = A, 2 = B. Missing = no report.
   (0|1|2|null)?,
@@ -41,6 +41,8 @@ export type Match = {
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
   /** Points restored between previously published entries. Keep the old share targets. */
   inserted?: number[];
+  /** Game-opening scores with known totals but unknown order. No replay for these points. */
+  unordered?: number;
   /** 1-based points whose sequence was derived from the tournament rally count. */
   counted?: number[];
   /** A failed challenge ended play on the final, in-bounds shot. */
@@ -126,6 +128,8 @@ export function validateIndex(c: Catalog) {
       check(entries.length>0 && entries.length<=m.points-m.ready);
       for(const [n,kind] of entries) check(/^[1-9]\d*$/.test(n) && +n<=m.points && (kind==='point'||kind==='game'));
     }
+    if (m.unordered !== undefined) check(!m.sparse && !m.excerpt && !m.slam &&
+      count(m.unordered,m.points-m.ready) && m.unordered>0);
     if (m.inserted !== undefined) check(Array.isArray(m.inserted) &&
       m.inserted.length>0 && m.inserted.length<m.points &&
       m.inserted.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.inserted![i-1])));
@@ -201,6 +205,29 @@ export function frameRate(m:Match, cue?:Cue|null) {
   return film?.fps ?? m.videoFps;
 }
 
+// Before deuce, the first reliable score can establish both players’ totals
+// without establishing which player won an individual opening point.
+export function unorderedPrefix(game: Game) {
+  const rows=game[5];
+  const start=rows.findIndex(r=>r[1]===null);
+  if (start===-1) return;
+  const end=rows.findIndex((r,i)=>i>start && r[1]!==null);
+  check(end>start+1 && end<6);
+  const [a,b,extra]=rows[end][2].split('-').map(s=>['0','15','30','40'].indexOf(s));
+  check(a>0 && b>0 && a+b===end && extra===undefined);
+  const server=rows[end][0];
+  // Subtract any opening points recovered from a second recording.
+  let held=0;
+  for (let i=0;i<start;i++) {
+    const row=rows[i], score=['0','15','30','40'];
+    check(row[0]===server && row[2]===score[held]+'-'+score[i-held]);
+    if (row[1]===server) held++;
+  }
+  const won=a-held, lost=b-(start-held);
+  check(won>0 && lost>0);
+  return {start,count:end-start,server,won:server?[lost,won]:[won,lost]};
+}
+
 export function validateGames(m: Match, games: Game[]) {
   check(games?.length === m.games);
   // A highlights producer may lead with match point. Keep score order for
@@ -214,11 +241,25 @@ export function validateGames(m: Match, games: Game[]) {
   }
   let netRecords=0, stances=0, filmBounces=0, manual=0, intervals=0, shots=0, speeds=0;
   const counted = new Set(m.counted);
-  let total = 0, ready = 0, cues = 0, timed = 0, located = 0;
+  let total = 0, ready = 0, cues = 0, timed = 0, located = 0, unordered = 0;
   for (const g of games) {
     check(g.length === 6 && count(g[0], 9) && count(g[1], 200) && count(g[2], 200) && count(g[3], 1) && count(g[4], 2));
+    const prefix=unorderedPrefix(g);
+    if (prefix) {
+      check(!!m.unordered && g[0]>0 && !g[3] && !m.sparse && !m.excerpt && !m.slam);
+      unordered+=prefix.count;
+    }
+    let within=0;
     for (const r of g[5]) {
-      check(count(r[0], 1) && count(r[1], 1) && count(r[3], 2));
+      within++;
+      check(count(r[0], 1) && count(r[3], 2));
+      if (r[1]===null) {
+        check(!!prefix && within>prefix.start && within<=prefix.start+prefix.count && r[0]===prefix.server);
+        check(r[2]==='unknown' && !r[3] && r[4]==='' && r.length===5 && !m.awards?.[total+1]);
+        total++;
+        continue;
+      }
+      check(count(r[1],1));
       if (r[2]==='unknown') {
         // Require a source, an observed rally and an identified regular game.
         check(m.sparse && m.excerpt && g[0]>0 && !g[3] && r[6] && r[4] && r[6][2]!=='score');
@@ -366,7 +407,7 @@ export function validateGames(m: Match, games: Game[]) {
     if(movie.sourceType==='highlights')spans.sort((a,b)=>a[0]-b[0]);
     for(let i=1;i<spans.length;i++)check(spans[i][0]>=spans[i-1][1]);
   }
-  check(total === m.points && ready === m.ready && cues === m.cues);
+  check(total === m.points && ready === m.ready && cues === m.cues && unordered===(m.unordered??0));
   return games;
 }
 

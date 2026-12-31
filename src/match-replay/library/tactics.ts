@@ -92,12 +92,12 @@ export function pointList(c:Catalog, rows:Found[], url:string) {
     const chance=opportunity(p), sets=setsAt(p.chart,p.game);
     const link=url+'?study=1&match='+m.key+'&pane=points&point='+pointId(p)+(hits?'&hit='+(hits[0]+1):'');
     lines.push([c.edition,m.key,p.game[0],gameNumber(p.game),p.n,p.pressure==='unknown'?'':p.row[2].replace('-', ' – '),
-      c.players[p.server],c.players[p.winner],p.end,p.length,hits?.map(i=>i+1).join(' ')??'all',p.row[4],
+      c.players[p.server],p.winner===null?'':c.players[p.winner],p.end,p.length,hits?.map(i=>i+1).join(' ')??'all',p.row[4],
       cue?videoUrl(m,cue):'',cue?cue[0]/100:'',cue?cue[1]/100:'',cue?.[2],link,m.by,
       'Tennis Abstract / Match Charting Project & sources at https://tenmulate-study-data.vercel.app/',c.sources.license,
       sets[s]+' – '+sets[r],p.game[1+s]+' – '+p.game[1+r],
       chance?c.players[chance.player]:'',chance?.match?c.players[chance.player]:'',
-      prev?.n,prev&&c.players[prev.winner],prev?.end,prev?.length,
+      prev?.n,prev?.winner!=null?c.players[prev.winner]:undefined,prev?.end,prev?.length,
       context&&c.players[context.subject],context?.run,prev?url+'?study=1&match='+m.key+'&pane=points&point='+pointId(prev):'',
       evidence(p),p.row[4].match(/q/g)?.length??0,
       p.row[15]==null?'':1,p.row[15]?c.players[netPlayer(p)!]:'',p.row[5]||'',speedSource(p)??'',aceCredit(p)==null?'':Number(aceCredit(p))].map(cell).join(','));

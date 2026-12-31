@@ -14,7 +14,7 @@ export function finish(s: string, length = shotCount(s)) {
 export type Finish = ReturnType<typeof finish> | 'challenge' | 'unresolved';
 export type Point = {
   chart: Chart; game: Game; row: Row; n: number; within: number; length: number; end: Finish;
-  server: number; winner: number; side: 'ad' | 'deuce' | 'unknown';
+  server: number; winner: number|null; side: 'ad' | 'deuce' | 'unknown';
   pressure: 'break' | 'hold' | 'even' | 'normal' | 'breaker' | 'decider' | 'unknown';
 };
 /** A frame-timed replay may use an independently reported serve speed. */
@@ -61,7 +61,7 @@ export function* points(chart: Chart): Generator<Point> {
         chart.m.challenges?.includes(n) ? 'challenge' : finish(row[4], length), within, pressure,
         side: pressure==='unknown' ? row[16] ?? 'unknown'
           : pressure === 'decider' ? chart.m.decidingSides?.[n] ?? 'unknown' : ad ? 'ad' : 'deuce',
-        server: player(chart.m, row[0]), winner: player(chart.m, row[1]) };
+        server: player(chart.m, row[0]), winner: row[1]===null?null:player(chart.m, row[1]) };
       within++;
     }
   }

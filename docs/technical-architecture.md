@@ -593,6 +593,21 @@ ball keys to i−1, and stance or contact keys to i. A speed constraint is
 offered only for the return. A query that uses the setup or compares
 directions starts its shot playlist two contacts before the matching shot.
 
+A rally can contain several sources. The player and match export use
+`shotBasis` at the current stroke index. Landing evidence uses the same
+priority as the renderer. Tracking takes precedence over film and manual
+marks. A recorded stance, contact or bounce time does not supply a landing
+coordinate. Prediction mode hides the badge detail until reveal.
+
+Some games have a known early score and no record of the order of those
+opening points. One consecutive group of unplayable entries in a regular
+game can carry a null winner. The next pre-deuce score must account for
+the exact number of missing points after subtracting known results.
+The index `firstInGame` starts at one. `unorderedOpenings` gives
+the win totals in player order. Those totals enter aggregate serving,
+returning and match statistics once. These gaps break runs and have no
+shot, score, winner, or pressure label for an individual point.
+
 The tour renderer resolves recorded contacts, bounces, net crossings and
 intervals before using estimates. In unmarked portions it uses chart lanes,
 return depth, serve speed or attempt, surface and stroke class. The receiving

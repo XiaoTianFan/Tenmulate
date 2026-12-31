@@ -267,7 +267,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         if (!context) continue;
       }
       const { game, length, row, server, winner } = p;
-      if (!length || length < from || length > to || !any(q.set,game[0]) || !any(q.game,gameNumber(game))) continue;
+      if (winner===null || !length || length < from || length > to || !any(q.set,game[0]) || !any(q.game,gameNumber(game))) continue;
       if ((sv.length && !sv.includes(server)) || (wp.length && !wp.includes(winner))) continue;
       const gameWinner = game[4] ? player(chart.m, game[4] - 1) : -1;
       if (wg.length && !wg.includes(gameWinner)) continue;
