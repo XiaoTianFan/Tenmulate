@@ -4,7 +4,7 @@ import { routeKey } from '../src/match-replay/library/routes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { primeStudy, studyOrigin } from '../src/match-replay/library/studyFetch';
 import { loadCatalog, makeReader } from '../src/match-replay/library/catalog';
-import { clipClock, landingDifference, videoCoverage } from '../src/match-replay/library/measure';
+import { clipClock, shotBasis, landingDifference, videoCoverage } from '../src/match-replay/library/measure';
 import { validVideo, validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
 import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
@@ -40,6 +40,53 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+it('separates video timing, stance and bounce evidence within one rally',()=>{
+  const x=structuredClone(chart), r=x.games[0][5][1];
+  x.m.videoFps=[25,1];
+  r[9]=[60,148,[70,92,119],[82,null,null],0];
+  r[13]=[[1,21,7,-10,9],[2,19,null,null,0],null];
+  const p=Array.from(points(x))[1];
+  expect([0,1,2].map(i=>shotBasis(p,i))).toEqual(['filmLanding','timed','timed']);
+  r[10]=[[1,-2,3,null,null,4,5],[1,-4,2,null,null,null,null],[1,5,3,4,5,null,null]];
+  expect(studyFile(catalog,x).points[1].hits.map(h=>h.basis))
+    .toEqual(['trackedLanding','trackedContact','trackedContact']);
+  expect(shotBasis(rows[0],0)).toBe('modelled');
+});
+
+it('counts server-first game totals once without inventing an opening point order',()=>{
+  const m:Match={...sample,games:1,points:5,ready:2,shots:4,speeds:0,cues:0,unordered:3};
+  const g:Game=[1,0,0,0,1,[
+    [1,null,'unknown',0,''],[1,null,'unknown',0,''],[1,null,'unknown',0,''],
+    [1,0,'15-30',1,'6b*'],[1,0,'15-40',2,'5f*'],
+  ]];
+  const x={m,i:0,games:validateGames(m,[g])};
+  const f=studyFile(catalog,x);
+  expect(f.unorderedOpenings).toEqual([{game:1,set:1,firstInGame:1,count:3,server:'C D',won:[2,1]}]);
+  expect(f.coverage.scoreComplete).toBe(false);
+  expect(f.points[0]).toMatchObject({winner:null,scoreBefore:[null,null],serveSide:null,sequence:null});
+  expect(f.points[3].previousPoint).toBeNull();
+  expect(f.points[4].previousPoint).toBe(4);
+  expect(f.statistics[0].returning).toEqual({won:4,total:5});
+  expect(f.statistics[1].onServe).toEqual({won:1,total:5});
+  expect(search(catalog,[x],{}).map(({p})=>p.n)).toEqual([4,5]);
+  expect(()=>validateGames({...m,unordered:2},[g])).toThrow();
+  const recovered=structuredClone(g);
+  recovered[5][0]=[1,0,'0-0',1,'6b*'];
+  const updated={...m,unordered:2,ready:3,shots:6};
+  const restored=studyFile(catalog,{m:updated,i:0,games:validateGames(updated,[recovered])});
+  expect(restored.unorderedOpenings).toEqual([{game:1,set:1,firstInGame:2,count:2,server:'C D',won:[1,1]}]);
+  expect(restored.statistics[0].returning).toEqual({won:4,total:5});
+  expect(restored.points[0].winner).toEqual(restored.points[3].winner);
+  recovered[5][0]=[1,1,'0-0',1,'6*'];
+  expect(()=>validateGames({...updated,shots:5},[recovered])).toThrow();
+  for (const index of [0,3,4]) {
+    const copy=structuredClone(g);
+    if(index===0)copy[5][0][4]='6*';
+    if(index===3)copy[5][3][2]='30-30';
+    if(index===4)copy[5][4][1]=null;
+    expect(()=>validateGames(m,[copy])).toThrow();
+  }
+});
 describe('indexed tour delivery',()=>{
   const signal=()=>new AbortController().signal;
   const respond=(matches:Record<number,Game[]>,edition=catalog.edition)=>

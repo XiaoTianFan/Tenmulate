@@ -943,8 +943,15 @@ history list the winner first. Retirements count and walkovers are excluded.
   terminal attempt on an error. Intermediate strokes remain unknown.
   An explicit final forehand or backhand can still match a winner search.
   Use **Exclude count-based replays** to leave those points out.
-  The source badge, point-list CSV and match JSON identify the basis of
-  each replay. A recording link alone supplies no shot timing.
+  The source badge follows each shot. **Timed · modelled** means the video
+  supplies a contact time and the player models the flight. **Tracked
+  contact** refers to the contact alone. A **Tracked bounce**, **Film
+  estimate** or **Marked bounce** refers to that shot’s landing. Open
+  the badge for coverage and source frames. Match JSON includes the basis
+  on each hit. A recording link alone supplies no shot timing.
+- **Order unknown** means the first reliable score of a game establishes
+  how many points each player won. These points count in the totals. They
+  stay out of the replay and any search that depends on point order.
 - In **First four shots → Ace cross-check**, compare tournament log aces,
   aces reported by both sources, or points with different calls. **Finish**
   and the replay use the stroke chart. An event ace can have a charted

@@ -11,10 +11,10 @@ import { OrbitControls } from '../OrbitControls';
 import type { ReplayRenderer } from '../guide';
 import type { ReplayFrame } from '../timeline';
 import type { Catalog } from './catalog';
-import { evidence, netPlayer, gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
+import { netPlayer, gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
 import { afterPoints, corners, courts, cueNames, finishLabel, wonLabel, resultLabel, label, stageName, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
-import { landingDifference, annotation, observed, elapsed, depthOf, filmLane, fromFilm } from './measure';
+import { shotBasis, landingDifference, annotation, observed, elapsed, depthOf, filmLane, fromFilm } from './measure';
 import { depthBands, orientations, serviceKinds, serves, kinds } from './labels';
 import { decisionAt, type practiceScore } from './choices';
 import { queueStep, type Found } from './search';
@@ -43,6 +43,19 @@ function ShotIcon({ stroke }: { stroke:Stroke }) {
     {stroke.i===0 ? <><circle cx="16" cy="16" r="11"/><path d="M6 12Q14 12 14 5M18 27Q18 20 26 20"/></>
       : <g transform="rotate(42 16 16)"><ellipse cx="16" cy="10" rx="7.1" ry="8.6"/><path d="M12 17L16 23L20 17M16 22V31" strokeWidth="2.4"/></g>}
   </svg>;
+}
+
+function basisLabel(p:Point,i:number) {
+  switch (shotBasis(p,i)) {
+    case 'trackedLanding': return say('Tracked bounce','追踪落点');
+    case 'filmLanding': return say('Film estimate','录像估算落点');
+    case 'manualLanding': return say('Marked bounce','人工标注落点');
+    case 'trackedContact': return say('Tracked contact','追踪触球');
+    case 'manualContact': return say('Marked contact','人工标注触球');
+    case 'timed': return say('Timed · modelled','按录像计时 · 模拟球路');
+    case 'counted': return say('Count-based model','按拍数模拟');
+    case 'modelled': return say('Modelled flight','模拟球路');
+  }
 }
 
 function ShotFacts({p,i}:{p:Point;i:number}) {
@@ -301,7 +314,10 @@ export function StudyPlayer({ display,venueEnabled,c,practice,transport,previous
         <span>{before?say('Back to','返回')+' #'+selected.p.n:say('Play','连看')+' #'+context.previous.n+' → #'+selected.p.n}</span>
         <b>{shortName(c.players[context.subject])} · {label(afterPoints,after)}</b>
       </button>}
-      <button className="tour-badge" onClick={action(sources)}><Route size={18}/>{!hidden&&seq.segments[active]?.modelledMiss?say('Modelled miss','失误落点模拟'):p.row[14]?say('Manual record','人工标注'):p.row[10]?say('Tracked marks','含追踪坐标'):p.row[13]?say('Film estimates','录像估算'):p.row[9]?say('Frame timing','按录像计时'):evidence(p)==='counted'?say('Count-based model','按拍数模拟'):say('Modelled flight','模拟球路')}</button>
+      <button className="tour-badge" onClick={action(sources)} title={say('Sources for this shot','本拍依据')}>
+        <Route size={18}/>{hidden?say('Sources','来源'):seq.segments[active]?.modelledMiss
+          ?say('Modelled miss','失误落点模拟'):basisLabel(p,active)}
+      </button>
       {plan&&!flat&&!hidden&&<Overhead seq={seq} active={active} p={p}/>}
       {guide && !hidden && !flat && <ShotFacts p={p} i={active}/>}
       {waiting && <div className="tour-predict">

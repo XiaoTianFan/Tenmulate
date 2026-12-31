@@ -86,6 +86,19 @@ export function elapsed(p:Point,i:number) {
   return { frame, bounce, offset:(frame-trace[2][0])*sec,
     toBounce:bounce!=null?(bounce-frame)*sec:undefined, toReply:reply!=null?(reply-frame)*sec:undefined };
 }
+// Report the active shot alone. Contact time and stance don't establish a bounce.
+// Use the same precedence as the trajectory solver when two records overlap.
+export function shotBasis(p:Point,i:number) {
+  const track=observed(p,i), manual=annotation(p,i);
+  if(track?.landing) return 'trackedLanding';
+  if(fromFilm(p,i)?.bounce) return 'filmLanding';
+  if(manual?.bounce) return 'manualLanding';
+  if(track) return 'trackedContact';
+  if(manual?.contact) return 'manualContact';
+  if(p.row[9]?.[2][i]!=null) return 'timed';
+  if(p.chart.m.counted?.includes(p.n)) return 'counted';
+  return 'modelled';
+}
 export const laneOf = (x:number) => x > 1.37?'1':x < -1.37?'3':'2';
 /** A film lane is relative to the player making the decision, including
  * when the observation belongs to the previous (incoming) ball. */

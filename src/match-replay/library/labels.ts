@@ -141,7 +141,7 @@ export function endLabel(p: Point) {
   const type = label(kinds,s.kind);
   return say(type + ' winner', type + '制胜分');
 }
-export const wonLabel = (c: Catalog,p: Point) => shortName(c.players[p.winner])+say(' wins',' 得分');
+export const wonLabel = (c: Catalog,p: Point) => p.winner===null?say('Order unknown','顺序未知'):shortName(c.players[p.winner])+say(' wins',' 得分');
 export function finishLabel(c:Catalog,p: Point) {
   const m=p.chart.m;
   const other=shortName(c.players[p.winner===m.a?m.b:m.a]);
