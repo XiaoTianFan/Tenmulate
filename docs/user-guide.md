@@ -1116,6 +1116,8 @@ history list the winner first. Retirements count and walkovers are excluded.
   **Every played point timed** additionally requires a contact clock for
   every playable exchange in the match. The two checks apply before point
   or shot filters. Neither requires every stroke or bounce to be identified.
+  Incoming and reply times measure contact to contact, including time after
+  a bounce. The filters accept up to 8,000 ms for high defensive lobs.
   Use **Shot record** for the evidence behind a particular point. Rates describe
   the filtered list only. Some charts have gaps. Score-only records never
   enter playback. Point numbers in sparse selections refer to that selection.

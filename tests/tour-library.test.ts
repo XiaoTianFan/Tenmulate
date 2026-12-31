@@ -260,6 +260,19 @@ it('accepts legacy data and checks input dimensions and nested coverage totals',
   expect(()=>validateIndex({...catalog,totals:t})).not.toThrow();
   expect(()=>validateIndex({...catalog,totals:{...t,timedCs:651}})).toThrow();
 });
+it('keeps the clock of a high lob and filters the full interval to the overhead',()=>{
+  const m:Match={...sample,videoFps:[25,1],frames:1,cues:1,speeds:0,points:1,games:1,shots:3,ready:1};
+  const g:Game=[1,0,0,0,0,[[0,0,'0-0',1,'6lo*',0,[0,1000,'frames'],null,null,
+    [0,250,[5,29,182],[19,141,null],0]]]];
+  const data={i:0,m,games:validateGames(m,[g])};
+  const incoming=search(catalog,[data],{arriveMin:'6120',arriveMax:'6120'});
+  expect(incoming).toMatchObject([{hits:[2]}]);
+  expect(refinements(incoming[0].p,2).incoming).toEqual({arriveMin:'5970',arriveMax:'6270'});
+  expect(search(catalog,[data],{minTempo:'6120'})).toMatchObject([{hits:[1]}]);
+  expect(search(catalog,[data],{minTempo:'6121'})).toEqual([]);
+  g[5][0][9]![2][2]=230;
+  expect(()=>validateGames(m,[g])).toThrow();
+});
 it('keeps dense video evidence for a filmed bounce, separate from tracked shots',()=>{
   const m:Match={...sample,videoFps:[25,1],frames:1,filmBounces:1,cues:1,speeds:0,points:1,games:1,shots:2,ready:1};
   const g:Game=[1,0,0,0,0,[[0,1,'0-0',1,'6b*',0,[0,200,'frames'],null,null,

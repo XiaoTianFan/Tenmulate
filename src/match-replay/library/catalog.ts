@@ -2,6 +2,9 @@
  * scores from one release with players from another. No footage is hosted. */
 import { checkActive, readStudy, studyIndex, StudyTimeout } from './studyFetch';
 export { studyOrigin } from './studyFetch';
+// Contact to contact, including the bounce and recovery before an overhead.
+// A defensive lob can take more than six seconds. Keep a finite cut guard.
+export const maxReplyMs = 8000;
 export type Cue = [number, number, 'anchor' | 'score' | 'clock' | 'frames', number?];
 /** Source frame numbers. Segment end is exclusive. 0 = serving from the near end. */
 export type FrameTrace = [number, number, number[], (number | null)[], 0 | 1];
@@ -375,7 +378,7 @@ export function validateGames(m: Match, games: Game[]) {
           check(hits.length===n && bounces.length===n);
           hits.forEach((h,i)=>{
             const b=bounces[i], limit=hits[i+1] ?? hi;
-            check(count(h,limit-1) && h>=lo && (!i || (h-hits[i-1])*seconds>=.15 && (h-hits[i-1])*seconds<=6));
+            check(count(h,limit-1) && h>=lo && (!i || (h-hits[i-1])*seconds>=.15 && (h-hits[i-1])*seconds<=maxReplyMs/1000));
             check(b===null || count(b,limit-1) && b>h);
           });
           add(frames,(m.frameVideo??recording(m,cue[3]))!,lo,hi);timed++;

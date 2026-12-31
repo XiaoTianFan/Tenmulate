@@ -533,8 +533,10 @@ from TV transport. Screen mirroring remains a device/receiver function.
 ## Match replay, free camera and video export
 
 The tour evidence panel sums primary cue intervals in integer centiseconds.
-Only frame traces count towards timed clips. A fully timed match must have
-a complete score, all played points timed, and no selection flag. The
+Only frame traces count towards timed clips. A frame interval between contacts
+must be 150–8,000 ms. The upper bound allows a high lob, bounce and recovery
+before an overhead. It also bounds the incoming and reply filters.
+A fully timed match must have a complete score, all played points timed, and no selection flag. The
 per-match summary comes from the selected rows, with no extra network
 request. Library totals use the optional clipCs, timedCs and completeTimedCs
 counters in the index. A recording may carry reviewSize and opticalSize
