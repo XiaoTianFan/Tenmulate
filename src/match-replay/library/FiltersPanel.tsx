@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, ChevronDown, RotateCcw, X } from 'lucide-react';
-import type { Catalog } from './catalog';
+import { maxReplyMs, type Catalog } from './catalog';
 import { shortName, slug } from './chart';
 import { removeZone } from './zones';
 import { zoneLabel, pressureNames, afterPoints, routeLabel, seriesLabel, courts, cueNames, depths, widths, serveDepths, returnDepths, label, orientations, directions, depthBands, stanceBands, serviceKinds, misses, results, rounds, say, serves, sources, targets, tournament, types, type Labels } from './labels';
@@ -169,8 +169,8 @@ export function FiltersPanel({ c, q, apply, close }: {
           {select('setupTarget',say('Previous target','本方上一拍方向'),options({...targets,...serves}))}
           {select('prior',say('Incoming stroke','对手来球'),shots)}
           {select('incomingTarget',say('Incoming target','对手来球方向'),options({...targets,...serves}))}
-          {numeric('arriveMin',say('Incoming min · ms','来球至少 ms'),6000)}
-          {numeric('arriveMax',say('Incoming max · ms','来球至多 ms'),6000)}
+          {numeric('arriveMin',say('Incoming min · ms','来球至少 ms'),maxReplyMs)}
+          {numeric('arriveMax',say('Incoming max · ms','来球至多 ms'),maxReplyMs)}
           {select('reply',say('Reply','对手下一拍'),returns)}
           {select('replyTarget',say('Reply target','对手回球方向'),options(targets))}
           {select('follow',say('Own follow-up','本方再下一拍'),returns)}
@@ -196,8 +196,8 @@ export function FiltersPanel({ c, q, apply, close }: {
           {numeric('maxHeight',say('Max contact · cm','触球高度上限 cm'),520,0)}
           {numeric('minNet',say('Min over net · cm','过网余量下限 cm'),1900,0)}
           {numeric('maxNet',say('Max over net · cm','过网余量上限 cm'),1900,0)}
-          {numeric('minTempo',say('Min to reply · ms','到回击至少 ms'),6000)}
-          {numeric('maxTempo',say('Max to reply · ms','到回击至多 ms'),6000)}
+          {numeric('minTempo',say('Min to reply · ms','到回击至少 ms'),maxReplyMs)}
+          {numeric('maxTempo',say('Max to reply · ms','到回击至多 ms'),maxReplyMs)}
         </fieldset>
         <p>{say('Lanes and depths here use tracking. Left and right face the net. Net clearance uses the ball centre.','本栏球区和深度使用追踪数据。左右以击球人面向球网为准，过网余量按球心估算。')}</p>
       </details>

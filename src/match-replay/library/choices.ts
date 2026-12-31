@@ -1,4 +1,4 @@
-import type { Catalog, Chart } from './catalog';
+import { maxReplyMs, type Catalog, type Chart } from './catalog';
 import { slug, strokes, type Point } from './chart';
 import { pointId, search, type Filter, type Found } from './search';
 import { depthOf, elapsed, filmLane, shotLane, stanceBand } from './measure';
@@ -31,7 +31,7 @@ export function situation(c:Catalog, p:Point, i:number, scope:Scope) {
 export function refinements(p:Point,i:number) {
   const {m}=p.chart, ss=strokes(p), previous=ss[i-2], film=p.row[13], mark=p.row[10]?.[i];
   const incoming=film?.[i-1], stance=film?.[i];
-  const ms=i>0 ? elapsed(p,i-1)?.toReply : undefined;
+  const replySeconds=i>0 ? elapsed(p,i-1)?.toReply : undefined;
   const speed=p.row[5], across=(v:number,tolerance:number,max:number,min=1)=>
     [String(Math.max(min,v-tolerance)),String(Math.min(max,v+tolerance))];
   const options:Record<string,Filter>={};
@@ -47,8 +47,8 @@ export function refinements(p:Point,i:number) {
   if(previous && previous.kind!=='q' && previous.target && previous.target!=='0')
     options.setup={setup:previous.kind,setupTarget:previous.target};
   if(i===2 && ss[1].depth)options.depth={depth:ss[1].depth};
-  if(ms!=null && ms>0 && ms<=6) {
-    const [arriveMin,arriveMax]=across(Math.round(ms*1000),150,6000);
+  if(replySeconds!=null && replySeconds>0 && replySeconds<=maxReplyMs/1000) {
+    const [arriveMin,arriveMax]=across(Math.round(replySeconds*1000),150,maxReplyMs);
     options.incoming={arriveMin,arriveMax};
   }
   if(mark) {
