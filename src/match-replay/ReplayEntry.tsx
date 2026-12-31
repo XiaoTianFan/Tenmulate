@@ -15,6 +15,7 @@ import type { LocalCues } from './reviewCues';
 import type { Link } from './videoLink';
 import type { InitialReplay } from './agentPlan';
 import { retainReplay, transferFragment } from './session';
+import { primeStudy } from './library/studyFetch';
 import { openYM } from './ymTransfer';
 
 const TourLibrary = lazy(() => import('./library/TourLibrary'));
@@ -37,11 +38,12 @@ export function ReplayEntry({ active, onRoute, children }: {
   const [session,setSession] = useState(0);
   useLayoutEffect(() => {
     const sync = () => { setStudy(studying()); setSession(v => v+1); };
-    if (active) sync();
+    if (active) setStudy(studying());
     window.addEventListener('popstate',sync);
     return () => window.removeEventListener('popstate',sync);
   },[active]);
   const toggleStudy = (open: boolean) => {
+    if(open)primeStudy();
     history.pushState(history.state,'',location.pathname + (open ? '?study=1' : ''));
     setStudy(open);
   };
@@ -128,7 +130,9 @@ export function ReplayEntry({ active, onRoute, children }: {
     append: bundle => setVisit({ ...visit, bundle, cues: undefined, video: undefined, analysisName: undefined,
       folder: bundle.data.coverage === 'whole-match' ? undefined : visit.folder }) });
   if (!active) return null;
-  if (study && !transfer && !demo && !agent && !upload) return <Suspense fallback={<main className="replay-shell"><AppHeader route="replay" onRoute={onRoute}/></main>}>
+  if (study && !transfer && !demo && !agent && !upload) return <Suspense fallback={<main className="replay-shell"><AppHeader route="replay" onRoute={onRoute}/>
+    <section className="replay-transfer"><h2 role="status">{t('Tour library')}…</h2>
+      <button type="button" className="secondary-button" onClick={()=>toggleStudy(false)}>{t('Match replay')}</button></section></main>}>
     <TourLibrary key={session} onRoute={onRoute} exit={() => toggleStudy(false)}/>
   </Suspense>;
   const busy = transfer === 'pending' || demo === 'loading' || agent === 'loading';

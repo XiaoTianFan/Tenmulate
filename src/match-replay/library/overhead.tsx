@@ -6,8 +6,9 @@ import { say } from './labels';
 
 // Coordinates use the same near end as the perspective view. Show only
 // played strokes. Filled dots are tracked, rings are chart/model locations.
-export const Overhead = memo(function Overhead({seq,p,active}:{seq:Sequence;p:Point;active:number}) {
+export const Overhead = memo(function Overhead({seq,p,active,clock,hideGuide}:{seq:Sequence;p:Point;active:number;clock?:number;hideGuide?:boolean}) {
   const s=seq.segments[active];
+  const ball=clock==null?null:s.evaluate(Math.max(0,clock-s.start));
   const measured=!!observed(p,active)?.landing;
   const estimated=!!(fromFilm(p,active)?.bounce || annotation(p,active)?.bounce);
   const details=s.bounce==null?say('No bounce','未落地'):measured?say('Tracked','追踪'):estimated?say('Estimated','估算'):say('Modelled','模拟');
@@ -18,7 +19,7 @@ export const Overhead = memo(function Overhead({seq,p,active}:{seq:Sequence;p:Po
         <path d="M-4.115 -11.885V11.885 M4.115 -11.885V11.885 M-4.115 -6.4H4.115 M-4.115 6.4H4.115 M0 -6.4V6.4"/>
         <path d="M-6.4 0H6.4" strokeWidth=".21" stroke="white"/>
       </g>
-      {seq.segments.slice(Math.max(0,active-5),active+1).map(({stroke, path, dest, bounce})=>{
+      {!hideGuide && seq.segments.slice(Math.max(0,active-5),active+1).map(({stroke, path, dest, bounce})=>{
         const on=stroke.i===active;
         const track=Array.from({length:17},(_,j)=>{
           const ix=Math.round(j*44/16)*3;
@@ -31,7 +32,8 @@ export const Overhead = memo(function Overhead({seq,p,active}:{seq:Sequence;p:Po
             fill={observed(p,stroke.i)?.landing?color:'#0c1e28'}/>}
         </g>;
       })}
+      {ball&&<circle cx={-ball.x} cy={-ball.z} r={.35+Math.min(3,ball.y)*.07} fill="var(--accent)" stroke="#0b1d26" strokeWidth=".13"/>}
     </svg>
-    <figcaption>{details}</figcaption>
+    {!hideGuide&&<figcaption>{details}</figcaption>}
   </figure>;
 });

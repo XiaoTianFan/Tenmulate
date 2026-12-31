@@ -1,6 +1,7 @@
 /** Version the index and point shards together so an update cannot pair
  * scores from one release with players from another. No footage is hosted. */
-export const studyOrigin = 'https://tenmulate-study-data.vercel.app';
+import { checkActive, readStudy, studyIndex, StudyTimeout } from './studyFetch';
+export { studyOrigin } from './studyFetch';
 export type Cue = [number, number, 'anchor' | 'score' | 'clock' | 'frames', number?];
 /** Source frame numbers. Segment end is exclusive. 0 = serving from the near end. */
 export type FrameTrace = [number, number, number[], (number | null)[], 0 | 1];
@@ -91,7 +92,8 @@ export function validateIndex(c: Catalog) {
     c.hands.every(hand=>hand==='L' || hand==='R' || hand===null));
   check(c.matches.length > 0 && c.matches.length <= 10000 && new Set(c.matches.map(m => m.key)).size === c.matches.length);
   for (const m of c.matches) {
-    check(chartKey.test(m.key) && m.a !== m.b && c.players[m.a] && c.players[m.b] && count(m.part, c.parts - 1));
+    check(chartKey.test(m.key) && m.a!==m.b && count(m.a,c.players.length-1) && count(m.b,c.players.length-1) &&
+      c.players[m.a] && c.players[m.b] && count(m.part,c.parts-1));
     check(count(m.winner, 1) && count(m.points, 5000) && count(m.ready, m.points) && m.ready > 0 && count(m.cues, m.ready));
     check([m.event, m.round, m.by, m.surface, m.result].every(x => typeof x === 'string'));
     for (const v of [m.video, m.frameVideo, m.alternateVideo]) if (v) check(validVideo(v));
@@ -358,36 +360,83 @@ export function validateGames(m: Match, games: Game[]) {
   return games;
 }
 
-async function read<T>(path: string, signal: AbortSignal) {
-  const response = await fetch(studyOrigin + path, { credentials: 'omit', referrerPolicy: 'no-referrer', signal,
-    cache: path === '/series.json' ? 'no-cache' : 'default' });
-  if (!response.ok) throw new Error('Study data unavailable');
-  return await response.json() as T;
-}
-export const loadCatalog = async (signal: AbortSignal) => validateIndex(await read<Catalog>('/series.json', signal));
+export const loadCatalog = (signal: AbortSignal) => studyIndex(signal,validateIndex);
 
-// Four readers bound network concurrency. Cache only complete, checked shards.
-// A failed or interrupted search must not poison future searches or look complete.
+type Block={path:string;ids:number[]};
+const pairId = (m:Match) => Math.min(m.a,m.b)+'-'+Math.max(m.a,m.b);
+
+// Small selections use a single match or head-to-head projection. Wider
+// queries use packed shards. All three contain precisely the same game rows.
 export function makeReader(c: Catalog) {
-  const cache = new Map<number, Shard>();
+  const cache = new Map<number, Game[]>();
+  const parts = new Map<number,number[]>(), pairs = new Map<string,number[]>();
+  c.matches.forEach((m,i)=>{
+    const pair=pairId(m);
+    if(!parts.has(m.part))parts.set(m.part,[]);
+    if(!pairs.has(pair))pairs.set(pair,[]);
+    parts.get(m.part)!.push(i);
+    pairs.get(pair)!.push(i);
+  });
+  const prefix='/v1-'+c.edition+'/';
+  function packed(ids:number[]):Block[]{
+    return Array.from(new Set(ids.map(i=>c.matches[i].part)),id=>({path:id+'.json',ids:parts.get(id)!}));
+  }
+  function plan(ids:number[]):Block[] {
+    if(ids.length<=3)return ids.map(i=>({path:'one/'+i+'.json',ids:[i]}));
+    const names=new Set(ids.map(i=>pairId(c.matches[i])));
+    if(names.size<=3) {
+      const list=Array.from(names,name=>({path:'pair/'+name+'.json',ids:pairs.get(name)!}));
+      if(list.reduce((n,b)=>n+b.ids.length,0)<=ids.length*3)return list;
+    }
+    return packed(ids);
+  }
+  async function fetchBlock(b:Block,signal:AbortSignal) {
+    const data=await readStudy<Shard>(prefix+b.path,signal,data=>{
+      check(data?.edition===c.edition && data.schema===c.schema && !!data.matches);
+      check(Object.keys(data.matches).length===b.ids.length);
+      for(const i of b.ids)validateGames(c.matches[i],data.matches[i]);
+      return data;
+    });
+    checkActive(signal);
+    for(const i of b.ids)if(!cache.has(i))cache.set(i,data.matches[i]);
+  }
   return async (indices: number[], signal: AbortSignal, progress?: (done: number, total: number) => void) => {
-    const parts = [...new Set(indices.map(i => c.matches[i].part))].filter(id => !cache.has(id));
-    const total = parts.length;
-    let done = 0;
-    async function worker() {
-      while (parts.length) {
-        signal.throwIfAborted();
-        const part = parts.shift()!;
-        const data = await read<Shard>(`/v1-${c.edition}/${part}.json`, signal);
-        check(data.edition === c.edition && data.schema === c.schema);
-        c.matches.forEach((m, i) => { if (m.part === part) validateGames(m, data.matches[i]); });
-        cache.set(part, data);
-        progress?.(++done, total);
+    checkActive(signal);
+    const needed=[...new Set(indices)].filter(i=>!cache.has(i));
+    const blocks=plan(needed);
+    const total=blocks.length;
+    let done=0;
+    const job=new AbortController();
+    const stop=()=>job.abort();
+    signal.addEventListener('abort',stop,{once:true});
+    async function worker(){
+      while(blocks.length){
+        checkActive(job.signal);
+        const block=blocks.shift()!;
+        try {
+          await fetchBlock(block,job.signal);
+        } catch (error) {
+          checkActive(job.signal);
+          // Saved pages can refer to older editions without projections.
+          if(error instanceof StudyTimeout || !block.path.includes('/'))throw error;
+          const fallback=packed(block.ids.filter(i=>!cache.has(i)&&needed.includes(i)));
+          await Promise.all(Array.from({length:Math.min(3,fallback.length)},async()=>{
+            while(fallback.length)await fetchBlock(fallback.shift()!,job.signal);
+          }));
+        }
+        checkActive(job.signal);
+        progress?.(++done,total);
       }
     }
-    await Promise.all(Array.from({ length: Math.min(4, total) }, worker));
-    signal.throwIfAborted();
-    return indices.map(i => ({ i, m: c.matches[i], games: cache.get(c.matches[i].part)!.matches[i] }));
+    try {
+      if(total)progress?.(0,total);
+      await Promise.all(Array.from({length:Math.min(4,total)},worker));
+      checkActive(signal);
+      return indices.map(i=>({i,m:c.matches[i],games:cache.get(i)!}));
+    } finally {
+      stop();
+      signal.removeEventListener('abort',stop);
+    }
   };
 }
 export type Chart = Awaited<ReturnType<ReturnType<typeof makeReader>>>[number];

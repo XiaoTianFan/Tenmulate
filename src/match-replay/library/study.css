@@ -121,6 +121,8 @@
 .tour-book footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; border-top:1px solid var(--line); padding:var(--edge); }
 .tour-book footer input { grid-column:1/-1; }
 @media(max-width:430px){ .tour .tour-book footer button { padding-inline:4px; gap:5px; } }
+.tour .tour-empty .tour-loading-list { display: none; }
+.tour :is(.tour-loading,.tour-empty) .tour-row { flex-wrap: wrap; justify-content: center; }
 .tour-loading, .tour-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--edge); gap: 18px; text-align: center; }
 .tour-player {
   display: grid; grid-template-rows: auto minmax(0,1fr) auto auto; grid-template-columns: minmax(0,1fr); min-width: 0;
@@ -138,6 +140,18 @@
 .tour-stage > .scene-viewport-slot { position: absolute; inset: 0; }
 .tour-stage .replay-orbit-tools { border-radius: 0; }
 .tour .tour-stage .replay-orbit-tools button { padding: 3px 6px; background: transparent; border: none; }
+.tour-flat { position:absolute; inset:0; background:#0b1922; }
+.tour-stage .tour-flat .tour-plan {
+  position:static; height:100%; border:none; background:none; padding:4px;
+}
+.tour-flat > span { position:absolute; bottom:var(--edge); right:var(--edge); background:#040e15df; padding:5px; font-size:.83em; }
+@media(max-width:610px) {
+  .tour-stage .tour-flat .tour-plan { padding-top: 67px; }
+  .tour-flat .tour-plan figcaption { display:none; }
+}
+@media(max-height:480px) {
+  .tour-stage .tour-flat .tour-plan { padding-top: 2px; }
+}
 .tour-wait { position: absolute; inset: 0; display: grid; place-content: center; background: #091119b0; pointer-events: none; color: white; }
 .tour-score, .tour .tour-stage .tour-badge {
   position: absolute; top: var(--edge); background: #050b0feb; border: 1px solid #c4d2de77; color: #fff; font-size: 1.02em;
@@ -302,6 +316,7 @@
   .tour:not(.tour-expanded) { grid-template: 58px minmax(0,1fr) / minmax(0,1fr); }
   .tour :is(.tour-rail,.tour-player) .tour-mobile { display: inline-flex; }
   .tour > .tour-rail { display: none; }
+  .tour .tour-empty .tour-loading-list { display: inline-flex; }
   .tour .tour-player .tour-stats-toggle { display: inline-flex; }
   .tour.tour-list-open .tour-rail {
     display: flex; position: absolute; inset: 58px auto 0 0; width: min(415px,100%); z-index: 7;

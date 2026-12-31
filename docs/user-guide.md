@@ -842,6 +842,10 @@ an event or year and choose a match. Click the head-to-head score to see
 all recorded meetings, including results with no replay. Scores in this
 history list the winner first. Retirements count and walkovers are excluded.
 
+- You can search the match list while the first replay loads. On a phone,
+  tap **Browse**. Use **Retry** if loading stalls, or choose another match.
+  A slow or unavailable 3D court still allows overhead playback. If the
+  court finishes loading, it joins the current point at the same time.
 - Use the source link to check what happened. A chart can specify a
   forehand into a corner without reporting the exact bounce. In that case
   the replay estimates the arc and pace. A short return brings the server

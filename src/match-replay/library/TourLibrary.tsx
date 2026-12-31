@@ -5,8 +5,9 @@ import { addZone } from './zones';
 import { AppHeader, type AppRoute } from '../../components/AppHeader';
 import { useLocale } from '../../i18n/locale';
 import type { CourtId } from '../../domain/venueSelection';
+import { checkActive } from './studyFetch';
 import { loadCatalog, makeReader, type Catalog } from './catalog';
-import { byPair, ids, filterMatches, browseTarget, pointId, readLink, search, studyUrl, type Filter, type Pane, type Found, usesStroke } from './search';
+import { byPair, ids, filterMatches, matchOnly, browseTarget, pointId, readLink, search, studyUrl, type Filter, type Pane, type Found, usesStroke } from './search';
 import { slug, type Point } from './chart';
 import { RivalryPicker } from './RivalryPicker';
 import { rivalryQuery } from './rivalries';
@@ -84,7 +85,9 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   }
   const reader=useMemo(()=>makeReader(c),[c]);
   const [page,setPage]=useState<{ query:Filter; rows:Found[]; browse?:boolean; failed?:boolean }>();
-  const pending=page?.query!==q||page?.failed;
+  const failed=page?.query===q&&!!page.failed;
+  const pending=page?.query!==q||failed;
+  const directory=pending && pane==='matches' && matchOnly(q);
   const [progress,loaded]=useState('');
   const anchor=useRef(link.point);
   const browseOnLoad=useRef(false);
@@ -106,9 +109,27 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
       const {stats,step}=intent.current;
       const target=stats?undefined:step?.index??browseTarget(c,indices,q,initialMode.current,anchor.current);
       const readRows=async(which:number[])=>{
-        const data=await reader(which,job.signal,(a,b)=>{if(!job.signal.aborted)loaded(a+' / '+b);});
-        job.signal.throwIfAborted();
-        return search(c,data,q);
+        const data=await reader(which,job.signal,(a,b)=>{if(!job.signal.aborted)loaded(b>1?a+' / '+b:'');});
+        checkActive(job.signal);
+        if(data.length<10)return search(c,data,q);
+        // Match boundaries also reset the tactical context. Yield between
+        // slices so a second selection can cancel expensive all-player filters.
+        const found:Found[]=[];
+        let start=0, work=0, at=performance.now();
+        for(let i=0;i<data.length;i++){
+          work+=data[i].m.shots;
+          if(work<4500&&i<data.length-1)continue;
+          found.push(...search(c,data.slice(start,i+1),q));
+          start=i+1;
+          work=0;
+          if(performance.now()-at>=14 && start<data.length){
+            loaded(say('Searching','正在筛选')+' '+start+' / '+data.length);
+            await new Promise(resolve=>setTimeout(resolve,0));
+            checkActive(job.signal);
+            at=performance.now();
+          }
+        }
+        return found;
       };
       let browse=target!=null;
       let rows=await readRows(target==null?indices:[target]);
@@ -143,10 +164,11 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
     void load().catch(()=>{if(!job.signal.aborted)setPage({query:q,rows:[],failed:true});});
     return()=>job.abort();
   },[c,reader,indices,q,retry,select,initialHit,link.backTo]);
-  const rows=page?.rows??[],current=rows[cursor.row];
+  const rows=useMemo(()=>pending?[]:page?.rows??[],[pending,page]);
+  const current=rows[cursor.row];
   const context=!!(cursor.context&&current?.context);
   const p=context?current.context!.previous:current?.p;
-  const browse=!!page?.browse;
+  const browse=directory||!pending&&!!page?.browse;
   const choices=useMemo(()=>browse?indices:q.match?scope:[...new Set(rows.map(r=>r.p.chart.i))],[browse,indices,q.match,rows,scope]);
   const atMatch=browse&&p?indices.indexOf(p.chart.i):-1;
   function adjacentMatch(direction:1|-1,play:boolean) {
@@ -186,6 +208,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   };
   function change(query:Filter, mode?:Pane, leavePrediction=false, at?:Point) {
     intent.current={};
+    if (mode!=='matches') {show(false);browseOnLoad.current=false;}
     const current=Object.fromEntries(Object.entries(query).filter(([,v])=>!!v));
     anchor.current=at?pointId(at):'';setInitialHit(-1);initialContext.current=false;
     initialMode.current=mode??(current.sequence||current.route||current.zone||current.clips||usesStroke(current)?'shots':'points');
@@ -198,13 +221,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   const shell='tour'+(list?' tour-list-open':'')+(expanded?' tour-expanded':'');
   return <main className={shell}>
     <AppHeader route="replay" onRoute={onRoute}/>
-    {pending?<div className="tour-loading">
-      <button onClick={exit}><ChevronLeft size={18}/>{say('Match replay','比赛回放')}</button>
-      {page?.failed?<><strong role="alert">{say('Could not load the complete selection.','未能完整加载所选记录。')}</strong>
-        <button onClick={()=>{setPage(undefined);reload(retry+1);}}><RotateCcw size={17}/>{say('Retry','重试')}</button></>:
-        <span role="status">{say('Opening tour library…','正在打开巡回赛片库…')} {progress}</span>}
-    </div>:<>
-      <ResultsRail c={c} clips={()=>open('saved')} count={clips.length} browse={browse} blind={read} rows={rows} indices={choices} query={q} pane={pane} row={cursor.row} hit={context?(current?.hits?.[0]??0):pane==='shots'?cursor.hit:activeStroke} change={change} tab={mode=>{
+    {(!pending || directory)&&<ResultsRail c={c} pending={pending} clips={()=>open('saved')} count={clips.length} browse={browse} blind={read} rows={rows} indices={choices} query={q} pane={pane} row={cursor.row} hit={context?(current?.hits?.[0]??0):pane==='shots'?cursor.hit:activeStroke} change={change} tab={mode=>{
           if(browse&&mode!=='matches'){fullPool(mode);return;}
           if (context) select(cursor.row,mode==='shots'?current.hits?.[0]??0:0,false,mode==='shots',true);
           else if(mode==='shots'&&p&&pane!=='shots'){
@@ -215,8 +232,18 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           }
           tab(mode);
         }}
-        exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} rivalries={()=>open('rivalries')} history={()=>open('history')} filters={()=>open('filters')} stats={statistics} source={()=>open('source')} hide={()=>show(false)}/>
-      {p?<StudyPlayer c={c} blind={read} saved={pins.hits.get(pointId(p))??[]} save={hit=>save(p,hit)}
+        exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} rivalries={()=>open('rivalries')} history={()=>open('history')} filters={()=>open('filters')} stats={statistics} source={()=>open('source')} hide={()=>{browseOnLoad.current=false;show(false);}}/>}
+    {pending?<div className={directory?'tour-empty':'tour-loading'}>
+      {failed?<strong role="alert">{say('Could not load the complete selection.','未能完整加载所选记录。')}</strong>:
+        <span role="status">{say('Loading points…','正在加载逐分记录…')} {progress}</span>}
+      <div className="tour-row">
+        <button onClick={()=>{setPage(undefined);reload(retry+1);}}><RotateCcw size={17}/>{say('Retry','重试')}</button>
+        {directory?<button className="tour-loading-list" onClick={()=>{browseOnLoad.current=true;show(true);}}><List size={17}/>{say('Browse','浏览比赛')}</button>:
+          <button onClick={()=>{change({},'matches');browseOnLoad.current=true;show(true);}}><List size={17}/>{say('All matches','全部比赛')}</button>}
+        {!directory&&<button onClick={()=>open('filters')}><SlidersHorizontal size={17}/>{say('Filters','筛选')}</button>}
+      </div>
+      {!directory&&<button onClick={exit}><ChevronLeft size={18}/>{say('Match replay','比赛回放')}</button>}
+    </div>:p?<StudyPlayer c={c} blind={read} saved={pins.hits.get(pointId(p))??[]} save={hit=>save(p,hit)}
         transport={{eye,rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}}
         previousMatch={atMatch>0 ? play=>adjacentMatch(-1,play) : undefined}
         nextMatch={atMatch>=0 && atMatch+1<indices.length ? play=>adjacentMatch(1,play) : undefined} practice={practice} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} after={q.after} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
@@ -228,7 +255,6 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           <button onClick={()=>open('filters')}><SlidersHorizontal size={17}/>{say('Edit filters','调整筛选')}</button>
           <button onClick={()=>change({},'matches')}><List size={16}/>{say('All matches','全部比赛')}</button>
         </div>}
-    </>}
     {panel && <Overlay close={close}>
       {panel==='saved'?<ClipList c={c} reader={reader} blind={read} clips={clips} temporary={temporary} close={close}
         remove={id=>revise(clips.filter(k=>k!==id))} watch={(ids,mode)=>{
@@ -275,8 +301,8 @@ export default function TourLibrary(props: Props) {
   if(catalog)return <Library c={catalog} {...props}/>;
   return <main className="tour"><AppHeader route="replay" onRoute={props.onRoute}/>
     <div className="tour-loading"><button onClick={props.exit}><ChevronLeft size={18}/>{say('Match replay','比赛回放')}</button>
-      {failed?<><strong role="alert">{say('The library is unavailable. Local replay is still available.','片库暂时不可用，仍可使用本地回放。')}</strong>
-        <button onClick={()=>{error(false);retry(attempt+1);}}>{say('Retry','重试')}</button></>:
-        <span role="status">{say('Loading matches…','正在加载比赛…')}</span>}</div>
+      {failed?<strong role="alert">{say('The library is unavailable. Local replay is still available.','片库暂时不可用，仍可使用本地回放。')}</strong>:
+        <span role="status">{say('Loading matches…','正在加载比赛…')}</span>}
+      <button onClick={()=>{error(false);retry(attempt+1);}}><RotateCcw size={17}/>{say('Retry','重试')}</button></div>
   </main>;
 }

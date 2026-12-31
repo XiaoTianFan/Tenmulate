@@ -1,7 +1,9 @@
 import { clipId, clipIndex, clipLabel, clipLimit, readClips } from '../src/match-replay/library/clips';
 import { addZone, readZones, removeZone, zoneAt, zoneKey } from '../src/match-replay/library/zones';
 import { routeKey } from '../src/match-replay/library/routes';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { primeStudy, studyOrigin } from '../src/match-replay/library/studyFetch';
+import { loadCatalog, makeReader } from '../src/match-replay/library/catalog';
 import { validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
 import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
@@ -37,6 +39,82 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+describe('indexed tour delivery',()=>{
+  const signal=()=>new AbortController().signal;
+  const respond=(matches:Record<number,Game[]>,edition=catalog.edition)=>
+    Response.json({schema:catalog.schema,edition,matches});
+  afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
+  it('coalesces the initial catalog read and does not send cookies or the page URL',async()=>{
+    const ask=vi.fn(async()=>Response.json(catalog));
+    vi.stubGlobal('fetch',ask);
+    primeStudy();
+    const [a,b]=await Promise.all([loadCatalog(signal()),loadCatalog(signal())]);
+    expect(a).toBe(b);
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/series.json',expect.objectContaining({
+      referrerPolicy:'no-referrer', credentials:'omit',
+    }));
+  });
+  it('bounds stalled bodies and cancels an outstanding transport on route changes',async()=>{
+    vi.useFakeTimers();
+    const ask=vi.fn(async()=>({ok:true,json:()=>new Promise(()=>{})}));
+    vi.stubGlobal('fetch',ask);
+    const task=expect(loadCatalog(signal())).rejects.toThrow('timed out');
+    await vi.advanceTimersByTimeAsync(10001);
+    await task;
+    expect(ask).toHaveBeenCalledTimes(2);
+    const job=new AbortController();
+    const other=expect(loadCatalog(job.signal)).rejects.toMatchObject({name:'AbortError'});
+    job.abort();await other;
+    expect(ask).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it('opens one match without unrelated matches, then reuses validated rows',async()=>{
+    const ask=vi.fn(async()=>respond({0:games}));
+    vi.stubGlobal('fetch',ask);
+    const read=makeReader(catalog);
+    const [first,second]=[await read([0],signal()),await read([0],signal())];
+    expect(first[0].games).toBe(second[0].games);
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/v1-a100000000/one/0.json',expect.anything());
+  });
+  it('fetches a single rivalry across parts and restores requested order',async()=>{
+    const matches=Array.from({length:6},(_,i)=>({...sample,part:i}));
+    const ask=vi.fn(async()=>respond(Object.fromEntries(matches.map((_,i)=>[i,games]))));
+    vi.stubGlobal('fetch',ask);
+    const read=makeReader({...catalog,parts:6,matches});
+    const rows=await read([5,3,1,0],signal());
+    expect(rows.map(r=>r.i)).toEqual([5,3,1,0]);
+    expect(await read([2],signal())).toHaveLength(1);
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/v1-a100000000/pair/0-1.json',expect.anything());
+  });
+  it('rejects a cross-edition projection, then tries the original packed part',async()=>{
+    const ask=vi.fn(async(path:string)=>respond({0:games},path.includes('/one/')?'acbcabcd55':catalog.edition));
+    vi.stubGlobal('fetch',ask);
+    expect((await makeReader(catalog)([0],signal()))[0].games).toEqual(games);
+    expect(ask.mock.calls.map(a=>a[0])).toEqual([
+      '/tour-data/v1-a100000000/one/0.json',studyOrigin+'/v1-a100000000/one/0.json','/tour-data/v1-a100000000/0.json',
+    ]);
+  });
+  it('never calls a partial group a finished result or poisons a retry',async()=>{
+    let off=true;
+    const ask=vi.fn(async()=>off?respond({}):respond({0:games}));
+    vi.stubGlobal('fetch',ask);
+    const read=makeReader(catalog);
+    await expect(read([0],signal())).rejects.toThrow();
+    off=false;
+    expect((await read([0],signal()))[0].games).toEqual(games);
+  });
+  it('can finish on the backup origin without waiting on a hanging first response',async()=>{
+    vi.useFakeTimers();
+    const ask=vi.fn((path:string)=>path.startsWith('/')?new Promise(()=>{}):Promise.resolve(Response.json(catalog)));
+    vi.stubGlobal('fetch',ask);
+    const pending=loadCatalog(signal());
+    await vi.advanceTimersByTimeAsync(1801);
+    await expect(pending).resolves.toEqual(catalog);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 it('keeps a saved stroke list across matches, without counting points twice',()=>{
   const other={...sample,key:'20020101-M-Example.F-A_B-C_D',part:1,excerpt:true};
   const c={...catalog,parts:2,matches:[sample,other]};
