@@ -842,6 +842,12 @@ an event or year and choose a match. Click the head-to-head score to see
 all recorded meetings, including results with no replay. Scores in this
 history list the winner first. Retirements count and walkovers are excluded.
 
+- Use the source link to check what happened. A chart can specify a
+  forehand into a corner without reporting the exact bounce. In that case
+  the replay estimates the arc and pace. A short return brings the server
+  forward and a drop draws the receiver toward the net. Only recorded data
+  can qualify a shot for a timing or location filter. The animation cannot
+  settle a line call.
 - On first opening a court you can start the point while the stands fill in.
   The automatic court uses event and year, including the purple surface
   seen in Toronto in 2004. Open **Settings** to change the court or follow a player.

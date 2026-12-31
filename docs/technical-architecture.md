@@ -569,6 +569,17 @@ ball keys to i−1, and stance or contact keys to i. A speed constraint is
 offered only for the return. A query that uses the setup or compares
 directions starts its shot playlist two contacts before the matching shot.
 
+The tour renderer resolves recorded contacts, bounces, net crossings and
+intervals before using estimates. In unmarked portions it uses chart lanes,
+return depth, serve speed or attempt, surface and stroke class. The receiving
+depth and pre-bounce speed priors are rounded from court marks and broadcast
+contact gaps. A close-to-net position by itself does not imply a volley.
+A specified bounce or reply time outranks the pace model. Keep these priors
+inside the rendering layer. Search and exports of the underlying chart use
+the observations. To evaluate changes, mask frame traces, tracked marks,
+film estimates and hand annotations together, reserve entire matches, and
+compare against held-out intervals and horizontal distances in court metres.
+
 Incoming and outgoing time intervals use adjacent reviewed frame numbers. Two source clocks may
 reference the same point. The selected recording determines the outgoing
 link, and a second reference never doubles a result. Regular charts and

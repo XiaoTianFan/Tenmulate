@@ -875,6 +875,26 @@ describe('Chart-based court',()=>{
     expect(stop.ball?.z).toBeLessThan(0);
     expect(stop.motion).toBeNull();
   });
+  it('shapes a chart-only rally around depth and stroke type without adding observations',()=>{
+    const run=(code:string)=>{
+      const p={...rows[1],row:[...rows[1].row] as typeof rows[1]['row']};
+      p.row[4]=code;
+      const before=JSON.stringify(p);
+      const result=sequence(p,p.server).segments;
+      expect(JSON.stringify(p)).toBe(before);
+      return result;
+    };
+    const short=run('6b27f1*'), deep=run('6b29f1*');
+    expect(Math.abs(short[2].hit.z)).toBeLessThan(Math.abs(deep[2].hit.z)-1);
+    const drop=run('6u2f-1*'), volley=run('6b2v1*');
+    expect(drop[1].bounce).not.toBeNull();
+    expect(drop[1].duration).toBeGreaterThan(volley[1].duration);
+    expect(Math.abs(drop[2].hit.z)).toBeLessThan(6.4);
+    expect(volley[1].bounce).toBeNull();
+    expect(Math.abs(volley[2].hit.z)).toBeLessThan(6.4);
+    const soft=run('6s29f1*');
+    expect(soft[1].duration).toBeGreaterThan(deep[1].duration);
+  });
   it('uses the shared POV controls without changing the path, the map or 3D',()=>{
     const p=rows[2], near=p.server, seq=sequence(p,near);
     const shared=model(p,near,seq), fixed=model(p,near,seq,false,{
