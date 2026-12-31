@@ -1,4 +1,4 @@
-import { ArrowRight, Grid3X3, ChartNoAxesCombined, ChevronLeft, ChevronRight, Filter, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Bookmark, ArrowRight, Grid3X3, ChartNoAxesCombined, ChevronLeft, ChevronRight, Filter, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog } from './catalog';
 import { gameNumber, player, shortName, slug, strokes, versus } from './chart';
@@ -8,10 +8,10 @@ import { allTimed, byPair, groups, ids, type Filter as Query, type Found, type P
 
 const pageSize=60;
 const upper = (v:number) => String(v).padStart(2,'0');
-export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,change,tab,select,exit,filters,source,stats,history,rivalries,hide }: {
+export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,change,tab,select,exit,filters,source,clips,count,stats,history,rivalries,hide }: {
   c:Catalog; blind:boolean; rows:Found[];indices:number[];browse:boolean;query:Query;pane:Pane;row:number;hit:number;
   change:(q:Query, pane?:Pane)=>void; tab:(mode:Pane)=>void;select:(i:number,hit?:number)=>void;
-  exit:()=>void;filters:()=>void;source:()=>void;stats:()=>void;history:()=>void;rivalries:()=>void;hide:()=>void;
+  clips:()=>void; count:number; exit:()=>void;filters:()=>void;source:()=>void;stats:()=>void;history:()=>void;rivalries:()=>void;hide:()=>void;
 }) {
   const [input,setInput]=useState('');
   const [page,setPage]=useState(0);
@@ -137,6 +137,9 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
           <option value="">{say('All matching events','全部符合条件的比赛')}</option>
           {indices.map(i=><option key={c.matches[i].key} value={c.matches[i].key}>{eventName(c.matches[i])}{!pair?' · '+versus(c.matches[i],c):''}</option>)}
         </select>}
+      {query.clips && <button className="tour-series" onClick={()=>change({...query,clips:undefined},pane)}
+        aria-label={say('Remove shot list filter','移除击球清单筛选')}>
+        <span>{say('Within shot list','仅限击球清单')}</span><X size={15}/></button>}
       {query.after && <button className="tour-series" onClick={()=>change({...query,after:undefined,afterPlayer:undefined,response:undefined},pane)}
         aria-label={say('Remove previous point filter','移除相邻分筛选')}>
         <span>{say('After','上一分')} · {label(afterPoints,query.after)}</span><X size={15}/></button>}
@@ -166,6 +169,9 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
     {last>0&&<div className="tour-pages"><button disabled={!page} onClick={()=>setPage(page-1)} aria-label={say('Previous page','上一页')}><ChevronLeft size={18}/></button>
       <span>{fmt(offset+1)}–{fmt(Math.min(total,offset+pageSize))} / {fmt(total)}</span>
       <button disabled={page>=last} onClick={()=>setPage(page+1)} aria-label={say('Following page','下一页')}><ChevronRight size={18}/></button></div>}
-    <button className="tour-attribution" onClick={source}><span>{say('Sources & methods','来源与方法')}</span><ArrowRight size={20}/></button>
+    <footer className="tour-rail-end">
+      <button onClick={clips} aria-haspopup="dialog"><Bookmark size={16}/>{say('Saved','收藏')} {count}</button>
+      <button className="tour-attribution" onClick={source}><span>{say('Sources & methods','来源与方法')}</span><ArrowRight size={16}/></button>
+    </footer>
   </aside>;
 }

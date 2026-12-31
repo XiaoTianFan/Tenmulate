@@ -10,6 +10,8 @@ import { byPair, ids, filterMatches, browseTarget, pointId, readLink, search, st
 import { slug, type Point } from './chart';
 import { RivalryPicker } from './RivalryPicker';
 import { rivalryQuery } from './rivalries';
+import { ClipList } from './ClipList';
+import { clipId, clipIndex, clipKey, clipLimit, localClips, readClips, storeClips } from './clips';
 import { GameNavigator } from './GameNavigator';
 import { say } from './labels';
 import { decisionAt, practiceScore } from './choices';
@@ -20,9 +22,9 @@ import { ChoicePanel, CourtPanel, History, Numbers, Overlay, Sources } from './S
 import './study.css';
 
 type Props = { onRoute: (route:AppRoute)=>void; exit: ()=>void };
-type Panel = 'rivalries' | 'map' | 'choices' | 'history' | 'court' | 'filters' | 'source' | 'stats';
+type Panel = 'saved' | 'rivalries' | 'map' | 'choices' | 'history' | 'court' | 'filters' | 'source' | 'stats';
 function defaultEnd(q: Filter) {
-  if(q.sequence||q.route||q.zone)return 'hitter';
+  if(q.sequence||q.route||q.zone||q.clips)return 'hitter';
   if(q.after&&!q.actor)return 'subject';
   if (!q.actor && (q.netPlayer || q.atNet && q.atNet!=='none')) return 'net';
   const first=[q.actor,q.winner,q.server].find(v=>v&&!v.includes(','));
@@ -53,6 +55,33 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   const [mode,cycle]=useState<'queue'|'one'|'once'>('queue');
   const [retry,reload]=useState(0);
   const [toast,notify]=useState('');
+  const [clips,setClips]=useState(localClips);
+  const [temporary,sessionOnly]=useState(false);
+  const pins=useMemo(()=>clipIndex(clips.join('~')),[clips]);
+  useEffect(()=>{
+    const resync=(e:StorageEvent)=>{
+      if(!temporary && (e.key===clipKey||e.key===null))setClips(localClips());
+    };
+    window.addEventListener('storage',resync);
+    return ()=>window.removeEventListener('storage',resync);
+  },[temporary]);
+  function revise(next:string[]){
+    const persisted=storeClips(next);
+    setClips(next);
+    sessionOnly(!persisted);
+    return persisted;
+  }
+  function save(point:Point,hit:number){
+    const id=clipId(pointId(point),hit);
+    const added=!clips.includes(id);
+    if(added&&clips.length>=clipLimit){
+      notify(say('List full. Remove a saved shot first.','收藏已满，请先移除一拍。'));
+      open('saved');
+      return;
+    }
+    const ok=revise(added ? [id,...clips] : clips.filter(k=>k!==id));
+    notify(!ok?say('Kept in this tab only','仅在本页暂存'):added?say('Shot saved · Browse → Saved','已收藏 · 浏览 → 收藏'):say('Removed from saved shots','已取消收藏'));
+  }
   const reader=useMemo(()=>makeReader(c),[c]);
   const [page,setPage]=useState<{ query:Filter; rows:Found[]; browse?:boolean; failed?:boolean }>();
   const pending=page?.query!==q||page?.failed;
@@ -100,6 +129,8 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
       const hit=saved?initialHit:context?0:initialMode.current==='shots'?first?.hits?.[0]??0:0;
       // Never show another match while a specific shared point is unresolved.
       if(anchor.current&&where<0)notify(say('Saved point unavailable. Showing matching results.','所存分数已不可用，现显示筛选结果。'));
+      if(q.clips&&Object.keys(q).length===1&&rows.reduce((n,r)=>n+(r.hits?.length??0),0)!==readClips(q.clips).length)
+        notify(say('Some saved shots are unavailable.','部分收藏的击球已不可用。'));
       const resume=context && link.backTo>=0 && link.backTo<first.p.length &&
         (!first.hits || first.hits.includes(link.backTo)) ? link.backTo : first?.hits?.[0]??0;
       setPage({query:q,rows,browse});
@@ -157,7 +188,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
     intent.current={};
     const current=Object.fromEntries(Object.entries(query).filter(([,v])=>!!v));
     anchor.current=at?pointId(at):'';setInitialHit(-1);initialContext.current=false;
-    initialMode.current=mode??(current.sequence||current.route||current.zone||usesStroke(current)?'shots':'points');
+    initialMode.current=mode??(current.sequence||current.route||current.zone||current.clips||usesStroke(current)?'shots':'points');
     if(leavePrediction)setRead(false);
     setQuery(current); tab(initialMode.current);open(undefined);expand(false);
     if (['3d','server','receiver'].includes(view) && Object.keys(current).length) return;
@@ -173,7 +204,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         <button onClick={()=>{setPage(undefined);reload(retry+1);}}><RotateCcw size={17}/>{say('Retry','重试')}</button></>:
         <span role="status">{say('Opening tour library…','正在打开巡回赛片库…')} {progress}</span>}
     </div>:<>
-      <ResultsRail c={c} browse={browse} blind={read} rows={rows} indices={choices} query={q} pane={pane} row={cursor.row} hit={context?(current?.hits?.[0]??0):pane==='shots'?cursor.hit:activeStroke} change={change} tab={mode=>{
+      <ResultsRail c={c} clips={()=>open('saved')} count={clips.length} browse={browse} blind={read} rows={rows} indices={choices} query={q} pane={pane} row={cursor.row} hit={context?(current?.hits?.[0]??0):pane==='shots'?cursor.hit:activeStroke} change={change} tab={mode=>{
           if(browse&&mode!=='matches'){fullPool(mode);return;}
           if (context) select(cursor.row,mode==='shots'?current.hits?.[0]??0:0,false,mode==='shots',true);
           else if(mode==='shots'&&p&&pane!=='shots'){
@@ -185,7 +216,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           tab(mode);
         }}
         exit={exit} select={(i,h)=>select(i,h,false,pane==='shots')} rivalries={()=>open('rivalries')} history={()=>open('history')} filters={()=>open('filters')} stats={statistics} source={()=>open('source')} hide={()=>show(false)}/>
-      {p?<StudyPlayer c={c} blind={read}
+      {p?<StudyPlayer c={c} blind={read} saved={pins.hits.get(pointId(p))??[]} save={hit=>save(p,hit)}
         transport={{eye,rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}}
         previousMatch={atMatch>0 ? play=>adjacentMatch(-1,play) : undefined}
         nextMatch={atMatch>=0 && atMatch+1<indices.length ? play=>adjacentMatch(1,play) : undefined} practice={practice} setBlind={study} paused={!!panel||list} shots={pane==='shots'} results={rows} cursor={cursor} select={select} after={q.after} track={track} view={view || slug(c.players[p.chart.m.a])} setView={setView}
@@ -199,7 +230,12 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
         </div>}
     </>}
     {panel && <Overlay close={close}>
-      {panel==='rivalries'?<RivalryPicker c={c} close={close} blind={read}
+      {panel==='saved'?<ClipList c={c} reader={reader} blind={read} clips={clips} temporary={temporary} close={close}
+        remove={id=>revise(clips.filter(k=>k!==id))} watch={(ids,mode)=>{
+          change({clips:ids.join('~')},mode==='points'?'points':'shots');
+          study(mode==='practice');cycle('queue');setView('hitter');
+        }}/>:
+        panel==='rivalries'?<RivalryPicker c={c} close={close} blind={read}
           first={pair?.a??ids(q.players,c).find(i=>i>=0)??p?.chart.m.a??0}
           second={pair?.b??p?.chart.m.b??-1}
           watch={(selection,mode)=>{

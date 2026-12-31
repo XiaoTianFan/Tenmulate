@@ -72,6 +72,8 @@ export function FiltersPanel({ c, q, apply, close }: {
         {routeLabel(c,draft.route)} <X size={16}/></button>}
       {draft.sequence && <button type="button" className="tour-limit" onClick={()=>set('sequence','')}>
         {seriesLabel(c,draft.sequence)} <X size={16}/></button>}
+      {draft.clips && <button type="button" className="tour-limit" onClick={()=>set('clips','')}>
+        {say('Within this shot list','仅限这组击球')} <X size={16}/></button>}
       {draft.match && <button type="button" className="tour-limit" onClick={()=>set('match','')}>
         {say('Within selected match','仅限当前比赛')} <X size={16}/></button>}
       <div className="tour-templates">

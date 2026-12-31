@@ -1,3 +1,4 @@
+import { clipIndex, readClips } from './clips';
 import { readZones, zoneAt } from './zones';
 import { phaseOf, readRoute, routeAt } from './routes';
 import { adjacent, matchContext, type PointContext } from './betweenPoints';
@@ -10,7 +11,7 @@ export const allPoints = (m: Match) => !m.sparse && !m.excerpt && m.points > 0 &
 export const allTimed = (m: Match) => allPoints(m) && m.frames === m.ready;
 
 export const filterKeys = [
-  'players','opponents','event','surface','year','round','champion','source','coverage','match','set','game','gameWinner','gameType','closing','setScore',
+  'players','opponents','event','surface','year','round','champion','source','coverage','match','set','clips','game','gameWinner','gameType','closing','setScore',
   'after','afterPlayer','response','server','winner','pressure','chance','chanceFor','side','score','attempt','serve','fault','aceCredit','speedFrom','minSpeed','maxSpeed','min','max','outcome','miss',
   'positions','film','filmIn','filmInDepth','stanceLane','stanceDepth','filmOut','filmOutDepth','annotated','spin','minSpin','maxSpin','minNet','maxNet','minHeight','maxHeight','fromZone','toZone','landing','line',
   'minTempo','maxTempo','setup','setupTarget','shotRole','prior','incomingTarget','replyTarget','followTarget','arriveMin','arriveMax','sequence','route','zone','follow','change','ending','width','serveDepth','trackedReturn','moved','atNet','netPlayer','minRun','maxRun','return','depth','third','fourth','actor','shot','target','wing','incomingWing','phase','position','reply','cue','evidence',
@@ -23,7 +24,7 @@ export const gameKeys = ['set', 'game', 'gameType', 'gameWinner', 'closing'] as 
 export function pattern(q: Filter, part: Filter) {
   const scope: Filter={};
   for(const k of matchKeys) if(q[k])scope[k]=q[k];
-  return {...scope,...part};
+  return {...scope,...(q.clips?{clips:q.clips}:{}),...part};
 }
 export const patterns: [string,string,Filter][]=[
   ['Forehand winner ≤ 4','四拍内正手制胜',{max:'4',outcome:'fhWinner'}],
@@ -56,6 +57,7 @@ export function ids(names: string | undefined, c: Catalog) {
   return names ? names.split(',').map(n => c.players.findIndex(p => slug(p) === n)) : [];
 }
 export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
+  const picked=q.clips?clipIndex(q.clips):undefined;
   const a = ids(q.players, c), b = ids(q.opponents, c), champs = ids(q.champion, c);
   const drill=q.sequence ? sequenceFilter(c,q.sequence) : undefined;
   const route=q.route ? readRoute(c,q.route) : undefined;
@@ -63,10 +65,11 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
   const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor, q.afterPlayer, q.netPlayer].filter(Boolean).map(group => ids(group, c));
   // Keep serve-only and highlight samples out of broad tactical queries by default.
   // A statistics drill-down must preserve the exact population shown in the panel.
-  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && q.evidence!=='counted' && q.score!=='unknown' && !matchOnly({...q,sequence:undefined,route:undefined,zone:undefined}) &&
+  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && !picked && q.evidence!=='counted' && q.score!=='unknown' && !matchOnly({...q,sequence:undefined,route:undefined,zone:undefined}) &&
     !(a.length===1 && b.length===1));
   const pair = (x: number, y: number) => (!a.length || a.includes(x)) && (!b.length || b.includes(y));
   return c.matches.flatMap((m, i) => {
+    if(picked && !picked.matches.has(m.key)) return [];
     if(q.zone && (!zones || m.a!==zones[0].actor && m.b!==zones[0].actor))return [];
     if(q.route && (!route || m.a!==route.actor && m.b!==route.actor))return [];
     if(q.sequence && (!drill || m.a!==drill.actor && m.b!==drill.actor))return [];
@@ -234,6 +237,7 @@ export function queueStep(rows: Found[], row:number, anchor:number, shots:boolea
 
 export function search(c: Catalog, data: Chart[], q: Filter) {
   const out: Found[] = [];
+  const picked=q.clips?clipIndex(q.clips):undefined;
   if (!q.after && (q.afterPlayer || q.response)) return out;
   const subjects=ids(q.afterPlayer,c), netPlayers=ids(q.netPlayer,c);
   const leaders = ids(q.chanceFor,c);
@@ -369,11 +373,19 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         }).map(s=>s.i);
         if(!hits.length)continue;
       }
+      if(picked) {
+        // Apply to the matching point, after evaluating its unfiltered predecessor.
+        const saved=picked.hits.get(pointId(p));
+        if(!saved)continue;
+        const allow=hits;
+        hits=saved.filter(i=>i<length && (!allow||allow.includes(i)));
+        if(!hits.length)continue;
+      }
       const item:Found={p,hits};
       if(context)item.context=context;
       if(alternate)item.alternate=true;
       if(q.setup||q.setupTarget||q.change)item.includeSetup=true;
-      else if(leadIn)item.leadIn=true;
+      else if(leadIn||picked)item.leadIn=true;
       if(followUp)item.followUp=true;
       out.push(item);
     }
@@ -430,7 +442,8 @@ export function readLink() {
   const q: Filter = {};
   for (const k of filterKeys) {
     const s = params.get(k)?.trim();
-    if (s && s.length <= 512) q[k] = s;
+    if(k==='clips' && s!=null) q.clips=s.length<=3600 && readClips(s).length ? s : 'invalid';
+    else if (s && s.length <= 512) q[k] = s;
   }
   const pane = params.get('pane') as Pane;
   return { q, predict:params.get('predict')==='1', pane: ['matches','games','points','shots'].includes(pane) ? pane : defaultPane(q),
