@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EyeSettings } from '../camera';
+import { QuickCourt } from './QuickCourt';
+import type { StudyDisplay } from './studyDisplay';
 import { Overhead } from './overhead';
 import { Bookmark, Map as MapIcon, EyeOff, Split, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Expand, List, Minimize, Pause, Play, Repeat, Repeat1, Route, Share2, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react';
 import { switchCourt, type CourtId } from '../../domain/venueSelection';
@@ -77,6 +79,7 @@ function ShotFacts({p,i}:{p:Point;i:number}) {
 
 export type Cursor = { context?:boolean; backTo?:number; row:number; hit:number; nonce:number; play:boolean; lead?:boolean };
 type PlayerProps = {
+  display:StudyDisplay; venueEnabled:boolean;
   transport:{
     eye:EyeSettings;
     rate:number; setRate:(v:number)=>void; guide:boolean; showGuide:(v:boolean)=>void;
@@ -90,7 +93,7 @@ type PlayerProps = {
   saved:number[]; save:(i:number)=>void;
   choices:(i:number)=>void; showList:()=>void; share:(index:number)=>void; expanded:boolean; expand:()=>void;
 };
-export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind:predict,setBlind,paused,shots:shotMode,after,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,save,saved,showList,share,expanded,expand }:PlayerProps) {
+export function StudyPlayer({ display,venueEnabled,c,practice,transport,previousMatch,nextMatch,blind:predict,setBlind,paused,shots:shotMode,after,results,cursor,select,track,view,setView,court,configure,sources,stats,map,choices,save,saved,showList,share,expanded,expand }:PlayerProps) {
   const {row,hit,nonce,play,lead}=cursor;
   const selected=results[row], context=selected.context;
   const before=!!cursor.context&&!!context;
@@ -125,17 +128,18 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
   const clock=useRef(0), request=useRef(0), stamp=useRef(0);
   const [time,report]=useState(0), [running,run]=useState(false);
   const {eye,rate,setRate,guide,showGuide,plan,setPlan,mode,cycle}=transport;
-  const [ready,onState]=useState<'loading'|'ready'|'unsupported'|'error'>('loading');
-  // Keep the match clock usable on slow arena downloads and devices
-  // without WebGL. A late first draw rejoins that same clock.
-  const [delayed,setDelayed]=useState(false);
-  useEffect(()=>{
-    if(ready!=='loading'){setDelayed(false);return;}
-    const timer=setTimeout(()=>setDelayed(true),3000);
-    return ()=>clearTimeout(timer);
-  },[ready,venue]);
-  const flat=ready==='unsupported'||ready==='error'||ready==='loading'&&delayed;
-  const playable=ready==='ready'||flat;
+  const [rig,updateRig]=useState<{ venue:CourtId; state:'loading'|'ready'|'unsupported'|'error' }>();
+  const onState=useCallback((state:'loading'|'ready'|'unsupported'|'error')=>updateRig({venue,state}),[venue]);
+  const ready=rig?.venue===venue ? rig.state : 'loading';
+  // The court and clock are independent. A late arena joins at the current
+  // camera and clock time. Never stall the player behind an asset or GPU.
+  const [projectionError,failProjection]=useState(false);
+  const fallback=useCallback(()=>failProjection(true),[]);
+  const arena=display==='arena'||display==='auto'&&venueEnabled;
+  useLayoutEffect(()=>{if(!arena)updateRig(undefined);},[arena]);
+  const displayArena=arena && ready==='ready';
+  const flat=display==='map'||!displayArena && projectionError;
+  const quick=!flat&&!displayArena;
   const active=indexAt(seq,time);
   const [shown,reveal]=useState(false);
   const [guess,choose]=useState('');
@@ -205,11 +209,12 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
     run(false);move(Math.min(seq.segments[ix].start+.02,hidden?freeze:Infinity));
   },[seq,move,hidden,freeze]);
   useEffect(()=>{
-    if (!running || paused || !playable) return;
+    if (!running || paused) return;
     let last=0;
     stamp.current=performance.now();
     function tick(now:number) {
-      clock.current+=Math.max(0,now-stamp.current)*rate;
+      // Do not skip a clip if a driver blocks on its first frame.
+      clock.current+=Math.max(0,Math.min(125,now-stamp.current))*rate;
       stamp.current=now;
       if (hidden && clock.current>=1000*freeze) {
         move(freeze);run(false);return;
@@ -236,7 +241,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
     const pause=()=>{if(document.hidden)run(false);};
     document.addEventListener('visibilitychange',pause);
     return ()=>{cancelAnimationFrame(request.current);document.removeEventListener('visibilitychange',pause);};
-  },[running,paused,playable,mode,playTo,playFrom,advance,following,rate,move,hidden,freeze,predictFrom,blind,before,returnToResult]);
+  },[running,paused,mode,playTo,playFrom,advance,following,rate,move,hidden,freeze,predictFrom,blind,before,returnToResult]);
   useEffect(()=>{
     function key(e:KeyboardEvent) {
       if (document.querySelector('dialog[open]')||e.altKey||e.metaKey||e.ctrlKey||
@@ -270,11 +275,16 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
       <button onClick={action(configure)} aria-label={say('Court and camera','场馆与镜头')} title={say('Court and camera','场馆与镜头')}><SlidersHorizontal size={19}/><span>{say('Settings','设置')}</span></button>
     </header>
     <div className="tour-stage">
-      <ReplayCourt timeline={timeline} environment={env} clock={clock} offset={0} guide={guide&&!hidden} orbit={orbit?camera:undefined}
-        listener={lens} renderer={renderer} ballOnly onRigState={onState}/>
+      {arena&&<ReplayCourt timeline={timeline} environment={env} clock={clock} offset={0} guide={guide&&!hidden} orbit={orbit?camera:undefined}
+        listener={lens} renderer={renderer} ballOnly onRigState={onState}/>}
+      {quick&&<QuickCourt timeline={timeline} environment={env} clock={clock} guide={guide&&!hidden}
+        orbit={orbit?camera:undefined} listener={lens} onError={fallback}/>}
+      {quick&&arena&&ready!=='ready'&&<span className="tour-render-state" role="status">
+        {ready==='loading'?say('Loading venue','场馆加载中'):say('Light court · Venue unavailable','轻量球场 · 场馆不可用')}
+      </span>}
       {flat&&<div className="tour-flat">
         <Overhead seq={seq} active={active} p={p} clock={time} hideGuide={hidden||!guide}/>
-        <span role="status">{ready==='loading'?say('Overhead · Loading 3D','俯视 · 3D 加载中'):say('Overhead · 3D unavailable','俯视 · 3D 暂不可用')}</span>
+        {projectionError&&display!=='map'&&<span role="status">{say('Overhead · 3D unavailable','俯视 · 3D 暂不可用')}</span>}
       </div>}
       {orbit&&!flat && <OrbitControls camera={camera} lens={lens}/>}
       <div className="tour-situation">
@@ -294,7 +304,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
       <button className="tour-badge" onClick={action(sources)}><Route size={18}/>{!hidden&&seq.segments[active]?.modelledMiss?say('Modelled miss','失误落点模拟'):p.row[14]?say('Manual record','人工标注'):p.row[10]?say('Tracked marks','含追踪坐标'):p.row[13]?say('Film estimates','录像估算'):p.row[9]?say('Frame timing','按录像计时'):evidence(p)==='counted'?say('Count-based model','按拍数模拟'):say('Modelled flight','模拟球路')}</button>
       {plan&&!flat&&!hidden&&<Overhead seq={seq} active={active} p={p}/>}
       {guide && !hidden && !flat && <ShotFacts p={p} i={active}/>}
-      {waiting && playable && <div className="tour-predict">
+      {waiting && <div className="tour-predict">
         <b>{shortName(c.players[stake.actor])} · #{decision+1} · {stake.target?say('Where next?','会打向哪？'):say('Direction unknown','方向未记录')}</b>
         {score&&<small>{score}</small>}
         <div>{stake.target && Object.keys(options).map(k=><button key={k} onClick={()=>respond(k)}>
@@ -302,7 +312,6 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
           <button className="tour-primary" onClick={()=>respond('')}>{say('Reveal','揭晓')}</button>
         </div>
       </div>}
-      {!playable&&<div className="tour-wait" role="status">{say('Loading court…','场馆加载中…')}</div>}
     </div>
     <div className="tour-deck">
       <div className="tour-row">
@@ -329,7 +338,7 @@ export function StudyPlayer({ c,practice,transport,previousMatch,nextMatch,blind
       </div>
       <div className="tour-row tour-controls">
         <button disabled={!previous&&!previousMatch} onClick={()=>previous?advance(previous,running):previousMatch?.(running)} aria-label={shots?say('Previous selection','上一条结果'):say('Previous point','上一分')}><SkipBack size={18}/></button>
-        <button className="tour-primary" onClick={toggle} disabled={!playable} aria-label={running?say('Pause','暂停'):say('Play','播放')}>
+        <button className="tour-primary" onClick={toggle} aria-label={running?say('Pause','暂停'):say('Play','播放')}>
           {running?<Pause size={20} fill="currentColor"/>:<Play size={20} fill="currentColor"/>}
         </button>
         <button disabled={!following&&!nextMatch} onClick={()=>following?advance(following,running):nextMatch?.(running)} aria-label={shots?say('Following selection','下一条结果'):say('Following point','下一分')}><SkipForward size={18}/></button>

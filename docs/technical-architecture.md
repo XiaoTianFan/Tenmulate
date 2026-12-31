@@ -554,8 +554,12 @@ fall back to the original numbered parts. The site proxies only public
 index and numeric data paths through `/tour-data/`. If the first request
 stalls the reader tries the other origin, with a deadline covering the
 body. A new selection cancels obsolete requests and searches. Only a
-complete selection can report counts. On devices without WebGL or while
-arena loading stalls the overhead view uses the same time and ball path.
+complete selection can report counts. A 2D canvas projects the same
+world coordinates through the replay lens before any venue is ready.
+An optional worker checks for accelerated WebGL on a disposable canvas.
+Only a boolean leaves it. In Auto, a software renderer or a stalled probe
+keeps the perspective view without creating a stadium. The rendering
+preference is local to the browser and independent of the shared URL.
 The URL records a selection and a point identifier. Personal matches, files
 and local video identities stay outside this URL and the public reader.
 The tour reader has no upload endpoint and cannot drive the recording API.
@@ -624,10 +628,12 @@ with linked video. Opening a score keeps the match and queues the game from
 that point. Event and year select the venue before any colour overrides.
 Custom court selection always takes precedence.
 
-The timeline joins successive contacts and uses the same `ReplayCourt` as
-personal projects. Both rigs stay hidden. Tour playback starts after the
-venue loads and the first frame is drawn. A change in crowd state redraws
-a paused frame. Capture still waits for pending spectator artwork.
+The timeline joins successive contacts. The light court, overhead map
+and optional `ReplayCourt` share the point clock. Both rigs stay hidden.
+The full venue joins after its first draw. An arena switch cannot advance
+the point by more than 125 ms of wall time per animation frame. A change
+in crowd state redraws a paused frame. Capture of personal projects still
+waits for pending spectator artwork.
 For a verified match, `aceLog` stores sorted credited and excluded point
 numbers. Mismatched, absent or unplayed points never become non-aces. The
 event field is independent of the chart finish, so a disagreement can be
