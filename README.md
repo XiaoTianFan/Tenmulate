@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v115
+`replay` · **active** · v116
 
-Session `ef6e3826acfe` · Until `2027-01-01 22:51:17` UTC
+Session `ef6e3826acfe` · Until `2027-01-02 00:43:12` UTC
 
-656 live with stroke timing. Closing gaps on 2007-2014 broadcasts and validating more film sources. No shared interface changes.
+706 timed editions live. Expanding broadcast windows from 47 reviewed edits and resolving score disagreements in long majors.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
