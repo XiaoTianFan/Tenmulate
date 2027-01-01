@@ -78,12 +78,15 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if (m.excerpt ? chartsOnly : q.coverage==='selected') return [];
     if (q.coverage==='complete' && !allPoints(m)) return [];
     if (q.coverage==='timed' && !allTimed(m)) return [];
+    if (q.coverage==='film' && !m.frames) return [];
+    if (q.coverage==='partial' && (!m.frames || allTimed(m))) return [];
+    if (q.coverage==='cued' && (!m.cues || m.frames)) return [];
     if (!(pair(m.a,m.b) || pair(m.b,m.a)) || other.some(arr => !arr.includes(m.a) && !arr.includes(m.b))) return [];
     if (champs.length && !champs.includes(player(m, m.winner))) return [];
     if (!any(q.event, m.event) || !any(q.surface, m.surface) || !any(q.year, m.key.slice(0,4)) || !any(q.round, m.round)) return [];
     if (q.source === 'video' ? !m.video : q.source === 'chart' ? m.video
       : q.source && q.source!==m.video?.sourceType && q.source!==m.frameVideo?.sourceType && q.source!==m.alternateVideo?.sourceType && !m.otherVideos?.some(v=>v.sourceType===q.source)) return [];
-    if ((q.cue==='frames'||q.minTempo||q.maxTempo||q.arriveMin||q.arriveMax) && !m.frames) return [];
+    if ((q.cue==='frames'||q.evidence==='timed'||q.minTempo||q.maxTempo||q.arriveMin||q.arriveMax) && !m.frames) return [];
     if ((q.spin && !m.serveTypes) || ((q.minSpin||q.maxSpin) && !m.spins)) return [];
     if (needsMarks(q) && !m.positions) return [];
     if (q.annotated && !(q.annotated==='interval'?m.intervals:m.manual)) return [];
