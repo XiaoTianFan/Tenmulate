@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v117
+`replay` · **active** · v118
 
-Session `ef6e3826acfe` · Until `2027-01-02 02:21:13` UTC
+Session `ef6e3826acfe` · Until `2027-01-02 03:55:23` UTC
 
-752 timed editions live. Coverage search and player request grouping deployed and verified. Extending broadcast, excerpt and timing coverage in parallel.
+791 timed editions live. Improved filter responsiveness, verified language, mobile and outage paths. Finishing extended match alignment.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
