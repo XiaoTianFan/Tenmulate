@@ -1,4 +1,4 @@
-import { recording, shotCount, validVideo, type Catalog, type Chart, type Game, type Match, type Row } from './catalog';
+import { recording, shotCount, swissReport, usOpenUrl, validVideo, type Catalog, type Chart, type Game, type Match, type Row } from './catalog';
 
 export const player = (m: Match, side: number) => side === 0 ? m.a : m.b;
 export const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -43,7 +43,7 @@ export function evidence({ chart:{m}, row, n, length }: Point) {
   if (m.constructed==='event') return 'event';
   return 'chart';
 }
-export function* points(chart: Chart): Generator<Point> {
+export function* points(chart: Chart, min=0, max=Infinity): Generator<Point> {
   let n = 0;
   const noAd = shortSets(chart.m);
   for (const game of chart.games) {
@@ -51,12 +51,21 @@ export function* points(chart: Chart): Generator<Point> {
     for (const row of game[5]) {
       n++;
       const length = shotCount(row[4]);
-      const [s, r] = row[2].split('-');
-      const pressure = row[2]==='unknown' ? 'unknown' : game[3] ? 'breaker' : s === '40' && r === '40' ? (noAd ? 'decider' : 'even')
-        : r === 'AD' || (r === '40' && s !== 'AD') ? 'break' : s === 'AD' || s === '40' ? 'hold' : 'normal';
-      // Selected points can skip part of a game. Recover the side from the score.
-      const odd = (score:string) => game[3] ? Number(score) % 2 : +(score==='15'||score==='40');
-      const ad = chart.m.sparse ? odd(s)!==odd(r) : within%2;
+      // Context queries use the entire sequence. Independent length filters
+      // can skip constructing a Point, but must retain its ordinal and side.
+      if (length<min || length>max) { within++; continue; }
+      const score=row[2];
+      const pressure = score==='unknown' ? 'unknown' : game[3] ? 'breaker'
+        : score==='40-40' ? (noAd ? 'decider' : 'even')
+        : score.endsWith('-AD') || (score.endsWith('-40') && score!=='AD-40') ? 'break'
+        : score.startsWith('AD-') || score.startsWith('40-') ? 'hold' : 'normal';
+      // Only excerpts can skip points in a game. Full charts already carry
+      // the correct parity, even for long deuce games.
+      let ad=within%2===1;
+      if (chart.m.sparse && pressure!=='unknown') {
+        const [s,r]=score.split('-');
+        ad=game[3] ? Number(s)%2!==Number(r)%2 : (s==='15'||s==='40')!==(r==='15'||r==='40');
+      }
       yield { chart, game, row, n, length, end: chart.m.unresolved?.includes(n) ? 'unresolved' :
         chart.m.challenges?.includes(n) ? 'challenge' : finish(row[4], length), within, pressure,
         side: pressure==='unknown' ? row[16] ?? 'unknown'
@@ -171,6 +180,8 @@ export const movieFor = (m: Match, cue?: Row[6]) => cue?.[3]!==undefined ? recor
 export function videoUrl(m: Match, cue?: Row[6]) {
   const movie=movieFor(m,cue);
   if (!movie||!validVideo(movie)) return;
+  if(movie.provider==='srf') return swissReport.url;
+  if(movie.provider==='usopen') return usOpenUrl(movie.id);
   if(movie.provider==='bilibili') {
     const query = new URLSearchParams();
     if (movie.page) query.set('p',String(movie.page));

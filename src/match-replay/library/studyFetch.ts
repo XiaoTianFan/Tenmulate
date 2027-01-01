@@ -2,7 +2,8 @@
 // selection string, app cookies, or the URL of the user's replay session.
 export const studyOrigin = 'https://tenmulate-study-data.vercel.app';
 const sharedPath = '/tour-data';
-const route = '/series.json';
+// Older installed readers still use series.json with the original source list.
+const route = '/catalog.json';
 const stallMs = 1800;
 const timeoutMs = 10000;
 export class StudyTimeout extends Error {}
