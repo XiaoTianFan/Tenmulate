@@ -2,11 +2,11 @@ import { clipId, clipIndex, clipLabel, clipLimit, readClips } from '../src/match
 import { addZone, readZones, removeZone, zoneAt, zoneKey } from '../src/match-replay/library/zones';
 import { routeKey } from '../src/match-replay/library/routes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { primeStudy, studyOrigin } from '../src/match-replay/library/studyFetch';
+import { primeStudy, readStudy, studyOrigin } from '../src/match-replay/library/studyFetch';
 import { loadCatalog, makeReader } from '../src/match-replay/library/catalog';
 import { clipClock, shotBasis, landingDifference, videoCoverage } from '../src/match-replay/library/measure';
 import { validVideo, validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
-import { videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
+import { shotCount, videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
 import { finishLabel, resultLabel, corners } from '../src/match-replay/library/labels';
 import { compare, decisionAt, decisionZones, narrowChoices, practiceScore, refinements, situation, toggleChoice, withChoice } from '../src/match-replay/library/choices';
@@ -116,6 +116,35 @@ describe('indexed tour delivery',()=>{
     expect(ask).toHaveBeenCalledTimes(3);
     expect(vi.getTimerCount()).toBe(0);
   });
+  it('cancels validation without caching an incomplete rivalry',async()=>{
+    const matches=Array.from({length:6},(_,i)=>({...sample,part:i}));
+    const ask=vi.fn(async()=>respond(Object.fromEntries(matches.map((_,i)=>[i,games]))));
+    vi.stubGlobal('fetch',ask);
+    const job=new AbortController();
+    let time=100;
+    vi.stubGlobal('performance',{now:()=>time+=14});
+    const pause=vi.fn(async()=>job.abort());
+    vi.stubGlobal('scheduler',{yield:pause});
+    const read=makeReader({...catalog,parts:6,matches});
+    await expect(read([0,1,2,3],job.signal)).rejects.toMatchObject({name:'AbortError'});
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(await read([0,1,2,3],signal())).toHaveLength(4);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+  it('falls back if a completed response fails asynchronous validation',async()=>{
+    const ask=vi.fn(async(path:string)=>Response.json({ok:path.startsWith('/')}));
+    const warm=vi.fn(async(path:string)=>path.startsWith('/')?Response.error():Response.json(true));
+    vi.stubGlobal('fetch',warm);
+    expect(await readStudy<boolean>('/warm.json',signal(),x=>x)).toBe(true);
+    vi.stubGlobal('fetch',ask);
+    const value=await readStudy<{ok:boolean}>('/test.json',signal(),async data=>{
+      await Promise.resolve();
+      if(!data.ok)throw Error('Incorrect edition');
+      return data;
+    });
+    expect(value.ok).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
   it('opens one match without unrelated matches, then reuses validated rows',async()=>{
     const ask=vi.fn(async()=>respond({0:games}));
     vi.stubGlobal('fetch',ask);
@@ -176,6 +205,20 @@ describe('indexed tour delivery',()=>{
     expect(ask).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);
   });
+});
+
+it('counts all stroke codes and distinguishes a terminal wing from the setup',()=>{
+  for(const code of ['', '6*','5#','4w','6b29r+3v2*','0q+q2e?','4fbsrvzopuylmhijktq*']) {
+    const p=structuredClone(rows[0]);
+    p.row[4]=code;
+    expect(shotCount(code)).toBe(strokes(p).length);
+  }
+  const changed=structuredClone(chart);
+  changed.games[0][5][1][4]='6b29s2f+1*';
+  changed.games[0][5][2][4]='5f28b!!3*';
+  changed.games[0][5][3][4]='4+b1v3*';
+  expect(search(catalog,[changed],{outcome:'fhWinner'}).map(r=>r.p.n)).toEqual([2,6]);
+  expect(search(catalog,[changed],{outcome:'bhWinner'}).map(r=>r.p.n)).toEqual([3]);
 });
 
 it('keeps a saved stroke list across matches, without counting points twice',()=>{

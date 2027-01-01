@@ -556,7 +556,11 @@ of that player in catalog order, including unselected editions. Each
 `player/<player index>-<zero-based group>.json` holds one consecutive
 slice of that size, with the last slice possibly shorter. Validate every
 expected match before caching and restore the caller's order. All representations
-share one validator and one per-match memory cache. Older editions can
+share one validator and one per-match memory cache. Concurrent responses
+share a main-thread time budget. Yield between matches during validation
+and between small batches during search to let navigation interrupt both.
+A fully received body stops the backup timer. If validation subsequently
+fails, try the other origin within the same deadline. Older editions can
 fall back to the original numbered parts. The site proxies only public
 index and numeric data paths through `/tour-data/`. If the first request
 stalls the reader tries the other origin, with a deadline covering the

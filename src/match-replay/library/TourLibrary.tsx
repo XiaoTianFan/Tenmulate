@@ -6,7 +6,7 @@ import { addZone } from './zones';
 import { AppHeader, type AppRoute } from '../../components/AppHeader';
 import { useLocale } from '../../i18n/locale';
 import type { CourtId } from '../../domain/venueSelection';
-import { checkActive } from './studyFetch';
+import { checkActive, nextTurn } from './studyFetch';
 import { loadCatalog, makeReader, type Catalog } from './catalog';
 import { byPair, ids, filterMatches, matchOnly, browseTarget, pointId, readLink, search, studyUrl, type Filter, type Pane, type Found, usesStroke } from './search';
 import { slug, type Point } from './chart';
@@ -134,7 +134,7 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
           work=0;
           if(performance.now()-at>=14 && start<data.length){
             loaded(say('Searching','正在筛选')+' '+start+' / '+data.length);
-            await new Promise(resolve=>setTimeout(resolve,0));
+            await nextTurn();
             checkActive(job.signal);
             at=performance.now();
           }

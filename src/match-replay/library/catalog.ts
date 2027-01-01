@@ -1,6 +1,6 @@
 /** Version the index and point shards together so an update cannot pair
  * scores from one release with players from another. No footage is hosted. */
-import { checkActive, readStudy, studyIndex, StudyTimeout } from './studyFetch';
+import { checkActive, nextTurn, readStudy, studyIndex, StudyTimeout } from './studyFetch';
 export { studyOrigin } from './studyFetch';
 // Contact to contact, including the bounce and recovery before an overhead.
 // A defensive lob can take more than six seconds. Keep a finite cut guard.
@@ -232,6 +232,16 @@ export function unorderedPrefix(game: Game) {
   return {start,count:end-start,server,won:server?[lost,won]:[won,lost]};
 }
 
+// Same alphabet as strokes(). A scan avoids allocating a match array
+// per row during both validation and point filtering.
+const replyCodes = 'fbsrvzopuylmhijktq';
+export function shotCount(code:string) {
+  if(!code)return 0;
+  let n=1;
+  for(let i=1;i<code.length;i++)if(replyCodes.includes(code[i]))n++;
+  return n;
+}
+
 export function validateGames(m: Match, games: Game[]) {
   check(games?.length === m.games);
   // A highlights producer may lead with match point. Keep score order for
@@ -293,10 +303,11 @@ export function validateGames(m: Match, games: Game[]) {
         check(!!m.slam && count(r[15],2));
         netRecords++;
       }
+      const length=shotCount(r[4]);
       const unresolved=m.unresolved?.includes(total+1);
       if (unresolved || m.challenges?.includes(total+1)) {
         if (unresolved) check(r[9] && !m.challenges?.includes(total+1));
-        const replies = r[4].match(/[fbsrvzopuylmhijktq]/g)?.length ?? 0;
+        const replies = length-1;
         check(!counted.has(total+1) && r[4] && !/[@#*?nwxdge]/.test(r[4]) && (r[0]+replies)%2===r[1]);
       }
       const mph = m.radarMph?.[total+1];
@@ -309,7 +320,7 @@ export function validateGames(m: Match, games: Game[]) {
         const made = detail?.[5], code = r[4];
         check(!!m.slam && made!=null && !r[9] && !r[10] && !r[13] && !r[14]);
         check(/^[0456](?:q*[fbq]?[*]|q*@|q+e[?]|#)$/.test(code));
-        const attempted = 1+(code.match(/[fbq]/g)?.length??0);
+        const attempted = length;
         check(made===attempted-Number(!/[*#]$/.test(code)) && r[1]===(made%2?r[0]:1-r[0]));
       }
       const cue = r[6], trace = r[9], marks = r[10], serve = r[11];
@@ -352,7 +363,7 @@ export function validateGames(m: Match, games: Game[]) {
       }
       if (r[14]) {
         const records=r[14];
-        const n=1+(r[4].match(/[fbsrvzopuylmhijktq]/g)?.length??0);
+        const n=length;
         check(m.annotation && r[4] && records.length===n && records.some(Boolean));
         manual++;
         records.forEach((t,i)=>{
@@ -368,7 +379,7 @@ export function validateGames(m: Match, games: Game[]) {
         });
       }
       if (trace || marks) {
-        const n = 1 + (r[4].match(/[fbsrvzopuylmhijktq]/g)?.length ?? 0);
+        const n = length;
         check(r[4]);
         if (trace) {
           const [lo,hi,hits,bounces,far] = trace;
@@ -398,7 +409,7 @@ export function validateGames(m: Match, games: Game[]) {
       if (serve) check(m.tracking && (serve[0]===null || count(serve[0],6000)) &&
         (serve[1]===null || ['Flat','Slice','Kick','Pronated'].includes(serve[1])) && typeof serve[2]==='boolean');
       if(r[5]) speeds++;
-      if (r[4]) { ready++; shots+=1+(r[4].match(/[fbsrvzopuylmhijktq]/g)?.length??0); }
+      if (r[4]) { ready++; shots+=length; }
       total++;
     }
   }
@@ -475,11 +486,27 @@ export function makeReader(c: Catalog) {
     }
     return base;
   }
+  // Four responses can finish on the same turn. Share a budget across
+  // their validators and never cache part of an unverified response.
+  let until=0;
+  let pause:Promise<void>|undefined;
+  function budget() {
+    if(pause)return pause;
+    const now=performance.now();
+    if(!until){until=now+12;return;}
+    if(now<until)return;
+    pause=nextTurn().then(()=>{until=performance.now()+12;pause=undefined;});
+    return pause;
+  }
   async function fetchBlock(b:Block,signal:AbortSignal) {
-    const data=await readStudy<Shard>(prefix+b.path,signal,data=>{
+    const data=await readStudy<Shard>(prefix+b.path,signal,async(data,active)=>{
       check(data?.edition===c.edition && data.schema===c.schema && !!data.matches);
       check(Object.keys(data.matches).length===b.ids.length);
-      for(const i of b.ids)validateGames(c.matches[i],data.matches[i]);
+      for(const i of b.ids) {
+        const turn=budget();
+        if(turn){await turn;checkActive(active);}
+        validateGames(c.matches[i],data.matches[i]);
+      }
       return data;
     });
     checkActive(signal);

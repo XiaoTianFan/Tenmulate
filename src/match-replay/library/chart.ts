@@ -1,10 +1,10 @@
-import { recording, validVideo, type Catalog, type Chart, type Game, type Match, type Row } from './catalog';
+import { recording, shotCount, validVideo, type Catalog, type Chart, type Game, type Match, type Row } from './catalog';
 
 export const player = (m: Match, side: number) => side === 0 ? m.a : m.b;
 export const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 export const shortName = (name: string) => name.replace(/^.*\b(Del Potro|\S+)$/i, '$1').replace(/^Potro$/, 'Del Potro');
 export const gameNumber = (game: Game) => game[1] + game[2] + 1;
-export const shotCount = (s: string) => s ? 1 + (s.match(/[fbsrvzopuylmhijktq]/g)?.length ?? 0) : 0;
+export { shotCount };
 export function finish(s: string, length = shotCount(s)) {
   if (!length) return 'gap';
   if (s.endsWith('?')) return 'error';
