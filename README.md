@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v114
+`replay` · **active** · v115
 
-Session `ef6e3826acfe` · Until `2027-01-01 21:01:14` UTC
+Session `ef6e3826acfe` · Until `2027-01-01 22:51:17` UTC
 
-Tour film review. Published v1-9b463ff6c5 with 631 timed matches, 29,381 points. Production checks passed. Verifying remaining footage, score discrepancies and frame alignment.
+656 live with stroke timing. Closing gaps on 2007-2014 broadcasts and validating more film sources. No shared interface changes.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
