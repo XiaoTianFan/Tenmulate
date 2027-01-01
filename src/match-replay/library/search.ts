@@ -104,7 +104,10 @@ const shotClass: Record<string, string> = { forehand: 'frvuolhj', backhand: 'bsz
 const kind = (s: Stroke | undefined, value?: string) => !value || !!s && (s.kind === value || (s.kind !== 'serve' && !!shotClass[value]?.includes(s.kind)));
 function outcome(p: Point, choice: string) {
   if (choice === 'fhWinner' || choice === 'bhWinner') {
-    return p.end === 'winner' && strokes(p).at(-1)?.kind === (choice === 'fhWinner' ? 'f' : 'b');
+    if(p.end !== 'winner')return false;
+    // Need only the last stroke, including its optional direction tags.
+    const last=/([fbsrvzopuylmhijktq])[^fbsrvzopuylmhijktq]*$/.exec(p.row[4]);
+    return last?.[1] === (choice === 'fhWinner' ? 'f' : 'b');
   }
   return p.end === choice;
 }

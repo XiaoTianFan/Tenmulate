@@ -12,9 +12,16 @@ export function checkActive(signal:AbortSignal) {
   if(signal.aborted) throw signal.reason ?? new DOMException('Aborted','AbortError');
 }
 
+// Let input, progress and navigation run between bursts of CPU work.
+// One timer turn also works on browsers without the Scheduling API.
+export function nextTurn():Promise<void> {
+  const host=globalThis as {scheduler?:{yield?():Promise<void>}};
+  return host.scheduler?.yield?.() ?? new Promise(resolve=>setTimeout(resolve,0));
+}
+
 // Cover DNS, headers AND the body. Some mobile browsers lack AbortSignal.any,
 // timeout and throwIfAborted. Do not depend on a stalled fetch honoring abort.
-export function readStudy<T>(path:string,signal:AbortSignal,verify:(x:T)=>T):Promise<T> {
+export function readStudy<T>(path:string,signal:AbortSignal,verify:(x:T,active:AbortSignal)=>T|Promise<T>):Promise<T> {
   const origins=direct?[studyOrigin,sharedPath]:[sharedPath,studyOrigin];
   return new Promise<T>((resolve,reject)=>{
     checkActive(signal);
@@ -40,7 +47,11 @@ export function readStudy<T>(path:string,signal:AbortSignal,verify:(x:T)=>T):Pro
         if(!r.ok)throw Error('Library unavailable');
         const raw=await r.json();
         if(done)return;
-        const data=verify(raw);
+        // A complete body can still fail validation. Allow fallback on
+        // failure, but don't start another download just for CPU work.
+        clearTimeout(hedge);
+        const data=await verify(raw,request.signal);
+        if(done)return;
         direct=base===studyOrigin;
         stop();
         resolve(data);
