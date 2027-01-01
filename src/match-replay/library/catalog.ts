@@ -71,7 +71,7 @@ export type Match = {
 export type Meeting = [number, number, string, string, string, string, string, number|null];
 export type Catalog = {
   schema: 'court-study/1'; edition: string; date: string; totals: Record<string, number>;
-  sources: Record<string, string>; parts: number; players: string[]; searchNames?: string[]; hands?: Array<'L'|'R'|null>; matches: Match[];
+  sources: Record<string, string>; parts: number; playerChunk?: number; players: string[]; searchNames?: string[]; hands?: Array<'L'|'R'|null>; matches: Match[];
   history?: Meeting[]; rivalries: [number, number, number, number, number][];
 };
 type Shard = { edition: string; schema: string; matches: Record<number, Game[]> };
@@ -102,6 +102,7 @@ export function validateIndex(c: Catalog) {
       count(t.completeTimedCs,t.timedCs) && count(t.completeTimed,t.timedMatches) && count(t.detailVideos,t.videos));
   }
   check(c?.schema === 'court-study/1' && /^[a-f0-9]{10}$/.test(c.edition) && count(c.parts, 512));
+  check(c.playerChunk===undefined || (count(c.playerChunk,128) && c.playerChunk>0));
   check(Array.isArray(c.players) && c.players.length >= 2 && c.players.every(p => typeof p === 'string' && p.length < 96));
   if (c.hands!==undefined) check(Array.isArray(c.hands) && c.hands.length===c.players.length &&
     c.hands.every(hand=>hand==='L' || hand==='R' || hand===null));
@@ -420,7 +421,8 @@ type Block={path:string;ids:number[]};
 const pairId = (m:Match) => Math.min(m.a,m.b)+'-'+Math.max(m.a,m.b);
 
 // Small selections use a single match or head-to-head projection. Wider
-// queries use packed shards. All three contain precisely the same game rows.
+// queries can read a player's groups or packed shards. Every path is
+// pinned to the edition and provides the same game rows.
 export function makeReader(c: Catalog) {
   const cache = new Map<number, Game[]>();
   const parts = new Map<number,number[]>(), pairs = new Map<string,number[]>();
@@ -432,6 +434,30 @@ export function makeReader(c: Catalog) {
     pairs.get(pair)!.push(i);
   });
   const prefix='/v1-'+c.edition+'/';
+  // The optional player projection uses catalog order on both sides of the
+  // draw. Keep whole groups for validation, even on a narrow year filter.
+  function playerPlan(ids:number[],size:number):Block[]|undefined {
+    const first=c.matches[ids[0]];
+    const player=[first.a,first.b].find(p=>ids.every(i=>c.matches[i].a===p||c.matches[i].b===p));
+    if(player===undefined)return;
+    const needed=new Set(ids), group:number[]=[], list:Block[]=[];
+    let number=0, span=0;
+    const flush=()=>{
+      if(group.some(i=>needed.has(i))){
+        list.push({path:'player/'+player+'-'+number+'.json',ids:group.slice()});
+        span+=group.length;
+      }
+      group.length=0;
+      number++;
+    };
+    c.matches.forEach((m,i)=>{
+      if(m.a!==player && m.b!==player)return;
+      group.push(i);
+      if(group.length===size)flush();
+    });
+    if(group.length)flush();
+    return span<=ids.length*4?list:undefined;
+  }
   function packed(ids:number[]):Block[]{
     return Array.from(new Set(ids.map(i=>c.matches[i].part)),id=>({path:id+'.json',ids:parts.get(id)!}));
   }
@@ -442,7 +468,12 @@ export function makeReader(c: Catalog) {
       const list=Array.from(names,name=>({path:'pair/'+name+'.json',ids:pairs.get(name)!}));
       if(list.reduce((n,b)=>n+b.ids.length,0)<=ids.length*3)return list;
     }
-    return packed(ids);
+    const base=packed(ids);
+    if(c.playerChunk){
+      const sliced=playerPlan(ids,c.playerChunk);
+      if(sliced && sliced.length<=base.length)return sliced;
+    }
+    return base;
   }
   async function fetchBlock(b:Block,signal:AbortSignal) {
     const data=await readStudy<Shard>(prefix+b.path,signal,data=>{

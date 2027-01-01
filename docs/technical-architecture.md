@@ -550,7 +550,12 @@ The optional tour view under `src/match-replay/library` uses a versioned
 public index and edition-pinned game records. An explicit library selection
 or `?study=1` starts the index alongside the UI. The match list is usable
 before any points arrive. The reader fetches one match, a head-to-head
-group or packed parts according to the selection. All representations
+group, a player's groups, or packed parts according to the selection.
+When the catalog declares `playerChunk`, collect matches for either side
+of that player in catalog order, including unselected editions. Each
+`player/<player index>-<zero-based group>.json` holds one consecutive
+slice of that size, with the last slice possibly shorter. Validate every
+expected match before caching and restore the caller's order. All representations
 share one validator and one per-match memory cache. Older editions can
 fall back to the original numbered parts. The site proxies only public
 index and numeric data paths through `/tour-data/`. If the first request

@@ -1113,9 +1113,15 @@ history list the winner first. Retirements count and walkovers are excluded.
   such as highlights and serve-only examples are included for an exact pair
   or match. **Every played point** excludes selections and missing rallies.
   Awards with no serve do not interrupt complete coverage.
-  **Every played point timed** additionally requires a contact clock for
-  every playable exchange in the match. The two checks apply before point
-  or shot filters. Neither requires every stroke or bounce to be identified.
+  In **Matches**, use the menu beside search. **Any timed points** includes
+  full and partial timing. **Every played point timed** requires a contact
+  clock for every playable exchange in a complete match. **Partial timing**
+  includes highlights and matches where only some points have those clocks.
+  **Clip timing only** has point windows without shot clocks. A badge such
+  as **Timed 18/120** counts timed points out of all replayable points in
+  that match. These filters apply before point or shot filters. Use **Shot
+  record → Frame timing** for the actual timed points. Timing does not imply
+  that every stroke or bounce was identified.
   Incoming and reply times measure contact to contact, including time after
   a bounce. The filters accept up to 8,000 ms for high defensive lobs.
   Use **Shot record** for the evidence behind a particular point. Rates describe

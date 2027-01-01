@@ -68,6 +68,10 @@
 .tour .tour-rail nav button[aria-pressed=true], .tour .tour-pov button[aria-pressed=true] { position: relative; z-index: 1; }
 .tour-scope { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; margin-top: 15px; }
 .tour-scope select, .tour-scope input { width: 100%; }
+.tour-find-row { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:6px; }
+.tour-find-row select, .tour-find-row input { min-width:0; text-overflow:ellipsis; }
+.tour .tour-rail .tour-find-row select[data-active=true] { color:var(--accent); border-color:var(--accent); }
+.tour-find-row option { color:var(--text,#f3f7f9); background:#0e1820; }
 .tour-find { display: flex; align-items: center; position: relative; }
 .tour-find svg { position: absolute; left: 10px; color: var(--secondary); }
 .tour .tour-rail .tour-find input { padding-left: 34px; cursor: text; }

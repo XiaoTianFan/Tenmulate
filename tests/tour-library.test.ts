@@ -134,6 +134,21 @@ describe('indexed tour delivery',()=>{
     expect(await read([2],signal())).toHaveLength(1);
     expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/v1-a100000000/pair/0-1.json',expect.anything());
   });
+  it('uses only the needed player groups across rivals, sides and packed parts',async()=>{
+    const matches=Array.from({length:11},(_,i)=>({...sample,part:i,a:i===2?1:i%2?0:2+i/2,b:i===2?2:i%2?1+(i%5):0}));
+    const ask=vi.fn(async (path:string)=>{
+      const group=path.includes('0-0.')?[0,1,3,4]:[9,10];
+      return respond(Object.fromEntries(group.map(i=>[i,games])));
+    });
+    vi.stubGlobal('fetch',ask);
+    const read=makeReader({...catalog,parts:11,playerChunk:4,matches});
+    const picked=[10,0,3,9,1];
+    expect((await read(picked,signal())).map(row=>row.i)).toEqual(picked);
+    expect((await read([4],signal()))[0].i).toBe(4);
+    expect(ask.mock.calls.map(a=>a[0]).sort()).toEqual([
+      '/tour-data/v1-a100000000/player/0-0.json','/tour-data/v1-a100000000/player/0-2.json',
+    ]);
+  });
   it('rejects a cross-edition projection, then tries the original packed part',async()=>{
     const ask=vi.fn(async(path:string)=>respond({0:games},path.includes('/one/')?'acbcabcd55':catalog.edition));
     vi.stubGlobal('fetch',ask);
@@ -933,6 +948,11 @@ describe('Chart selection',()=>{
     const c={...catalog,matches:[sample,full,timed,{...timed,excerpt:true},{...timed,sparse:true},{...full,frames:5}]};
     expect(filterMatches(c,{coverage:'complete'})).toEqual([1,2,5]);
     expect(filterMatches(c,{coverage:'timed',max:'4'})).toEqual([2]);
+    expect(filterMatches(c,{coverage:'film'})).toEqual([2,3,4,5]);
+    expect(filterMatches(c,{coverage:'partial'})).toEqual([3,4,5]);
+    expect(filterMatches(c,{coverage:'cued'})).toEqual([0,1]);
+    expect(filterMatches(c,{coverage:'all',evidence:'timed'})).toEqual([2,3,4,5]);
+    expect(filterMatches(c,{coverage:'cued',evidence:'timed'})).toEqual([]);
     expect(filterMatches(c,{coverage:'timed',players:'c-d',opponents:'a-b'})).toEqual([2]);
   });
   it('keeps selected footage available to a pair without biasing broad tactic searches',()=>{

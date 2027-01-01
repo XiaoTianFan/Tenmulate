@@ -218,7 +218,9 @@ function Library({ c,exit,onRoute }: Props & { c:Catalog }) {
   };
   function change(query:Filter, mode?:Pane, leavePrediction=false, at?:Point) {
     intent.current={};
-    if (mode!=='matches') {show(false);browseOnLoad.current=false;}
+    // Refreshing the directory must not dismiss an open mobile filter list.
+    browseOnLoad.current=mode==='matches' && list;
+    if (mode!=='matches') show(false);
     const current=Object.fromEntries(Object.entries(query).filter(([,v])=>!!v));
     anchor.current=at?pointId(at):'';setInitialHit(-1);initialContext.current=false;
     initialMode.current=mode??(current.sequence||current.route||current.zone||current.clips||usesStroke(current)?'shots':'points');

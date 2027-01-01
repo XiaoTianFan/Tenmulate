@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog } from './catalog';
 import { gameNumber, player, shortName, slug, strokes, versus } from './chart';
 import { removeZone } from './zones';
-import { zoneLabel, afterPoints, routeLabel, seriesLabel, finishLabel, wonLabel, eventName, fmt, label, modes, quantity, say, sources, strokeLabel } from './labels';
+import { coverageNames, zoneLabel, afterPoints, routeLabel, seriesLabel, finishLabel, wonLabel, eventName, fmt, label, modes, quantity, say, sources, strokeLabel } from './labels';
 import { allTimed, byPair, groups, ids, type Filter as Query, type Found, type Pane } from './search';
 
 const pageSize=60;
@@ -37,7 +37,8 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
   const offset=page*pageSize;
   const activeHit = rows[row]?.hits?.indexOf(hit)??hit;
   const active=pane==='points'?row:pane==='shots'?(activeHit<0?-1:offsets[row]+activeHit):visible.findIndex(g=>browse?g.match===m:row>=g.start&&row<g.start+g.size);
-  useEffect(()=>{setInput('');setPage(0);},[pane,query]);
+  useEffect(()=>{setInput('');},[pane]);
+  useEffect(()=>{setPage(0);},[pane,query]);
   useEffect(()=>{if(active>=0)setPage(Math.floor(active/pageSize));},[active,rows,pane]);
   useEffect(()=>{if(list.current)list.current.scrollTop=0;},[page,pane,input,rows]);
   useEffect(()=>{
@@ -71,7 +72,8 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
       if(pane==='matches'){
         items.push(<button key={v.key} className="tour-match-result" aria-current={m===v} onClick={()=>withMatch(v.key)}>
           <div><b>{versus(v,c)}</b><small>{eventName(v)}</small>
-            <em>{v.sparse?(browse?say('Selected points','选分'):[...new Set(rows[start].p.chart.games.filter(g=>g[5].some(t=>t[4])).map(g=>g[0]))].map(s=>say('S'+s,'第'+s+'盘')).join(' ')):v.excerpt?v.ready+' / '+v.points:allTimed(v)?say('Full match timed','全场原片计时'):v.positions?say('Tracked','含坐标'):v.frames?say('Frame timing','原片计时'):label(sources,v.video?.sourceType??'chart')} · {quantity(size,'points')}{!!v.cues&&<span className="tour-footage-count">{say('Film','原片')} {v.cues}</span>}</em></div><ChevronRight size={17}/></button>);
+            <em>{v.sparse?(browse?say('Selected points','选分'):[...new Set(rows[start].p.chart.games.filter(g=>g[5].some(t=>t[4])).map(g=>g[0]))].map(s=>say('S'+s,'第'+s+'盘')).join(' ')):v.excerpt?v.ready+' / '+v.points:allTimed(v)?say('Full match timed','全场逐拍对时'):v.positions?say('Tracked','含坐标'):v.frames?say('Partial timing','部分逐拍对时'):label(sources,v.video?.sourceType??'chart')} · {quantity(size,'points')}
+              {!!v.cues && !allTimed(v) && <span className="tour-footage-count" title={v.frames?say('Timed points / replay points','逐拍对时分数 / 可回放分数'):say('Points linked to clips','可定位原片分数')}>{v.frames?say('Timed','逐拍')+' '+v.frames+'/'+v.ready:say('Clips','片段')+' '+v.cues}</span>}</em></div><ChevronRight size={17}/></button>);
       }else{
         const p=rows[start].p,game=p.game;
         const server=game[3]?say('Tiebreak','抢七'):shortName(c.players[p.server])+' '+say('serving','发球');
@@ -131,8 +133,16 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
         <Grid3X3 size={16}/>{say('H2H','交手')}
       </button>
       </div>
-      {pane==='matches'?<label className="tour-find"><Search size={16}/><input value={input} type="search" placeholder={say('Player, tournament or year','球员、赛事或年份')}
-        onChange={e=>{setInput(e.target.value);setPage(0);}}/></label>:
+      {pane==='matches'?<div className="tour-find-row">
+        <label className="tour-find"><Search size={16}/><input value={input} type="search" aria-label={say('Player, tournament or year','球员、赛事或年份')} placeholder={say('Player, event, year','球员、赛事、年份')}
+        onChange={e=>{setInput(e.target.value);setPage(0);}}/></label>
+        <select aria-label={say('Coverage','记录范围')} value={query.coverage??''} data-active={!!query.coverage}
+          title={query.coverage?label(coverageNames,query.coverage):say('Coverage','记录范围')}
+          onChange={e=>change({...query,coverage:e.target.value||undefined,match:undefined,set:undefined,game:undefined},'matches')}>
+          <option value="">{say('Coverage','记录范围')}</option>
+          {Object.keys(coverageNames).map(key=><option key={key} value={key}>{label(coverageNames,key)}</option>)}
+        </select>
+      </div>:
         <select aria-label={say('Select match','选择比赛')} value={query.match??''} onChange={e=>withMatch(e.target.value||undefined)}>
           <option value="">{say('All matching events','全部符合条件的比赛')}</option>
           {indices.map(i=><option key={c.matches[i].key} value={c.matches[i].key}>{eventName(c.matches[i])}{!pair?' · '+versus(c.matches[i],c):''}</option>)}
