@@ -44,6 +44,8 @@ export type Match = {
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
   /** Points restored between previously published entries. Keep the old share targets. */
   inserted?: number[];
+  /** Removed entries, in the original point numbering. Never reuse these share IDs. */
+  retired?: number[];
   /** Also used for a score-only clip. Entries are [1-based shot, source frame].
    * They are never evidence for a complete contact clock. */
   partial?: Record<number,[number,number][]>;
@@ -188,6 +190,9 @@ export function validateIndex(c: Catalog) {
     }
     if (m.unordered !== undefined) check(!m.sparse && !m.excerpt && !m.slam &&
       count(m.unordered,m.points-m.ready) && m.unordered>0);
+    if (m.retired !== undefined) check(Array.isArray(m.retired) &&
+      m.retired.length>0 && m.retired.length<=m.points &&
+      m.retired.every((n,i)=>count(n,m.points+m.retired!.length) && n>0 && (!i || n>m.retired![i-1])));
     if (m.inserted !== undefined) check(Array.isArray(m.inserted) &&
       m.inserted.length>0 && m.inserted.length<m.points &&
       m.inserted.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.inserted![i-1])));

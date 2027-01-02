@@ -65,7 +65,7 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
   const other = [q.server, q.winner, q.actor, q.gameWinner, q.chanceFor, q.afterPlayer, q.netPlayer].filter(Boolean).map(group => ids(group, c));
   // Keep serve-only and highlight samples out of broad tactical queries by default.
   // A statistics drill-down must preserve the exact population shown in the panel.
-  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && !picked && q.evidence!=='counted' && q.score!=='unknown' && !matchOnly({...q,sequence:undefined,route:undefined,zone:undefined}) &&
+  const chartsOnly=q.coverage==='charts' || (!q.coverage && !q.match && !picked && q.evidence!=='counted' && q.cue!=='fragment' && q.score!=='unknown' && !matchOnly({...q,sequence:undefined,route:undefined,zone:undefined}) &&
     !(a.length===1 && b.length===1));
   const pair = (x: number, y: number) => (!a.length || a.includes(x)) && (!b.length || b.includes(y));
   return c.matches.flatMap((m, i) => {
@@ -74,6 +74,7 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if(q.route && (!route || m.a!==route.actor && m.b!==route.actor))return [];
     if(q.sequence && (!drill || m.a!==drill.actor && m.b!==drill.actor))return [];
     if (includeSelection && !any(q.match, m.key)) return [];
+    if (q.cue==='fragment' && !m.partial) return [];
     if (q.evidence==='counted' && !m.counted) return [];
     if (m.excerpt ? chartsOnly : q.coverage==='selected') return [];
     if (q.coverage==='complete' && !allPoints(m)) return [];
@@ -321,7 +322,8 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
       // A timestamp filter and a recording type must match the SAME source.
       // Preserve a match-level source query when no timestamp is requested.
       const recording = q.source && !['chart','video'].includes(q.source) ? q.source : '';
-      const satisfies = (cue: typeof row[6]) => !!cue && (!q.cue || q.cue==='yes' || cue[2]===q.cue) &&
+      const satisfies = (cue: typeof row[6]) => !!cue && (!q.cue || q.cue==='yes' || cue[2]===q.cue ||
+        q.cue==='fragment' && cue===row[6] && !!chart.m.partial?.[p.n]) &&
         (!recording || movieFor(chart.m, cue)?.sourceType===recording);
       const alternate = !!row[12] && !satisfies(row[6]) && satisfies(row[12]);
       if (q.cue && !alternate && !satisfies(row[6])) continue;
@@ -423,12 +425,16 @@ export type Pane = 'matches' | 'games' | 'points' | 'shots';
 // The visible ordinal can change when a broadcast restores a missing rally.
 // New rows get a distinct suffix. The others keep their original numbers.
 export function pointId(p: Point) {
-  const {key, inserted} = p.chart.m;
+  const {key, inserted, retired} = p.chart.m;
   let ordinal = p.n;
   for (const n of inserted ?? []) {
     if (n > p.n) break;
     if (n === p.n) return key + '.i' + n;
     ordinal--;
+  }
+  for (const missing of retired ?? []) {
+    if (missing>ordinal) break;
+    ordinal++;
   }
   return key + '.' + ordinal;
 }

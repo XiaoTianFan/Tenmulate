@@ -23,10 +23,14 @@ export function clipIndex(value:string) {
   for(const a of hits.values())a.sort((x,y)=>x-y);
   return {matches,hits};
 }
-export function clipLabel(id:string,inserted:number[]=[]){
+export function clipLabel(id:string,inserted:number[]=[],retired:number[]=[]){
   const [,match,n,shot]=entry.exec(id)!;
   let number=Number(n.replace(/^i/,''));
-  if(!n.startsWith('i'))for(const added of inserted)if(added<=number)number++;
+  if(!n.startsWith('i')){
+    if(retired.includes(number))return {match,number:0,shot:Number(shot)};
+    number-=retired.filter(t=>t<number).length;
+    for(const added of inserted)if(added<=number)number++;
+  }
   return {match,number,shot:Number(shot)};
 }
 export function localClips(){
