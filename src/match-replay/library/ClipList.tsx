@@ -58,7 +58,7 @@ export function ClipList({c,reader,blind,clips,remove,watch,close,temporary}:Pro
         const {match}=clipLabel(id);
         const caption=captions.get(id);
         const m=c.matches.find(v=>v.key===match);
-        const {number,shot}=clipLabel(id,m?.inserted,m?.retired);
+        const {number,shot}=clipLabel(id,m?.inserted,m?.retired,m?.insertKeys);
         const name=number?say('Point ','第 ')+number+say('',' 分')+' · #'+shot:say('Point removed','该分已移除');
         return <div key={id} className="tour-clip">
           <button disabled={!m || !number} onClick={()=>watch([id],'shots')}>

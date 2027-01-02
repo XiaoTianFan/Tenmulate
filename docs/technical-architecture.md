@@ -566,9 +566,15 @@ every row. A search for the response to a previous point walks the full
 sequence before applying the same bounds. Fixed publisher links (US Open, SRF, CCTV and Sky Sport)
 require a known clip ID. Dailymotion accepts only a plain video ID under
 its fixed video path. No video URL comes
-from the index. New readers fetch `/tour-data/study-v6.json`. Shared point IDs skip
+from the index. New readers fetch `/tour-data/study-v7.json`. Shared point IDs skip
 retired score entries and retain the original numbering for subsequent
-shots. Existing installations retain a compatible edition at
+shots. For a second correction, `insertKeys` maps the ordered `inserted` positions
+to distinct stable suffixes. An omitted suffix cannot resolve to a different
+stroke. Optional `eventTotal` counts points served by both players. In a
+non-sparse chart, `scoreConflict` flags a discrepancy in either player's
+service points played or won. Completeness filters exclude those charts.
+Totals exclude records with ambiguous award accounting. Previous readers
+retain a compatible edition at `/tour-data/study-v6.json`,
 `/tour-data/study-v5.json`, `/tour-data/study-v4.json`, `/tour-data/study-v3.json`, `/tour-data/study-v2.json`, `/tour-data/catalog.json` or
 `/tour-data/series.json` until they refresh.
 

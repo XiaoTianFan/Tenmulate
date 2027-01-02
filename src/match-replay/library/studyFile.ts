@@ -88,7 +88,9 @@ export function studyFile(c: Catalog, chart: Chart) {
   return {
     schema:'tenmulate-tour/1', replayPath:'/match-replay?study=1&match='+m.key, manualSource:m.annotation??null, edition:c.edition, chartKey:m.key, recordType:m.constructed??'chart', event:m.event, round:m.round, surface:m.surface,
     bestOf:m.bestOf??null, suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], hands:[c.hands?.[m.a]??null,c.hands?.[m.b]??null], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
-    coverage:{video:videoCoverage(chart),selections:!!m.excerpt,scoreComplete:!m.sparse && !openings.length,playable:m.ready,listed:m.points,...(m.awards?{awarded:Object.keys(m.awards).length}:{}),derivedFromCount:m.counted?.length??0},
+    coverage:{video:videoCoverage(chart),selections:!!m.excerpt,scoreComplete:!m.sparse && !openings.length && !m.scoreConflict,
+      ...(m.eventTotal && {eventServicePoints:m.eventTotal,serviceTotalsAgree:m.sparse?null:!m.scoreConflict}),
+      playable:m.ready,listed:m.points,...(m.awards?{awarded:Object.keys(m.awards).length}:{}),derivedFromCount:m.counted?.length??0},
     ...(openings.length?{unorderedOpenings:openings}:{}),
     points:rows, statistics, charter:m.by, sources:{...c.sources, crossCheck:m.crossCheck??null, chart:recordUrl(m), ...(m.chartSupplement && {shotChart:chartUrl(m.chartSupplement)}), video:m.video ? {...m.video,url:videoUrl(m)} : null,
       ...(m.otherVideos ? {otherVideos:m.otherVideos.map(video=>({...video,url:videoUrl({...m,video})}))} : {}),

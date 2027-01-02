@@ -1108,7 +1108,7 @@ history list the winner first. Retirements count and walkovers are excluded.
   across matches in this tab. Shared links exclude scores and private
   files. If a correction adds or removes a point, the list shows the new
   order. Links keep their original point IDs. Saved shots on a removed
-  point are marked unavailable. In a corrected chart, use each point's
+  point are marked unavailable. The same applies to points added in earlier editions. In a corrected chart, use each point's
   `shareId` in the JSON as the `point` query value.
 - Tap the bookmark beside **Choices** to save the active stroke. Open
   **Saved** below the results to see up to 32 strokes kept in this browser.
@@ -1127,7 +1127,12 @@ history list the winner first. Retirements count and walkovers are excluded.
 - **Coverage** defaults to match charts for broad tactical queries. Selections
   such as highlights and serve-only examples are included for an exact pair
   or match. **Every played point** excludes selections and missing rallies.
-  Awards with no serve do not interrupt complete coverage.
+  Awards with no serve do not interrupt complete coverage. A discrepancy
+  in service totals excludes a match from the complete filters.
+  **Complete · service totals agree** also requires a separate event record
+  confirming service points played and won for both players. Totals alone
+  cannot confirm shot type, stroke order or ball position. Open the sources
+  panel to compare listed points with the event total when available.
   In **Matches**, use the menu beside search. **Any timed points** includes
   full and partial timing. **Every played point timed** requires a contact
   clock for every playable exchange in a complete match. **Partial timing**

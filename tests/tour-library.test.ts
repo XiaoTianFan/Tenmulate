@@ -191,7 +191,7 @@ describe('indexed tour delivery',()=>{
     primeStudy();
     const [a,b]=await Promise.all([loadCatalog(signal()),loadCatalog(signal())]);
     expect(a).toBe(b);
-    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v6.json',expect.objectContaining({
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v7.json',expect.objectContaining({
       referrerPolicy:'no-referrer', credentials:'omit',
     }));
   });
@@ -586,6 +586,44 @@ it('binds the net role and named player, excluding gaps and unreported points',(
   expect(pointList(c,rows,'https://example.org/')).toContain('net_credit_recorded,player_at_net');
   expect(()=>validateGames({...m,netRecords:5},match.games)).toThrow();
 });
+it('retains the same inserted shots across repeated corrections and retires old keys',()=>{
+  const m={...sample,inserted:[1,2,4,6],insertKeys:[8,1,4,9]};
+  const c={...catalog,matches:[m]}, match={...chart,m};
+  expect(validateIndex(c)).toBe(c);
+  const keys=['i8','i1','1','i4','2','i9'].map(v=>sample.key+'.'+v);
+  expect(Array.from(points(match),pointId)).toEqual(keys);
+  expect(studyFile(c,match).points.map(r=>r.shareId)).toEqual(keys);
+  const label=(id:string)=>clipLabel(id+'.1',m.inserted,[],m.insertKeys).number;
+  expect(keys.map(label)).toEqual([1,2,3,4,5,6]);
+  expect(label(sample.key+'.i2')).toBe(0);
+  expect(search(c,[match],{clips:keys[1]+'.1'}).map(r=>r.p.n)).toEqual([2]);
+  for(const insertKeys of [[1,1,2,3],[1],[0,2,3,4],[1,2,3,10000]]) {
+    expect(()=>validateIndex({...c,matches:[{...m,insertKeys}]})).toThrow();
+  }
+});
+
+it('distinguishes a full chart from its independent service totals check',()=>{
+  const m={...sample,ready:6,frames:6,eventTotal:6};
+  const c={...catalog,matches:[m]};
+  expect(validateIndex(c)).toBe(c);
+  expect(filterMatches(c,{coverage:'checked'})).toEqual([0]);
+  expect(filterMatches({...catalog,matches:[{...m,eventTotal:undefined}]},{coverage:'checked'})).toEqual([]);
+  for(const eventTotal of [6,7]){
+    const v={...m,eventTotal,scoreConflict:true as const}, t={...catalog,matches:[v]};
+    expect(validateIndex(t)).toBe(t);
+    for(const coverage of ['checked','timed','complete'])expect(filterMatches(t,{coverage})).toEqual([]);
+    expect(filterMatches(t,{coverage:'partial'})).toEqual([0]);
+    expect(studyFile(t,{...chart,m:v}).coverage).toMatchObject({
+      scoreComplete:false,serviceTotalsAgree:false,eventServicePoints:eventTotal,
+    });
+  }
+  for(const invalid of [{eventTotal:0},{eventTotal:7},{eventTotal:undefined,scoreConflict:true as const}]){
+    expect(()=>validateIndex({...catalog,matches:[{...m,...invalid}]})).toThrow();
+  }
+  const sparse={...sample,sparse:true,excerpt:true,eventTotal:9};
+  expect(studyFile(c,{...chart,m:sparse}).coverage.serviceTotalsAgree).toBeNull();
+});
+
 it('keeps penalties on the scoreboard without adding a serve or creating a replay gap',()=>{
   const m:Match={...sample,awards:{5:'point'}};
   const c={...catalog,matches:[m]}, match={...chart,m};
