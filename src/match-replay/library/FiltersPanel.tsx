@@ -145,9 +145,11 @@ export function FiltersPanel({ c, q, apply, close }: {
             reported:['Event reported an ace','赛事记为 Ace'],both:['Both recorded an ace','两方均记为 Ace'],
             dispute:['Different calls','两方判定不一'],checked:['All checked points','已对照的分'],
           }))}
-          {numeric('minSpeed',say('Min km/h','最低时速 km/h'),300)}{numeric('maxSpeed',say('Max km/h','最高时速 km/h'),300)}
+          {numeric('minSpeed',draft.speedFrom==='paired'?say('2nd min km/h','二发最低 km/h'):say('Min km/h','最低时速 km/h'),300)}
+          {numeric('maxSpeed',draft.speedFrom==='paired'?say('2nd max km/h','二发最高 km/h'):say('Max km/h','最高时速 km/h'),300)}
           {select('speedFrom',say('Speed source','球速来源'),options({
-            broadcast:['Broadcast radar','转播测速牌'],tournament:['Tournament log','赛事记录'],tracking:['Tracking data','追踪数据'],
+            broadcast:['Broadcast radar','转播测速牌'],paired:['Both serves on radar','一发失误和二发均有测速'],
+            tournament:['Tournament log','赛事记录'],tracking:['Tracking data','追踪数据'],
           }))}
           {select('return',say('Return','接发'),returns)}{select('depth',say('Return depth','接发深度'),options(depths))}
           {select('third',say('Serve +1','第三拍'),returns)}{select('fourth',say('Return +1','第四拍'),returns)}

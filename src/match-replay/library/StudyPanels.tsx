@@ -50,6 +50,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
   const fps=m && frameRate(m,cue);
   const fragment=p && m?.partial?.[p.n];
   const rate=movie?.fps??m?.videoFps;
+  const display=p && m?.radarDisplay?.[p.n];
   const speed=p&&speedGroup(p);
   const mph=p&&m&&(m.radarMph?.[p.n] || (speed==='broadcast' && m.speedSource==='mph' && p.row[5] ? Math.round(p.row[5]/1.609344) : undefined));
   const film=p?.row[13], trace=p?.row[9], marks=p?.row[10], service=p?.row[11], alt=p?.row[12];
@@ -69,14 +70,21 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
         {credited!=null && <p>{say('Event log','赛事记录')} · {credited?say('Ace','Ace 球'):say('No ace','未记 Ace')}
           {credited!==(p.end==='ace') && <> / {say('Chart','逐拍记录')} · {p.end==='ace'?say('Ace','Ace 球'):
             p.length>1?say('Return attempted','有接发触球'):say('Unreturned','未能回球')}</>}</p>}
-        {speed && <p>{speed==='broadcast'?say('Broadcast radar','转播测速牌'):
+        {display?.firstFault && <p>{say('First fault','一发失误')} · <External href={videoUrl(m,[display.firstFault[1],display.firstFault[1]+1,'score'])!}>
+          {display.firstFault[0]} km/h · {say('Display','测速牌')} {(display.firstFault[1]/100).toFixed(2)} s</External></p>}
+        {speed && <p>{display?.finalAt!=null ? (p.row[3]===2?say('Second serve','二发'):say('First serve','一发')) :
+          speed==='broadcast'?say('Broadcast radar','转播测速牌'):
           speed==='tracking'?say('Tracking data','追踪数据'):say('Tournament log','赛事记录')}
-          {mph && <> · {mph} mph</>} · {p.row[5]} km/h</p>}
+          {mph && <> · {mph} mph</>} · {p.row[5]} km/h
+          {display?.finalAt!=null && <> · <External href={videoUrl(m,[display.finalAt,display.finalAt+1,'score'])!}>
+            {say('Display','测速牌')} {(display.finalAt/100).toFixed(2)} s</External></>}</p>}
         {!!m.unordered && <p>{say('Points with game totals only','仅知局内得分总数的分')} · {m.unordered}</p>}
         {m.awards && <p>{say('Awarded without play','判罚或让局，无击球')} · {Object.keys(m.awards).map(n=>'#'+n).join(' · ')}</p>}
         {!!m.counted && <p>{say('Modelled from tournament counts','按赛事拍数模拟')} · {m.counted.length} / {m.ready}</p>}
         {evidence(p)==='counted' && <p>{say('The log gives the number of successful shots. A miss adds one final attempt. Unknown strokes have no inferred type or measured path.',
           '赛事统计记录有效拍数，失误另计最后一次击球。未知拍型保留为空，轨迹为模拟。')}</p>}
+        {m.sparse && !m.video && m.constructed==='event' && <p>{say('From written reports. Serve targets, flight and timing are illustrative unless recorded.',
+          '依据文字赛报。未记录的发球方向、轨迹和节奏为模拟。')}</p>}
         {m.excerpt && !m.counted && <p>{m.sparse ? say('Only documented examples. Numbers index the selections.',
           '只收录有依据的片段，序号为选分编号。') : m.constructed==='broadcast' ?
           say('The score log covers this match. Replay follows the available highlights.',
@@ -193,7 +201,7 @@ export function History({c,pair,watch,close}:{c:Catalog; pair:Pair; watch:(id:nu
         {say('All meetings on file, including retirements. Scores list the winner first. Play opens the available points.','全部已开赛交手，含退赛。胜方在前，点击播放已有的逐拍记录。')}</p>
       {pair.meetings.map(([winner,,year,event,round,,score,id,report],i)=><div key={i} className="tour-meeting">
         <div><span>{year} · {tournament(event)} · {stageName(event,round)}</span>
-          <div><b>{shortName(c.players[winner])}</b> {score}{id!=null&&c.matches[id].excerpt&&say(' · Selections',' · 选分')}</div></div>
+          <div><b>{shortName(c.players[winner])}</b> {score}{id!=null&&c.matches[id].excerpt&&(' · '+fmt(c.matches[id].ready)+say(' selected pts',' 分选段'))}</div></div>
         {id==null?<small>{say('Score only','仅赛果')}{report && <><br/><External href={report}>{say('Report','赛报')}</External></>}</small>:<button
           aria-label={say('Play match','回放比赛')+' '+eventName(c.matches[id])} onClick={()=>watch(id)}><Play size={16}/></button>}
       </div>)}

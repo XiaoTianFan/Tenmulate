@@ -40,6 +40,39 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+it('keeps radar on a first fault separate from the second serve and its speed range',()=>{
+  const x=structuredClone(chart);
+  x.m.speeds++;
+  x.m.radarKph={2:142};
+  x.m.radarDisplay={2:{firstFault:[206,121],finalAt:370}};
+  x.games[0][5][1][5]=142;
+  const index={...catalog,matches:[x.m]};
+  validateIndex(index);
+  validateGames(x.m,x.games);
+  const result=studyFile(index,x).points[1];
+  expect(result.serveKph).toBe(142);
+  expect(result.broadcastRadar).toEqual({
+    firstFault:{kph:206,displaySeconds:1.21,url:'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=1s'},
+    finalAttempt:{kph:142,displaySeconds:3.7,url:'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=3s'},
+  });
+  const paired={speedFrom:'paired',coverage:'all'};
+  expect(filterMatches(catalog,paired)).toEqual([]);
+  expect(filterMatches(index,paired)).toEqual([0]);
+  expect(search(index,[x],paired).map(f=>f.p.n)).toEqual([2]);
+  expect(search(index,[x],{...paired,minSpeed:'170'})).toEqual([]);
+  expect(search(index,[x],{...paired,maxSpeed:'142'})).toHaveLength(1);
+  const onlyFault={...x.m,radarDisplay:{2:{firstFault:[206,121] as [number,number]}}};
+  expect(search({...index,matches:[onlyFault]},[{...x,m:onlyFault}],paired)).toEqual([]);
+  for(const row of [{firstFault:[206,380],finalAt:370},{finalAt:1800},{firstFault:[0,30]},{}])
+    expect(()=>validateIndex({...index,matches:[{...x.m,radarDisplay:{2:row} as Match['radarDisplay']}]})).toThrow();
+  expect(()=>validateGames({...x.m,radarDisplay:{1:{firstFault:[206,121]}}},x.games)).toThrow();
+});
+it('accepts only the reviewed live reports for the two 2008 selections',()=>{
+  const url='https://news.bbc.co.uk/sport2/hi/tennis/7387664.stm';
+  const record=(citation:string)=>validateIndex({...catalog,matches:[{...sample,citation}]});
+  expect(record(url).matches[0].citation).toBe(url);
+  for (const fake of [url+'?extra',url.replace('7387664','1234567')]) expect(()=>record(fake)).toThrow();
+});
 it('keeps individual source frames out of the full timing count',()=>{
   const x=structuredClone(chart);
   const key='20080101-M-Test-QF-A_B-C_D';
@@ -142,7 +175,7 @@ describe('indexed tour delivery',()=>{
     primeStudy();
     const [a,b]=await Promise.all([loadCatalog(signal()),loadCatalog(signal())]);
     expect(a).toBe(b);
-    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v3.json',expect.objectContaining({
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v4.json',expect.objectContaining({
       referrerPolicy:'no-referrer', credentials:'omit',
     }));
   });

@@ -24,7 +24,13 @@ export function studyFile(c: Catalog, chart: Chart) {
       targetWing:targetWing(c,m,s.actor,s.target), depth:s.depth || null, approach:s.approach, error:s.miss || null,
       netPosition:s.raw.includes('-') ? true : s.raw.includes('=') ? false : null,
     }));
+    const display=m.radarDisplay?.[p.n];
+    const reading=(kph:number,time:number)=>({kph,displaySeconds:time/100,url:videoUrl(m,[time,time+1,'score'])});
     return {
+      ...(display && {broadcastRadar:{
+        firstFault:display.firstFault?reading(...display.firstFault):null,
+        finalAttempt:display.finalAt!=null?reading(r[5]!,display.finalAt):null,
+      }}),
       ...(m.partial?.[p.n] && {partialFootage:{fps:r[6]?.[3]?frameRate(m,r[6]):m.video?.fps??m.videoFps??null,
         observations:m.partial[p.n].map(([shot,frame])=>({shot,frame}))}}),
       point:p.n, ...((m.inserted || m.retired) && { shareId:pointId(p) }), evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
@@ -103,6 +109,7 @@ export function studyFile(c: Catalog, chart: Chart) {
       'Tournament distance uses player order. Width W/BW/B/BC/C means wide through body to center. CTL means close to line. D means deep. Tournament rally count and elapsed clock are separate from shot count and film time.',
       'Statistics count every known result. Finishes identify the last hitter. * winner, # forced miss, @ unforced miss, ? error not classified. q = unknown stroke. Target 0 = unknown serve direction.',
       'Timing uses absolute source frames and seconds relative to the first serve contact of the playable sequence. FPS = numerator/denominator. Bounce and reply intervals are relative to that shot. Score and clock windows are approximate.',
+      ...(m.radarDisplay?['broadcastRadar times mark the speed display in the source. First faults are separate from serveKph, which records only the final attempt.']:[]),
       ...(m.aceLog?['service.eventAce reports the independent event log. Null means unverified. The stroke chart supplies finish and shot count even when the two sources disagree.']:[]),
       'Terminal miss codes n net, d long, w wide, x long and wide, g foot fault, ! shank, e location unknown or omitted. A modelled miss in playback is not a recorded location.',
       'Marks use metres from court centre, +Z from server to receiver, +X to server’s left. Margin estimates ball centre height above nominal tape. Marks contain no rendered or inferred coordinates.',

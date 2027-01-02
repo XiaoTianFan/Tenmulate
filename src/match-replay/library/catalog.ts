@@ -70,6 +70,9 @@ export type Match = {
   /** Override tournament speed provenance for individual stadium radar readings. */
   radarMph?: Record<number, number>;
   radarKph?: Record<number, number>;
+  /** Source display times (centiseconds), not contact times. A first
+   * fault can have a reading even if the second serve has none. */
+  radarDisplay?: Record<number, {firstFault?:[number,number]; finalAt?:number}>;
   bestOf?: 3 | 5; decidingSides?: Record<number, 'deuce'|'ad'>;
   /** Selection numbers immediately preceded by a reviewed, consecutive point. */
   follows?: number[];
@@ -92,6 +95,8 @@ const videoKey = /^[-_A-Za-z0-9]{11}$/;
 // These editions have distinct official link formats. Keep origins and paths
 // under application control, never in the external index.
 const reportLinks = new Set([
+  'https://news.bbc.co.uk/sport2/hi/tennis/7387664.stm',
+  'https://news.bbc.co.uk/sport2/hi/tennis/7524078.stm',
   'https://novakdjokovic.com/en/news/tennis/novak-sets-up-nalbandian-clash/',
   'https://novakdjokovic.com/en/news/tennis/nole-battles-through-to-the-quarterfinals/',
   'https://sports.sohu.com/20091013/n267329878.shtml',
@@ -210,6 +215,20 @@ export function validateIndex(c: Catalog) {
       for (const [index,kph] of Object.entries(m.radarKph))
         check(/^[1-9]\d*$/.test(index) && +index<=m.points && count(kph,300) && kph>0 &&
           !m.radarMph?.[+index]);
+    }
+    if (m.radarDisplay !== undefined) {
+      check(!!m.video && !!m.radarDisplay && typeof m.radarDisplay==='object' && !Array.isArray(m.radarDisplay));
+      const limit=Math.ceil(m.video.seconds*100)-1;
+      for (const [index,readings] of Object.entries(m.radarDisplay)) {
+        check(/^[1-9]\d*$/.test(index) && +index<=m.points && !!readings &&
+          typeof readings==='object' && !Array.isArray(readings));
+        const {firstFault,finalAt}=readings;
+        check(firstFault!==undefined || finalAt!==undefined);
+        if (firstFault!==undefined) check(Array.isArray(firstFault) && firstFault.length===2 &&
+          count(firstFault[0],300) && firstFault[0]>0 && count(firstFault[1],limit));
+        if (finalAt!==undefined) check(count(finalAt,limit) && !!m.radarKph?.[+index] &&
+          (!firstFault || firstFault[1]<finalAt));
+      }
     }
     if (m.counted !== undefined) check(!!m.slam && !m.sparse && Array.isArray(m.counted) &&
       m.counted.length>0 && m.counted.length<=m.ready &&
@@ -391,6 +410,9 @@ export function validateGames(m: Match, games: Game[]) {
         const replies = length-1;
         check(!counted.has(total+1) && r[4] && !/[@#*?nwxdge]/.test(r[4]) && (r[0]+replies)%2===r[1]);
       }
+      const display=m.radarDisplay?.[total+1];
+      if (display) check(!!r[6] && !!m.video && !r[6][3] &&
+        (r[6][2]!=='frames'||!m.frameVideo) && (!display.firstFault || r[3]===2));
       const mph = m.radarMph?.[total+1];
       if (mph!=null) check(r[5]===Math.round(mph*1.609344));
       const kph = m.radarKph?.[total+1];
