@@ -11,7 +11,7 @@ import { OrbitControls } from '../OrbitControls';
 import type { ReplayRenderer } from '../guide';
 import type { ReplayFrame } from '../timeline';
 import type { Catalog } from './catalog';
-import { netPlayer, gameNumber, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
+import { netPlayer, gameLabel, opportunity, setsAt, shortName, sideScore, slug, videoUrl, type Point, type Stroke } from './chart';
 import { afterPoints, corners, courts, cueNames, finishLabel, wonLabel, resultLabel, label, stageName, say, strokeLabel, tournament } from './labels';
 import { indexAt, model, sequence, suggestedCourt } from './flight';
 import { shotBasis, landingDifference, annotation, observed, elapsed, depthOf, filmLane, fromFilm } from './measure';
@@ -27,8 +27,8 @@ function Score({ c,p,open }: { c:Catalog;p:Point;open:()=>void }) {
     : p.pressure==='decider' ? say('Deciding point','决胜分') : p.pressure==='break' ? say('Break point','破发点') : '';
   return <div className="tour-score">
     <button onClick={open} aria-haspopup="dialog" title={say('Match map','盘局导航')}
-      aria-label={say('Match map','盘局导航')+' · '+p.game[0]+' / '+gameNumber(p.game)}>
-      {say('Set','盘')} {p.game[0]} · {say('Game','局')} {gameNumber(p.game)}
+      aria-label={say('Match map','盘局导航')+' · '+p.game[0]+' / '+gameLabel(m,p.game)}>
+      {say('Set','盘')} {p.game[0]} · {say('Game','局')} {gameLabel(m,p.game)}
       {m.excerpt&&say(' · Selected',' · 选分')}<ChevronRight size={14}/>
     </button>
     {situation && <small>{situation}{chance ? ' · '+shortName(c.players[chance.player]) : ''}</small>}
@@ -369,7 +369,7 @@ export function StudyPlayer({ display,venueEnabled,c,practice,transport,previous
     <div className="tour-strokes">
       <header><strong>{m.sparse?say('Selection','选分'):say('Point','第')} {p.n}{!m.sparse&&say('',' 分')}</strong><i>/</i>
         <b title={outcome}>{hidden?outcome:<>{wonLabel(c,p)}<em>{finishLabel(c,p)}</em></>}</b>
-        <span>{say('Set','盘')} {p.game[0]} · {say('Game','局')} {gameNumber(p.game)}</span>
+        <span>{say('Set','盘')} {p.game[0]} · {say('Game','局')} {gameLabel(m,p.game)}</span>
         <button className="tour-pin" disabled={hidden} aria-pressed={pinned&&!hidden} onClick={action(()=>save(active))}
           aria-label={hidden?say('Save shot','收藏这一拍'):saveLabel} title={saveLabel}>
           <Bookmark size={17} fill={pinned&&!hidden?'currentColor':'none'}/>

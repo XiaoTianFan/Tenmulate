@@ -6,7 +6,7 @@ import { primeStudy, readStudy, studyOrigin } from '../src/match-replay/library/
 import { loadCatalog, makeReader } from '../src/match-replay/library/catalog';
 import { clipClock, shotBasis, landingDifference, videoCoverage } from '../src/match-replay/library/measure';
 import { validVideo, validateGames, validateIndex, type Game, type Chart, type Catalog, type Match } from '../src/match-replay/library/catalog';
-import { shotCount, videoUrl, gameNumber, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
+import { shotCount, videoUrl, gameNumber, gameLabel, opportunity, points, setsAt, sideScore, strokes } from '../src/match-replay/library/chart';
 import { available, gameMap, gameQuery } from '../src/match-replay/library/gameMap';
 import { finishLabel, resultLabel, corners } from '../src/match-replay/library/labels';
 import { compare, decisionAt, decisionZones, narrowChoices, practiceScore, refinements, situation, toggleChoice, withChoice } from '../src/match-replay/library/choices';
@@ -402,7 +402,7 @@ it('sums one primary window per point, keeping position and timing evidence sepa
   expect(landingDifference(r,0)).toBe(2);
   expect(landingDifference(r,1)).toBeUndefined();
   expect(videoCoverage(x)).toEqual({clipSeconds:6.4,timedSeconds:2.12,timedHits:1,timedPoints:1,
-    filmLandings:1,trackedLandings:1,comparable:1,divergent:0});
+    filmLandings:1,trackedLandings:1,comparable:1,divergent:0,firstToLastHitSeconds:0,oneHitPoints:1});
   r[10][0][6]=61;
   const file=studyFile(catalog,x);
   expect(file.coverage.video.divergent).toBe(1);
@@ -410,6 +410,44 @@ it('sums one primary window per point, keeping position and timing evidence sepa
   expect(file.sources.video?.opticalSize).toEqual([640,360]);
   expect(clipClock(3599.92)).toBe('01:00:00');
   expect(clipClock(300507.23)).toBe('83:28:27');
+});
+it('adds contact spans on the right source clock and carries review limits into the download',()=>{
+  const x=structuredClone(chart), {m}=x, r=x.games[0][5][1];
+  m.videoFps=[25,1];
+  m.alternateVideo={...m.video!,id:'bbbbbbbbbbb',fps:[60000,1001]};
+  m.frames=1;
+  r[6]=[100,500,'frames',1];
+  r[9]=[60,300,[86,175,235],[null,null,null],1];
+  m.contactTolerance={2:[2,4,1]};
+  m.audioOnlyShots={2:[2]};
+  const data={...catalog,matches:[m]};
+  validateIndex(data);
+  validateGames(m,x.games);
+  expect(videoCoverage(x)).toMatchObject({timedSeconds:4,oneHitPoints:0,firstToLastHitSeconds:2.485817});
+  const {hits}=studyFile(data,x).points[1];
+  expect(hits[1]).toMatchObject({audioOnly:true,toleranceFrames:4});
+  expect(hits[0]).not.toHaveProperty('audioOnly');
+  expect(()=>validateGames({...m,contactTolerance:{2:[2]}},x.games)).toThrow();
+  expect(()=>validateGames({...m,audioOnlyShots:{2:[4]}},x.games)).toThrow();
+  expect(()=>validateGames({...m,audioOnlyShots:{1:[1]}},x.games)).toThrow();
+  for (const audioOnlyShots of [{2:[0]},{2:[1,1]},{2:[2,1]},{7:[1]}] as Record<number,number[]>[])
+    expect(()=>validateIndex({...data,matches:[{...m,audioOnlyShots}]})).toThrow();
+  expect(()=>validateIndex({...data,matches:[{...m,contactTolerance:{2:[1.2]}}]})).toThrow();
+});
+it('marks derived game numbers without changing filters or inventing an ordinal',()=>{
+  const x=structuredClone(chart), {m,games}=x;
+  m.sparse=m.excerpt=true;
+  m.inferredGames=[[1,2]];
+  const data={...catalog,matches:[m]};
+  validateIndex(data);validateGames(m,games);
+  expect(gameLabel(m,games[0])).toBe('≈2');
+  expect(gameLabel(m,games[1])).toBe('1');
+  expect(gameNumber(games[0])).toBe(2);
+  const exported=studyFile(data,x);
+  expect(exported.points[0]).toMatchObject({game:2,gameInferred:true});
+  expect(exported.points[5]).not.toHaveProperty('gameInferred');
+  expect(()=>validateIndex({...data,matches:[{...m,inferredGames:[[1,2],[1,2]]}]})).toThrow();
+  expect(()=>validateGames({...m,inferredGames:[[1,3]]},games)).toThrow();
 });
 it('accepts legacy data and checks input dimensions and nested coverage totals',()=>{
   const v=sample.video!;

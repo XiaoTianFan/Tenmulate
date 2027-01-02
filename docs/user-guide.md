@@ -854,7 +854,13 @@ history list the winner first. Retirements count and walkovers are excluded.
 - Open **Sources & methods** to check this match. The first duration sums
   one clip per point with a video cue, including any lead-in and tail. The
   second counts the subset with contact times. Alternate cuts add no time.
+  **First to last hit** sums the intervals between the first and last
+  timed contact of each point. Single-hit points add zero seconds. This
+  excludes time after the last stroke, including the flight of an ace.
   A chart can cover every point even when only a few have video timing.
+  The ≈ mark beside a game number means the game was inferred from reports.
+  Open **Sources & methods** for the evidence, any contacts timed by sound
+  alone and the reviewer's estimated margin in frames where available.
   The sizes beside each recording describe the review copy and, if used,
   a higher-resolution pass on the ball. Estimates and tracking may overlap.
   To compare a missed first serve with the second, choose **Speed source →

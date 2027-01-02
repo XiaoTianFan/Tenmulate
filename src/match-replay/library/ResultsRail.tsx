@@ -2,7 +2,7 @@ import { Bookmark, ArrowRight, Grid3X3, ChartNoAxesCombined, ChevronLeft, Chevro
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from '../../i18n/locale';
 import type { Catalog } from './catalog';
-import { gameNumber, player, shortName, slug, strokes, versus } from './chart';
+import { gameLabel, gameNumber, player, shortName, slug, strokes, versus } from './chart';
 import { removeZone } from './zones';
 import { coverageNames, zoneLabel, afterPoints, routeLabel, seriesLabel, finishLabel, wonLabel, eventName, fmt, label, modes, quantity, say, sources, strokeLabel } from './labels';
 import { allTimed, byPair, groups, ids, type Filter as Query, type Found, type Pane } from './search';
@@ -87,7 +87,7 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
         const p=rows[start].p,game=p.game;
         const server=game[3]?say('Tiebreak','抢七'):shortName(c.players[p.server])+' '+say('serving','发球');
         items.push(<button className="tour-match-result" key={i} aria-current={focus?.game===game} onClick={()=>change({...query,match:v.key,set:String(game[0]),game:String(gameNumber(game))},'points')}>
-          <div><b>{say('Set','盘')} {game[0]} · {say('Game','局')} {gameNumber(game)} · {server}</b>
+          <div><b>{say('Set','盘')} {game[0]} · {say('Game','局')} {gameLabel(v,game)} · {server}</b>
             <small>{eventName(v)} · {versus(v,c)}</small>
             <em>{quantity(size,'points')} · {!blind&&game[4]?shortName(c.players[player(v,game[4]-1)])+' '+say('won','拿下'):'—'}</em></div><ChevronRight size={17}/></button>);
       }
@@ -100,7 +100,7 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
     if(i===offset||((shot===undefined||i===offsets[j])&&prior?.game!==g)){
       items.push(<div className="tour-group" key={'g'+i}>
         {(!query.match&&(i===offset||prior?.chart.m!==v))&&<button onClick={()=>withMatch(v.key)}>{versus(v,c)} · {eventName(v)}</button>}
-        <div><b>{say('Set','盘')} {g[0]}</b><b>{say('Game','局')} {gameNumber(g)}</b>
+        <div><b>{say('Set','盘')} {g[0]}</b><b>{say('Game','局')} {gameLabel(v,g)}</b>
           <span>• {g[3]?say('Tiebreak','抢七'):shortName(c.players[p.server])+' '+say('serving','发球')}</span></div>
       </div>);
     }
