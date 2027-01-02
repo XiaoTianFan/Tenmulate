@@ -1133,13 +1133,19 @@ history list the winner first. Retirements count and walkovers are excluded.
   that every stroke or bounce was identified.
   Incoming and reply times measure contact to contact, including time after
   a bounce. The filters accept up to 8,000 ms for high defensive lobs.
+  For a long lob before a smash, replay can estimate when the ball bounced
+  if the footage gives only contact times. This estimate affects the
+  animation alone. It adds no bounce to your search or download.
   Use **Shot record** for the evidence behind a particular point. Rates describe
   the filtered list only. Some charts have gaps. Score-only records never
   enter playback. Point numbers in sparse selections refer to that selection.
 - **Match source** describes available recordings. Use **Point footage** to
   require a timestamp for the point. **Source** opens the corresponding
   external recording near the selected point. Different edits have separate
-  clocks. In a multi-part broadcast, each point links to its own part. Frame
+  clocks. **Partial or edited** finds isolated strokes and slow-motion
+  footage. Even when every shot is visible in an edit, its timestamps only
+  locate pictures. Replay uses the chart and the timing filters exclude it.
+  In a multi-part broadcast, each point links to its own part. Frame
   numbers in the download start at zero for each recording. Use the frame rate
   of the selected point's clip. A highlight can fill a broadcast gap at a
   different frame rate. Select frame timing to require a contact clock. Availability and

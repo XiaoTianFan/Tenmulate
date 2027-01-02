@@ -73,6 +73,22 @@ it('accepts only the reviewed live reports for the two 2008 selections',()=>{
   expect(record(url).matches[0].citation).toBe(url);
   for (const fake of [url+'?extra',url.replace('7387664','1234567')]) expect(()=>record(fake)).toThrow();
 });
+it('retains all visible contacts in an edit without reporting real-time speeds',()=>{
+  const x=structuredClone(chart);
+  x.m.videoFps=[25,1];
+  x.m.partial={2:[[1,60],[2,92],[3,135]]};
+  x.m.retimed=[2];
+  const c={...catalog,matches:[x.m]};
+  validateIndex(c);
+  validateGames(x.m,x.games);
+  expect(studyFile(c,x).points[1].partialFootage).toMatchObject({editedClock:true});
+  expect(search(c,[x],{cue:'frames'})).toEqual([]);
+  expect(search(c,[x],{cue:'fragment'}).map(r=>r.p.n)).toEqual([2]);
+  expect(videoCoverage(x).timedHits).toBe(0);
+  x.m.retimed=[1];
+  expect(()=>validateIndex(c)).toThrow();
+  expect(()=>validateGames(x.m,x.games)).toThrow();
+});
 it('keeps individual source frames out of the full timing count',()=>{
   const x=structuredClone(chart);
   const key='20080101-M-Test-QF-A_B-C_D';
@@ -175,7 +191,7 @@ describe('indexed tour delivery',()=>{
     primeStudy();
     const [a,b]=await Promise.all([loadCatalog(signal()),loadCatalog(signal())]);
     expect(a).toBe(b);
-    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v5.json',expect.objectContaining({
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v6.json',expect.objectContaining({
       referrerPolicy:'no-referrer', credentials:'omit',
     }));
   });
@@ -418,7 +434,27 @@ it('keeps the clock of a high lob and filters the full interval to the overhead'
   expect(refinements(incoming[0].p,2).incoming).toEqual({arriveMin:'5970',arriveMax:'6270'});
   expect(search(catalog,[data],{minTempo:'6120'})).toMatchObject([{hits:[1]}]);
   expect(search(catalog,[data],{minTempo:'6121'})).toEqual([]);
-  g[5][0][9]![2][2]=230;
+  const p=incoming[0].p;
+  const precise=sequence(p,m.a).segments[1];
+  expect(precise.bounce).toBeCloseTo(4.48);
+  const trace=g[5][0][9]!;
+  trace[3][1]=null;
+  const arc=sequence(p,m.a).segments[1];
+  expect(arc.duration).toBeCloseTo(6.12);
+  expect(arc.bounce).toBeCloseTo(4.284);
+  expect(arc.evaluate(arc.bounce!).y).toBeLessThan(.05);
+  expect(arc.evaluate(arc.bounce!+.8).y).toBeGreaterThan(arc.contact.y);
+  expect(arc.evaluate(arc.duration).y).toBeCloseTo(arc.contact.y);
+  expect(arc.evaluate(arc.duration/2).y).toBeLessThan(25);
+  expect(trace[3][1]).toBeNull();
+  g[5][0][4]='6fo*';
+  expect(sequence(p,m.a).segments[1].bounce).toBeCloseTo(4.284);
+  g[5][0][4]='6lo*';
+  trace[2][2]=104;
+  expect(sequence(p,m.a).segments[1].bounce).toBeNull();
+  trace[3][1]=80;
+  expect(sequence(p,m.a).segments[1].bounce).toBeCloseTo(2.04);
+  trace[2][2]=230;
   expect(()=>validateGames(m,[g])).toThrow();
 });
 it('keeps dense video evidence for a filmed bounce, separate from tracked shots',()=>{
@@ -1035,6 +1071,9 @@ describe('Chart selection',()=>{
     expect(videoUrl(official('0139984027e8000006e0'))).toBe('https://ustadownload.edgesuite.net/http/2012/HIG_20120905_E0_EN_512x288_332kbps_novakdjokovicvsstanislaswawrinka.mp4');
     const cctv=(id:string):Match=>({...sample,video:{...sample.video!,id,provider:'cctv'}});
     expect(videoUrl(cctv('VIDE1407366725425384'),[8208,8440,'frames'])).toBe('https://sports.cctv.com/2014/08/07/VIDE1407366725425384.shtml');
+    expect(videoUrl(cctv('VIDE42AXBxXzCcY50Az3jFEs100909'))).toBe('https://sports.cctv.com/2010/09/09/VIDE42AXBxXzCcY50Az3jFEs100909.shtml');
+    expect(videoUrl(cctv('VIDEpbg0At0RjcsdoMY34AFG100812'))).toBe('https://sports.cctv.com/2010/08/12/VIDEpbg0At0RjcsdoMY34AFG100812.shtml');
+    expect(videoUrl(cctv('VIDErqiiUBeGy5ykLIlLbltz100729'))).toBe('https://sports.cctv.com/2010/07/29/VIDErqiiUBeGy5ykLIlLbltz100729.shtml');
     expect(videoUrl(cctv('VIDE1407366725425384/..'))).toBeUndefined();
     expect(videoUrl(cctv('VIDE1407366725425381'))).toBeUndefined();
     const swiss:Match={...sample,video:{...sample.video!,id:'6c557c02-c6a8-4d22-9cc1-6db21b4da521',provider:'srf'}};
@@ -1043,6 +1082,16 @@ describe('Chart selection',()=>{
     for (const id of ['3e2cf1c-00ab61c0013?t=3','aaaaaaaaaaa','__proto__','https://example.com/']) {
       expect(videoUrl(official(id))).toBeUndefined();
       expect(()=>validateIndex({...catalog,matches:[official(id)]})).toThrow();
+    }
+  });
+  it('keeps broadcaster links on the verified publisher and refuses paths in video IDs',()=>{
+    const fixture=(provider:'sky'|'dailymotion', id:string):Match=>({...sample,video:{...sample.video!,provider,id}});
+    expect(videoUrl(fixture('sky','344037'))).toBe('https://video.sky.it/sport/tennis/video/tennis-djokovic-del-potro-la-partita-in-un-minuto-344037');
+    expect(videoUrl(fixture('dailymotion','x8pmlov'))).toBe('https://www.dailymotion.com/video/x8pmlov');
+    for(const m of [fixture('sky','344038'),fixture('dailymotion','x8pmlov/..'),
+        fixture('dailymotion','x8pmlov?'),fixture('dailymotion','x8pmlov%0a')]) {
+      expect(videoUrl(m)).toBeUndefined();
+      expect(()=>validateIndex({...catalog,matches:[m]})).toThrow();
     }
   });
   it('uses the source clock and keeps archive identifiers in one path segment',()=>{
@@ -1065,6 +1114,12 @@ describe('Chart selection',()=>{
     validateGames(m,gs);
     expect(videoUrl(m,gs[0][5][2][6])).toBe('https://www.bilibili.com/video/BV1abcDEF234/?p=3&t=1');
     expect(studyFile(catalog,{...chart,m,games:gs}).points[1].source?.url).toContain('/?p=2&t=0');
+    const two=structuredClone(gs);
+    two[0][5][1][12]=[0,95,'score',2];
+    validateGames(m,two);
+    expect(studyFile(catalog,{...chart,m,games:two}).points[1].additionalSource?.url).toContain('/?p=3&t=0');
+    two[0][5][1][12]=[0,95,'score',1];
+    expect(()=>validateGames(m,two)).toThrow();
     for (const v of [part(0),part(2.4),{...part(1),id:'BV1a/../bad!'}]) {
       expect(videoUrl({...m,video:v})).toBeUndefined();
       expect(()=>validateIndex({...catalog,matches:[{...m,otherVideos:[v]}]})).toThrow();

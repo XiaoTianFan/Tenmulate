@@ -36,7 +36,7 @@ export type Game = [number, number, number, 0 | 1, 0 | 1 | 2, Row[]];
 type Rate = [number,number];
 type FrameSize = [number,number];
 /** Native dimensions of the review copy and, when used, a time-checked optical pass. */
-export type Movie = { reviewSize?: FrameSize; opticalSize?: FrameSize; provider?: 'archive' | 'bilibili' | 'usopen' | 'srf' | 'cctv'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
+export type Movie = { reviewSize?: FrameSize; opticalSize?: FrameSize; provider?: 'archive' | 'bilibili' | 'usopen' | 'srf' | 'cctv' | 'sky' | 'dailymotion'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
 export type Match = {
   key: string; a: number; b: number; winner: 0 | 1; event: string; round: string; surface: string; result: string;
   by: string; part: number; points: number; ready: number; games: number; shots: number; speeds: number; cues: number;
@@ -49,6 +49,8 @@ export type Match = {
   /** Also used for a score-only clip. Entries are [1-based shot, source frame].
    * They are never evidence for a complete contact clock. */
   partial?: Record<number,[number,number][]>;
+  /** Cuts or slow motion. Frames locate pictures only, even if every contact is visible. */
+  retimed?: number[];
   /** Tracking ends one shot early when the final attempt has no recorded centre. */
   trackingTail?: number[];
   /** A verified chart supplements the original tournament or tracking feed. */
@@ -119,7 +121,14 @@ export const swissReport = {
   id:'6c557c02-c6a8-4d22-9cc1-6db21b4da521',
   url:'https://www.srf.ch/play/tv/tagesschau/video/tennis?urn=urn:srf:video:6c557c02-c6a8-4d22-9cc1-6db21b4da521',
 } as const;
+export const skyClip = {
+  id:'344037',
+  url:'https://video.sky.it/sport/tennis/video/tennis-djokovic-del-potro-la-partita-in-un-minuto-344037',
+} as const;
 const cctvClips = new Map<string, string>([
+  ['VIDE42AXBxXzCcY50Az3jFEs100909', 'https://sports.cctv.com/2010/09/09/VIDE42AXBxXzCcY50Az3jFEs100909.shtml'],
+  ['VIDEpbg0At0RjcsdoMY34AFG100812', 'https://sports.cctv.com/2010/08/12/VIDEpbg0At0RjcsdoMY34AFG100812.shtml'],
+  ['VIDErqiiUBeGy5ykLIlLbltz100729', 'https://sports.cctv.com/2010/07/29/VIDErqiiUBeGy5ykLIlLbltz100729.shtml'],
   ['VIDEfCF1w6DHMHURzsl1QNSm091014', 'https://sports.cctv.com/2009/10/14/VIDEfCF1w6DHMHURzsl1QNSm091014.shtml'],
   ['VIDEfs7McO5BAngJOfsgcjq9091014', 'https://sports.cctv.com/2009/10/14/VIDEfs7McO5BAngJOfsgcjq9091014.shtml'],
   ['VIDEUQ4YxYbGUBb0VM2l2bCf091014', 'https://sports.cctv.com/2009/10/14/VIDEUQ4YxYbGUBb0VM2l2bCf091014.shtml'],
@@ -144,6 +153,10 @@ export function validVideo(v:Movie) {
     ? v.id===swissReport.id
     : v.provider==='cctv'
     ? cctvClips.has(v.id)
+    : v.provider==='sky'
+    ? v.id===skyClip.id
+    : v.provider==='dailymotion'
+    ? /^x[a-z0-9]{5,10}$/.test(v.id)
     : v.provider==='usopen'
     ? usOpenClips.has(v.id)
     : v.provider==='bilibili'
@@ -175,7 +188,8 @@ export function validateIndex(c: Catalog) {
       !!m.video && !!m.alternateVideo && m.otherVideos.every(validVideo));
     if (m.constructed==='broadcast') check(m.video);
     if (m.chartSupplement!==undefined) check(typeof m.chartSupplement==='string' && chartKey.test(m.chartSupplement));
-    for (const group of [m.trackingTail,m.eventPoints]) {
+    if (m.retimed!==undefined) check(Array.isArray(m.retimed) && m.retimed.every(n=>!!m.partial?.[n]));
+    for (const group of [m.trackingTail,m.eventPoints,m.retimed]) {
       if (group!==undefined) check(Array.isArray(group) && group.length>0 && group.length<=m.ready &&
         group.every((n,i)=>count(n,m.points) && n>0 && (!i || n>group[i-1])));
     }
@@ -362,7 +376,8 @@ export function validateGames(m: Match, games: Game[]) {
       const partial=m.partial?.[total+1];
       if (partial) {
         const cue=r[6], n=shotCount(r[4]);
-        check(!!cue && !r[9] && !!n && cue[2]!=='frames' && partial.length<n);
+        check(!!cue && !r[9] && !!n && cue[2]!=='frames' && (partial.length<n ||
+          partial.length===n && !!m.retimed?.includes(total+1)));
         if (partial.length) {
           const rate=recording(m,cue[3])?.fps ?? m.videoFps;
           check(rate && validRate(rate));
@@ -448,7 +463,8 @@ export function validateGames(m: Match, games: Game[]) {
       if (r[12]) {
         const [a,b,source,other] = r[12];
         const ref=recording(m,other);
-        check(cue && !cue[3] && ref && count(a,b-1) && count(b,ref.seconds*100+1) && ['anchor','clock','score'].includes(source));
+        // Separate highlight programmes can both be secondary to the main feed.
+        check(cue && (other ? other!==cue[3] : !cue[3]) && ref && count(a,b-1) && count(b,ref.seconds*100+1) && ['anchor','clock','score'].includes(source));
         if(other) {
           add(windows,ref,a,b);
         } else check(other===undefined && trace);

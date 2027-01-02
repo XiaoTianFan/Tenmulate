@@ -1,4 +1,4 @@
-import { cctvUrl, recording, shotCount, swissReport, usOpenUrl, validVideo, type Catalog, type Chart, type Game, type Match, type Row } from './catalog';
+import { cctvUrl, recording, shotCount, skyClip, swissReport, usOpenUrl, validVideo, type Catalog, type Chart, type Game, type Match, type Row } from './catalog';
 
 export const player = (m: Match, side: number) => side === 0 ? m.a : m.b;
 export const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -182,6 +182,8 @@ export function videoUrl(m: Match, cue?: Row[6]) {
   if (!movie||!validVideo(movie)) return;
   if(movie.provider==='srf') return swissReport.url;
   if(movie.provider==='cctv') return cctvUrl(movie.id);
+  if(movie.provider==='sky') return skyClip.url;
+  if(movie.provider==='dailymotion') return 'https://www.dailymotion.com/video/'+movie.id;
   if(movie.provider==='usopen') return usOpenUrl(movie.id);
   if(movie.provider==='bilibili') {
     const query = new URLSearchParams();

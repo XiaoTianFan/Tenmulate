@@ -121,7 +121,7 @@ export function FiltersPanel({ c, q, apply, close }: {
             counted:['Tournament count','赛事拍数'],timed:['Frame timing','录像计时'],
             tracked:['Tracked marks','追踪坐标'],manual:['Manual marks','人工坐标'],
           }))}
-          {select('cue',say('Point footage','得分片段'),options({yes:['Any timestamp','有时间码'],fragment:['Partial footage','录像不完整'],...cueNames}))}
+          {select('cue',say('Point footage','得分片段'),options({yes:['Any timestamp','有时间码'],fragment:['Partial or edited','片段或慢动作'],...cueNames}))}
         </fieldset>
       </details>
       <details open={has('after')}><summary>{say('Between points','相邻分')}</summary>
