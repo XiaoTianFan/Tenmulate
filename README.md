@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v119
+`replay` · **active** · v120
 
-Session `ef6e3826acfe` · Until `2027-01-02 05:02:13` UTC
+Session `ef6e3826acfe` · Until `2027-01-02 06:33:20` UTC
 
-791 timed editions live. Optimizing broad searches, validating new footage and extending source links for official US Open recaps.
+920 matches live on the new reader. Checking report joins, rally endings, coverage and source clocks. No shared contract changes.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
