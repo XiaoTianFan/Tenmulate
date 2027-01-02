@@ -1,5 +1,6 @@
 import { Bookmark, ArrowRight, Grid3X3, ChartNoAxesCombined, ChevronLeft, ChevronRight, Filter, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from '../../i18n/locale';
 import type { Catalog } from './catalog';
 import { gameNumber, player, shortName, slug, strokes, versus } from './chart';
 import { removeZone } from './zones';
@@ -49,6 +50,14 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
   },[row,hit,rows,page,pane]);
   const options=ids(query.players,c),opp=ids(query.opponents,c);
   const pair=options.length===1&&opp.length===1&&options[0]!==opp[0]&&options[0]>=0&&opp[0]>=0;
+  // Playback moves the cursor through the rail. Keep the match list stable
+  // until the scope or localized labels change.
+  const language=useLocale();
+  const showMatches=pane!=='matches';
+  const matchOptions=useMemo(()=>showMatches && indices.map(i=>{
+    const m=c.matches[i];
+    return <option key={m.key} value={m.key}>{eventName(m)}{!pair?' · '+versus(m,c):''}</option>;
+  }),[c,indices,pair,showMatches,language]);
   const one=options.length===1&&!opp.length&&options[0]>=0;
   const head=pair?shortName(c.players[options[0]])+' × '+shortName(c.players[opp[0]]):one?c.players[options[0]]:options.length||opp.length?say('Selected players','所选球员'):say('All players','全部球员');
   const activeCount=Object.entries(query).filter(([k,v])=>v&&k!=='match').length;
@@ -145,7 +154,7 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
       </div>:
         <select aria-label={say('Select match','选择比赛')} value={query.match??''} onChange={e=>withMatch(e.target.value||undefined)}>
           <option value="">{say('All matching events','全部符合条件的比赛')}</option>
-          {indices.map(i=><option key={c.matches[i].key} value={c.matches[i].key}>{eventName(c.matches[i])}{!pair?' · '+versus(c.matches[i],c):''}</option>)}
+          {matchOptions}
         </select>}
       {query.clips && <button className="tour-series" onClick={()=>change({...query,clips:undefined},pane)}
         aria-label={say('Remove shot list filter','移除击球清单筛选')}>

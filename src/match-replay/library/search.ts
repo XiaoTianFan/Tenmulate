@@ -262,7 +262,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
   const fromRun = numeric(q.minRun) ?? 0, toRun = numeric(q.maxRun) ?? Infinity;
   for (const chart of data) {
     let previous:Point|undefined, run=0;
-    for (const p of points(chart)) {
+    for (const p of (q.after ? points(chart) : points(chart,from,to))) {
       let context:PointContext|undefined;
       if (q.after) {
         const before:Point|undefined=previous;
@@ -275,6 +275,7 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
       const { game, length, row, server, winner } = p;
       if (winner===null || !length || length < from || length > to || !any(q.set,game[0]) || !any(q.game,gameNumber(game))) continue;
       if ((sv.length && !sv.includes(server)) || (wp.length && !wp.includes(winner))) continue;
+      if (q.outcome && !outcome(p,q.outcome)) continue;
       const gameWinner = game[4] ? player(chart.m, game[4] - 1) : -1;
       if (wg.length && !wg.includes(gameWinner)) continue;
       if (q.gameType) {
@@ -331,7 +332,6 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
           q.evidence==='unknown' ? !row[4].includes('q') :
           q.evidence==='excludeCounts' ? basis==='counted' : basis!==q.evidence) continue;
       }
-      if (q.outcome && !outcome(p,q.outcome)) continue;
       let hits: number[] | undefined, ss: Stroke[] | undefined;
       if (q.return || q.third || q.fourth || q.miss || q.depth || scope) {
         ss = strokes(p);

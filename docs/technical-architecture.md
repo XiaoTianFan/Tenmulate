@@ -551,6 +551,14 @@ public index and edition-pinned game records. An explicit library selection
 or `?study=1` starts the index alongside the UI. The match list is usable
 before any points arrive. The reader fetches one match, a head-to-head
 group, a player's groups, or packed parts according to the selection.
+Independent length filters skip point construction outside the requested
+range. The source point number, service side and game position still count
+every row. A search for the response to a previous point walks the full
+sequence before applying the same bounds. Only known official US Open
+and SRF clip IDs can open their fixed publisher links. No video URL comes
+from the index. New readers fetch `/tour-data/catalog.json`. Installed
+versions that validate the old source list use `/tour-data/series.json`
+and its compatible edition until they refresh.
 When the catalog declares `playerChunk`, collect matches for either side
 of that player in catalog order, including unselected editions. Each
 `player/<player index>-<zero-based group>.json` holds one consecutive

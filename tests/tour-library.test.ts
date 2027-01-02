@@ -98,7 +98,7 @@ describe('indexed tour delivery',()=>{
     primeStudy();
     const [a,b]=await Promise.all([loadCatalog(signal()),loadCatalog(signal())]);
     expect(a).toBe(b);
-    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/series.json',expect.objectContaining({
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/catalog.json',expect.objectContaining({
       referrerPolicy:'no-referrer', credentials:'omit',
     }));
   });
@@ -920,6 +920,36 @@ describe('Chart selection',()=>{
     expect(()=>validateIndex(data)).toThrow();
     copy.m.videoFps=[10,0];
     expect(()=>validateIndex(data)).toThrow();
+  });
+  it('keeps original point IDs and service sides when skipping rallies outside a length band',()=>{
+    const picked=Array.from(points(chart,3,3));
+    expect(picked.map(p=>[p.n,p.within,p.side])).toEqual([[2,1,'ad'],[4,3,'ad']]);
+    expect(picked).toEqual(Array.from(points(chart)).filter(p=>p.length===3));
+    expect(search(catalog,[chart],{min:'3',max:'3',after:'ace'}).map(r=>r.p.n)).toEqual([2]);
+    const subset:Chart={...chart,m:{...sample,sparse:true},games:[
+      [1,2,2,0,0,[[1,1,'40-AD',1,'4*'],[1,1,'40-40',2,'6b2*'],[1,0,'AD-40',1,'4b3*']]],
+      [2,6,6,1,0,[[0,0,'5-6',1,'4*'],[1,0,'6-6',1,'6b3*']]],
+    ]};
+    expect(Array.from(points(subset)).map(p=>[p.pressure,p.side])).toEqual([
+      ['break','ad'],['even','deuce'],['hold','ad'],['breaker','ad'],['breaker','deuce'],
+    ]);
+  });
+  it('allows the referenced retirement report but not arbitrary publisher pages',()=>{
+    const withReport=(citation:string)=>({...catalog,matches:[{...sample,citation}]});
+    expect(()=>validateIndex(withReport('https://www.sportsnet.ca/tennis/rome-masters-0-3/'))).not.toThrow();
+    expect(()=>validateIndex(withReport('https://www.sportsnet.ca/tennis/other/'))).toThrow();
+  });
+  it('resolves only enumerated publisher clips, without assuming YouTube timestamps',()=>{
+    const official=(id:string):Match=>({...sample,video:{...sample.video!,id,provider:'usopen'}});
+    expect(videoUrl(official('3e2cf1c-00ab61c0013'),[1222,1270,'score'])).toBe('https://www.usopen.org/en_US/video/watch/2016/dominic-thiem-vs-juan-martin-del-potro/3e2cf1c-00ab61c0013');
+    expect(videoUrl(official('0139984027e8000006e0'))).toBe('https://ustadownload.edgesuite.net/http/2012/HIG_20120905_E0_EN_512x288_332kbps_novakdjokovicvsstanislaswawrinka.mp4');
+    const swiss:Match={...sample,video:{...sample.video!,id:'6c557c02-c6a8-4d22-9cc1-6db21b4da521',provider:'srf'}};
+    expect(videoUrl(swiss)).toBe('https://www.srf.ch/play/tv/tagesschau/video/tennis?urn=urn:srf:video:6c557c02-c6a8-4d22-9cc1-6db21b4da521');
+    expect(videoUrl({...swiss,video:{...swiss.video!,id:'not-listed'}})).toBeUndefined();
+    for (const id of ['3e2cf1c-00ab61c0013?t=3','aaaaaaaaaaa','__proto__','https://example.com/']) {
+      expect(videoUrl(official(id))).toBeUndefined();
+      expect(()=>validateIndex({...catalog,matches:[official(id)]})).toThrow();
+    }
   });
   it('uses the source clock and keeps archive identifiers in one path segment',()=>{
     const fixture:Match={...sample,video:{...sample.video!,id:'example.record-1',provider:'archive'},constructed:'broadcast'};

@@ -36,7 +36,7 @@ export type Game = [number, number, number, 0 | 1, 0 | 1 | 2, Row[]];
 type Rate = [number,number];
 type FrameSize = [number,number];
 /** Native dimensions of the review copy and, when used, a time-checked optical pass. */
-export type Movie = { reviewSize?: FrameSize; opticalSize?: FrameSize; provider?: 'archive' | 'bilibili'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
+export type Movie = { reviewSize?: FrameSize; opticalSize?: FrameSize; provider?: 'archive' | 'bilibili' | 'usopen' | 'srf'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
 export type Match = {
   key: string; a: number; b: number; winner: 0 | 1; event: string; round: string; surface: string; result: string;
   by: string; part: number; points: number; ready: number; games: number; shots: number; speeds: number; cues: number;
@@ -79,6 +79,32 @@ const check: (valid: unknown) => asserts valid = valid => { if (!valid) throw ne
 const count = (value: number, max: number) => Number.isSafeInteger(value) && value >= 0 && value <= max;
 export const chartKey = /^\d{8}-M-[\w.-]{3,154}$/;
 const videoKey = /^[-_A-Za-z0-9]{11}$/;
+// These editions have distinct official link formats. Keep origins and paths
+// under application control, never in the external index.
+const reportLinks = new Set([
+  'https://novakdjokovic.com/en/news/tennis/novak-sets-up-nalbandian-clash/',
+  'https://novakdjokovic.com/en/news/tennis/nole-battles-through-to-the-quarterfinals/',
+  'https://sports.sohu.com/20091013/n267329878.shtml',
+  'https://www.sportsnet.ca/tennis/rome-masters-0-3/',
+  'https://www.chron.com/sports/article/murray-advances-when-roddick-retires-at-ericsson-1635378.php',
+  'https://im.rediff.com/sports/2008/feb/14murray.htm',
+  'https://www.independent.co.uk/sport/tennis/murray-picked-off-as-nadal-suffers-rare-clay-reverse-822659.html',
+  'https://www.oneindia.com/2006/10/12/nalbandian-freaches-vienna-quarter-finals-1160719158.html',
+  'https://www.asapsports.com/show_interview.php?id=55305',
+  'https://vo96.blogspot.com/2009/04/en-roma-se-mantienen-bien-monaco-y-del.html',
+  'https://www.oneindia.com/2006/03/23/tennis-wawrinka-ends-murrays-miami-dream-1143098188.html',
+  'https://m.rediff.com/sports/report/ten2/20050218.htm',
+  'https://sportnet.hr/vijesti/tenis/nesretan-kraj-u-umagu-wawrinki-prvijenac/313520/',
+]);
+export const swissReport = {
+  id:'6c557c02-c6a8-4d22-9cc1-6db21b4da521',
+  url:'https://www.srf.ch/play/tv/tagesschau/video/tennis?urn=urn:srf:video:6c557c02-c6a8-4d22-9cc1-6db21b4da521',
+} as const;
+const usOpenClips = new Map<string, string>([
+  ['3e2cf1c-00ab61c0013', 'https://www.usopen.org/en_US/video/watch/2016/dominic-thiem-vs-juan-martin-del-potro/3e2cf1c-00ab61c0013'],
+  ['0139984027e8000006e0', 'https://ustadownload.edgesuite.net/http/2012/HIG_20120905_E0_EN_512x288_332kbps_novakdjokovicvsstanislaswawrinka.mp4'],
+]);
+export const usOpenUrl = (id: string) => usOpenClips.get(id);
 const archiveKey = /^[A-Za-z0-9][A-Za-z0-9._-]{2,192}$/;
 const validRate = (fps:Rate) => Array.isArray(fps) && fps.length===2 &&
   count(fps[0],120000) && count(fps[1],10000) && fps[1]>0 && fps[0]/fps[1]>=8 && fps[0]/fps[1]<=120;
@@ -88,7 +114,11 @@ export function validVideo(v:Movie) {
   if (v.opticalSize!==undefined && (!v.reviewSize || !validSize(v.opticalSize) || v.opticalSize[1]<=v.reviewSize[1])) return false;
   if (v.fps!==undefined && !validRate(v.fps)) return false;
   if (v.page!==undefined && (v.provider!=='bilibili' || !count(v.page,9999) || !v.page)) return false;
-  return typeof v.id==='string' && (v.provider==='bilibili'
+  return typeof v.id==='string' && (v.provider==='srf'
+    ? v.id===swissReport.id
+    : v.provider==='usopen'
+    ? usOpenClips.has(v.id)
+    : v.provider==='bilibili'
     ? /^BV[A-Za-z0-9]{10}$/.test(v.id)
     : v.provider==='archive'
     ? archiveKey.test(v.id) && !v.id.includes('..')
@@ -166,6 +196,7 @@ export function validateIndex(c: Catalog) {
         check(/^[1-9]\d*$/.test(index) && +index <= m.points && (side === 'deuce' || side === 'ad'));
     }
     for (const link of [m.citation, m.crossCheck]) if (link != null) {
+      if (reportLinks.has(link)) continue;
       const url=new URL(link);
       check(url.protocol==='https:' && !url.port && !url.username && !url.password && !url.search && !url.hash &&
         (['www.tennis-x.com','www.oasport.it','github.com','www.theguardian.com','theworldoftennis.com'].includes(url.hostname) ||
@@ -234,11 +265,13 @@ export function unorderedPrefix(game: Game) {
 
 // Same alphabet as strokes(). A scan avoids allocating a match array
 // per row during both validation and point filtering.
-const replyCodes = 'fbsrvzopuylmhijktq';
+// A letter can be a stroke or a qualifier. Count only stroke tokens.
+const replyCodes = new Uint8Array(128);
+for (const letter of 'fbsrvzopuylmhijktq') replyCodes[letter.charCodeAt(0)]=1;
 export function shotCount(code:string) {
   if(!code)return 0;
   let n=1;
-  for(let i=1;i<code.length;i++)if(replyCodes.includes(code[i]))n++;
+  for(let i=1;i<code.length;i++)if(replyCodes[code.charCodeAt(i)])n++;
   return n;
 }
 
