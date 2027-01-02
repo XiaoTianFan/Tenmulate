@@ -13,6 +13,7 @@ export const coverageNames: Labels = {
   film:['Any timed points','含逐拍对时'],timed:['Every played point timed','全场逐拍对时'],
   partial:['Partial timing','部分逐拍对时'],cued:['Clip timing only','仅回合对时'],
   charts:['Match charts','逐拍比赛'],complete:['Every played point','全部实战分可回放'],
+  checked:['Complete · service totals agree','全场回放 · 发球统计吻合'],
   selected:['Selections only','仅选分'],all:['Include selections','含选分'],
 };
 export const widths: Labels = { W:['Wide','外角'], BW:['Body / wide','追身偏外'], B:['Body','追身'], BC:['Body / T','追身偏内'], C:['T','内角'] };

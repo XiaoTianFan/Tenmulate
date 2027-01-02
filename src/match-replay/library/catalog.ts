@@ -44,6 +44,12 @@ export type Match = {
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
   /** Points restored between previously published entries. Keep the old share targets. */
   inserted?: number[];
+  /** Stable suffix for each inserted entry after a second chart correction. */
+  insertKeys?: number[];
+  /** Independent sum of the players' service-point totals. */
+  eventTotal?: number;
+  /** Per-server service points or service points won disagree with the chart. */
+  scoreConflict?: true;
   /** One-based set / game pairs where the clip establishes the point but not the game. */
   inferredGames?: [number,number][];
   /** Review estimates in source frames by point, in contact order. */
@@ -251,6 +257,16 @@ export function validateIndex(c: Catalog) {
     if (m.inserted !== undefined) check(Array.isArray(m.inserted) &&
       m.inserted.length>0 && m.inserted.length<m.points &&
       m.inserted.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.inserted![i-1])));
+    if (m.insertKeys!==undefined) {
+      const keys=m.insertKeys;
+      check(Array.isArray(keys) && keys.length===m.inserted?.length &&
+        keys.every(n=>count(n,9999) && n>0) && new Set(keys).size===keys.length);
+    }
+    if (m.eventTotal!==undefined) {
+      check(count(m.eventTotal,5000) && m.eventTotal>0 && !m.awards);
+      check(m.sparse || m.scoreConflict || m.eventTotal===m.points);
+    }
+    if (m.scoreConflict!==undefined) check(m.scoreConflict===true && !!m.eventTotal && !m.sparse);
     if (m.unresolved !== undefined) check(Array.isArray(m.unresolved) &&
       m.unresolved.length>0 && m.unresolved.length<=m.ready &&
       m.unresolved.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.unresolved![i-1]) && !m.challenges?.includes(n)));

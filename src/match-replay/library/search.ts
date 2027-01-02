@@ -7,7 +7,7 @@ import type { Catalog, Chart, Match, Marks } from './catalog';
 import { targetWing, aceCredit, speedGroup, evidence, netPlayer, gameNumber, movieFor, closingGame, setsAt, opportunity, player, points, slug, strokes, type Point, type Stroke } from './chart';
 
 /** A highlight reel can have a clock on every listed point and still be a sample. */
-export const allPoints = (m: Match) => !m.sparse && !m.excerpt && m.points > 0 && m.ready + Object.keys(m.awards ?? {}).length === m.points;
+export const allPoints = (m: Match) => !m.sparse && !m.excerpt && !m.scoreConflict && m.points > 0 && m.ready + Object.keys(m.awards ?? {}).length === m.points;
 export const allTimed = (m: Match) => allPoints(m) && m.frames === m.ready;
 
 export const filterKeys = [
@@ -77,6 +77,7 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if (q.cue==='fragment' && !m.partial) return [];
     if (q.evidence==='counted' && !m.counted) return [];
     if (m.excerpt ? chartsOnly : q.coverage==='selected') return [];
+    if (q.coverage==='checked' && (!m.eventTotal || !allPoints(m))) return [];
     if (q.coverage==='complete' && !allPoints(m)) return [];
     if (q.coverage==='timed' && !allTimed(m)) return [];
     if (q.coverage==='film' && !m.frames) return [];
@@ -429,11 +430,12 @@ export type Pane = 'matches' | 'games' | 'points' | 'shots';
 // The visible ordinal can change when a broadcast restores a missing rally.
 // New rows get a distinct suffix. The others keep their original numbers.
 export function pointId(p: Point) {
-  const {key, inserted, retired} = p.chart.m;
+  const {key, inserted, insertKeys, retired} = p.chart.m;
   let ordinal = p.n;
-  for (const n of inserted ?? []) {
+  for (let i=0; inserted && i<inserted.length; i++) {
+    const n=inserted[i];
     if (n > p.n) break;
-    if (n === p.n) return key + '.i' + n;
+    if (n === p.n) return key + '.i' + (insertKeys?.[i] ?? n);
     ordinal--;
   }
   for (const missing of retired ?? []) {

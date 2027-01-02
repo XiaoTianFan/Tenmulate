@@ -81,7 +81,7 @@ export function ResultsRail({ c,blind,rows,indices,browse,query,pane,row,hit,cha
       if(pane==='matches'){
         items.push(<button key={v.key} className="tour-match-result" aria-current={m===v} onClick={()=>withMatch(v.key)}>
           <div><b>{versus(v,c)}</b><small>{eventName(v)}</small>
-            <em>{v.sparse?(browse?say('Selected points','选分'):[...new Set(rows[start].p.chart.games.filter(g=>g[5].some(t=>t[4])).map(g=>g[0]))].map(s=>say('S'+s,'第'+s+'盘')).join(' ')):v.excerpt?v.ready+' / '+v.points:allTimed(v)?say('Full match timed','全场逐拍对时'):v.positions?say('Tracked','含坐标'):v.frames?say('Partial timing','部分逐拍对时'):label(sources,v.video?.sourceType??'chart')} · {quantity(size,'points')}
+            <em>{v.sparse?(browse?say('Selected points','选分'):[...new Set(rows[start].p.chart.games.filter(g=>g[5].some(t=>t[4])).map(g=>g[0]))].map(s=>say('S'+s,'第'+s+'盘')).join(' ')):v.scoreConflict?say('Check service totals','发球统计有出入'):v.excerpt?v.ready+' / '+v.points:allTimed(v)?say('Full match timed','全场逐拍对时'):v.positions?say('Tracked','含坐标'):v.frames?say('Partial timing','部分逐拍对时'):label(sources,v.video?.sourceType??'chart')} · {quantity(size,'points')}
               {!!v.cues && !allTimed(v) && <span className="tour-footage-count" title={v.frames?say('Timed points / replay points','逐拍对时分数 / 可回放分数'):say('Points linked to clips','可定位原片分数')}>{v.frames?say('Timed','逐拍')+' '+v.frames+'/'+v.ready:say('Clips','片段')+' '+v.cues}</span>}</em></div><ChevronRight size={17}/></button>);
       }else{
         const p=rows[start].p,game=p.game;

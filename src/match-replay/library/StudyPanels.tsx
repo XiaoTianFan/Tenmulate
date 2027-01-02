@@ -83,6 +83,8 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
           {mph && <> · {mph} mph</>} · {p.row[5]} km/h
           {display?.finalAt!=null && <> · <External href={videoUrl(m,[display.finalAt,display.finalAt+1,'score'])!}>
             {say('Display','测速牌')} {(display.finalAt/100).toFixed(2)} s</External></>}</p>}
+        {m.scoreConflict && <p>{say('Service totals differ from the event record. Rates use the listed points.',
+          '发球得分统计与赛事记录有出入，比例按已收录的分计算。')}</p>}
         {!!m.unordered && <p>{say('Points with game totals only','仅知局内得分总数的分')} · {m.unordered}</p>}
         {m.awards && <p>{say('Awarded without play','判罚或让局，无击球')} · {Object.keys(m.awards).map(n=>'#'+n).join(' · ')}</p>}
         {!!m.counted && <p>{say('Modelled from tournament counts','按赛事拍数模拟')} · {m.counted.length} / {m.ready}</p>}
@@ -102,6 +104,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
         </p>
         <div className="tour-pairs">
           <span>{say('Playable points','可回放分数')}</span><strong>{m.sparse ? m.ready : m.ready+' / '+m.points}</strong>
+          {!!m.eventTotal && <><span>{say('Listed / event total','收录分数 / 赛事总分')}</span><strong>{m.points} / {m.eventTotal}</strong></>}
           <span>{say('Video cues','录像定位')}</span><strong>{m.cues}{counts && !!m.cues && ' · '+clipClock(counts.clipSeconds)}</strong>
           {m.partial && <><span>{say('Partial or edited','片段或慢动作')}</span><strong>{Object.keys(m.partial).length}</strong></>}
           {counts && !!counts.timedPoints && <>
