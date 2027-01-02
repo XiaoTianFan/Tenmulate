@@ -54,6 +54,11 @@ it('keeps individual source frames out of the full timing count',()=>{
   expect(result.points[1].partialFootage?.observations).toEqual([{shot:1,frame:60},{shot:3,frame:150}]);
   expect(result.points[1].clip).toBeNull();
   expect(videoCoverage(x).timedHits).toBe(0);
+  expect(filterMatches(index,{cue:'fragment'})).toEqual([0]);
+  expect(filterMatches(catalog,{cue:'fragment'})).toEqual([]);
+  expect(search(index,[x],{cue:'fragment'}).map(r=>r.p.n)).toEqual([2]);
+  expect(search(index,[x],{cue:'frames'})).toEqual([]);
+  expect(search(index,[x],{cue:'fragment',source:'broadcast'})).toEqual([]);
   for (const bad of [[[2,60],[1,80]],[[1,60],[2,60]],[[1,40]],[[3,170]],[[4,60]],[[1,60],[2,70],[3,80]]]) {
     x.m.partial[2]=bad as [number,number][];
     expect(()=>validateGames(x.m,x.games)).toThrow();
@@ -137,7 +142,7 @@ describe('indexed tour delivery',()=>{
     primeStudy();
     const [a,b]=await Promise.all([loadCatalog(signal()),loadCatalog(signal())]);
     expect(a).toBe(b);
-    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v2.json',expect.objectContaining({
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v3.json',expect.objectContaining({
       referrerPolicy:'no-referrer', credentials:'omit',
     }));
   });
@@ -278,6 +283,19 @@ it('keeps a saved stroke list across matches, without counting points twice',()=
   expect(search(c,[chart,b],{...q,phase:'3'}).map(r=>r.hits)).toEqual([[2]]);
   expect(search(c,[chart,b],{...q,server:'c-d'})).toEqual([]);
   expect(search(c,[chart,b],{...q,after:'won',afterPlayer:'a-b'}).map(r=>r.context?.previous.n)).toEqual([1,1]);
+});
+it('retires an incorrect score without reusing its ID or moving bookmarks',()=>{
+  const m={...sample,retired:[2,3]};
+  const c={...catalog,matches:[m]}, g={...chart,m};
+  validateIndex(c);
+  const active=sample.key+'.4', removed=sample.key+'.3';
+  expect(pointId([...points(g)][1])).toBe(active);
+  expect(studyFile(c,g).points[1].shareId).toBe(active);
+  expect(clipLabel(clipId(active,1),[],m.retired).number).toBe(2);
+  expect(clipLabel(clipId(removed,0),[],m.retired).number).toBe(0);
+  expect(search(c,[g],{clips:clipId(removed,0)})).toEqual([]);
+  expect(search(c,[g],{clips:clipId(active,1)}).map(r=>r.p.n)).toEqual([2]);
+  for(const retired of [[0],[3,2],[2,2],[9]])expect(()=>validateIndex({...c,matches:[{...m,retired}]})).toThrow();
 });
 it('keeps the same identifiers after insertions and refuses invalid lists',()=>{
   const inserted=[1,3,4];

@@ -27,7 +27,7 @@ export function studyFile(c: Catalog, chart: Chart) {
     return {
       ...(m.partial?.[p.n] && {partialFootage:{fps:r[6]?.[3]?frameRate(m,r[6]):m.video?.fps??m.videoFps??null,
         observations:m.partial[p.n].map(([shot,frame])=>({shot,frame}))}}),
-      point:p.n, ...(m.inserted && { shareId:pointId(p) }), evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
+      point:p.n, ...((m.inserted || m.retired) && { shareId:pointId(p) }), evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
       scoreBefore:p.pressure==='unknown'?[null,null]:[sideScore(p,m.a),sideScore(p,m.b)], server:award?null:name(p.server), ...(award?{award,scheduledServer:name(p.server)}:{}), winner:p.winner===null?null:name(p.winner),
       setPointFor:chance ? name(chance.player) : null, matchPointFor:chance?.match ? name(chance.player) : null,
       serveSide:award || p.side==='unknown'?null:p.side, gameWinner:g[4] ? name(player(m,g[4]-1)) : null, situation:p.pressure,

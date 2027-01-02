@@ -857,6 +857,10 @@ history list the winner first. Retirements count and walkovers are excluded.
   A chart can cover every point even when only a few have video timing.
   The sizes beside each recording describe the review copy and, if used,
   a higher-resolution pass on the ball. Estimates and tracking may overlap.
+  To find clips cut during play, choose **Point footage → Partial footage**.
+  The source panel lists the shot numbers and time in the recording for
+  identifiable contacts. Replay uses the chart for these points. Their
+  timestamps are excluded from the totals for fully timed rallies.
   When both give a landing, the shot details show the separation in metres.
   A warning marks differences over two metres. Replay follows tracking.
 - Use the source link to check what happened. A chart can specify a
@@ -1091,9 +1095,9 @@ history list the winner first. Retirements count and walkovers are excluded.
   Turn prediction off and on for a fresh score. The share button copies the
   filters, point, shot, view and prediction mode. Your practice score carries
   across matches in this tab. Shared links exclude scores and private
-  files. If a recording restores missing
-  points inside a match, the list shows their order in play. Existing links
-  keep their original targets. In a corrected chart, use each point's
+  files. If a correction adds or removes a point, the list shows the new
+  order. Links keep their original point IDs. Saved shots on a removed
+  point are marked unavailable. In a corrected chart, use each point's
   `shareId` in the JSON as the `point` query value.
 - Tap the bookmark beside **Choices** to save the active stroke. Open
   **Saved** below the results to see up to 32 strokes kept in this browser.

@@ -556,8 +556,10 @@ range. The source point number, service side and game position still count
 every row. A search for the response to a previous point walks the full
 sequence before applying the same bounds. Only known official US Open
 and SRF clip IDs can open their fixed publisher links. No video URL comes
-from the index. New readers fetch `/tour-data/study-v2.json`. Existing installations
-retain a compatible edition at `/tour-data/catalog.json` or
+from the index. New readers fetch `/tour-data/study-v3.json`. Shared point IDs skip
+retired score entries and retain the original numbering for subsequent
+shots. Existing installations retain a compatible edition at
+`/tour-data/study-v2.json`, `/tour-data/catalog.json` or
 `/tour-data/series.json` until they refresh.
 
 When highlights omit strokes, the chart supplies the point sequence.
