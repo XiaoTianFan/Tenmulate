@@ -23,11 +23,11 @@ One request for authorized latest and pinned analysis. Web and gateway live. Syn
 
 ## [First-person replay · #8](https://github.com/XiaoTianFan/Tenmulate/issues/8)
 
-`replay` · **active** · v121
+`replay` · **active** · v122
 
-Session `ef6e3826acfe` · Until `2027-01-02 09:54:23` UTC
+Session `ef6e3826acfe` · Until `2027-01-02 13:14:57` UTC
 
-925 replays published and smoke tested. Reconciling additional Shanghai, Turin and Rome footage and checking high defensive arcs.
+926 replays live. Verifying longer Doha, Davis Cup, Australian Open and US Open coverage against score and audio independently.
 
 ## [Shared format and coordination · #5](https://github.com/XiaoTianFan/Tenmulate/issues/5)
 
