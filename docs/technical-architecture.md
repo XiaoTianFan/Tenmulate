@@ -556,9 +556,18 @@ range. The source point number, service side and game position still count
 every row. A search for the response to a previous point walks the full
 sequence before applying the same bounds. Only known official US Open
 and SRF clip IDs can open their fixed publisher links. No video URL comes
-from the index. New readers fetch `/tour-data/catalog.json`. Installed
-versions that validate the old source list use `/tour-data/series.json`
-and its compatible edition until they refresh.
+from the index. New readers fetch `/tour-data/study-v2.json`. Existing installations
+retain a compatible edition at `/tour-data/catalog.json` or
+`/tour-data/series.json` until they refresh.
+
+When highlights omit strokes, the chart supplies the point sequence.
+`partial` maps a point number to the source frames for individual visible
+shots, if any. Neither the film filter nor timing totals promote these
+to full rallies. The player never interpolates missing times into source data.
+`trackingTail` allows one final miss after a tracked prefix on a timed point.
+It contributes no extra coordinates. `eventPoints` preserves the source of
+isolated event records in a mixed chart. The external chart ID is checked
+separately from the match key, which remains stable for shared links.
 When the catalog declares `playerChunk`, collect matches for either side
 of that player in catalog order, including unselected editions. Each
 `player/<player index>-<zero-based group>.json` holds one consecutive

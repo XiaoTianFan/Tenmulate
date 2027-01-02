@@ -1,7 +1,7 @@
 import { pointId } from './search';
 import { adjacent } from './betweenPoints';
 import { unorderedPrefix, frameRate, studyOrigin, type Catalog, type Chart } from './catalog';
-import { targetWing, aceCredit, speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, videoUrl, gameNumber } from './chart';
+import { targetWing, aceCredit, speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, chartUrl, videoUrl, gameNumber } from './chart';
 import { suggestedCourt } from './flight';
 import { shotBasis, videoCoverage, landingDifference, observed, elapsed, fromFilm, annotation } from './measure';
 
@@ -25,6 +25,8 @@ export function studyFile(c: Catalog, chart: Chart) {
       netPosition:s.raw.includes('-') ? true : s.raw.includes('=') ? false : null,
     }));
     return {
+      ...(m.partial?.[p.n] && {partialFootage:{fps:r[6]?.[3]?frameRate(m,r[6]):m.video?.fps??m.videoFps??null,
+        observations:m.partial[p.n].map(([shot,frame])=>({shot,frame}))}}),
       point:p.n, ...(m.inserted && { shareId:pointId(p) }), evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
       scoreBefore:p.pressure==='unknown'?[null,null]:[sideScore(p,m.a),sideScore(p,m.b)], server:award?null:name(p.server), ...(award?{award,scheduledServer:name(p.server)}:{}), winner:p.winner===null?null:name(p.winner),
       setPointFor:chance ? name(chance.player) : null, matchPointFor:chance?.match ? name(chance.player) : null,
@@ -77,7 +79,7 @@ export function studyFile(c: Catalog, chart: Chart) {
     bestOf:m.bestOf??null, suggestedCourt:suggestedCourt(m), players:[name(m.a),name(m.b)], hands:[c.hands?.[m.a]??null,c.hands?.[m.b]??null], resultWinnerFirst:m.result, winner:name(player(m,m.winner)),
     coverage:{video:videoCoverage(chart),selections:!!m.excerpt,scoreComplete:!m.sparse && !openings.length,playable:m.ready,listed:m.points,...(m.awards?{awarded:Object.keys(m.awards).length}:{}),derivedFromCount:m.counted?.length??0},
     ...(openings.length?{unorderedOpenings:openings}:{}),
-    points:rows, statistics, charter:m.by, sources:{...c.sources, crossCheck:m.crossCheck??null, chart:recordUrl(m), video:m.video ? {...m.video,url:videoUrl(m)} : null,
+    points:rows, statistics, charter:m.by, sources:{...c.sources, crossCheck:m.crossCheck??null, chart:recordUrl(m), ...(m.chartSupplement && {shotChart:chartUrl(m.chartSupplement)}), video:m.video ? {...m.video,url:videoUrl(m)} : null,
       ...(m.otherVideos ? {otherVideos:m.otherVideos.map(video=>({...video,url:videoUrl({...m,video})}))} : {}),
       alternateVideo:m.alternateVideo ? {...m.alternateVideo,url:videoUrl({...m,video:m.alternateVideo})} : null,
       frameVideo:m.frameVideo?{...m.frameVideo,url:videoUrl(m,[0,1,'frames'])}:null,
@@ -87,6 +89,8 @@ export function studyFile(c: Catalog, chart: Chart) {
       ...(m.awards?['Awarded scores have no serve. The scheduledServer field preserves the turn. Rows marked game belong to one awarded game per set and game number. Awards count in the score and point totals only, outside serve and return statistics.']:[]),
       ...(openings.length?['unorderedOpenings groups count points from firstInGame (one-based) of each affected game. Only win totals in player order are known. Individual winners and scores are null. Totals count each group once, outside tactical filters.']:[]),
       ...(rows.some(p=>p.winner!==null && p.situation==='unknown')?['A missing point score is [null,null]. The server, game, winner and any visible serve side were checked separately. These selections are excluded from pressure and consecutive-point counts.']:[]),
+      ...(m.partial?['Partial footage gives source frames for isolated strokes when visible. Shot numbers start at 1. No full point clock is inferred.']:[]),
+      ...(m.trackingTail?['Tracking ends before the last filmed miss at points '+m.trackingTail.join(', ')+'.']:[]),
       ...(m.unresolved?['Unresolved = point winner known, finish unclear. The chart stops at the last supported contact. No winner or miss assigned.']:[]),
       ...(m.netRecords?['netCredit is null for absent net records. A null player means neither player received net credit. It is a point-level event, independent of a volley or approach code.']:[]),
       ...(m.challenges?['Challenge = play stopped for an unsuccessful challenge. The last shot was ruled in. Later contacts are omitted. This is neither a winner nor an error.']:[]),

@@ -15,6 +15,7 @@
   "trailingSlash": false,
   "rewrites": [
     { "source": "/tour-data/series.json", "destination": "https://tenmulate-study-data.vercel.app/series.json" },
+    { "source": "/tour-data/study-v2.json", "destination": "https://tenmulate-study-data.vercel.app/study-v2.json" },
     { "source": "/tour-data/catalog.json", "destination": "https://tenmulate-study-data.vercel.app/catalog.json" },
     { "source": "/tour-data/v1-:edition([a-f0-9]{10})/:part([0-9]+).json", "destination": "https://tenmulate-study-data.vercel.app/v1-:edition/:part.json" },
     { "source": "/tour-data/v1-:edition([a-f0-9]{10})/one/:part([0-9]+).json", "destination": "https://tenmulate-study-data.vercel.app/v1-:edition/one/:part.json" },
