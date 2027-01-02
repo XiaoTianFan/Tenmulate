@@ -554,12 +554,13 @@ group, a player's groups, or packed parts according to the selection.
 Independent length filters skip point construction outside the requested
 range. The source point number, service side and game position still count
 every row. A search for the response to a previous point walks the full
-sequence before applying the same bounds. Only known official US Open
-and SRF clip IDs can open their fixed publisher links. No video URL comes
-from the index. New readers fetch `/tour-data/study-v5.json`. Shared point IDs skip
+sequence before applying the same bounds. Fixed publisher links (US Open, SRF, CCTV and Sky Sport)
+require a known clip ID. Dailymotion accepts only a plain video ID under
+its fixed video path. No video URL comes
+from the index. New readers fetch `/tour-data/study-v6.json`. Shared point IDs skip
 retired score entries and retain the original numbering for subsequent
 shots. Existing installations retain a compatible edition at
-`/tour-data/study-v3.json`, `/tour-data/study-v4.json`, `/tour-data/study-v2.json`, `/tour-data/catalog.json` or
+`/tour-data/study-v5.json`, `/tour-data/study-v4.json`, `/tour-data/study-v3.json`, `/tour-data/study-v2.json`, `/tour-data/catalog.json` or
 `/tour-data/series.json` until they refresh.
 
 A broadcast can show two distinct radar speeds on one point. The match
@@ -574,8 +575,10 @@ to find the match. Only reviewed CCTV report IDs resolve to a link.
 
 When highlights omit strokes, the chart supplies the point sequence.
 `partial` maps a point number to the source frames for individual visible
-shots, if any. Neither the film filter nor timing totals promote these
-to full rallies. The player never interpolates missing times into source data.
+shots, if any. With `retimed` a cut or slow-motion sequence can show all
+the contacts yet still lack a reliable clock. It can be found under the
+fragment filter. The exported `partialFootage.editedClock` flag guards
+against reading screen time as reaction time. The player never interpolates missing times into source data.
 `trackingTail` allows one final miss after a tracked prefix on a timed point.
 It contributes no extra coordinates. `eventPoints` preserves the source of
 isolated event records in a mixed chart. The external chart ID is checked

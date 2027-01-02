@@ -49,6 +49,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
   const video = m && videoUrl(m,cue), movie=m && movieFor(m,cue);
   const fps=m && frameRate(m,cue);
   const fragment=p && m?.partial?.[p.n];
+  const edited=p && m?.retimed?.includes(p.n);
   const rate=movie?.fps??m?.videoFps;
   const display=p && m?.radarDisplay?.[p.n];
   const speed=p&&speedGroup(p);
@@ -58,7 +59,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
     <section>
       {p && m && <>
         <h3>{eventName(m)}</h3>
-        {fragment && <p><b>{say('Partial footage','录像片段不完整')}</b> · {say('Replay uses the chart','按逐拍记录回放')}
+        {fragment && <p><b>{edited?say('Edited footage · source time only','剪辑或慢动作 · 仅供定位'):say('Partial footage','录像片段不完整')}</b> · {say('Replay uses the chart','按逐拍记录回放')}
           {!!fragment.length && <> · {say('Visible shots','可定位的击球')} {fragment.map(([n,frame])=>'#'+n+
             (rate?' · '+(frame*rate[1]/rate[0]).toFixed(2)+' s':'')).join(' / ')}</>}</p>}
         {m.trackingTail?.includes(p.n) && <p>{say('Final attempt timed on film. Tracking ends one shot earlier.',
@@ -98,7 +99,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
         <div className="tour-pairs">
           <span>{say('Playable points','可回放分数')}</span><strong>{m.sparse ? m.ready : m.ready+' / '+m.points}</strong>
           <span>{say('Video cues','录像定位')}</span><strong>{m.cues}{counts && !!m.cues && ' · '+clipClock(counts.clipSeconds)}</strong>
-          {m.partial && <><span>{say('Partial footage','录像不完整')}</span><strong>{Object.keys(m.partial).length}</strong></>}
+          {m.partial && <><span>{say('Partial or edited','片段或慢动作')}</span><strong>{Object.keys(m.partial).length}</strong></>}
           {counts && !!counts.timedPoints && <>
             <span>{say('Timed points','逐拍对齐的分')}</span><strong>{counts.timedPoints} · {clipClock(counts.timedSeconds)}</strong>
             <span>{say('Timed shots','已对齐击球')}</span><strong>{fmt(counts.timedHits)} / {fmt(m.shots)}</strong>

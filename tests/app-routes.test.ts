@@ -22,7 +22,7 @@ describe('standalone app routes',()=>{
     const {rewrites}=config as {rewrites:{source:string;destination:string}[]};
     const publicData=rewrites.filter(r=>r.source.startsWith('/tour-data/'));
     expect(publicData.map(r=>r.destination)).toEqual([
-      'series.json','study-v2.json','study-v3.json','study-v4.json','study-v5.json','catalog.json','v1-:edition/:part.json','v1-:edition/one/:part.json','v1-:edition/player/:group.json','v1-:edition/pair/:pair.json'
+      'series.json','study-v2.json','study-v3.json','study-v4.json','study-v5.json','study-v6.json','catalog.json','v1-:edition/:part.json','v1-:edition/one/:part.json','v1-:edition/player/:group.json','v1-:edition/pair/:pair.json'
     ].map(s=>'https://tenmulate-study-data.vercel.app/'+s));
     expect(publicData.every(r=>!r.source.includes('*'))).toBe(true);
     expect(rewrites.filter(r=>!publicData.includes(r))).toEqual([...Object.values(APP_PATHS), '/video-comparison'].map(source=>({source,destination:'/index.html'})));

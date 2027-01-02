@@ -266,7 +266,16 @@ export function sequence(p: Point, near: number) {
     const net = !point && (s.miss==='n' || (modelledMiss && crossing && crossing.margin < -.06));
     const long = (modelledMiss && !net) || /[dx]/.test(s.miss);
     const wide = /[wx]/.test(s.miss);
-    const blocked = !net && !point && timing?.toBounce==null &&
+    const delta=timing?.toReply ?? (manual?.toReplyMs ? manual.toReplyMs/1000 : undefined);
+    // A smash may follow a bounce. At short intervals a lob is usually
+    // intercepted in the air. At longer intervals allow for the wait after
+    // the bounce. A tracked volley, real mark or timed bounce takes priority.
+    // Directional charts can call a defensive lob a forehand or a
+    // slice. An unusually late overhead supplies the same timing cue.
+    const high = delta!=null && delta>=3.4 && (lob(s) || (!!s.i && next && overhead(next)));
+    const afterBounce = !!next && overhead(next) && (point || timing?.toBounce!=null ||
+      (high && !anchor && (!opponent || Math.abs(opponent.z)>1.5)));
+    const blocked = !net && !point && timing?.toBounce==null && !afterBounce &&
       (volley(next) || (opponent && Math.abs(opponent.z)<6.1 && !drop(s) && !next?.kind.match(/^[hi]$/)));
     let x = side(sign,s,deuce);
     const tracked = p.row[8];
@@ -282,7 +291,8 @@ export function sequence(p: Point, near: number) {
       x=clamp(lerp(hit.x,opponent.x,clamp((sign*wanted-hit.z)/(opponent.z-hit.z||1))),-3.85,3.85);
     }
     if (wide) x = !s.i && s.target === '6' ? -.27 * Math.sign(x) : Math.sign(x || sign) * 4.59;
-    const zone = !s.i && tracked?.[1] ? tracked[1] === 'CTL' ? 6.2 : 5.48
+    const zone = afterBounce && next.net && !s.depth && (high || lob(s)) ? 4.5 :
+      !s.i && tracked?.[1] ? tracked[1] === 'CTL' ? 6.2 : 5.48
       : s.i === 1 && !s.depth && tracked?.[2] ? tracked[2] === 'D' ? 10.65 : 7.18 : distanceToLanding(s);
     const predicted = opponent ? Math.min(zone,Math.max(.55, Math.abs(opponent.z)-1.25)) : zone;
     const z = point ? mirror*point.z : sign * (long ? (!s.i ? 6.98 : base + .85) : predicted);
@@ -304,9 +314,10 @@ export function sequence(p: Point, near: number) {
       clamp(receivingDepth(p,s,next)-Math.abs(z),half(next) ? .43 : 1.3,10.86);
     const chase = blocked ? 0 : net ? .47 : !next ? .62 :
       clamp((opponent ? gap(landing,opponent) : run)/(pace*.62),.08,1.3);
-    const delta=timing?.toReply ?? (manual?.toReplyMs ? manual.toReplyMs/1000 : undefined);
+    // Contact clocks include the rebound. Use a rounded share of the
+    // interval from timed high lobs only when its split is unknown.
     const air = blocked && delta ? delta : !net && timing?.toBounce ? timing.toBounce :
-      delta ? delta * flight / (flight+chase) : flight;
+      high && !net ? delta * .70 : delta ? delta * flight / (flight+chase) : flight;
     const reach = delta ? Math.max(0,delta-air) : chase;
     const t = cross(hit,dest), linear = mix(hit,dest,t);
     const minLift = (tape(linear.x) + (s.i ? .32 : .13) - linear.y) / Math.max(.05,4*t*(1-t));
@@ -317,7 +328,7 @@ export function sequence(p: Point, near: number) {
     // every soft slice metres above the tape. Keep unmeasured spin and
     // delay from turning routine shots into lobs.
     const ballistic = 9.81*air*air/8;
-    const curve = estimatedLift(s,ballistic,timing?.toBounce!=null);
+    const curve = high && !blocked ? ballistic : estimatedLift(s,ballistic,timing?.toBounce!=null);
     const lift = anchored ? (crossing.height-linear.y)/norm : net ? .19 :
       Math.max(t>.03 && t<.97 ? minLift : 0, curve);
     const bend=anchored ? (mirror*crossing.x-linear.x)/norm : 0;
@@ -351,7 +362,8 @@ export function sequence(p: Point, near: number) {
         pos.y = floor + (dest.y - floor) * Math.max(0, 1 - (v/.68)**2) + (v > .68 ? .065*Math.sin((v-.68)*Math.PI/.32) : 0);
         return pos;
       }
-      return mix(dest,contact,v,!next ? .83 : Math.min(.81,1.23*reach*reach));
+      const rebound=high ? 9.81*reach*reach/8 : Math.min(.81,1.23*reach*reach);
+      return mix(dest,contact,v,!next ? .83 : rebound);
     };
     const duration = delta ?? air + reach, path = new Float32Array(65*3);
     for (let i=0; i<=64; i++) {
