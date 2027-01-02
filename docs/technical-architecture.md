@@ -556,10 +556,10 @@ range. The source point number, service side and game position still count
 every row. A search for the response to a previous point walks the full
 sequence before applying the same bounds. Only known official US Open
 and SRF clip IDs can open their fixed publisher links. No video URL comes
-from the index. New readers fetch `/tour-data/study-v4.json`. Shared point IDs skip
+from the index. New readers fetch `/tour-data/study-v5.json`. Shared point IDs skip
 retired score entries and retain the original numbering for subsequent
 shots. Existing installations retain a compatible edition at
-`/tour-data/study-v3.json`, `/tour-data/study-v2.json`, `/tour-data/catalog.json` or
+`/tour-data/study-v3.json`, `/tour-data/study-v4.json`, `/tour-data/study-v2.json`, `/tour-data/catalog.json` or
 `/tour-data/series.json` until they refresh.
 
 A broadcast can show two distinct radar speeds on one point. The match
@@ -567,6 +567,10 @@ index stores the first fault and final attempt separately. Times refer to
 the display, which can update well after contact. Match and player totals
 count only the final attempt. The paired radar filter requires both
 readings, with any speed range applied to the second serve.
+
+For matches identified inside a broadcast covering several players,
+a source link can open the complete bulletin. Use the time on the point
+to find the match. Only reviewed CCTV report IDs resolve to a link.
 
 When highlights omit strokes, the chart supplies the point sequence.
 `partial` maps a point number to the source frames for individual visible

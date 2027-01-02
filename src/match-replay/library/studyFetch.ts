@@ -3,7 +3,7 @@
 export const studyOrigin = 'https://tenmulate-study-data.vercel.app';
 const sharedPath = '/tour-data';
 // Older installed readers retain their last compatible evidence format.
-const route = '/study-v4.json';
+const route = '/study-v5.json';
 const stallMs = 1800;
 const timeoutMs = 10000;
 export class StudyTimeout extends Error {}
