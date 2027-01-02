@@ -175,7 +175,7 @@ describe('indexed tour delivery',()=>{
     primeStudy();
     const [a,b]=await Promise.all([loadCatalog(signal()),loadCatalog(signal())]);
     expect(a).toBe(b);
-    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v4.json',expect.objectContaining({
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v5.json',expect.objectContaining({
       referrerPolicy:'no-referrer', credentials:'omit',
     }));
   });
@@ -1033,6 +1033,10 @@ describe('Chart selection',()=>{
     const official=(id:string):Match=>({...sample,video:{...sample.video!,id,provider:'usopen'}});
     expect(videoUrl(official('3e2cf1c-00ab61c0013'),[1222,1270,'score'])).toBe('https://www.usopen.org/en_US/video/watch/2016/dominic-thiem-vs-juan-martin-del-potro/3e2cf1c-00ab61c0013');
     expect(videoUrl(official('0139984027e8000006e0'))).toBe('https://ustadownload.edgesuite.net/http/2012/HIG_20120905_E0_EN_512x288_332kbps_novakdjokovicvsstanislaswawrinka.mp4');
+    const cctv=(id:string):Match=>({...sample,video:{...sample.video!,id,provider:'cctv'}});
+    expect(videoUrl(cctv('VIDE1407366725425384'),[8208,8440,'frames'])).toBe('https://sports.cctv.com/2014/08/07/VIDE1407366725425384.shtml');
+    expect(videoUrl(cctv('VIDE1407366725425384/..'))).toBeUndefined();
+    expect(videoUrl(cctv('VIDE1407366725425381'))).toBeUndefined();
     const swiss:Match={...sample,video:{...sample.video!,id:'6c557c02-c6a8-4d22-9cc1-6db21b4da521',provider:'srf'}};
     expect(videoUrl(swiss)).toBe('https://www.srf.ch/play/tv/tagesschau/video/tennis?urn=urn:srf:video:6c557c02-c6a8-4d22-9cc1-6db21b4da521');
     expect(videoUrl({...swiss,video:{...swiss.video!,id:'not-listed'}})).toBeUndefined();

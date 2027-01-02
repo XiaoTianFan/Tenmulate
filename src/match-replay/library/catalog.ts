@@ -36,7 +36,7 @@ export type Game = [number, number, number, 0 | 1, 0 | 1 | 2, Row[]];
 type Rate = [number,number];
 type FrameSize = [number,number];
 /** Native dimensions of the review copy and, when used, a time-checked optical pass. */
-export type Movie = { reviewSize?: FrameSize; opticalSize?: FrameSize; provider?: 'archive' | 'bilibili' | 'usopen' | 'srf'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
+export type Movie = { reviewSize?: FrameSize; opticalSize?: FrameSize; provider?: 'archive' | 'bilibili' | 'usopen' | 'srf' | 'cctv'; page?: number; id: string; title: string; channel: string; seconds: number; sourceType: 'broadcast' | 'condensed' | 'highlights' | 'clips'; fps?: Rate };
 export type Match = {
   key: string; a: number; b: number; winner: 0 | 1; event: string; round: string; surface: string; result: string;
   by: string; part: number; points: number; ready: number; games: number; shots: number; speeds: number; cues: number;
@@ -119,6 +119,13 @@ export const swissReport = {
   id:'6c557c02-c6a8-4d22-9cc1-6db21b4da521',
   url:'https://www.srf.ch/play/tv/tagesschau/video/tennis?urn=urn:srf:video:6c557c02-c6a8-4d22-9cc1-6db21b4da521',
 } as const;
+const cctvClips = new Map<string, string>([
+  ['VIDEfCF1w6DHMHURzsl1QNSm091014', 'https://sports.cctv.com/2009/10/14/VIDEfCF1w6DHMHURzsl1QNSm091014.shtml'],
+  ['VIDEfs7McO5BAngJOfsgcjq9091014', 'https://sports.cctv.com/2009/10/14/VIDEfs7McO5BAngJOfsgcjq9091014.shtml'],
+  ['VIDEUQ4YxYbGUBb0VM2l2bCf091014', 'https://sports.cctv.com/2009/10/14/VIDEUQ4YxYbGUBb0VM2l2bCf091014.shtml'],
+  ['VIDE1407366725425384', 'https://sports.cctv.com/2014/08/07/VIDE1407366725425384.shtml'],
+]);
+export const cctvUrl = (id: string) => cctvClips.get(id);
 const usOpenClips = new Map<string, string>([
   ['3e2cf1c-00ab61c0013', 'https://www.usopen.org/en_US/video/watch/2016/dominic-thiem-vs-juan-martin-del-potro/3e2cf1c-00ab61c0013'],
   ['0139984027e8000006e0', 'https://ustadownload.edgesuite.net/http/2012/HIG_20120905_E0_EN_512x288_332kbps_novakdjokovicvsstanislaswawrinka.mp4'],
@@ -135,6 +142,8 @@ export function validVideo(v:Movie) {
   if (v.page!==undefined && (v.provider!=='bilibili' || !count(v.page,9999) || !v.page)) return false;
   return typeof v.id==='string' && (v.provider==='srf'
     ? v.id===swissReport.id
+    : v.provider==='cctv'
+    ? cctvClips.has(v.id)
     : v.provider==='usopen'
     ? usOpenClips.has(v.id)
     : v.provider==='bilibili'
