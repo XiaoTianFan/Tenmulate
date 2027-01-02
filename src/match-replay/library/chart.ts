@@ -4,6 +4,9 @@ export const player = (m: Match, side: number) => side === 0 ? m.a : m.b;
 export const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 export const shortName = (name: string) => name.replace(/^.*\b(Del Potro|\S+)$/i, '$1').replace(/^Potro$/, 'Del Potro');
 export const gameNumber = (game: Game) => game[1] + game[2] + 1;
+export const gameInferred = (m: Match, g?: Game) =>
+  !!g && !!m.inferredGames?.some(([set,n])=>g[0]===set && gameNumber(g)===n);
+export const gameLabel = (m: Match, g: Game) => (gameInferred(m,g)?'≈':'')+gameNumber(g);
 export { shotCount };
 export function finish(s: string, length = shotCount(s)) {
   if (!length) return 'gap';

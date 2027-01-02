@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Clapperboard, Play, X } from 'lucide-react';
 import type { Catalog } from './catalog';
-import { gameNumber, shortName, type Point, versus } from './chart';
+import { gameInferred, gameNumber, shortName, type Point, versus } from './chart';
 import { available, gameMap, gameQuery, type Pool } from './gameMap';
 import { resultLabel, eventName, quantity, say } from './labels';
 import type { Filter, Found } from './search';
@@ -22,6 +22,7 @@ export function GameNavigator({c,p,rows,q,blind,watch,close}:{
   const count=(v:typeof current|typeof sets[number])=>available(v,mode);
   const total=sets.reduce((n,s)=>n+count(s),0);
   const go=(set?:number,game?:number,point?:Point)=>watch(gameQuery(chart,q,mode,set,game),point);
+  const inferred=say('Game inferred','局次为推断');
   const first=current.points[0], serving=current.game?.[3]?say('Tiebreak','抢七'):first?name(first.server)+say(' serving',' 发球'):'';
   const awarded=(slot:typeof current)=>slot.points.length>0 && slot.points.every(t=>m.awards?.[t.n]==='game');
   const awardLabel=say('Game awarded','判罚整局');
@@ -59,15 +60,15 @@ export function GameNavigator({c,p,rows,q,blind,watch,close}:{
             const n=count(s), movie=mode==='filtered'?s.points.some(t=>chosen.has(t.n)&&t.row[6]):!!s.filmed;
             return <button key={s.index} disabled={!n && !awarded(s)} aria-pressed={s===current}
               aria-current={p.game===s.game?'location':undefined}
-              aria-label={[setName(s.set),gameName(s.index),awarded(s)?awardLabel:quantity(n,'points'),movie?say('With footage','含原片定位'):''].filter(Boolean).join(' · ')}
+              aria-label={[setName(s.set),gameName(s.index),gameInferred(m,s.game)?inferred:'',awarded(s)?awardLabel:quantity(n,'points'),movie?say('With footage','含原片定位'):''].filter(Boolean).join(' · ')}
               onClick={()=>focus([s.set,s.index])}>
-              <strong>{s.index}</strong><small>{awarded(s)?say('Award','判罚'):n||'—'}</small>{movie&&<i/>}
+              <strong>{gameInferred(m,s.game)&&'≈'}{s.index}</strong><small>{awarded(s)?say('Award','判罚'):n||'—'}</small>{movie&&<i/>}
             </button>;
           })}
         </div>
       </div>))}
       <div className="tour-map-summary">
-        <span>{setName(current.set)} · {gameName(current.index)}<br/><b>{awarded(current)?awardLabel:serving}</b></span>
+        <span>{setName(current.set)} · {gameName(current.index)}{gameInferred(m,current.game)&&' · '+inferred}<br/><b>{awarded(current)?awardLabel:serving}</b></span>
         <button className="tour-primary" disabled={!count(current)} onClick={()=>go(current.set,current.index)}>
           <Play size={15}/>{quantity(count(current),'points')}
         </button>

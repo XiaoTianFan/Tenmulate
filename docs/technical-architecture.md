@@ -539,7 +539,16 @@ before an overhead. It also bounds the incoming and reply filters.
 A fully timed match must have a complete score, all played points timed, and no selection flag. The
 per-match summary comes from the selected rows, with no extra network
 request. Library totals use the optional clipCs, timedCs and completeTimedCs
-counters in the index. A recording may carry reviewSize and opticalSize
+counters in the index. Optional firstToLastCs sums the difference between
+the first and last timed contacts per point at the clip's own frame rate.
+Round the aggregate once. oneHitPoints counts the zero-span points.
+The download uses firstToLastHitSeconds at six decimals. inferredGames
+lists one-based set and game pairs. A flagged point exports gameInferred.
+contactTolerance lists source-frame tolerances in shot order by point.
+audioOnlyShots lists one-based off-screen shot numbers by point. Their
+corresponding hit fields are toleranceFrames and audioOnly. All three
+metadata fields are optional and preserve the underlying ordinals.
+A recording may carry reviewSize and opticalSize
 as native pixel pairs. A larger optical pass must use the same edit and
 timebase. It cannot upgrade the primary timing or create tracked shots.
 When landing sources overlap, the JSON retains both measurements and a

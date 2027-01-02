@@ -20,7 +20,7 @@ export function observed(p:Point,i:number) {
  * Windows include the editor's handles. A second source is not a second point. */
 export function videoCoverage(chart: Chart) {
   let clipCs=0, timedCs=0, timedHits=0, timedPoints=0, filmLandings=0, trackedLandings=0;
-  let comparable=0, divergent=0;
+  let comparable=0, divergent=0, firstToLast=0, oneHitPoints=0;
   for (const game of chart.games) for (const row of game[5]) {
     const cue=row[6], time=row[9];
     if (cue) {
@@ -29,6 +29,11 @@ export function videoCoverage(chart: Chart) {
         timedCs+=cue[1]-cue[0];
         timedHits+=time[2].length;
         timedPoints++;
+        // The serve and terminal stroke are observations. A single strike spans
+        // no interval and says nothing about how long the ball stayed in play.
+        const hits=time[2], rate=frameRate(chart.m,cue);
+        if (hits.length===1) oneHitPoints++;
+        else if (hits.length && rate) firstToLast+=(hits[hits.length-1]-hits[0])*rate[1]/rate[0];
       }
     }
     for (const mark of row[10]??[]) if (mark[5]!=null) trackedLandings++;
@@ -43,7 +48,7 @@ export function videoCoverage(chart: Chart) {
     });
   }
   return { clipSeconds:clipCs/100, timedSeconds:timedCs/100, timedHits, timedPoints, filmLandings,
-    trackedLandings, comparable, divergent };
+    trackedLandings, comparable, divergent, firstToLastHitSeconds:+firstToLast.toFixed(6), oneHitPoints };
 }
 
 /** Film X/Z is in half metres, independent tracking in decimetres.

@@ -1,7 +1,7 @@
 import { pointId } from './search';
 import { adjacent } from './betweenPoints';
 import { unorderedPrefix, frameRate, studyOrigin, type Catalog, type Chart } from './catalog';
-import { targetWing, aceCredit, speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, chartUrl, videoUrl, gameNumber } from './chart';
+import { targetWing, aceCredit, speedSource, evidence, netPlayer, points, strokes, player, opportunity, setsAt, sideScore, recordUrl, chartUrl, videoUrl, gameNumber, gameInferred } from './chart';
 import { suggestedCourt } from './flight';
 import { shotBasis, videoCoverage, landingDifference, observed, elapsed, fromFilm, annotation } from './measure';
 
@@ -16,6 +16,8 @@ export function studyFile(c: Catalog, chart: Chart) {
     const award=m.awards?.[p.n];
     const trace = r[9], chance = opportunity(p);
     const hits = strokes(p).map(s => ({
+      ...(m.contactTolerance?.[p.n] && {toleranceFrames:m.contactTolerance[p.n][s.i]}),
+      ...(m.audioOnlyShots?.[p.n]?.includes(s.i+1) && {audioOnly:true}),
       basis:shotBasis(p,s.i), marks:observed(p,s.i), timing:elapsed(p,s.i) ?? null,
       filmEstimate:fromFilm(p,s.i),
       ...(landingDifference(r,s.i)!=null?{landingDifferenceM:+landingDifference(r,s.i)!.toFixed(3)}:{}),
@@ -35,6 +37,7 @@ export function studyFile(c: Catalog, chart: Chart) {
         ...(m.retimed?.includes(p.n) && {editedClock:true}),
         fps:r[6]?.[3]?frameRate(m,r[6]):m.video?.fps??m.videoFps??null,
         observations:m.partial[p.n].map(([shot,frame])=>({shot,frame}))}}),
+      ...(gameInferred(m,g) && {gameInferred:true}),
       point:p.n, ...((m.inserted || m.retired) && { shareId:pointId(p) }), evidence:evidence(p), previousPoint:i>0&&adjacent(rally[i-1],p)?p.n-1:null, set:g[0], game:gameNumber(g), tiebreak:!!g[3], sets:setsAt(chart,g), games:g.slice(1,3),
       scoreBefore:p.pressure==='unknown'?[null,null]:[sideScore(p,m.a),sideScore(p,m.b)], server:award?null:name(p.server), ...(award?{award,scheduledServer:name(p.server)}:{}), winner:p.winner===null?null:name(p.winner),
       setPointFor:chance ? name(chance.player) : null, matchPointFor:chance?.match ? name(chance.player) : null,

@@ -44,6 +44,12 @@ export type Match = {
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
   /** Points restored between previously published entries. Keep the old share targets. */
   inserted?: number[];
+  /** One-based set / game pairs where the clip establishes the point but not the game. */
+  inferredGames?: [number,number][];
+  /** Review estimates in source frames by point, in contact order. */
+  contactTolerance?: Record<number,number[]>;
+  /** One-based shot numbers timed from an audible strike outside the picture. */
+  audioOnlyShots?: Record<number,number[]>;
   /** Removed entries, in the original point numbering. Never reuse these share IDs. */
   retired?: number[];
   /** Also used for a score-only clip. Entries are [1-based shot, source frame].
@@ -168,6 +174,8 @@ export function validVideo(v:Movie) {
 
 export function validateIndex(c: Catalog) {
   const t=c.totals;
+  if (t?.firstToLastCs!==undefined || t?.oneHitPoints!==undefined)
+    check(count(t.firstToLastCs,t.timedCs) && count(t.oneHitPoints,t.frames));
   if (t?.clipCs!==undefined) {
     check(count(t.clipCs,Number.MAX_SAFE_INTEGER) && count(t.timedCs,t.clipCs) &&
       count(t.completeTimedCs,t.timedCs) && count(t.completeTimed,t.timedMatches) && count(t.detailVideos,t.videos));
@@ -221,6 +229,25 @@ export function validateIndex(c: Catalog) {
     if (m.retired !== undefined) check(Array.isArray(m.retired) &&
       m.retired.length>0 && m.retired.length<=m.points &&
       m.retired.every((n,i)=>count(n,m.points+m.retired!.length) && n>0 && (!i || n>m.retired![i-1])));
+    if (m.inferredGames!==undefined) {
+      check(m.sparse && Array.isArray(m.inferredGames) && m.inferredGames.length>0 && m.inferredGames.length<=m.games);
+      const seen=new Set<string>();
+      for (const pair of m.inferredGames) {
+        check(Array.isArray(pair) && pair.length===2 && count(pair[0],9) && pair[0]>0 &&
+          count(pair[1],401) && pair[1]>0 && !seen.has(pair.join('/')));
+        seen.add(pair.join('/'));
+      }
+    }
+    for (const field of ['contactTolerance','audioOnlyShots'] as const) {
+      const info=m[field];
+      if (info===undefined) continue;
+      check(m.frames && info && typeof info==='object' && !Array.isArray(info));
+      for (const [key,list] of Object.entries(info)) {
+        check(/^[1-9]\d*$/.test(key) && +key<=m.points && Array.isArray(list) && list.length && list.length<600);
+        check(list.every((v,i)=>field==='contactTolerance' ? count(v,120) && v>0 :
+          count(v,600) && v>0 && (!i || v>list[i-1])));
+      }
+    }
     if (m.inserted !== undefined) check(Array.isArray(m.inserted) &&
       m.inserted.length>0 && m.inserted.length<m.points &&
       m.inserted.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.inserted![i-1])));
@@ -349,6 +376,10 @@ export function shotCount(code:string) {
 
 export function validateGames(m: Match, games: Game[]) {
   check(games?.length === m.games);
+  if (m.inferredGames) {
+    const ids=new Set(games.map(g=>g[0]+'/'+(g[1]+g[2]+1)));
+    check(m.inferredGames.every(pair=>ids.has(pair.join('/'))));
+  }
   // A highlights producer may lead with match point. Keep score order for
   // study and validate those windows in source order on each film clock.
   const windows = new Map<Movie,[number,number][]>();
@@ -451,6 +482,9 @@ export function validateGames(m: Match, games: Game[]) {
         check(made===attempted-Number(!/[*#]$/.test(code)) && r[1]===(made%2?r[0]:1-r[0]));
       }
       const cue = r[6], trace = r[9], marks = r[10], serve = r[11];
+      const tolerance=m.contactTolerance?.[total+1], bySound=m.audioOnlyShots?.[total+1];
+      if (tolerance) check(trace && tolerance.length===trace[2].length);
+      if (bySound) check(trace && bySound.every(v=>v<=trace[2].length));
       if (cue) {
         const secondary = cue[2] === 'frames' && !!m.frameVideo;
         const movie = secondary ? m.frameVideo : recording(m,cue[3]);

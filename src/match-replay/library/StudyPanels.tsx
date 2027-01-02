@@ -10,7 +10,7 @@ import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection'
 import { t } from '../../i18n/locale';
 import { clipClock, videoCoverage } from './measure';
 import { frameRate, type Movie, type makeReader, studyOrigin, type Catalog } from './catalog';
-import { aceCredit, speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, chartUrl, shortName, slug, videoUrl, type Point } from './chart';
+import { gameInferred, aceCredit, speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, chartUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
 import { routeSides, routePhases, zoneEvents, zoneLayers, zoneDepths, corners, pressureNames, courts, depths, depthBands, orientations, stanceBands, combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
@@ -52,6 +52,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
   const edited=p && m?.retimed?.includes(p.n);
   const rate=movie?.fps??m?.videoFps;
   const display=p && m?.radarDisplay?.[p.n];
+  const tolerance=p && m?.contactTolerance?.[p.n], bySound=p && m?.audioOnlyShots?.[p.n];
   const speed=p&&speedGroup(p);
   const mph=p&&m&&(m.radarMph?.[p.n] || (speed==='broadcast' && m.speedSource==='mph' && p.row[5] ? Math.round(p.row[5]/1.609344) : undefined));
   const film=p?.row[13], trace=p?.row[9], marks=p?.row[10], service=p?.row[11], alt=p?.row[12];
@@ -59,6 +60,9 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
     <section>
       {p && m && <>
         <h3>{eventName(m)}</h3>
+        {gameInferred(m,p.game) && <p>{say('≈ Game inferred from reports. Point order and winners verified on film.',
+          '≈ 局次根据报道推断。得分顺序和归属已通过录像核对。')}</p>}
+        {bySound && <p>{say('Sound only for shots','仅凭声音定位的击球')} · {bySound.map(i=>'#'+i).join(' / ')}</p>}
         {fragment && <p><b>{edited?say('Edited footage · source time only','剪辑或慢动作 · 仅供定位'):say('Partial footage','录像片段不完整')}</b> · {say('Replay uses the chart','按逐拍记录回放')}
           {!!fragment.length && <> · {say('Visible shots','可定位的击球')} {fragment.map(([n,frame])=>'#'+n+
             (rate?' · '+(frame*rate[1]/rate[0]).toFixed(2)+' s':'')).join(' / ')}</>}</p>}
@@ -103,6 +107,8 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
           {counts && !!counts.timedPoints && <>
             <span>{say('Timed points','逐拍对齐的分')}</span><strong>{counts.timedPoints} · {clipClock(counts.timedSeconds)}</strong>
             <span>{say('Timed shots','已对齐击球')}</span><strong>{fmt(counts.timedHits)} / {fmt(m.shots)}</strong>
+            <span>{say('First to last hit','每分首末拍间隔合计')}</span><strong>{clipClock(counts.firstToLastHitSeconds)}</strong>
+            {counts.oneHitPoints>0 && <><span>{say('Single-hit points','仅一拍的分')}</span><strong>{fmt(counts.oneHitPoints)}</strong></>}
           </>}
           {counts && (!!counts.timedHits || !!counts.trackedLandings) && <>
             <span>{say('Film landings','录像估算落点')}</span><strong>{fmt(counts.filmLandings)}</strong>
@@ -144,6 +150,8 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
             <span>{say('Source frames','原片帧号')}</span><strong>{trace[0]}–{trace[1]-1} · {+(fps[0]/fps[1]).toFixed(2)} fps</strong>
             <span>{say('Contact / bounce frames','触拍帧数 / 落地帧数')}</span><strong>{trace[2].length} / {trace[3].filter(t=>t!=null).length}</strong>
           </>}
+          {tolerance && <><span>{say('Contact timing','触拍时间误差估计')}</span>
+            <strong title={tolerance.map((t,i)=>'#'+(i+1)+' ±'+t).join(' · ')}>±{Math.min(...tolerance)}{Math.min(...tolerance)!==Math.max(...tolerance)&&'–'+Math.max(...tolerance)} {say('frames','帧')}</strong></>}
           {film && <>
             <span>{say('Est. stances / bounces','估算站位 / 落点')}</span>
             <strong>{film.filter(h=>h?.[0]!=null).length} / {film.filter(h=>h?.[2]!=null).length}</strong>
@@ -174,9 +182,13 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
           <span>{say('Video cues','录像定位')}</span><strong>{quantity(total.withCues,'matches')} · {clipClock(total.clipCs/100)}</strong>
           <span>{say('Timed shots','逐拍对齐')}</span><strong>{quantity(total.timedMatches,'matches')} · {clipClock(total.timedCs/100)}</strong>
           <span>{say('Fully timed','全场逐拍对齐')}</span><strong>{quantity(total.completeTimed,'matches')} · {clipClock(total.completeTimedCs/100)}</strong>
+          {total.firstToLastCs!=null && <>
+            <span>{say('First to last hit','每分首末拍间隔合计')}</span><strong>{clipClock(total.firstToLastCs/100)}</strong>
+            <span>{say('Single-hit points','仅一拍的分')}</span><strong>{fmt(total.oneHitPoints)}</strong>
+          </>}
         </div>
-        <p>{say('Time sums the primary clips, including brief lead-ins and tails. Timed clips are a subset. Landing counts can overlap. Replay uses tracking first.',
-          '时长按每分主片段相加，含短暂前后留白。后两行是前一行的子集。落点可能重叠，回放优先用追踪坐标。')}</p>
+        <p>{say('Clips include brief lead-ins and tails. Hit spans run from the first to the last timed contact of each point. One hit adds zero seconds.',
+          '每分只计主片段，包含前后留白。首末拍间隔只计该分首次到最后一次触拍的时间，仅一拍的分记为零秒。')}</p>
       </>}
       <p>{say('The player uses recorded contact, crossing and bounce marks or film timing when available. Other paths, rhythm, viewpoints and venues are modelled. Filters for tracked positions exclude estimates.',
         '回放优先使用已记录的触拍、过网及落地坐标，或原片计时。其余轨迹、节奏、镜头和场馆为模拟。追踪坐标筛选不含估算值。')}</p>
