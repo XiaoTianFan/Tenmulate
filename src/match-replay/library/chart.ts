@@ -23,7 +23,7 @@ export function speedSource({ chart:{m}, row, n }:Point) {
   if (m.radarMph?.[n]) return 'broadcastMPH';
   if (m.radarKph?.[n] || m.annotation==='lim') return 'broadcastKMH';
   if (row[11]?.[2]) return 'tracking';
-  if (m.constructed==='broadcast' && !m.slam)
+  if ((m.constructed==='broadcast' || m.chartSupplement && m.speedSource==='mph') && !m.slam)
     return m.speedSource==='mph' ? 'broadcastMPH' : 'broadcastKMH';
   return m.speedSource==='mph' ? 'tournamentMPH' : 'tournamentKMH';
 }
@@ -40,7 +40,7 @@ export function evidence({ chart:{m}, row, n, length }: Point) {
   if (row[14]) return 'manual';
   if (row[9]) return 'timed';
   if (m.counted?.includes(n)) return 'counted';
-  if (m.constructed==='event') return 'event';
+  if (m.constructed==='event' || m.eventPoints?.includes(n)) return 'event';
   return 'chart';
 }
 export function* points(chart: Chart, min=0, max=Infinity): Generator<Point> {
@@ -193,10 +193,11 @@ export function videoUrl(m: Match, cue?: Row[6]) {
   const base = 'https://www.youtube.com/watch?v=' + movie.id;
   return !cue ? base : base + '&t=' + Math.floor(cue[0] / 100) + 's';
 }
+export const chartUrl = (key:string) => 'https://www.tennisabstract.com/charting/' + key + '.html';
 export const recordUrl = (m: Match) => m.citation ? m.citation : m.constructed==='broadcast' ? videoUrl(m)! : m.constructed==='hand'
   ? 'https://www.kaggle.com/datasets/robseidl/tennis-atp-tour-australian-open-final-2019'
   : m.constructed==='tracking'
   ? 'https://github.com/adisujithkumar/hawkeye-tennis'
   : m.constructed==='frames' ? 'https://github.com/jhong93/spot'
-    : 'https://www.tennisabstract.com/charting/' + (m.originalKey || m.key) + '.html';
+    : chartUrl(m.originalKey || m.key);
 export const versus = (m: Match, c: Catalog) => shortName(c.players[m.a]) + ' × ' + shortName(c.players[m.b]);

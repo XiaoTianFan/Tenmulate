@@ -10,7 +10,7 @@ import { courtIds, courtLabel, type CourtId } from '../../domain/venueSelection'
 import { t } from '../../i18n/locale';
 import { clipClock, videoCoverage } from './measure';
 import { frameRate, type Movie, type makeReader, studyOrigin, type Catalog } from './catalog';
-import { aceCredit, speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, shortName, slug, videoUrl, type Point } from './chart';
+import { aceCredit, speedGroup, evidence, netPlayer, strokes, movieFor, recordUrl, chartUrl, shortName, slug, videoUrl, type Point } from './chart';
 import { suggestedCourt } from './flight';
 import { pointList, summarize } from './tactics';
 import { routeSides, routePhases, zoneEvents, zoneLayers, zoneDepths, corners, pressureNames, courts, depths, depthBands, orientations, stanceBands, combinationLabel, kinds, targets, serves, stageName, tournament, cueNames, fmt, label, quantity, say, sources, types, eventName, widths, serveDepths, returnDepths, serviceKinds } from './labels';
@@ -48,6 +48,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
   const credited=p && aceCredit(p);
   const video = m && videoUrl(m,cue), movie=m && movieFor(m,cue);
   const fps=m && frameRate(m,cue);
+  const fragment=p && m?.partial?.[p.n];
   const speed=p&&speedGroup(p);
   const mph=p&&m&&(m.radarMph?.[p.n] || (speed==='broadcast' && m.speedSource==='mph' && p.row[5] ? Math.round(p.row[5]/1.609344) : undefined));
   const film=p?.row[13], trace=p?.row[9], marks=p?.row[10], service=p?.row[11], alt=p?.row[12];
@@ -55,6 +56,10 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
     <section>
       {p && m && <>
         <h3>{eventName(m)}</h3>
+        {fragment && <p><b>{say('Partial footage','录像片段不完整')}</b> · {say('Replay uses the chart','按逐拍记录回放')}
+          {!!fragment.length && <> · {say('Visible shots','可定位的击球')} {fragment.map(([n])=>'#'+n).join(' / ')}</>}</p>}
+        {m.trackingTail?.includes(p.n) && <p>{say('Final attempt timed on film. Tracking ends one shot earlier.',
+          '录像可定位末拍，追踪坐标截至前一拍。')}</p>}
         {p.end==='unresolved' && <p>{say('The winner of this point is known. The last action is unclear. Replay ends at the last confirmed contact.',
           '得分方已知，收尾未判明。回放截至最后可确认的触球。')}</p>}
         {p.end==='challenge' && <p>{say('The in call stood. The sequence ends at the reviewed shot. Later contacts do not count.',
@@ -77,6 +82,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
           '含逐分比分。仅回放拍数和结果可核实的分，多为 Ace 和双误。')}
           </p>}
         <p>{c.players[m.a]} × {c.players[m.b]}<br/>{say('Charted by ','逐拍记录 ')}{m.by} · <External href={recordUrl(m)}>{say('Original record','查看记录')}</External>
+          {m.chartSupplement && chartUrl(m.chartSupplement)!==recordUrl(m) && <> · <External href={chartUrl(m.chartSupplement)}>{say('Shot chart','逐拍记录')}</External></>}
           {m.crossCheck&&<> · <External href={m.crossCheck}>{say('Score check','比分核对')}</External></>}
         </p>
         <div className="tour-pairs">
@@ -97,7 +103,7 @@ export function Sources({ c,p,close }: { c: Catalog; p?: Point; close:()=>void }
           {m.venue && <><span>{say('Recorded court','记录场地')}</span><strong>{m.venue}</strong></>}
         </div>
         {m.constructed==='broadcast' && <p>{say('Video review. Close calls keep their timing without a guessed stroke label. Scores can include points missing from the recording.','转播复核。动作不清时仅保留计时，比分可包含画面剪掉的分。')}</p>}
-        {m.constructed==='broadcast' && m.speedSource==='mph' && <p>
+        {(m.constructed==='broadcast'||m.chartSupplement) && m.speedSource==='mph' && <p>
           {say('Courtside radar · mph converted to km/h. Unchanged readings omitted.','场边测速牌 · 英里/时换算为公里/时。未刷新的读数不计入。')}
         </p>}
         {m.annotation && <p>
@@ -182,10 +188,10 @@ export function History({c,pair,watch,close}:{c:Catalog; pair:Pair; watch:(id:nu
     <section>
       <p>{quantity(pair.meetings.length,'matches')} · {fmt(pair.playable)} {say('playable','场可回放')}<br/>
         {say('All meetings on file, including retirements. Scores list the winner first. Play opens the available points.','全部已开赛交手，含退赛。胜方在前，点击播放已有的逐拍记录。')}</p>
-      {pair.meetings.map(([winner,,year,event,round,,score,id],i)=><div key={i} className="tour-meeting">
+      {pair.meetings.map(([winner,,year,event,round,,score,id,report],i)=><div key={i} className="tour-meeting">
         <div><span>{year} · {tournament(event)} · {stageName(event,round)}</span>
           <div><b>{shortName(c.players[winner])}</b> {score}{id!=null&&c.matches[id].excerpt&&say(' · Selections',' · 选分')}</div></div>
-        {id==null?<small>{say('Score only','仅赛果')}</small>:<button
+        {id==null?<small>{say('Score only','仅赛果')}{report && <><br/><External href={report}>{say('Report','赛报')}</External></>}</small>:<button
           aria-label={say('Play match','回放比赛')+' '+eventName(c.matches[id])} onClick={()=>watch(id)}><Play size={16}/></button>}
       </div>)}
     </section>

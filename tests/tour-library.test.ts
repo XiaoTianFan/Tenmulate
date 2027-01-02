@@ -40,6 +40,45 @@ const catalog: Catalog = {
   players:['A B','C D','E F'],matches:[sample],rivalries:[[0,1,0,1,1]],parts:1,sources:{license:'CC BY-NC-SA 4.0'},
 };
 const rows=Array.from(points(chart));
+it('keeps individual source frames out of the full timing count',()=>{
+  const x=structuredClone(chart);
+  const key='20080101-M-Test-QF-A_B-C_D';
+  x.m.chartSupplement=key;
+  x.m.partial={2:[[1,60],[3,150]]};
+  x.m.videoFps=[25,1];
+  const index={...catalog,matches:[x.m]};
+  validateIndex(index);
+  validateGames(x.m,x.games);
+  const result=studyFile(index,x);
+  expect(result.sources.shotChart).toBe('https://www.tennisabstract.com/charting/'+key+'.html');
+  expect(result.points[1].partialFootage?.observations).toEqual([{shot:1,frame:60},{shot:3,frame:150}]);
+  expect(result.points[1].clip).toBeNull();
+  expect(videoCoverage(x).timedHits).toBe(0);
+  for (const bad of [[[2,60],[1,80]],[[1,60],[2,60]],[[1,40]],[[3,170]],[[4,60]],[[1,60],[2,70],[3,80]]]) {
+    x.m.partial[2]=bad as [number,number][];
+    expect(()=>validateGames(x.m,x.games)).toThrow();
+  }
+  x.m.chartSupplement='https://example.org';
+  expect(()=>validateIndex(index)).toThrow();
+});
+it('keeps an independently timed miss beyond the last tracked coordinate',()=>{
+  const x=structuredClone(chart), r=x.games[0][5][1];
+  const m=x.m;
+  m.tracking='atp_australian_open_2021SM001';
+  m.videoFps=[25,1];m.positions=1;m.frames=1;
+  r[1]=1;r[4]='6b28f1#';r[6]=[224,648,'frames'];
+  r[9]=[56,162,[60,99,136],[null,null,null],0];
+  r[10]=[[1,-5,3,null,null,4,5],[1,4,2,null,null,null,null]];
+  expect(()=>validateGames(m,x.games)).toThrow();
+  m.trackingTail=[2];
+  validateIndex({...catalog,matches:[m]});
+  validateGames(m,x.games);
+  const hits=studyFile(catalog,x).points[1].hits;
+  expect(hits[2]).toMatchObject({basis:'timed',marks:null});
+  expect(hits[0].basis).toBe('trackedLanding');
+  r[4]='6b28f1*';
+  expect(()=>validateGames(m,x.games)).toThrow();
+});
 it('separates video timing, stance and bounce evidence within one rally',()=>{
   const x=structuredClone(chart), r=x.games[0][5][1];
   x.m.videoFps=[25,1];
@@ -98,7 +137,7 @@ describe('indexed tour delivery',()=>{
     primeStudy();
     const [a,b]=await Promise.all([loadCatalog(signal()),loadCatalog(signal())]);
     expect(a).toBe(b);
-    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/catalog.json',expect.objectContaining({
+    expect(ask).toHaveBeenCalledExactlyOnceWith('/tour-data/study-v2.json',expect.objectContaining({
       referrerPolicy:'no-referrer', credentials:'omit',
     }));
   });

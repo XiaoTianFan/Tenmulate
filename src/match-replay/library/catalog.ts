@@ -44,6 +44,14 @@ export type Match = {
   frames?: number; filmBounces?: number; stances?: number; frameVideo?: Movie; alternateVideo?: Movie; otherVideos?: Movie[]; videoFps?: [number,number]; speedSource?: 'mph'; constructed?: 'tracking' | 'frames' | 'hand' | 'broadcast' | 'event';
   /** Points restored between previously published entries. Keep the old share targets. */
   inserted?: number[];
+  /** Also used for a score-only clip. Entries are [1-based shot, source frame].
+   * They are never evidence for a complete contact clock. */
+  partial?: Record<number,[number,number][]>;
+  /** Tracking ends one shot early when the final attempt has no recorded centre. */
+  trackingTail?: number[];
+  /** A verified chart supplements the original tournament or tracking feed. */
+  chartSupplement?: string;
+  eventPoints?: number[];
   /** Game-opening scores with known totals but unknown order. No replay for these points. */
   unordered?: number;
   /** 1-based points whose sequence was derived from the tournament rally count. */
@@ -68,7 +76,7 @@ export type Match = {
   archived?: boolean; originalKey?: string; slam?: string; video?: Movie; placement?: number; returnDepth?: number; distance?: number;
 };
 /** Winner, other player, year, event, round, surface, winner-first score and optional chart. */
-export type Meeting = [number, number, string, string, string, string, string, number|null];
+export type Meeting = [number, number, string, string, string, string, string, number|null, string?];
 export type Catalog = {
   schema: 'court-study/1'; edition: string; date: string; totals: Record<string, number>;
   sources: Record<string, string>; parts: number; playerChunk?: number; players: string[]; searchNames?: string[]; hands?: Array<'L'|'R'|null>; matches: Match[];
@@ -91,7 +99,11 @@ const reportLinks = new Set([
   'https://www.independent.co.uk/sport/tennis/murray-picked-off-as-nadal-suffers-rare-clay-reverse-822659.html',
   'https://www.oneindia.com/2006/10/12/nalbandian-freaches-vienna-quarter-finals-1160719158.html',
   'https://www.asapsports.com/show_interview.php?id=55305',
-  'https://vo96.blogspot.com/2009/04/en-roma-se-mantienen-bien-monaco-y-del.html',
+  'https://web.archive.org/web/20090604141322id_/http://www.internazionalibnlditalia.it/1/PopNews.asp?LNG=EN&IDNews=473',
+  'https://web.archive.org/web/20100417224151id_/http://www.atpworldtour.com/News/Tennis/2010/04/15/Monte-Carlo-Thursday-Djokovic-Stops-Wawrinka.aspx',
+  'https://sportnet.hr/vijesti/tenis/kralj-carlos-u-polufinalu/313493/',
+  'https://www.tennis.com/news/articles/ccc-friday',
+  'https://web.archive.org/web/20081113093403/http://www.masters-cup.com/1/news/2008/shanghai_monday2.asp',
   'https://www.oneindia.com/2006/03/23/tennis-wawrinka-ends-murrays-miami-dream-1143098188.html',
   'https://m.rediff.com/sports/report/ten2/20050218.htm',
   'https://sportnet.hr/vijesti/tenis/nesretan-kraj-u-umagu-wawrinki-prvijenac/313520/',
@@ -146,6 +158,18 @@ export function validateIndex(c: Catalog) {
     if (m.otherVideos) check(Array.isArray(m.otherVideos) && m.otherVideos.length<=7 &&
       !!m.video && !!m.alternateVideo && m.otherVideos.every(validVideo));
     if (m.constructed==='broadcast') check(m.video);
+    if (m.chartSupplement!==undefined) check(typeof m.chartSupplement==='string' && chartKey.test(m.chartSupplement));
+    for (const group of [m.trackingTail,m.eventPoints]) {
+      if (group!==undefined) check(Array.isArray(group) && group.length>0 && group.length<=m.ready &&
+        group.every((n,i)=>count(n,m.points) && n>0 && (!i || n>group[i-1])));
+    }
+    if (m.partial!==undefined) {
+      check(!!m.partial && typeof m.partial==='object' && !Array.isArray(m.partial));
+      const entries=Object.entries(m.partial);
+      check(entries.length>0 && entries.length<=m.cues);
+      for (const [id,hits] of entries)
+        check(/^[1-9]\d*$/.test(id) && +id<=m.points && Array.isArray(hits) && hits.length<600);
+    }
     if (m.challenges !== undefined) check(Array.isArray(m.challenges) &&
       m.challenges.length>0 && m.challenges.length<=m.ready &&
       m.challenges.every((n,i)=>count(n,m.points) && n>0 && (!i || n>m.challenges![i-1])));
@@ -214,7 +238,8 @@ export function validateIndex(c: Catalog) {
   if (c.history) {
     check(c.history.length===c.totals.meetings);
     const linked=new Set<number>();
-    for (const [a,b,year,event,round,court,score,i] of c.history) {
+    for (const [a,b,year,event,round,court,score,i,report] of c.history) {
+      if (report!==undefined) check(i===null && reportLinks.has(report));
       check(a!==b && c.players[a] && c.players[b] && /^\d{4}$/.test(year) &&
         [event,round,court,score].every(v=>typeof v==='string'));
       if(i===null)continue;
@@ -288,6 +313,7 @@ export function validateGames(m: Match, games: Game[]) {
   }
   let netRecords=0, stances=0, filmBounces=0, manual=0, intervals=0, shots=0, speeds=0;
   const counted = new Set(m.counted);
+  const tails = new Set(m.trackingTail), events = new Set(m.eventPoints);
   let total = 0, ready = 0, cues = 0, timed = 0, located = 0, unordered = 0;
   for (const g of games) {
     check(g.length === 6 && count(g[0], 9) && count(g[1], 200) && count(g[2], 200) && count(g[3], 1) && count(g[4], 2));
@@ -300,6 +326,23 @@ export function validateGames(m: Match, games: Game[]) {
     for (const r of g[5]) {
       within++;
       check(count(r[0], 1) && count(r[3], 2));
+      const partial=m.partial?.[total+1];
+      if (partial) {
+        const cue=r[6], n=shotCount(r[4]);
+        check(!!cue && !r[9] && !!n && cue[2]!=='frames' && partial.length<n);
+        if (partial.length) {
+          const rate=recording(m,cue[3])?.fps ?? m.videoFps;
+          check(rate && validRate(rate));
+          const scale=100*rate[1]/rate[0];
+          partial.forEach((h,i)=>{
+            check(Array.isArray(h) && h.length===2 && count(h[0],n) && h[0]>0 && count(h[1],18_000_000) &&
+              h[1]*scale>=cue[0]-.5 && h[1]*scale<cue[1]+.5 &&
+              (!i || h[0]>partial[i-1][0] && h[1]>partial[i-1][1]));
+          });
+        }
+      }
+      if (tails.has(total+1)) check(!!r[10] && !!r[9] && r[10].length>0 && /[#@?]$/.test(r[4]));
+      if (events.has(total+1)) check(!!r[4] && !r[9] && !r[14] && !r[10] && !counted.has(total+1));
       if (r[1]===null) {
         check(!!prefix && within>prefix.start && within<=prefix.start+prefix.count && r[0]===prefix.server);
         check(r[2]==='unknown' && !r[3] && r[4]==='' && r.length===5 && !m.awards?.[total+1]);
@@ -429,7 +472,7 @@ export function validateGames(m: Match, games: Game[]) {
           add(frames,(m.frameVideo??recording(m,cue[3]))!,lo,hi);timed++;
         }
         if (marks) {
-          check(m.tracking && marks.length===n);
+          check(m.tracking && marks.length===n-Number(tails.has(total+1)));
           for (const values of marks) {
             const [x,z,h,u,v,a,b]=values;
             check(values.length===7 && count(Math.abs(x),130) && count(Math.abs(z),220) && count(h,104) && h>0);
