@@ -857,6 +857,11 @@ history list the winner first. Retirements count and walkovers are excluded.
   A chart can cover every point even when only a few have video timing.
   The sizes beside each recording describe the review copy and, if used,
   a higher-resolution pass on the ball. Estimates and tracking may overlap.
+  To compare a missed first serve with the second, choose **Speed source →
+  Both serves on radar**. Speed limits apply to the second serve. Open
+  **Sources & methods** for both readings and links to the display in
+  the recording. The speed display can change several seconds after impact.
+  Only the last serve counts towards the usual speed statistics.
   To find clips cut during play, choose **Point footage → Partial footage**.
   The source panel lists the shot numbers and time in the recording for
   identifiable contacts. Replay uses the chart for these points. Their

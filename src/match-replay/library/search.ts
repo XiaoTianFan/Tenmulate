@@ -94,6 +94,7 @@ export function filterMatches(c: Catalog, q: Filter, includeSelection = true) {
     if (needsStance(q) && !m.stances) return [];
     if (needsFilmBounce(q) && !m.filmBounces) return [];
     if (q.aceCredit && !m.aceLog) return [];
+    if (q.speedFrom==='paired' && !m.radarDisplay) return [];
     if ((q.cue === 'yes' && !m.cues) || (q.minSpeed || q.maxSpeed || q.speedFrom) && !m.speeds) return [];
     if ((q.width || q.serveDepth) && !m.placement || q.trackedReturn && !m.returnDepth) return [];
     if ((q.atNet || q.netPlayer) && !m.netRecords) return [];
@@ -311,7 +312,10 @@ export function search(c: Catalog, data: Chart[], q: Filter) {
         if (credited==null || !(q.aceCredit==='reported' ? credited : q.aceCredit==='both' ?
           credited && charted : q.aceCredit==='dispute' ? credited!==charted : q.aceCredit==='checked')) continue;
       }
-      if (q.speedFrom && speedGroup(p)!==q.speedFrom) continue;
+      if (q.speedFrom==='paired') {
+        const radar=chart.m.radarDisplay?.[p.n];
+        if (!radar?.firstFault || radar.finalAt==null) continue;
+      } else if (q.speedFrom && speedGroup(p)!==q.speedFrom) continue;
       const feed = row[8];
       if (!any(q.width,feed?.[0] ?? '') || !any(q.serveDepth,feed?.[1] ?? '') || !any(q.trackedReturn,feed?.[2] ?? '')) continue;
       if ((q.atNet || netPlayers.length) && !netMatch(p,q.atNet,netPlayers)) continue;
